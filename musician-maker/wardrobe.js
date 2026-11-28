@@ -112,6 +112,11 @@ export const NECKS = {
   pine: '<path d="M90 130 L100 150 L110 130" stroke="#8d929c" stroke-width="2" fill="none"/><rect x="96" y="148" width="8" height="6" rx="1.5" fill="#f2c94c"/>'
     + '<path d="M100 152 L116 172 H109 L120 188 H80 L91 172 H84 Z" fill="#3f9a4a" stroke="#2a6a30" stroke-width="2" stroke-linejoin="round"/><rect x="96" y="188" width="8" height="6" fill="#2a6a30"/>'
     + '<path d="M92 176 Q100 172 108 176" stroke="#9fd6a0" stroke-width="2" fill="none"/>',
+  // A boss trophy: The Heckler's first prize, a blue rosette.
+  ribbon: '<path d="M68 128 Q100 150 132 128" stroke="#22427f" stroke-width="2.4" fill="none"/>'
+    + '<path d="M96 156 L86 192 L91.5 187 L95 194 L103 160 Z M104 156 L114 192 L108.5 187 L105 194 L97 160 Z" fill="#3e6fd0" stroke="#22427f" stroke-width="1.6" stroke-linejoin="round"/>'
+    + Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2; return `<circle cx="${(100 + Math.cos(a) * 12).toFixed(1)}" cy="${(152 + Math.sin(a) * 12).toFixed(1)}" r="5.2" fill="#5b8fd9" stroke="#22427f" stroke-width="1.2"/>`; }).join('')
+    + '<circle cx="100" cy="152" r="9.5" fill="#f2c94c" stroke="#a07a1a" stroke-width="1.6"/><path d="M97.5 148.5 L101 146.5 V157.5 M97.5 157.5 H104.5" stroke="#8a5a0a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   // Mastery prizes.
   medal: '<path d="M84 130 L95 160 L105 160 L116 130 L107 130 L100 150 L93 130 Z" fill="#5b8fd9" stroke="#335f9f" stroke-width="1.6" stroke-linejoin="round"/><path d="M93 130 L100 150 L107 130" fill="#d9534f"/>'
     + '<circle cx="100" cy="168" r="11" fill="#e5b93a" stroke="#a8800f" stroke-width="2.4"/>' + star(100, 168, 6.5, '#fff3c4', 'stroke="#a8800f" stroke-width="1"'),

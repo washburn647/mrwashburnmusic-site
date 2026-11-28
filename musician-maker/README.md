@@ -12,7 +12,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
 ## A run
 
 - **Lap:** three sets of 4 micro-games (3 in Mookie mode) at 92, 108 and 126 bpm, each
-  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur or The Bed Hog, by turns, from the run's games) and an intermission where the
+  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur, The Bed Hog or The Heckler, by turns, from the run's games) and an intermission where the
   learner can stop. The next lap starts back at 92. A rung is held when the learner is
   struggling.
 - **One path (`path.js`):** there's no separate melodic mode. Every learner starts on Unit 1
@@ -23,7 +23,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   groove and keeps coming back to what's been learned. Each unit keeps its own progress (Unit 1
   in the save's top level, do re mi in `st.mel`), steps 1 to 8 for do re mi (`MAX_TONAL_STEP`,
   no reading on the staff yet). A do re mi game is one the game plays tonal (Bedtime, Supper
-  Time, Dancing Time); each note of a call is one beat, sung in the groove's key (do from A3 to
+  Time, Dancing Time, Talent Show); each note of a call is one beat, sung in the groove's key (do from A3 to
   G#4, `doOf`). Its tasks are Sing It (into the mic, graded by pitch) and Play It on the game's
   tuned instrument (a harp, gong bowls or a xylophone): a key per note, low to high, in the
   note's colour (do red, re orange, mi yellow), with its syllable on it from step 2.
@@ -132,10 +132,10 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   (`/assets/patterns/units.json`) replace the built-in set once published.
 - `games.js`: the micro-games. A game is a scene and a gesture; it never knows the step or the
   task. Each has a kit (`KITS`): the object Tap It taps and the instrument Play It plays.
-  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time and Bedtime are in their own files. A game with a `bossName` can host
+  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time, Bedtime and Talent Show are in their own files. A game with a `bossName` can host
   the boss; `main.js` takes turns between them by lap. `MODES` says which kinds of pattern each
   game plays (rhythm, tonal or both) and `TUNES` its tuned instrument for do re mi (Supper Time:
-  gong bowls, Dancing Time: xylophone, Bedtime: harp). A tonal call reaches the scene as
+  gong bowls, Dancing Time and Talent Show: xylophone, Bedtime: harp). A tonal call reaches the scene as
   `onCall(i, syl, { tone, up })`, `up` from 0 (lowest note) to 1 (highest).
 - `sound.js`: the groove, calls, cue words, effects. Uses Kyle's recordings where they're on
   the site (takes on "bum" and in syllables, cue words, groove loops per layer and tempo) and
@@ -296,6 +296,26 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   asleep in the laundry basket, or Rusty comes instead. The boss is Rusty, The Bed Hog, sprawled
   across the bed: each hit is a lullaby that makes him droop and snore, a miss and he sits up
   wide awake, and at the end he rolls off onto the dog bed and Mookie takes his spot.
+- `scene-talent.js`: Talent Show (styles in `scene-talent.css`), rhythm and do re mi: Mookie on
+  stage in a spotlight, with the backs of the crowd's heads along the bottom. Mr. Toby (a Toby
+  jug from about 1780, googly eyes) hosts from his pedestal and sings the call into a little
+  mic, tipping his hat on every note (bald underneath). A marquee light board over the stage
+  puts up a bulb per note in its count (a du-de is two in one count; in do re mi games each
+  bulb sits as high as its note, in its colour), and each of the learner's notes lights one:
+  gold on time, silver close, red way off. The act follows the task (`act()` switches it
+  between boss rounds): Speak or Sing It at the mic, Play It in do re mi on a rainbow
+  xylophone, everything else on the drum (with a cymbal for show). Places take turns
+  (`THEMES`: a comedy club, an opera house, a school gym, a county-fair barn, the Moon), each
+  with its own crowd (cats and bears, top hats and tiaras, party hats, farm animals, aliens and
+  robots). Combo: they bob, clap, hold up phones and a MOOKIE sign, the lights sweep, then pyro
+  and a rainbow board. Wins: a standing ovation and roses, an encore solo that brings the house
+  down, the trophy that's too heavy, Bindi and Rusty swoon in the front row, fireworks in his
+  shape, the curtain comes down and up again on a cape and crown. Misses are boos and
+  tomatoes: a hail of them, the hook, one on the screen and a windscreen wiper, slapped with a
+  herring, Mr. Toby pulls the trapdoor (ba-dum-tss), lights out and crickets. The boss is Rusty,
+  The Heckler, in a theatre box with a crate of tomatoes: hearts over the box fill as he's won
+  over, a miss and he throws one, and at the end he tips the crate onto himself (or, if he
+  wins, buries Mookie in it).
 - `cats.js`: Bindi and Rusty, rigged like Mookie (springs, moods, tiptoe steps, rubber-hose
   reach, fur that poofs, bandit masks). Drawn from Kyle's photos of them, which aren't kept here.
 - `props/`: the photo props, CC0 museum objects and photos cut out with a sticker edge
@@ -318,8 +338,9 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   horn, frog croak, gong, choir, and for Supper Time the bowl ding, meow, yowl, chomp, burp,
   cluck, fanfare, hiss, snore and tiptoe, and for Brushing Time the brush, sproing, ting,
   spritz, static zap, purr, roar and sneeze, and for Petting Time the pat, arf, howl, vroom,
-  slurp, rotor and rattling bones, and for Dancing Time the tap shoe, applause, cheer, yawn,
-  hoot, the record running down and an air horn).
+  slurp, rotor and rattling bones, for Dancing Time the tap shoe, applause, cheer, yawn,
+  hoot, the record running down and an air horn, and for Talent Show the boo, ooh, splat,
+  crash cymbal, drum roll, rimshot, firework, cricket, cough, slap, flop and wiper).
 - `mookie.js`: Mookie (placeholder art from the Mookie mockups).
 - `avatar.js`: the learner's avatar (drawn SVG, one look per device): `avatarSvg()` draws a look,
   `itemSvg()` an item alone for its tile, `avatar()` a live one that idles (breathes, blinks,

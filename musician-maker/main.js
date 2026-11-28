@@ -1174,12 +1174,14 @@ function tick(b, cls) {
 function showGame(item, game, turn, tx, spb) {
   const d = R.dom;
   overlay(null);
-  // The new scene goes in once the transition has hidden the old one (transitions.js).
-  R.api = game.make(h('div'), { me: lookOf(st) });
+  // The new scene goes in once the transition has hidden the old one (transitions.js). A
+  // scene can dress for the item: kind is rhythm or tonal, task the task (Talent Show's act).
+  const set = { me: lookOf(st), kind: item.kind, task: item.task };
+  R.api = game.make(h('div'), set);
   TX.play(d.stage.parentElement, tx, spb, () => {
     if (!R || R.dom !== d) return;
     d.stage.replaceChildren();
-    R.api = game.make(d.stage, { me: lookOf(st) });
+    R.api = game.make(d.stage, set);
   });
   d.cue.textContent = taskById(item.task).cue;
   bump(d.cue, 'slam');
@@ -1495,6 +1497,8 @@ function boss(B) {
   const spb = R.clock.spb();
   const rounds = 4;
   let hits = 0;
+  const items = Array.from({ length: rounds }, (_, r) => bossItem(game, r));
+  const set = { boss: true, me: lookOf(st), kind: items[0].kind, task: items[0].task };
   snd.fx.boss(T(B));
   snd.speak('boss', T(B));
   TX.BOSS_TX.sound(snd, T(B), spb);
@@ -1502,11 +1506,11 @@ function boss(B) {
     hud();
     overlay(null);
     const d = R.dom;
-    R.api = game.make(h('div'), { boss: true, me: lookOf(st) });
+    R.api = game.make(h('div'), set);
     TX.play(d.stage.parentElement, TX.BOSS_TX, spb, () => {
       if (!R || R.dom !== d) return;
       d.stage.replaceChildren();
-      R.api = game.make(d.stage, { boss: true, me: lookOf(st) });
+      R.api = game.make(d.stage, set);
     });
     R.dom.cue.textContent = 'BOSS!';
     bump(R.dom.cue, 'slam');
@@ -1515,7 +1519,7 @@ function boss(B) {
   let c0 = B + 4;
   for (let r = 0; r < rounds; r++) {
     const r0 = c0 + 4;
-    const item = bossItem(game, r);
+    const item = items[r];
     const task = taskById(item.task);
     const n = beatsOf(item.task);
     const p0 = r0 + n;
@@ -1532,6 +1536,8 @@ function boss(B) {
     };
     if (r) R.clock.at(call, groove);
     else groove();
+    // Each round can be a different task: the scene gets ready for it (Talent Show's act).
+    if (r) later(T(call - 1.5), () => R.api.act?.({ kind: item.kind, task: item.task }));
     later(T(call), () => {
       R.dom.prompt.querySelector('.notation')?.remove();
       R.dom.prompt.querySelector('.say')?.remove();

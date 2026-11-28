@@ -53,7 +53,8 @@ const bench = { api: null, stage: null, wrap: null, boss: false, tier: 0, bpm: 1
 function mount() {
   bench.stage.replaceChildren();
   bench.stage.className = 'stage';
-  bench.api = game().make(bench.stage, { boss: bench.boss });
+  // kind and task: the run and task picked in Test play (Talent Show's act follows them).
+  bench.api = game().make(bench.stage, { boss: bench.boss, kind: runOf(game()), task: test.task || null });
 }
 
 async function ready() {

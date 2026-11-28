@@ -1,0 +1,528 @@
+/* Talent Show (scene-talent.js). Shares the comic lettering, bubbles, speed lines, googly eyes,
+   sticker photos and stage lights of Mouse Catcher (scenes.css, the ms- classes), Mookie's rig
+   and Bindi and Rusty (scene-supper.css, the .kat classes). Pictures are in bg/ and props/
+   (their CREDITS.txt). One unit (--u) is a hundredth of the stage's height, or a little less
+   than a hundredth of its width on a narrow one. */
+
+.scene-ts { container-type: size; overflow: hidden; isolation: isolate; background: #120a14;
+  --u: min(1cqh, .9cqw); --lip: calc(12 * var(--u)); --edge: calc(15.4 * var(--u)); --back: calc(36 * var(--u));
+  --velvet: #8a0c20; --velvet-hi: #c41e3a; --velvet-dk: #4a0612; --trim: #e8b93a; --trim-dk: #8a6414;
+  --fan: #120c18; --rim: #ffb4d8; --wrap: #d0213b; --spot: 255, 246, 214;
+  --boards: linear-gradient(rgba(20, 8, 2, .35), rgba(20, 8, 2, .35)), #6a4426 url(bg/wood.jpg) left bottom / calc(30 * var(--u)) auto; }
+.ts-cam { position: absolute; inset: 0; }
+
+/* ---------- the back wall, and what's on it ---------- */
+.ts-back { position: absolute; inset: 0; overflow: hidden; }
+.ts-backpic { position: absolute; inset: 0; transition: filter .6s; }
+.ts-deco { position: absolute; display: block; pointer-events: none; background: center / contain no-repeat; }
+.ts-sign { position: absolute; right: max(7%, calc(50% - 66 * var(--u))); top: calc(14 * var(--u)); width: calc(27 * var(--u)); rotate: 4deg; transform-origin: 50% 0; }
+.ts-sign svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+/* ---------- the stage ---------- */
+.ts-floor, .ts-apron { position: absolute; left: 0; right: 0; bottom: 0; background: var(--boards); }
+.ts-floor { height: var(--back); }
+.ts-floor::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .62), rgba(0, 0, 0, .12) calc(16 * var(--u)), transparent calc(20 * var(--u))); }
+.ts-floor::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(.6 * var(--u)); background: rgba(0, 0, 0, .55); }
+/* The front of the stage, in front of Mookie (so he can fall through the trapdoor behind it),
+   with the footlights on its edge. */
+.ts-apron { height: var(--edge); z-index: 0; }
+.ts-apron::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lip);
+  background: linear-gradient(180deg, var(--trim) 0 calc(.6 * var(--u)), var(--trim-dk) calc(.6 * var(--u)) calc(.9 * var(--u)), #1a0e08 calc(.9 * var(--u))); }
+.ts-foot { position: absolute; left: 7%; right: 7%; bottom: calc(var(--lip) + .3 * var(--u)); height: calc(1.8 * var(--u)); display: flex; justify-content: space-between; align-items: flex-end; z-index: 1; }
+.ts-foot i { width: calc(4 * var(--u)); height: calc(1.6 * var(--u)); border-radius: 50% 50% 0 0; background: #fff2c4;
+  box-shadow: 0 calc(-.6 * var(--u)) calc(2.4 * var(--u)) calc(.8 * var(--u)) rgba(255, 214, 130, .6); transition: filter .15s; }
+.ts-apron.lit .ts-foot i { animation: ts-foot .3s ease-out; }
+@keyframes ts-foot { 20% { filter: brightness(1.35); box-shadow: 0 calc(-.8 * var(--u)) calc(3.6 * var(--u)) calc(1.4 * var(--u)) rgba(255, 220, 150, .85); } }
+
+/* The trapdoor under Mookie: its seams in the boards, and when it opens, the drop. */
+.ts-trap { position: absolute; left: calc(50% - 16 * var(--u)); width: calc(32 * var(--u)); bottom: calc(var(--edge) - .2 * var(--u)); height: calc(6.4 * var(--u));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3); background: linear-gradient(90deg, transparent calc(50% - .5px), rgba(0, 0, 0, .3) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
+.ts-trap::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #000 45%, #1a0c04); scale: 1 0; transform-origin: 50% 100%; transition: scale .12s; }
+.ts-trap::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(5 * var(--u)); scale: 1 0; transform-origin: 50% 0; transition: scale .25s cubic-bezier(.3, 1.6, .5, 1);
+  background: linear-gradient(90deg, #4a2a14 0 49%, transparent 49% 51%, #4a2a14 51%); }
+.ts-trap.open::before, .ts-trap.open::after { scale: 1 1; }
+
+/* The spotlight, and its pool on the floor; a note's colour flashes in the pool. */
+.ts-spot { position: absolute; left: calc(50% - 30 * var(--u)); width: calc(60 * var(--u)); top: 0; bottom: calc(14 * var(--u)); pointer-events: none;
+  background: linear-gradient(180deg, rgba(var(--spot), 0), rgba(var(--spot), .2)); clip-path: polygon(45% 0, 55% 0, 90% 100%, 10% 100%); mix-blend-mode: screen; transition: opacity .4s, clip-path .4s; }
+.ts-spot.off { opacity: 0; }
+.ts-spot.thin { clip-path: polygon(48.5% 0, 51.5% 0, 66% 100%, 34% 100%); background: linear-gradient(180deg, rgba(var(--spot), .1), rgba(var(--spot), .35)); }
+.ts-pool { position: absolute; left: calc(50% - 27 * var(--u)); width: calc(54 * var(--u)); bottom: calc(13 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--spot), .55), rgba(var(--spot), .18) 60%, transparent); mix-blend-mode: screen; --pc: 255, 216, 74; }
+.ts-pool::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(var(--pc), .9), rgba(var(--pc), .3) 60%, transparent); }
+.ts-pool.close { --pc: 200, 215, 240; }
+.ts-pool.off { --pc: 255, 70, 50; }
+.ts-pool.tap { --pc: 255, 255, 255; }
+.ts-pool.hit::after { animation: ts-pool .35s ease-out; }
+@keyframes ts-pool { 15% { opacity: 1; scale: 1.08; } }
+
+/* ---------- curtains ---------- */
+.ts-curtain { position: absolute; top: 0; bottom: calc(var(--lip) + 1 * var(--u)); width: max(4.5%, calc(50% - 82 * var(--u))); z-index: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .25), transparent 35%, rgba(0, 0, 0, .35)),
+    repeating-linear-gradient(90deg, var(--velvet-dk) 0, var(--velvet) calc(1.4 * var(--u)), var(--velvet-hi) calc(2.5 * var(--u)), var(--velvet) calc(3.6 * var(--u)), var(--velvet-dk) calc(5 * var(--u)));
+  box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, .6); }
+.ts-curtain::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(1.6 * var(--u));
+  background: repeating-linear-gradient(90deg, var(--trim) 0 2px, var(--trim-dk) 2px 4px); }
+.ts-curtain.l { left: 0; }
+.ts-curtain.r { right: 0; }
+.ts-valance { position: absolute; left: -2%; right: -2%; top: 0; height: calc(7 * var(--u)); z-index: 1;
+  background: linear-gradient(180deg, var(--velvet-dk), var(--velvet) 66%, var(--trim) 66% 80%, var(--trim-dk) 80% 86%, transparent 86%);
+  -webkit-mask: radial-gradient(calc(6 * var(--u)) calc(3 * var(--u)) at 50% 100%, transparent 98%, #000) 0 0 / calc(12 * var(--u)) 100%;
+  mask: radial-gradient(calc(6 * var(--u)) calc(3 * var(--u)) at 50% 100%, transparent 98%, #000) 0 0 / calc(12 * var(--u)) 100%; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .5)); }
+/* The big curtain that comes down (the cape). */
+.ts-drop { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--lip) + 1 * var(--u)); translate: 0 -102%; transition: translate .5s cubic-bezier(.55, 0, .8, .45); z-index: 2;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .3), transparent 30%),
+    repeating-linear-gradient(90deg, var(--velvet-dk) 0, var(--velvet) calc(4 * var(--u)), var(--velvet-hi) calc(5.5 * var(--u)), var(--velvet) calc(9 * var(--u)), var(--velvet-dk) calc(11 * var(--u)));
+  box-shadow: inset 0 calc(-2 * var(--u)) 0 var(--trim), inset 0 calc(-2.6 * var(--u)) 0 var(--trim-dk); }
+.ts-drop.down { translate: 0 0; }
+.ts-drop.up { translate: 0 -102%; transition: translate .45s cubic-bezier(.3, .6, .4, 1); }
+
+/* ---------- the light board ---------- */
+.ts-board { position: absolute; left: 50%; top: calc(8.5 * var(--u)); width: calc(64 * var(--u)); height: calc(19 * var(--u)); translate: -50% 0; z-index: 1;
+  border-radius: calc(1.6 * var(--u)); border: calc(.7 * var(--u)) solid #c9952a; background: linear-gradient(180deg, #2e1a36, #120a18);
+  box-shadow: 0 calc(.8 * var(--u)) 0 rgba(0, 0, 0, .45), inset 0 0 calc(3 * var(--u)) rgba(0, 0, 0, .75); transition: height .3s; }
+.ts-board::before { content: ''; position: absolute; left: 30%; right: 30%; bottom: 100%; height: calc(9 * var(--u));
+  background: linear-gradient(90deg, #8d929c 0 2px, transparent 2px calc(100% - 2px), #8d929c calc(100% - 2px)); }
+.ts-board.thump { animation: tb-thump .25s ease-out; }
+@keyframes tb-thump { 30% { scale: 1.012; } }
+.tb-frame { position: absolute; inset: calc(-.35 * var(--u)); pointer-events: none; }
+.fb { position: absolute; width: calc(1.5 * var(--u)); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: #6a4a1a; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .45); }
+.fb.on { background: #fff3b0; box-shadow: 0 0 calc(.9 * var(--u)) calc(.25 * var(--u)) #ffc93a; }
+.scene-ts[data-tier="3"] .fb.on:nth-child(3n), .scene-ts[data-tier="4"] .fb.on:nth-child(3n) { background: #ffd0f4; box-shadow: 0 0 calc(.9 * var(--u)) calc(.25 * var(--u)) #ff4fd8; }
+.scene-ts[data-tier="3"] .fb.on:nth-child(3n+1), .scene-ts[data-tier="4"] .fb.on:nth-child(3n+1) { background: #c8f8ff; box-shadow: 0 0 calc(.9 * var(--u)) calc(.25 * var(--u)) #3fd8ff; }
+.fb.popped { background: #2a2a2e !important; box-shadow: none !important; animation: fb-pop .3s ease-out; }
+@keyframes fb-pop { 30% { scale: 2.2; background: #fff; } }
+.tb-head { position: absolute; left: 0; right: 0; top: 3%; text-align: center; line-height: 1; }
+.tb-head b { font-size: calc(4.2 * var(--u)); letter-spacing: .14em; color: #fff3c4; white-space: nowrap;
+  text-shadow: 0 0 calc(.5 * var(--u)) #ffb02e, 0 0 calc(1.6 * var(--u)) #ff7a1a, 0 calc(.3 * var(--u)) 0 #7a3a08; }
+.scene-ts[data-tier="4"] .tb-head b, .scene-ts[data-tier="4"] .tb-frame { animation: tb-rainbow 1.6s linear infinite; }
+@keyframes tb-rainbow { to { filter: hue-rotate(360deg); } }
+.tb-notes { position: absolute; left: 4%; right: 4%; top: 33%; bottom: 7%; border-radius: calc(.8 * var(--u)); background: rgba(0, 0, 0, .38); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.tb-line { position: absolute; left: 2%; right: 2%; bottom: calc(20% + var(--up) * 62%); height: 1px; background: rgba(255, 255, 255, .2); opacity: 0; transition: opacity .3s; }
+.ts-board.tonal { height: calc(24 * var(--u)); }
+.ts-board.tonal .tb-notes { top: 27%; }
+.ts-board.tonal .tb-line { opacity: 1; }
+.tb-count { position: absolute; bottom: 3%; translate: -50% 0; font-size: calc(1.8 * var(--u)); line-height: 1; color: rgba(255, 255, 255, .4); }
+.tb-bulb { position: absolute; top: 45%; width: calc(4.2 * var(--u)); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; --c: #fff;
+  background: radial-gradient(circle at 38% 34%, rgba(255, 255, 255, .6) 0 10%, rgba(255, 255, 255, .12) 45%, rgba(255, 255, 255, .04) 70%);
+  box-shadow: inset 0 0 0 calc(.3 * var(--u)) var(--c); transition: opacity .35s; }
+.ts-board.tonal .tb-bulb { top: auto; bottom: calc(20% + var(--up, .5) * 62%); translate: -50% 50%; }
+.tb-bulb.on { background: radial-gradient(circle at 38% 34%, #fff 0 16%, #ffe27a 42%, #e8a316); box-shadow: 0 0 calc(1.6 * var(--u)) calc(.5 * var(--u)) rgba(255, 210, 60, .85); }
+.tb-bulb.close { background: radial-gradient(circle at 38% 34%, #fff 0 16%, #dfe6f2 46%, #8a96a8); box-shadow: 0 0 calc(1.1 * var(--u)) calc(.2 * var(--u)) rgba(210, 225, 255, .7); }
+.tb-bulb.off { background: radial-gradient(circle at 38% 34%, #ffd8d0 0 12%, #ff4a3a 48%, #9a1a10); box-shadow: 0 0 calc(1.3 * var(--u)) calc(.3 * var(--u)) rgba(255, 70, 50, .8); }
+.tb-bulb.tap { background: radial-gradient(circle at 38% 34%, #fff 0 20%, #f2f2f6 50%, #b8b8c4); box-shadow: 0 0 calc(1 * var(--u)) rgba(255, 255, 255, .6); }
+.tb-bulb.pop { animation: tb-pop .3s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes tb-pop { from { scale: 1.9; opacity: .3; } }
+.tb-bulb.gone { opacity: 0; }
+
+/* ---------- Mr. Toby, the host ---------- */
+.ts-toby { position: absolute; left: max(1%, calc(50% - 80 * var(--u))); bottom: calc(14 * var(--u)); width: calc(22 * var(--u)); height: calc(45 * var(--u)); z-index: 1; }
+.tt-ped { position: absolute; left: 0; right: 0; bottom: 0; aspect-ratio: 100 / 64; filter: drop-shadow(0 calc(.6 * var(--u)) calc(.6 * var(--u)) rgba(0, 0, 0, .5)); }
+.tt-ped svg, .tt-mic svg, .tt-dome svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.tt-in { position: absolute; left: 50%; bottom: calc(11.6 * var(--u)); height: calc(32 * var(--u)); aspect-ratio: 207 / 420; translate: -50% 0; transform-origin: 50% 100%; }
+.tt-in .ms-photo { position: absolute; left: 0; top: 0; }
+.tt-body { clip-path: polygon(0 11.5%, 5.6% 12%, 14.5% 12.8%, 24% 13.6%, 32% 14.2%, 42% 14.5%, 53% 14.6%, 64% 15%, 71% 16%, 76% 16.4%, 84% 15%, 93% 11.8%, 100% 11.5%, 100% 100%, 0 100%); }
+.tt-hat { clip-path: polygon(0 0, 100% 0, 100% 11.5%, 93% 11.8%, 84% 15%, 76% 16.4%, 71% 16%, 64% 15%, 53% 14.6%, 42% 14.5%, 32% 14.2%, 24% 13.6%, 14.5% 12.8%, 5.6% 12%, 0 11.5%);
+  transform-origin: 82% 14%; z-index: 2; }
+.tt-hat.tip { animation: tt-tip .42s ease-out; }
+@keyframes tt-tip { 30% { translate: 0 -9%; rotate: -18deg; } 65% { translate: 0 -5%; rotate: -9deg; } }
+.tt-dome { position: absolute; left: 25%; top: 4.5%; width: 42%; height: 11.5%; }
+.tt-hairs { transform-box: fill-box; transform-origin: 50% 100%; }
+.tt-dome.boing .tt-hairs { animation: tt-hairs .45s ease-out; }
+@keyframes tt-hairs { 25% { rotate: -25deg; scale: 1 1.4; } 55% { rotate: 18deg; } 80% { rotate: -6deg; } }
+.tt-mouth { position: absolute; left: 43.5%; top: 27.6%; width: 13%; height: 4.2%; translate: -50% -50%; border-radius: 40% 40% 50% 50%; z-index: 1;
+  background: radial-gradient(ellipse at 50% 30%, #5a1418, #240406 70%); box-shadow: inset 0 calc(-.25 * var(--u)) 0 #c0505a; scale: 1 0; transition: scale .06s; }
+.ts-toby.talk .tt-mouth { scale: 1 1; }
+.tt-in.sing { animation: tt-sing .32s ease-out; }
+@keyframes tt-sing { 30% { scale: 1.04 .95; } 60% { scale: .98 1.03; } }
+.ts-toby.wince .tt-in { animation: tt-wince .4s ease-out; }
+@keyframes tt-wince { 20% { rotate: -5deg; } 45% { rotate: 4deg; } 70% { rotate: -2deg; } }
+.scene-ts[data-beat="a"] .tt-in:not(.sing) { animation: tt-bob-a .32s ease-out; }
+.scene-ts[data-beat="b"] .tt-in:not(.sing) { animation: tt-bob-b .32s ease-out; }
+@keyframes tt-bob-a { 40% { rotate: -2.5deg; } }
+@keyframes tt-bob-b { 40% { rotate: 2.5deg; } }
+.tt-mic { position: absolute; left: 60%; bottom: calc(12 * var(--u)); height: calc(19 * var(--u)); aspect-ratio: 30 / 70; z-index: 3; }
+/* The lever for the trapdoor, by his pedestal. */
+.tt-lever { position: absolute; right: -6%; bottom: calc(3 * var(--u)); width: calc(1 * var(--u)); height: calc(10 * var(--u)); border-radius: calc(.5 * var(--u));
+  background: linear-gradient(90deg, #5e626a, #c9cdd5 40%, #5e626a); transform-origin: 50% 100%; rotate: 28deg; transition: rotate .3s cubic-bezier(.3, 1.6, .5, 1); }
+.tt-lever::before { content: ''; position: absolute; left: 50%; top: calc(-1.3 * var(--u)); width: calc(2.6 * var(--u)); aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a8a, #d01818 55%, #7a0808); }
+.tt-lever::after { content: ''; position: absolute; left: 50%; bottom: calc(-.6 * var(--u)); width: calc(3.6 * var(--u)); height: calc(1.6 * var(--u)); translate: -50% 0; border-radius: 40% 40% 0 0; background: #3a3a44; }
+.ts-toby.lever .tt-lever { rotate: -38deg; }
+.ts-toby.lever .tt-in { animation: tt-pull .5s ease-in-out; }
+@keyframes tt-pull { 40% { rotate: 8deg; translate: -50% 0; } }
+
+/* ---------- Mookie and his act ---------- */
+.ts-mookie, .ts-kitbox { left: calc(50% - 19.8 * var(--u)); bottom: calc(17 * var(--u)); height: calc(44 * var(--u)); }
+.ts-mookie { z-index: 1; }
+.ts-kitbox { position: absolute; aspect-ratio: 200 / 222; pointer-events: none; z-index: 1; }
+.ts-kitbox svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ts-drum .dr-shell { fill: var(--wrap); }
+.rig svg:not(.act-drum) .ts-stick, .rig svg:not(.act-xylo) .ts-mallet { display: none; }
+.ts-stick.gone { visibility: hidden; }
+.dr-top, .dr-cymbal, .xb, .mc-head, .ts-act { transform-box: fill-box; transform-origin: 50% 50%; }
+.dr-top.hit { animation: ts-skin .16s ease-out; }
+@keyframes ts-skin { 40% { scale: 1.03 .55; } }
+.dr-cymbal.crash, .ts-kitbox.rim .dr-cymbal { animation: ts-crash .7s ease-out; }
+@keyframes ts-crash { 12% { rotate: 16deg; } 32% { rotate: -11deg; } 52% { rotate: 6deg; } 72% { rotate: -3deg; } }
+.scene-ts[data-tier="3"][data-beat="a"] .dr-cymbal, .scene-ts[data-tier="4"][data-beat="a"] .dr-cymbal { animation: ts-crash .5s ease-out; }
+.xb.hit { animation: ts-bar .28s ease-out; }
+@keyframes ts-bar { 25% { translate: 0 2.5px; filter: brightness(1.7) drop-shadow(0 0 4px #fff); } }
+.mc-head.hit { animation: ts-mic .2s ease-out; }
+@keyframes ts-mic { 40% { scale: 1.12; } }
+.ts-act.wobble { animation: ts-wobble .5s ease-out; }
+@keyframes ts-wobble { 20% { rotate: -6deg; } 45% { rotate: 5deg; } 70% { rotate: -2deg; } }
+.ts-kitbox.wobble svg { animation: ts-kit-wobble .5s ease-out; transform-origin: 50% 100%; }
+@keyframes ts-kit-wobble { 20% { rotate: -4deg; } 45% { rotate: 3deg; } 70% { rotate: -1deg; } }
+.ts-kitbox.rim svg { animation: ts-rim .3s ease-out; }
+@keyframes ts-rim { 30% { scale: 1.04 .96; } }
+/* Tomato on him (in his own drawing, so it moves with him). */
+.ts-goo .gi { transform-box: fill-box; transform-origin: 50% 40%; }
+.ts-goo.on .gi { animation: ts-goo .3s cubic-bezier(.3, 1.7, .5, 1) both; }
+@keyframes ts-goo { from { scale: .2; } }
+.ts-goo .drip { animation: ts-drip 2.4s ease-in .3s both; }
+@keyframes ts-drip { from { scale: 1 .2; } }
+.ts-tomhat { animation: ts-tomhat .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ts-tomhat { from { translate: 0 -60px; } }
+.rig .ts-prop { transform-box: fill-box; transform-origin: 50% 100%; animation: ts-prop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ts-prop { from { scale: 0; opacity: 0; } }
+.ts-mookie.splatted { animation: ts-splatted .3s ease-out; }
+@keyframes ts-splatted { 25% { scale: 1.06 .9; rotate: -3deg; } 60% { scale: .97 1.04; } }
+.ts-mookie.slap-l { animation: ts-slap-l .3s ease-out; transform-origin: 50% 90%; }
+.ts-mookie.slap-r { animation: ts-slap-r .3s ease-out; transform-origin: 50% 90%; }
+@keyframes ts-slap-l { 20% { rotate: -14deg; translate: -4% 0; } }
+@keyframes ts-slap-r { 20% { rotate: 14deg; translate: 4% 0; } }
+.ts-mookie.ts-yanked { animation: ts-yank .55s cubic-bezier(.6, -.3, .8, .4) forwards; transform-origin: 50% 40%; }
+@keyframes ts-yank { 15% { rotate: 10deg; translate: -3% 0; } 100% { rotate: 28deg; translate: 140cqw -8%; } }
+.ts-mookie.ts-falling { animation: ts-fall .45s cubic-bezier(.55, 0, 1, .45) forwards; }
+@keyframes ts-fall { to { translate: 0 80cqh; } }
+.ts-mookie.ts-topple { transform-origin: 30% 96%; animation: ts-topple .45s cubic-bezier(.55, 0, 1, .6) forwards; }
+@keyframes ts-topple { to { rotate: -96deg; translate: -6% 22%; } }
+.ts-mookie.buried { transition: translate .4s ease-in; translate: 0 34%; }
+
+/* ---------- the crowd, from behind ---------- */
+.ts-crowd { position: absolute; left: -2%; right: -2%; bottom: 0; height: calc(24 * var(--u)); pointer-events: none; z-index: 2; }
+.ts-fan { position: absolute; width: calc(10 * var(--u)); aspect-ratio: 40 / 50; translate: -50% 0; scale: var(--s); transform-origin: 50% 100%; }
+.ts-fan svg { width: 100%; height: 100%; display: block; overflow: visible; fill: var(--fan); stroke: var(--fan); stroke-width: 0; transform-origin: 50% 100%;
+  filter: drop-shadow(0 calc(-.35 * var(--u)) 0 var(--rim)); }
+.ts-fan.flip svg { transform: scaleX(-1); }
+.ts-fan .arm { fill: none; stroke-width: 5.6; stroke-linecap: round; }
+.ts-fan .arms { translate: 0 30px; transition: translate .25s cubic-bezier(.3, 1.5, .5, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+.ts-fan .gold { fill: #e8b93a; stroke: #e8b93a; }
+.ts-fan .tband { fill: #c41e3a; stroke: #c41e3a; }
+.ts-fan .plume { fill: #ff6ad5; stroke: none; }
+.ts-fan .hat { fill: hsl(var(--h) 85% 62%); stroke: none; }
+.ts-fan .comb { fill: #e5383b; stroke: none; }
+.ts-fan .horn { fill: #efe2c8; stroke: none; }
+.ts-fan .glow { fill: #9dff6a; stroke: none; filter: drop-shadow(0 0 2px #9dff6a); }
+.ts-fan .blink { fill: #ff4a4a; stroke: none; animation: ts-blink 1s steps(2) infinite; }
+@keyframes ts-blink { 50% { fill: #5a1010; } }
+.ts-fan .pupil { fill: #d6ff7a; stroke: none; }
+/* A phone held up, screen glowing, when the band gets going. */
+.ts-fan .held { position: absolute; left: 66%; top: -26%; width: 18%; height: 30%; border-radius: 3px; border: 2px solid #111; opacity: 0; translate: 0 40%;
+  background: linear-gradient(160deg, #e6f6ff, #8fd0ff); box-shadow: 0 0 calc(1.2 * var(--u)) calc(.3 * var(--u)) rgba(150, 210, 255, .75); transition: opacity .3s, translate .3s; }
+.ts-fan.flip .held { left: 16%; }
+.scene-ts:not([data-tier="0"]):not([data-tier="1"]) .ts-fan:nth-child(3n+1) .held,
+.scene-ts[data-tier="4"] .ts-fan:nth-child(3n+2) .held { opacity: 1; translate: 0 0; animation: ts-wave 1.1s ease-in-out infinite alternate; }
+@keyframes ts-wave { from { rotate: -14deg; } to { rotate: 14deg; } }
+.scene-ts[data-beat="a"] .ts-fan:nth-child(odd) svg, .scene-ts[data-beat="b"] .ts-fan:nth-child(even) svg { animation: ts-bob .32s ease-out var(--d) both; }
+@keyframes ts-bob { 35% { translate: 0 6%; } }
+.scene-ts:not([data-tier="0"])[data-beat="a"] .ts-fan svg { animation: ts-groove-a .34s ease-out var(--d) both; }
+.scene-ts:not([data-tier="0"])[data-beat="b"] .ts-fan svg { animation: ts-groove-b .34s ease-out var(--d) both; }
+@keyframes ts-groove-a { 40% { translate: 0 -10%; rotate: -4deg; } }
+@keyframes ts-groove-b { 40% { translate: 0 -10%; rotate: 4deg; } }
+/* Clapping along with the band in, and for a cheer: arms up, hands together. */
+.scene-ts[data-tier="3"] .ts-fan:nth-child(even) .arms, .scene-ts[data-tier="4"] .ts-fan .arms, .ts-crowd.cheer .ts-fan .arms, .ts-crowd.stand .ts-fan .arms { translate: 0 0; }
+.scene-ts[data-tier="3"] .ts-fan .arms, .scene-ts[data-tier="4"] .ts-fan .arms, .ts-crowd.cheer .arms, .ts-crowd.stand .arms { animation: ts-clap .3s ease-in-out infinite alternate; }
+@keyframes ts-clap { to { scale: .72 1; } }
+.ts-crowd.cheer .ts-fan svg { animation: ts-jump .36s ease-out var(--d) 4 !important; }
+@keyframes ts-jump { 45% { translate: 0 -28%; } }
+.ts-crowd.stand .ts-fan { translate: -50% -24%; transition: translate .35s cubic-bezier(.3, 1.5, .5, 1); transition-delay: var(--d); }
+.ts-crowd.stand .ts-fan svg { animation: ts-jump .4s ease-out var(--d) infinite !important; }
+/* Booing: fists up and shaking, heads shaking. */
+.ts-crowd.boo .ts-fan .arms { translate: 0 6px; animation: ts-fist .12s linear infinite alternate; }
+@keyframes ts-fist { from { rotate: -6deg; } to { rotate: 6deg; } }
+.ts-crowd.boo .ts-fan svg { animation: ts-shake .2s ease-in-out var(--d) 6 alternate !important; }
+@keyframes ts-shake { from { rotate: -5deg; } to { rotate: 5deg; } }
+.ts-fan.throw .arms { animation: ts-throw .35s ease-out !important; translate: 0 0; }
+@keyframes ts-throw { 0% { rotate: 30deg; translate: 0 10px; } 50% { rotate: -20deg; translate: 0 -6px; } }
+.ts-fan.pop svg { animation: ts-jump .4s ease-out !important; }
+/* The superfan's sign, up when the band is in. */
+.ts-fansign { position: absolute; left: 31%; bottom: calc(5 * var(--u)); padding: calc(.4 * var(--u)) calc(1.4 * var(--u)) calc(.2 * var(--u)); background: #fffdf2; border: 2px solid #17171b; border-radius: 4px;
+  translate: -50% 160%; rotate: -6deg; opacity: 0; transition: translate .35s cubic-bezier(.3, 1.5, .5, 1), opacity .2s; white-space: nowrap; line-height: 1; z-index: 1; }
+.ts-fansign::after { content: ''; position: absolute; left: 50%; top: 100%; width: calc(.8 * var(--u)); height: calc(8 * var(--u)); margin-left: calc(-.4 * var(--u)); background: #8a5a32; z-index: -1; }
+.ts-fansign b { font-size: calc(3.4 * var(--u)); color: #d0213b; letter-spacing: .04em; }
+.ts-fansign i { font-style: normal; font-size: calc(3.4 * var(--u)); color: #ff4a8a; margin-left: .2em; }
+.scene-ts[data-tier="3"] .ts-fansign, .scene-ts[data-tier="4"] .ts-fansign, .ts-fansign.up { translate: -50% 0; opacity: 1; animation: ts-sign-wave .6s ease-in-out infinite alternate; }
+@keyframes ts-sign-wave { from { rotate: -9deg; } to { rotate: 5deg; } }
+.ts-fansign.big { left: 50%; bottom: calc(14 * var(--u)); z-index: 3; }
+.ts-fansign.big b, .ts-fansign.big i { font-size: calc(5.4 * var(--u)); }
+.ts-fansign.drop { translate: -50% 220% !important; rotate: 40deg; animation: none !important; transition: translate .5s ease-in, rotate .5s ease-in; }
+/* Bindi and Rusty pop up in the front row (the win "fans"). */
+.ts-superfan { bottom: calc(-9 * var(--u)); height: calc(32 * var(--u)); translate: 0 60%; transition: translate .4s cubic-bezier(.3, 1.6, .5, 1); z-index: 2; }
+.ts-superfan.f0 { left: calc(50% - 46 * var(--u)); }
+.ts-superfan.f1 { left: calc(50% + 19 * var(--u)); }
+.ts-superfan.up { translate: 0 0; animation: ts-fan-bounce .3s ease-in-out .4s 6 alternate; }
+@keyframes ts-fan-bounce { to { translate: 0 -8%; } }
+.ts-superfan.faint { animation: ts-faint .6s cubic-bezier(.5, 0, .8, .5) forwards !important; transform-origin: 50% 100%; }
+.ts-superfan.f0.faint { --fr: -80deg; }
+.ts-superfan.f1.faint { --fr: 80deg; }
+@keyframes ts-faint { 30% { rotate: calc(var(--fr) * -.1); } 100% { rotate: var(--fr); translate: 0 40%; } }
+
+/* ---------- lights, pyro, the dark ---------- */
+.ts-lights { z-index: 2; }
+.ts-pyro { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.ts-pyro i { position: absolute; bottom: var(--edge); width: calc(9 * var(--u)); height: calc(46 * var(--u)); transform-origin: 50% 100%; scale: .6 0; opacity: 0; mix-blend-mode: screen; border-radius: 50% 50% 30% 30%;
+  background: radial-gradient(ellipse 50% 60% at 50% 85%, #fff 0 10%, #ffe27a 22%, #ff8a1a 45%, rgba(255, 60, 10, .6) 62%, transparent 72%); filter: blur(1px); }
+.ts-pyro i.l { left: calc(50% - 44 * var(--u)); }
+.ts-pyro i.r { left: calc(50% + 35 * var(--u)); }
+.ts-pyro.go i { animation: ts-pyro .8s cubic-bezier(.2, .8, .3, 1); }
+.ts-pyro.go i.r { animation-delay: .08s; }
+@keyframes ts-pyro { 10% { scale: 1 1; opacity: 1; } 55% { scale: 1.1 .9; opacity: .9; } 100% { scale: .8 .3; opacity: 0; } }
+.ts-dark { position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .25s, background .4s; background: rgba(2, 2, 8, .9); }
+.ts-dark.on { opacity: 1; }
+.ts-dark.dim { opacity: .72; }
+.ts-dark.hole { background: radial-gradient(ellipse calc(22 * var(--u)) calc(30 * var(--u)) at 50% calc(100% - 38 * var(--u)), transparent 55%, rgba(2, 2, 8, .92) 100%); }
+
+/* ---------- The Heckler's theatre box ---------- */
+.ts-box { position: absolute; right: max(1%, calc(50% - 86 * var(--u))); top: calc(9 * var(--u)); width: calc(34 * var(--u)); height: calc(36 * var(--u)); z-index: 1; }
+.bx-back { position: absolute; left: 4%; right: 4%; top: 0; bottom: 20%; overflow: hidden; border-radius: 50% 50% 0 0 / 26% 26% 0 0;
+  background: radial-gradient(ellipse at 50% 80%, #4a1220, #14040a 75%); box-shadow: inset 0 0 0 calc(.8 * var(--u)) #c9952a, inset 0 0 calc(3 * var(--u)) #000; }
+.bx-drape { position: absolute; top: 0; bottom: 0; width: 22%;
+  background: repeating-linear-gradient(90deg, #4a0612 0, #8a0c20 calc(1.2 * var(--u)), #c41e3a calc(2 * var(--u)), #4a0612 calc(3.4 * var(--u))); }
+.bx-drape.l { left: 0; border-radius: 0 0 100% 0 / 0 0 40% 0; }
+.bx-drape.r { right: 0; border-radius: 0 0 0 100% / 0 0 0 40%; }
+.ts-rusty { left: calc(50% - 17 * var(--u)); bottom: calc(2 * var(--u)); height: calc(30 * var(--u)); transform-origin: 50% 100%; }
+.bx-crate { position: absolute; right: -4%; bottom: 24%; width: 42%; aspect-ratio: 120 / 80; transform-origin: 0 100%; z-index: 1; }
+.bx-crate svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.bx-crate.plop { animation: bx-plop .3s ease-out; }
+@keyframes bx-plop { 35% { scale: 1.06 .9; } }
+.bx-crate.tip { transition: rotate .5s cubic-bezier(.6, 0, .9, .5); rotate: -118deg; }
+.bx-crate.dump { transform-origin: 20% 100%; transition: rotate .35s cubic-bezier(.5, 0, .8, .5), translate .35s; rotate: -70deg; translate: -40% 10%; }
+.bx-crate.dump .cr-toms { animation: cr-pour .5s ease-in forwards; }
+@keyframes cr-pour { to { translate: -30px 60px; opacity: 0; } }
+.bx-rail { position: absolute; left: -5%; right: -5%; bottom: 0; height: 30%; z-index: 2; filter: drop-shadow(0 calc(.6 * var(--u)) calc(.5 * var(--u)) rgba(0, 0, 0, .5)); }
+.bx-rail svg { width: 100%; height: 100%; display: block; }
+.bx-pile { position: absolute; left: 6%; right: 6%; bottom: 18%; aspect-ratio: 200 / 120; visibility: hidden; z-index: 1; }
+.bx-pile svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ts-box.buried .bx-pile { visibility: visible; animation: bx-pile .35s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes bx-pile { from { translate: 0 -40%; scale: 1 .5; } }
+.ts-box.buried .ts-rusty { translate: 0 26%; clip-path: inset(-100% -100% 26% -100%); transition: translate .3s; }
+/* How far Mookie has won him over: hearts over the box. */
+.ts-box::before { content: '♡♡♡'; position: absolute; left: 50%; top: calc(-6.4 * var(--u)); translate: -50% 0; letter-spacing: .18em; white-space: nowrap;
+  font-size: calc(4.4 * var(--u)); line-height: 1; color: #ff6a9a; text-shadow: 0 0 calc(1 * var(--u)) rgba(255, 80, 140, .6), 0 2px 0 #17171b; }
+.ts-box[data-warm="1"]::before { content: '♥♡♡'; animation: bx-heart .4s cubic-bezier(.3, 1.8, .5, 1); }
+.ts-box[data-warm="2"]::before { content: '♥♥♡'; animation: bx-heart2 .4s cubic-bezier(.3, 1.8, .5, 1); }
+.ts-box[data-warm="3"]::before { content: '♥♥♥'; animation: bx-heart .4s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes bx-heart { from { scale: 1.6; } }
+@keyframes bx-heart2 { from { scale: 1.6; } }
+
+/* ---------- wins ---------- */
+.ts-trophy { position: absolute; width: calc(15 * var(--u)); translate: -50% -100%; z-index: 2; animation: ts-lower .55s cubic-bezier(.3, .7, .4, 1) both; transform-origin: 50% 100%; }
+.ts-trophy .rope { position: absolute; left: 50%; bottom: 96%; width: 3px; height: 110cqh; margin-left: -1.5px; background: repeating-linear-gradient(180deg, #d8b67a 0 4px, #a8864a 4px 7px); transition: translate .4s ease-in; }
+.ts-trophy.held .rope { translate: 0 -110cqh; }
+@keyframes ts-lower { from { translate: -50% calc(-100% - 70cqh); } }
+.ts-trophy.topple { animation: ts-trophy-fall .5s cubic-bezier(.55, 0, 1, .6) forwards; }
+@keyframes ts-trophy-fall { to { rotate: -120deg; translate: -110% -10%; } }
+.ts-rose { position: absolute; width: calc(5 * var(--u)); aspect-ratio: 30 / 60; }
+.ts-rose svg, .ts-tomato svg, .ts-splat svg, .ts-glass-splat svg, .ts-hook svg, .ts-wiper svg, .ts-heap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ts-rose.landed { animation: ts-land .3s ease-out; }
+@keyframes ts-land { 40% { translate: 0 -12%; } }
+.ts-rose.caught { animation: ts-land .3s ease-out; }
+.ts-heart { position: absolute; font-style: normal; font-size: calc(5 * var(--u)); color: #ff4a8a; line-height: 1; pointer-events: none;
+  text-shadow: 0 2px 0 #7a0f3a; animation: ts-heart 1.2s ease-out both; }
+@keyframes ts-heart { from { translate: -50% 0; scale: .3; opacity: 0; } 20% { opacity: 1; scale: 1.2; } to { translate: -50% calc(-22 * var(--u)); scale: 1; opacity: 0; } }
+.ts-flash { position: absolute; width: calc(30 * var(--u)); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .95), rgba(255, 240, 200, .4) 40%, transparent); animation: ts-flash .5s ease-out forwards; }
+@keyframes ts-flash { from { scale: .2; } 30% { scale: 1; opacity: 1; } to { scale: 1.2; opacity: 0; } }
+.ts-fw { position: absolute; width: calc(1.4 * var(--u)); aspect-ratio: 1; margin: calc(-.7 * var(--u)); border-radius: 50%; pointer-events: none;
+  background: hsl(var(--h) 100% 72%); box-shadow: 0 0 calc(1.2 * var(--u)) calc(.3 * var(--u)) hsl(var(--h) 100% 60%); animation: ts-fw 1.4s cubic-bezier(.15, .8, .3, 1) both; }
+@keyframes ts-fw { from { translate: 0 0; scale: .6; } 60% { translate: var(--dx) var(--dy); opacity: 1; scale: 1; } to { translate: var(--dx) calc(var(--dy) + 6 * var(--u)); opacity: 0; scale: .4; } }
+.ts-fw.shape { width: calc(1.7 * var(--u)); margin: calc(-.85 * var(--u)); animation: ts-fw-shape 2s cubic-bezier(.15, .8, .3, 1) both; }
+@keyframes ts-fw-shape { from { translate: 0 0; scale: .5; } 25% { translate: var(--dx) var(--dy); opacity: 1; scale: 1.15; } 70% { translate: var(--dx) calc(var(--dy) + 1 * var(--u)); opacity: 1; scale: 1; }
+  to { translate: var(--dx) calc(var(--dy) + 8 * var(--u)); opacity: 0; scale: .4; } }
+.scene-ts.glam .ts-backpic { filter: sepia(.5) saturate(1.8) brightness(1.15); }
+.scene-ts.glam .ts-spot { background: linear-gradient(180deg, rgba(255, 220, 120, .1), rgba(255, 220, 120, .38)); }
+
+/* ---------- misses ---------- */
+.ts-tomato { position: absolute; width: calc(6 * var(--u)); aspect-ratio: 1; z-index: 2; }
+.ts-tomato.small { width: calc(3.6 * var(--u)); }
+.ts-splat { position: absolute; width: calc(10 * var(--u) * var(--sz, 1)); aspect-ratio: 40 / 46; translate: -50% -45%; rotate: var(--r); pointer-events: none; }
+.ts-splat.fly { animation: ts-splat-fly .55s ease-out forwards; }
+@keyframes ts-splat-fly { from { scale: .3; } 25% { scale: 1.15; opacity: 1; } to { scale: 1.3; opacity: 0; } }
+.ts-boo { position: absolute; translate: -50% -50%; rotate: var(--rot); font-size: calc(5.6 * var(--u)); color: #c9b8ff; white-space: nowrap; pointer-events: none;
+  text-shadow: 3px 0 0 #17171b, -3px 0 0 #17171b, 0 3px 0 #17171b, 0 -3px 0 #17171b, 2px 2px 0 #17171b, -2px -2px 0 #17171b, 2px -2px 0 #17171b, -2px 2px 0 #17171b;
+  animation: ts-boo 1.3s ease-out forwards; }
+@keyframes ts-boo { from { scale: .3; opacity: 0; } 15% { scale: 1.15; opacity: 1; } 70% { opacity: 1; } to { translate: -50% calc(-50% - 14 * var(--u)); opacity: 0; } }
+/* The tomato on the screen, and the wiper. */
+.ts-glass { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; border-radius: inherit; }
+.ts-glass-splat { position: absolute; width: min(70cqw, calc(62 * var(--u))); aspect-ratio: 40 / 46; translate: -50% -45%; animation: ts-glass 2.4s ease-in forwards; }
+@keyframes ts-glass { from { scale: .5; } 6% { scale: 1.05; } 10% { scale: 1; } to { translate: -50% -38%; } }
+.ts-glass-splat.smear { transition: opacity .5s .2s, filter .4s, scale .4s; scale: 1.5 .85; filter: blur(3px); opacity: .25; }
+.ts-wiper { position: absolute; left: 50%; bottom: -8%; height: 112cqh; aspect-ratio: 40 / 400; translate: -50% 0; transform-origin: 50% 97.5%; rotate: -100deg; z-index: 1; }
+.ts-wiper.go { animation: ts-wipe 1.3s ease-in-out forwards; }
+@keyframes ts-wipe { 40% { rotate: 85deg; } 80% { rotate: -100deg; } to { rotate: -100deg; } }
+/* The hook from the wings. */
+.ts-hook { position: absolute; left: calc(var(--x) - 4.5 * var(--u)); height: calc(9 * var(--u)); aspect-ratio: 1600 / 70; translate: 0 -40%; transition: translate .45s cubic-bezier(.2, .8, .3, 1); z-index: 1; }
+.ts-hook:not(.in) { translate: 110cqw -40%; }
+.ts-hook.yank { animation: ts-hook-yank .55s cubic-bezier(.6, -.3, .8, .4) forwards; }
+@keyframes ts-hook-yank { 15% { translate: -3% -40%; } 100% { translate: 140cqw -40%; } }
+.ts-tumble { position: absolute; left: 0; bottom: calc(18 * var(--u)); width: calc(9 * var(--u)); aspect-ratio: 1; border-radius: 50%; z-index: 1;
+  background: repeating-conic-gradient(from 10deg, rgba(150, 110, 50, .9) 0 6deg, transparent 6deg 22deg), radial-gradient(circle, transparent 30%, rgba(170, 130, 60, .8) 32% 36%, transparent 38% 58%, rgba(170, 130, 60, .8) 60% 64%, transparent 66%);
+  animation: ts-tumble 2.2s linear forwards; }
+@keyframes ts-tumble { from { translate: -12cqw 0; rotate: 0deg; } 25% { translate: 18cqw calc(-4 * var(--u)); } 50% { translate: 50cqw 0; } 75% { translate: 80cqw calc(-3 * var(--u)); } to { translate: 112cqw 0; rotate: 1080deg; } }
+/* The herring. */
+.ts-herring { position: absolute; width: calc(28 * var(--u)); aspect-ratio: 320 / 76; translate: -8% -50%; transform-origin: 96% 50%; rotate: -24deg; transition: rotate .1s cubic-bezier(.3, 1.8, .5, 1); z-index: 2; }
+.ts-herring.in { animation: ts-fish-in .4s cubic-bezier(.2, .8, .3, 1.2) both; }
+@keyframes ts-fish-in { from { translate: 80cqw -60%; rotate: 30deg; } }
+.ts-herring.swing { rotate: 22deg; scale: -1 1; }
+.ts-herring.flop { transition: none; animation: ts-flop .9s ease-in forwards; }
+@keyframes ts-flop { 25% { translate: -8% 80%; rotate: 140deg; } 45% { translate: -8% 300%; rotate: 180deg; } 60% { translate: -8% 220%; rotate: 160deg; } 75% { translate: -8% 300%; rotate: 190deg; } 87% { translate: -8% 260%; rotate: 175deg; } to { translate: -8% 300%; rotate: 180deg; } }
+/* Under a heap of tomatoes (lose to The Heckler). */
+.ts-heap { position: absolute; left: calc(50% - 26 * var(--u)); bottom: calc(8 * var(--u)); width: calc(52 * var(--u)); aspect-ratio: 200 / 120; z-index: 1;
+  animation: ts-heap .45s cubic-bezier(.3, 1.5, .5, 1) both; transform-origin: 50% 100%; filter: drop-shadow(0 calc(.6 * var(--u)) 0 rgba(0, 0, 0, .35)); }
+@keyframes ts-heap { from { scale: 1 0; } }
+
+/* ---------- effects ---------- */
+.ts-fx .ms-comic { font-size: clamp(18px, 6.5cqw, 36px); }
+.ts-fx .ms-comic.big { font-size: clamp(24px, 8.5cqw, 60px); }
+.ts-fx .ms-comic.hit { font-size: clamp(20px, 7cqw, 42px); }
+.ts-fx .ms-comic.bad { color: #ffb3a6; }
+.ts-confetti { position: absolute; top: -4%; width: 8px; height: 13px; border-radius: 2px; background: hsl(var(--h) 90% 62%); animation: ts-fall var(--t, 1.5s) cubic-bezier(.3, .2, .6, 1) both; }
+.ts-confetti:nth-child(3n) { width: 11px; height: 7px; }
+@keyframes ts-fall { from { transform: translate(0, 0) rotate(0); } to { transform: translate(var(--dx), 115cqh) rotate(var(--r)); } }
+.ts-spark { position: absolute; width: 14px; height: 14px; margin: -7px; background: #fff; pointer-events: none;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: ts-spark .6s ease-out forwards; }
+.ts-spark.gold { background: #ffd84a; }
+@keyframes ts-spark { from { transform: translate(0, 0) scale(calc(var(--s) * .3)); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(90deg); opacity: 0; } }
+.ts-ring { position: absolute; width: 20px; height: 20px; margin: -10px; border-radius: 50%; border: 3px solid var(--c, #fff); pointer-events: none; animation: ts-ring .5s ease-out forwards; }
+.ts-ring.on { --c: #ffd84a; } .ts-ring.close { --c: #d3dcea; } .ts-ring.off { --c: #ff6a5a; }
+@keyframes ts-ring { to { transform: scale(4.5); opacity: 0; } }
+.ts-note { position: absolute; font-size: calc(5.4 * var(--u)); font-weight: 700; line-height: 1; color: var(--c, #fff); pointer-events: none; translate: -50% -50%;
+  text-shadow: 2px 0 0 #17171b, -2px 0 0 #17171b, 0 2px 0 #17171b, 0 -2px 0 #17171b; animation: ts-note .9s ease-out forwards; }
+.ts-note.off { animation-name: ts-note-off; }
+@keyframes ts-note { from { transform: translate(0, 0) scale(.5); opacity: 0; } 20% { opacity: 1; transform: translate(calc(var(--dx) * .2), calc(var(--rise) * .2)) scale(1.15); } to { transform: translate(var(--dx), var(--rise)) scale(1) rotate(12deg); opacity: 0; } }
+@keyframes ts-note-off { from { transform: translate(0, 0) scale(.5); opacity: 0; } 20% { opacity: 1; } 50% { transform: translate(var(--dx), calc(var(--rise) * .5)) rotate(40deg); } to { transform: translate(var(--dx), 30px) rotate(160deg); opacity: 0; } }
+.ts-wave { position: absolute; width: calc(6 * var(--u)); height: calc(9 * var(--u)); translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  border: calc(.6 * var(--u)) solid transparent; border-right-color: #fff; scale: var(--side) 1; animation: ts-wave-out .5s ease-out forwards; }
+.ts-wave.on { border-right-color: #ffd84a; } .ts-wave.off { border-right-color: #ff6a5a; }
+@keyframes ts-wave-out { from { opacity: 1; transform: translateX(0) scale(.4); } to { opacity: 0; transform: translateX(calc(5 * var(--u))) scale(1.4); } }
+.ts-flystick { position: absolute; width: calc(1.1 * var(--u)); height: calc(8 * var(--u)); border-radius: calc(.6 * var(--u)); border: 1px solid #3a2a12;
+  background: linear-gradient(90deg, #c99a52, #f4dba8 45%, #c99a52); pointer-events: none; }
+
+/* ---------- five places (THEMES in scene-talent.js) ---------- */
+/* A comedy club: a brick wall, a neon sign, wall lamps. */
+.scene-ts[data-theme="club"] { --velvet: #3a1450; --velvet-hi: #6a2a8a; --velvet-dk: #1a0828; --trim: #ff5fd2; --trim-dk: #8a1a6a; --fan: #0e0a14; --rim: #ff8ad8; --wrap: #e5484d;
+  --boards: linear-gradient(rgba(10, 4, 2, .55), rgba(10, 4, 2, .55)), #3a2418 url(bg/wood.jpg) left bottom / calc(30 * var(--u)) auto; }
+.scene-ts[data-theme="club"] .ts-backpic { background: radial-gradient(ellipse 34% 46% at 50% 58%, rgba(255, 190, 120, .4), transparent 75%),
+  linear-gradient(180deg, rgba(14, 6, 20, .78), rgba(14, 6, 20, .38) 45%, rgba(14, 6, 20, .7)), #6a3a2a url(bg/brick.jpg) center / calc(42 * var(--u)) auto; }
+.scene-ts[data-theme="club"] .d1, .scene-ts[data-theme="club"] .d2 { top: calc(34 * var(--u)); width: calc(4.4 * var(--u)); height: calc(7 * var(--u));
+  background: radial-gradient(ellipse 50% 40% at 50% 30%, #fff6d0, #ffc45a 60%, transparent 62%), linear-gradient(180deg, transparent 55%, #2b2b33 55% 100%);
+  box-shadow: 0 0 calc(5 * var(--u)) calc(2 * var(--u)) rgba(255, 190, 90, .28); border-radius: 50% 50% 4px 4px; }
+.scene-ts[data-theme="club"] .d1 { left: calc(50% - 41 * var(--u)); }
+.scene-ts[data-theme="club"] .d2 { left: calc(50% + 37 * var(--u)); }
+.scene-ts[data-theme="club"] .ts-sign { filter: drop-shadow(0 0 2px #ff5fd2) drop-shadow(0 0 8px #ff1fb8); rotate: -3deg; }
+.scene-ts[data-theme="club"][data-beat="a"] .ts-sign { animation: ts-neon .3s steps(2); }
+@keyframes ts-neon { 50% { opacity: .6; } }
+
+/* An opera house: the red curtain behind, gold everywhere, chandeliers. */
+.scene-ts[data-theme="opera"] { --velvet: #8a0c20; --velvet-hi: #c41e3a; --velvet-dk: #4a0612; --trim: #f2c94c; --trim-dk: #8a6414; --fan: #140a0a; --rim: #ffcf6a; --wrap: #e8b93a;
+  --boards: linear-gradient(rgba(30, 10, 2, .3), rgba(30, 10, 2, .3)), #6a3a1a url(bg/wood.jpg) left bottom / calc(30 * var(--u)) auto; }
+.scene-ts[data-theme="opera"] .ts-backpic { background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(0, 0, 0, .15) 50%, rgba(0, 0, 0, .5)), #5a0612 url(bg/curtain.jpg) center 30% / cover; }
+.scene-ts[data-theme="opera"] .d1, .scene-ts[data-theme="opera"] .d2 { top: calc(6 * var(--u)); width: calc(13 * var(--u)); aspect-ratio: 120 / 130;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 130'%3E%3Cpath d='M60 0V38' stroke='%23c9952a' stroke-width='3'/%3E%3Cpath d='M10 62Q60 98 110 62M22 52Q60 76 98 52M36 44Q60 56 84 44' stroke='%23f2c94c' stroke-width='4' fill='none'/%3E%3Cg fill='%23fff8dc'%3E%3Cpath d='M10 52Q7 46 10 40Q13 46 10 52ZM110 52Q107 46 110 40Q113 46 110 52ZM22 44Q19 38 22 32Q25 38 22 44ZM98 44Q95 38 98 32Q101 38 98 44ZM36 36Q33 30 36 24Q39 30 36 36ZM84 36Q81 30 84 24Q87 30 84 36ZM60 40Q57 34 60 28Q63 34 60 40Z'/%3E%3C/g%3E%3Cg fill='%23dff4ff' stroke='%2386b6d6' stroke-width='1'%3E%3Cpath d='M14 66l4 10-4 10-4-10zM30 76l4 10-4 10-4-10zM46 82l4 10-4 10-4-10zM60 84l5 12-5 12-5-12zM74 82l4 10-4 10-4-10zM90 76l4 10-4 10-4-10zM106 66l4 10-4 10-4-10z'/%3E%3C/g%3E%3Cpath d='M48 108Q60 126 72 108Z' fill='%23f2c94c'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 calc(2 * var(--u)) rgba(255, 230, 160, .7)); }
+.scene-ts[data-theme="opera"] .d1 { left: calc(50% - 64 * var(--u)); }
+.scene-ts[data-theme="opera"] .d2 { left: calc(50% + 51 * var(--u)); }
+
+/* A school gym: painted blocks, a hoop, a clock, bunting, a banner. */
+.scene-ts[data-theme="gym"] { --velvet: #1d3f8a; --velvet-hi: #3e6fd0; --velvet-dk: #0e2048; --trim: #f2c94c; --trim-dk: #a07a1a; --fan: #2a2234; --rim: #fff3c4; --wrap: #3e7be0;
+  --boards: linear-gradient(rgba(255, 220, 160, .12), rgba(255, 220, 160, .12)), #b88a52 url(bg/wood.jpg) left bottom / calc(30 * var(--u)) auto; }
+.scene-ts[data-theme="gym"] .ts-backpic { background: linear-gradient(180deg, rgba(0, 0, 0, .3), transparent 40%, rgba(0, 0, 0, .2)),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'%3E%3Cpath d='M0 .75H80M0 20.75H80M40 0V20M.75 20V40M79.25 20V40' stroke='%23c2b48e' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / calc(16 * var(--u)) calc(8 * var(--u)),
+  linear-gradient(180deg, #ece2c4 0 62%, #3e6fd0 62% 66%, #ece2c4 66%); }
+.scene-ts[data-theme="gym"] .d1 { left: calc(50% - 66 * var(--u)); top: calc(27 * var(--u)); width: calc(15 * var(--u)); aspect-ratio: 100 / 110;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 110'%3E%3Crect x='6' y='4' width='88' height='60' rx='3' fill='%23fff' stroke='%23565c68' stroke-width='3'/%3E%3Crect x='32' y='26' width='36' height='28' fill='none' stroke='%23e5484d' stroke-width='3'/%3E%3Cellipse cx='50' cy='66' rx='20' ry='5' fill='none' stroke='%23f2853a' stroke-width='4'/%3E%3Cpath d='M31 67L37 100L44 70L50 104L56 70L63 100L69 67M34 82H66M37 94H63' stroke='%23fff' stroke-width='1.6' fill='none' opacity='.9'/%3E%3C/svg%3E"); }
+.scene-ts[data-theme="gym"] .d2 { right: calc(50% - 64 * var(--u)); top: calc(10 * var(--u)); width: calc(7 * var(--u)); aspect-ratio: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23fff' stroke='%23333' stroke-width='3'/%3E%3Cpath d='M20 20V8M20 20L28 24' stroke='%23222' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='20' r='1.8' fill='%23e5484d'/%3E%3C/svg%3E"); }
+.scene-ts[data-theme="gym"] .d3 { left: 0; right: 0; top: calc(6 * var(--u)); height: calc(6 * var(--u)); background-size: calc(15 * var(--u)) 100%; background-repeat: repeat-x;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 24' preserveAspectRatio='none'%3E%3Cpath d='M0 2Q30 8 60 2' stroke='%23555' stroke-width='1' fill='none'/%3E%3Cpath d='M4 3.2L10 20L16 4.6Z' fill='%23e5484d'/%3E%3Cpath d='M20 5.2L26 22L32 5.6Z' fill='%23f5c518'/%3E%3Cpath d='M36 5.2L42 21L48 4.4Z' fill='%233e7be0'/%3E%3Cpath d='M51 3.6L56 18L60 2.2Z' fill='%2346a758'/%3E%3C/svg%3E"); }
+.scene-ts[data-theme="gym"] .ts-sign { rotate: -2deg; top: calc(30 * var(--u)); }
+
+/* A county fair: the barn, hay bales, a string of lights, a crowd of farm animals. */
+.scene-ts[data-theme="barn"] { --velvet: #e6dcc8; --velvet-hi: #fffaf0; --velvet-dk: #c41e3a; --trim: #c41e3a; --trim-dk: #7a0f1a; --fan: #3a2a20; --rim: #ffe2a8; --wrap: #46a758;
+  --boards: linear-gradient(rgba(60, 30, 10, .2), rgba(60, 30, 10, .2)), #8a5a32 url(bg/wood.jpg) left bottom / calc(30 * var(--u)) auto; }
+.scene-ts[data-theme="barn"] .ts-backpic { background: linear-gradient(180deg, rgba(20, 6, 2, .45), rgba(20, 6, 2, .1) 45%, rgba(20, 6, 2, .45)),
+  repeating-linear-gradient(90deg, transparent 0 calc(7 * var(--u)), rgba(40, 8, 4, .7) calc(7 * var(--u)) calc(7.5 * var(--u))),
+  linear-gradient(rgba(150, 30, 18, .78), rgba(150, 30, 18, .78)), url(bg/wood.jpg) 0 0 / calc(28 * var(--u)) auto; }
+/* Gingham curtains. */
+.scene-ts[data-theme="barn"] .ts-curtain, .scene-ts[data-theme="barn"] .ts-drop, .scene-ts[data-theme="barn"] .bx-drape {
+  background: linear-gradient(90deg, rgba(0, 0, 0, .18), transparent 35%, rgba(0, 0, 0, .25)),
+    repeating-linear-gradient(90deg, rgba(196, 30, 58, .55) 0 calc(1.2 * var(--u)), transparent calc(1.2 * var(--u)) calc(2.4 * var(--u))),
+    repeating-linear-gradient(0deg, rgba(196, 30, 58, .55) 0 calc(1.2 * var(--u)), transparent calc(1.2 * var(--u)) calc(2.4 * var(--u))), #fffaf0; }
+.scene-ts[data-theme="barn"] .d1, .scene-ts[data-theme="barn"] .d2 { bottom: calc(var(--back) - .5 * var(--u)); width: calc(20 * var(--u)); aspect-ratio: 120 / 70;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 70'%3E%3Crect x='2' y='4' width='116' height='64' rx='8' fill='%23e8c35a' stroke='%23a07a1a' stroke-width='3'/%3E%3Cpath d='M30 6V66M90 6V66' stroke='%23b0461c' stroke-width='3'/%3E%3Cpath d='M8 20l10 3M14 40l12-2M40 16l8 4M58 30l14 2M50 52l10-3M100 18l8 4M96 44l12 2M70 58l9 3M76 12l-8 4' stroke='%23b8902a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.scene-ts[data-theme="barn"] .d1 { left: calc(50% - 72 * var(--u)); }
+.scene-ts[data-theme="barn"] .d2 { left: calc(50% + 50 * var(--u)); }
+.scene-ts[data-theme="barn"] .d3 { left: 0; right: 0; top: calc(5 * var(--u)); height: calc(7 * var(--u)); background-size: calc(18 * var(--u)) 100%; background-repeat: repeat-x;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 28' preserveAspectRatio='none'%3E%3Cpath d='M0 3Q36 16 72 3' stroke='%23332' stroke-width='1.2' fill='none'/%3E%3Cg%3E%3Ccircle cx='9' cy='9.5' r='3.4' fill='%23ffd84a'/%3E%3Ccircle cx='27' cy='13.6' r='3.4' fill='%23ff7a5a'/%3E%3Ccircle cx='45' cy='13.6' r='3.4' fill='%237fe3d2'/%3E%3Ccircle cx='63' cy='9.5' r='3.4' fill='%23ff9fdc'/%3E%3C/g%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 calc(.8 * var(--u)) rgba(255, 220, 120, .9)); }
+.scene-ts[data-theme="barn"][data-beat="a"] .d3 { filter: drop-shadow(0 0 calc(1.4 * var(--u)) rgba(255, 220, 120, 1)) brightness(1.2); }
+.scene-ts[data-theme="barn"] .k-pig svg { fill: #e8a2ae; stroke: #e8a2ae; }
+.scene-ts[data-theme="barn"] .k-sheep svg { fill: #f4efe4; stroke: #f4efe4; }
+.scene-ts[data-theme="barn"] .k-chicken svg { fill: #f6f0e2; stroke: #f6f0e2; }
+.scene-ts[data-theme="barn"] .k-cow svg { fill: #2a2420; stroke: #2a2420; }
+.scene-ts[data-theme="barn"] .ts-sign { rotate: 3deg; }
+
+/* The Moon: stars, the Earth, a flag with a paw on it, Apollo 17's ground, an alien crowd. */
+.scene-ts[data-theme="moon"] { --velvet: #4a4e5a; --velvet-hi: #b8bcc8; --velvet-dk: #22242c; --trim: #7cf6ff; --trim-dk: #1a6a8a; --fan: #10141c; --rim: #7dff9a; --wrap: #8e4ec6; --spot: 220, 240, 255;
+  --boards: linear-gradient(rgba(0, 0, 0, .25), rgba(0, 0, 0, .25)), #77797e url(bg/moon.jpg) center bottom / auto calc(56 * var(--u)); }
+.scene-ts[data-theme="moon"] .ts-backpic { background: radial-gradient(ellipse 60% 50% at 70% 30%, rgba(90, 60, 160, .25), transparent 70%), #04050a; }
+.scene-ts[data-theme="moon"] .d1 { left: calc(50% - 70 * var(--u)); top: calc(11 * var(--u)); width: calc(15 * var(--u)); aspect-ratio: 1; border-radius: 50%;
+  background: #05060a url(bg/earth.jpg) center / 108%; box-shadow: 0 0 calc(5 * var(--u)) rgba(120, 170, 255, .45); }
+.scene-ts[data-theme="moon"] .d2 { right: calc(50% - 58 * var(--u)); bottom: calc(var(--back) - 1 * var(--u)); width: calc(11 * var(--u)); aspect-ratio: 60 / 80;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 80'%3E%3Cpath d='M6 80V4' stroke='%23d8dce4' stroke-width='3'/%3E%3Cpath d='M7 6H56V38H7Z' fill='%233e7be0' stroke='%231a3a7a' stroke-width='1.5'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='31' cy='27' rx='7' ry='6'/%3E%3Ccircle cx='22' cy='19' r='3'/%3E%3Ccircle cx='28' cy='14' r='3'/%3E%3Ccircle cx='35' cy='14' r='3'/%3E%3Ccircle cx='41' cy='19' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
+.scene-ts[data-theme="moon"] .d3 { inset: 0; animation: ts-twinkle 1.6s ease-in-out infinite alternate;
+  background-image: radial-gradient(1.4px 1.4px at 8% 14%, #fff, transparent), radial-gradient(1.2px 1.2px at 19% 38%, #fff, transparent), radial-gradient(1.6px 1.6px at 31% 9%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 44% 33%, #cfe0ff, transparent), radial-gradient(1.4px 1.4px at 57% 6%, #fff, transparent), radial-gradient(1.2px 1.2px at 66% 36%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 78% 15%, #ffe9c4, transparent), radial-gradient(1.2px 1.2px at 88% 44%, #fff, transparent), radial-gradient(1.4px 1.4px at 94% 8%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 25% 24%, #fff, transparent), radial-gradient(1.2px 1.2px at 72% 52%, #fff, transparent), radial-gradient(1.4px 1.4px at 36% 50%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 13% 56%, #fff, transparent), radial-gradient(1.3px 1.3px at 52% 46%, #fff, transparent), radial-gradient(1.2px 1.2px at 83% 30%, #cfe0ff, transparent); }
+@keyframes ts-twinkle { to { opacity: .55; } }
+.scene-ts[data-theme="moon"] .k-alien svg { fill: #5fd35a; stroke: #5fd35a; }
+.scene-ts[data-theme="moon"] .k-robot svg { fill: #9aa4b4; stroke: #9aa4b4; }
+.scene-ts[data-theme="moon"] .k-blob svg { fill: #8a5ad0; stroke: #8a5ad0; }
+.scene-ts[data-theme="moon"] .ts-confetti { animation-duration: calc(var(--t, 1.5s) * 1.8); }
+
+/* ---------- boss ---------- */
+.scene-ts.boss .ts-sign { display: none; }
+.scene-ts.boss .ts-mookie, .scene-ts.boss .ts-kitbox { left: calc(44% - 19.8 * var(--u)); }
+.scene-ts.boss .ts-heap { left: calc(44% - 26 * var(--u)); }
+.scene-ts.boss .ts-spot, .scene-ts.boss .ts-pool, .scene-ts.boss .ts-trap { margin-left: -6%; }
+.scene-ts.boss .ts-board { left: 42%; }
+
+/* ---------- other shapes of stage ---------- */
+@container (max-aspect-ratio: 5 / 4) {
+  /* (On the children: a container query can't restyle its own container.) */
+  .scene-ts > * { --u: min(1cqh, 1.05cqw); }
+  .ts-toby { left: 0; bottom: calc(15 * var(--u)); width: calc(18 * var(--u)); height: calc(38 * var(--u)); }
+  .tt-in { height: calc(26 * var(--u)); bottom: calc(9.4 * var(--u)); }
+  .tt-mic { height: calc(15 * var(--u)); bottom: calc(9.8 * var(--u)); }
+  .ts-sign, .ts-deco.d1, .ts-deco.d2 { display: none; }
+  .ts-box { right: 0; top: calc(30 * var(--u)); width: calc(28 * var(--u)); height: calc(30 * var(--u)); }
+  .ts-rusty { left: calc(50% - 14 * var(--u)); height: calc(25 * var(--u)); }
+  .scene-ts.boss .ts-mookie, .scene-ts.boss .ts-kitbox { left: calc(42% - 19.8 * var(--u)); }
+  .scene-ts.boss .ts-heap { left: calc(42% - 26 * var(--u)); }
+  .scene-ts.boss .ts-board { left: 50%; }
+  .scene-ts.boss .ts-toby { display: none; }
+}
+@container (max-aspect-ratio: 4 / 5) {
+  .scene-ts > * { --u: min(1cqh, 1.25cqw); }
+  .ts-board { width: 92cqw; }
+  .ts-box { top: auto; bottom: calc(50 * var(--u)); }
+  .scene-ts:not(.boss)[data-theme] .ts-sign { display: block; right: auto; left: 50%; translate: -50% 0; top: auto; bottom: calc(68 * var(--u)); width: calc(30 * var(--u)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-ts[data-beat] .ts-fan svg, .scene-ts[data-beat] .tt-in, .ts-fan .held, .ts-fansign, .scene-ts[data-theme="moon"] .d3, .tb-head b, .tb-frame,
+  .ts-crowd.stand .ts-fan svg, .ts-crowd .arms, .ts-superfan.up { animation: none !important; }
+}
