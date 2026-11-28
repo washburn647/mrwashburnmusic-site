@@ -39,6 +39,7 @@ export const BOSSES = {
   'dancing-time': { name: 'Saturday Night Fur', icon: '🪩', game: 'Dancing Time' },
   bedtime: { name: 'The Bed Hog', icon: '🛏️', game: 'Bedtime' },
   'talent-show': { name: 'The Heckler', icon: '🍅', game: 'Talent Show' },
+  'night-calls': { name: 'Big Tom', icon: '😼', game: 'Night Calls' },
 };
 
 // [id, name, price, unlock]. The first of each slot is the default look's.
@@ -71,7 +72,7 @@ const RAW = {
   neck: [['none', 'Nothing', 0], ['bowtie', 'Bow tie', 15], ['collar', 'Bell collar', 15], ['scarf', 'Scarf', 20],
     ['bandana', 'Bandana', 20], ['lei', 'Flower lei', 30], ['pearls', 'Pearls', 35],
     ['pine', 'Air freshener', 0, T('litterbox')], ['ribbon', 'Blue ribbon', 0, T('talent-show')], ['medal', 'Medal', 0, S('unit-1:1')],
-    ['goldnote', 'Gold note', 0, S('unit-4:8')]],
+    ['goldnote', 'Gold note', 0, S('unit-4:8')], ['spiked', 'Spiked collar', 0, T('night-calls')]],
   shoes: [['none', 'No shoes', 0], ['sneakers', 'Sneakers', 15], ['slippers', 'Bunny slippers', 25], ['boots', 'Boots', 25],
     ['flippers', 'Flippers', 30], ['tap', 'Tap shoes', 35], ['skates', 'Roller skates', 45], ['winged', 'Winged sandals', 0, S('unit-4:5')]],
   hold: [['none', 'Nothing', 0], ['maracas', 'Maracas', 15], ['triangle', 'Triangle', 15], ['sticks', 'Drumsticks', 20],

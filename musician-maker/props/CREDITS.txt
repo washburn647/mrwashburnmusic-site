@@ -80,3 +80,20 @@ From The Metropolitan Museum of Art Open Access (public domain, CC0; https://www
   toby.webp         Toby jug, Ralph Wood the Younger, ca. 1780. Lead-glazed earthenware.
                     43.100.24 (Mr. Toby, the host). Cut out (GrabCut); in the game his hat
                     is a layer of its own.  https://www.metmuseum.org/art/collection/search/199335
+  For Night Calls:
+  bronze-cat.webp   Cat Statuette, Egypt, Late Period-Ptolemaic Period, 664-30 BCE. Cupreous metal.
+                    17.120.146 (Auntie Patina, on the chimney). Cut out (GrabCut), the base cropped
+                    off; in the game her head is a layer of its own.
+                    https://www.metmuseum.org/art/collection/search/552042
+  boot.webp         Boots, European, 1780-95. Leather. 2009.300.1487 (the neighbour's boot).
+                    https://www.metmuseum.org/art/collection/search/156206
+  grump.webp        A Hypocrite and a Slanderer, Franz Xaver Messerschmidt, ca. 1770-83. Tin alloy.
+                    2010.24 (the neighbour). https://www.metmuseum.org/art/collection/search/236688
+  rose.webp         'Empress Josephine' or Frankfort Rose (Rosa turbinata), Pierre Joseph Redoute,
+                    from Les Roses by Claude-Antoine Thory, 1817-24. Color stipple engraving.
+                    2018.587.1, the leaves trimmed. https://www.metmuseum.org/art/collection/search/762055
+
+From NASA (public domain; https://images.nasa.gov):
+  For Night Calls:
+  full-moon.webp    Full Moon, NASA's Goddard Space Flight Center / Lunar Reconnaissance Orbiter.
+                    GSFC_20171208_Archive_e000868. https://images.nasa.gov/details/GSFC_20171208_Archive_e000868

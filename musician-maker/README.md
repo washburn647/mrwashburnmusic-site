@@ -12,7 +12,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
 ## A run
 
 - **Lap:** three sets of 4 micro-games (3 in Mookie mode) at 92, 108 and 126 bpm, each
-  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur, The Bed Hog or The Heckler, by turns, from the run's games) and an intermission where the
+  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur, The Bed Hog, The Heckler or Big Tom, by turns, from the run's games) and an intermission where the
   learner can stop. The next lap starts back at 92. A rung is held when the learner is
   struggling.
 - **One path (`path.js`):** there's no separate melodic mode. Every learner starts on Unit 1
@@ -23,9 +23,9 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   groove and keeps coming back to what's been learned. Each unit keeps its own progress (Unit 1
   in the save's top level, do re mi in `st.mel`), steps 1 to 8 for do re mi (`MAX_TONAL_STEP`,
   no reading on the staff yet). A do re mi game is one the game plays tonal (Bedtime, Supper
-  Time, Dancing Time, Talent Show); each note of a call is one beat, sung in the groove's key (do from A3 to
+  Time, Dancing Time, Talent Show, Night Calls); each note of a call is one beat, sung in the groove's key (do from A3 to
   G#4, `doOf`). Its tasks are Sing It (into the mic, graded by pitch) and Play It on the game's
-  tuned instrument (a harp, gong bowls or a xylophone): a key per note, low to high, in the
+  tuned instrument (a harp, gong bowls, a xylophone or a toy piano): a key per note, low to high, in the
   note's colour (do red, re orange, mi yellow), with its syllable on it from step 2.
 - **Micro-game:** cue (4 beats) · call (4) · the learner's turn (4; Note It 8) · payoff (4;
   Writing Create 8, to play the pattern back). Every part is whole bars, and the groove loop restarts
@@ -77,7 +77,8 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   title and filling on the lap screen as the run's notes count into the wallet. Three outfits
   (`st.outfits`) keep looks; 🎲 shuffles what the learner has.
 - **Prizes:** some items are won, not bought: each boss's trophy the first time it's beaten (The
-  Big Cheese gives a cheese hat, The Bed Hog a nightcap, Saturday Night Fur the disco floor...,
+  Big Cheese gives a cheese hat, The Bed Hog a nightcap, Saturday Night Fur the disco floor, Big
+  Tom his spiked collar...,
   `st.bosses`), and an item for mastering certain steps (Unit 1 step 5: a beret; do re mi step 8:
   a gold note) or reaching a level. A prize waits in the closet behind its badge (🧀, ★5) and says
   how to win it; once won it's announced on the next set or lap screen (🎁 New in your closet!),
@@ -132,25 +133,26 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   (`/assets/patterns/units.json`) replace the built-in set once published.
 - `games.js`: the micro-games. A game is a scene and a gesture; it never knows the step or the
   task. Each has a kit (`KITS`): the object Tap It taps and the instrument Play It plays.
-  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time, Bedtime and Talent Show are in their own files. A game with a `bossName` can host
+  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time, Bedtime, Talent Show and Night Calls are in their own files. A game with a `bossName` can host
   the boss; `main.js` takes turns between them by lap. `MODES` says which kinds of pattern each
   game plays (rhythm, tonal or both) and `TUNES` its tuned instrument for do re mi (Supper Time:
-  gong bowls, Dancing Time and Talent Show: xylophone, Bedtime: harp). A tonal call reaches the scene as
+  gong bowls, Dancing Time and Talent Show: xylophone, Bedtime: harp, Night Calls: toy piano). A tonal call reaches the scene as
   `onCall(i, syl, { tone, up })`, `up` from 0 (lowest note) to 1 (highest).
 - `sound.js`: the groove, calls, cue words, effects. Uses Kyle's recordings where they're on
   the site (takes on "bum" and in syllables, cue words, groove loops per layer and tempo) and
   the site's sampled instruments for anything missing. Busses: the call on `master`, the
   groove on its own, everything else on `fxBus`, which `clear(from, to)` turns down. Tonal
   calls (`callTonal`) use Kyle's sung takes moved to the run's key, or a synthesized voice until
-  there are some, and the tuned instruments (`TUNED`: harp, xylophone, marimba, and a
-  synthesized gong bowl).
+  there are some, and the tuned instruments (`TUNED`: harp, xylophone, marimba, piano, and a
+  synthesized gong bowl). `croon()` is a cat singing a note (Night Calls' alley cats), on `fxBus`.
 - `cues.js`: the cue words Kyle records at `/studio/record/` (Cue words).
 - `instruments.js`: the big drawn instruments Play It is played right on (bongos, a bell,
   maracas, a guiro, a drum, picked from the kit's sound or its `look`), and Speak/Sing It's big mic,
   which glows with the voice. Each tap strikes the other side or hand.
 - `tune.js`: the tuned instruments of do re mi's Play It: one key per note of the unit, low
   on the left, in the note's colour. Looks: a harp (strings shorter as they go up), gong bowls
-  (smaller) and a xylophone (shorter bars).
+  (smaller), a xylophone (shorter bars) and a toy piano (a black key between whole steps, for
+  show).
 - `narration.js`: the words behind every 🔊 button (the intros, the mic screen), which Kyle
   records at `/studio/record/` (Narration: free length, one take each). They publish with the
   cues as `line/<id>`; `sound.js` `narrate()` plays Kyle's take, or the device's voice until
@@ -316,6 +318,28 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   The Heckler, in a theatre box with a crate of tomatoes: hearts over the box fill as he's won
   over, a miss and he throws one, and at the end he tips the crate onto himself (or, if he
   wins, buries Mookie in it).
+- `scene-night.js`: Night Calls (styles in `scene-night.css`), do re mi only: Mookie on the back
+  fence under a big full moon (NASA's) sings to the alley cats, or plays them a toy piano for
+  Play It. Auntie Patina (a bronze cat from Egypt, 664 to 30 BCE, googly eyes) sings the call
+  from the chimney across the alley, and each note lights a window as high as the note (a floor
+  per note of the unit, a window across per note), so the lit windows are the tune. Each note
+  the learner sings or plays lights its window again (gold on time, silver close, red way off;
+  a cat's head pops up in the right ones) and opens a pair of eyes in the dark below, which
+  creep closer with every note. Nights take turns (`THEMES`: a backyard, city rooftops, a
+  junkyard, a graveyard, the rooftops of Paris). Combo: fireflies, two backup singers on the
+  fence who sing a third above every note he plays, a cat in a trash can crashing the lids, then
+  the northern lights and the moon smiles. Wins: the alley choir sings the tune back in harmony,
+  a conga line along the fence, a fish skeleton for a present, a rose from a balcony, a cat
+  pyramid howling at the moon (it winks), a trash-can drum circle. Misses turn the eyes red and
+  bring out the mean cats: a tomcat gang rises from the bins and he poofs up a tree, he dives
+  into a trash can and the lid clangs shut, a biker with an eyepatch revs a tiny motorcycle and
+  he faints legs-up, dozens of red eyes and he puffs up like a balloon and floats away, the
+  neighbour throws a boot, or they out-yowl him with a diss song. The boss is Big Tom, a huge
+  one-eyed tomcat on the roof, with three henchcats: each hit wins one over to Mookie's side, a
+  miss and Big Tom's hiss blows him back along the fence; beat him and his tough face cracks, he
+  sobs, sings along in falsetto and hands over his spiked collar (or the gang chases Mookie
+  off). The floors, the piano's keys and the harmony come from the unit's notes (`MTONES`), so a
+  unit with more notes gets more floors and keys.
 - `cats.js`: Bindi and Rusty, rigged like Mookie (springs, moods, tiptoe steps, rubber-hose
   reach, fur that poofs, bandit masks). Drawn from Kyle's photos of them, which aren't kept here.
 - `props/`: the photo props, CC0 museum objects and photos cut out with a sticker edge
@@ -339,8 +363,9 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   cluck, fanfare, hiss, snore and tiptoe, and for Brushing Time the brush, sproing, ting,
   spritz, static zap, purr, roar and sneeze, and for Petting Time the pat, arf, howl, vroom,
   slurp, rotor and rattling bones, for Dancing Time the tap shoe, applause, cheer, yawn,
-  hoot, the record running down and an air horn, and for Talent Show the boo, ooh, splat,
-  crash cymbal, drum roll, rimshot, firework, cricket, cough, slap, flop and wiper).
+  hoot, the record running down and an air horn, for Talent Show the boo, ooh, splat,
+  crash cymbal, drum roll, rimshot, firework, cricket, cough, slap, flop and wiper, and for
+  Night Calls a sob and a balloon blowing up).
 - `mookie.js`: Mookie (placeholder art from the Mookie mockups).
 - `avatar.js`: the learner's avatar (drawn SVG, one look per device): `avatarSvg()` draws a look,
   `itemSvg()` an item alone for its tile, `avatar()` a live one that idles (breathes, blinks,

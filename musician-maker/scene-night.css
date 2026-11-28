@@ -1,0 +1,512 @@
+/* Night Calls (scene-night.js). Shares the comic lettering, bubbles, dust, googly eyes and
+   sticker photos of Mouse Catcher (scenes.css, the ms- classes) and Mookie's rig. Photos are in
+   props/ and bg/ (their CREDITS.txt). One unit (--u) is a hundredth of the stage's height, or a
+   little less than a hundredth of its width on a narrow one; x is measured from the middle. */
+
+.scene-nc { container-type: size; overflow: hidden; isolation: isolate; background: var(--sky2);
+  --u: min(1cqh, .9cqw); --roof: 0px; --win-r: calc(.4 * var(--u));
+  --sky1: #070b26; --sky2: #1d2152; --sky3: #4b3b72; --far: #0a0d20; --glow: #ffd98a;
+  --ground1: #1c2b1d; --ground2: #2b4029; --fence1: #6a4a2f; --fence2: #4a321e; --rail: #7d5838;
+  --wall1: #3b4f6a; --wall2: #2e3f56; --trim: #d9d2bf; --frame: #e9e2cf; --shutter: #2e6a4c; --shutter2: #214d37; --door: #8a2e33; }
+.scene-nc[data-theme="roofs"] { --sky1: #050a1c; --sky2: #1a2647; --sky3: #6b4053; --far: #0b1124; --glow: #ffc95e;
+  --ground1: #26262b; --ground2: #36363c; --fence1: #6d3b2e; --fence2: #4a261e; --rail: #9c958a;
+  --wall1: #7a3f30; --wall2: #5a2c22; --trim: #a8a196; --frame: #d8d2c6; --door: #2c3a30; }
+.scene-nc[data-theme="junk"] { --sky1: #0d0818; --sky2: #2c1d33; --sky3: #6a4630; --far: #110b10; --glow: #ffb44a;
+  --ground1: #2e2418; --ground2: #403222; --fence1: #6c747e; --fence2: #4b525b; --rail: #8a5a34;
+  --wall1: #56636a; --wall2: #3f4a50; --trim: #8a5a2e; --frame: #9aa3a8; --door: #4f5e3a; }
+.scene-nc[data-theme="grave"] { --sky1: #040e12; --sky2: #12302f; --sky3: #3f6656; --far: #061010; --glow: #c8ff9a;
+  --ground1: #15241c; --ground2: #213a2a; --fence1: #4f5655; --fence2: #393f3e; --rail: #6a706e;
+  --wall1: #4a504f; --wall2: #383d3c; --trim: #626866; --frame: #2e2216; --shutter: #3a2a18; --shutter2: #2a1d10; --door: #3a2614;
+  --win-r: 50% 50% calc(.3 * var(--u)) calc(.3 * var(--u)) / 38% 38% calc(.3 * var(--u)) calc(.3 * var(--u)); }
+.scene-nc[data-theme="paris"] { --sky1: #0b1033; --sky2: #2e2a66; --sky3: #a35a7a; --far: #12112c; --glow: #ffe08a;
+  --ground1: #3b4350; --ground2: #4e5866; --fence1: #607084; --fence2: #4a5868; --rail: #8796a8;
+  --wall1: #8c8170; --wall2: #74695a; --trim: #b5aa94; --frame: #efe8d8; --shutter: #4d6a8c; --shutter2: #3a5272; --door: #1e3550;
+  --roof: calc(3.4 * var(--u)); --win-r: 45% 45% calc(.3 * var(--u)) calc(.3 * var(--u)) / 25% 25% calc(.3 * var(--u)) calc(.3 * var(--u)); }
+.nc-cam { position: absolute; inset: 0; z-index: 0; }
+.nc-crew, .nc-lurk, .nc-flies { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---------- the sky ---------- */
+.nc-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sky1), var(--sky2) 55%, var(--sky3) 92%); }
+.nc-stars { position: absolute; inset: 0 0 40% 0; }
+.nc-stars i { position: absolute; width: calc(.7 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 calc(1 * var(--u)) rgba(255, 255, 255, .8); animation: nc-twinkle 1.8s ease-in-out infinite alternate; }
+.nc-stars i:nth-child(3n) { width: calc(2.2 * var(--u)); border-radius: 0; box-shadow: none; background: #fff6cf;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+@keyframes nc-twinkle { to { opacity: .35; scale: .6; } }
+/* A shooting star now and then, once the alley gets going. */
+.nc-stars::after { content: ''; position: absolute; left: 70%; top: 12%; width: calc(14 * var(--u)); height: 2px; border-radius: 2px; opacity: 0;
+  background: linear-gradient(90deg, transparent, #fff); rotate: -24deg; }
+.scene-nc:is([data-tier="2"], [data-tier="3"], [data-tier="4"]) .nc-stars::after { animation: nc-shoot 3.6s ease-in infinite; }
+@keyframes nc-shoot { 0%, 70% { opacity: 0; translate: 0 0; } 74% { opacity: 1; } 86% { opacity: 0; translate: calc(-40 * var(--u)) calc(18 * var(--u)); } 100% { opacity: 0; } }
+.nc-aurora { position: absolute; inset: 0 0 30% 0; background: url(bg/aurora.jpg) center 18% / cover; mix-blend-mode: screen; opacity: 0; transition: opacity 1.2s;
+  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 95%); mask-image: linear-gradient(180deg, #000 30%, transparent 95%); }
+.scene-nc[data-tier="4"] .nc-aurora { opacity: .9; animation: nc-aurora 5s ease-in-out infinite alternate; }
+@keyframes nc-aurora { to { filter: hue-rotate(40deg) brightness(1.2); translate: calc(-3 * var(--u)) 0; } }
+
+/* The moon: a real one (NASA), behind Mookie's head; its face is only there when it has something to say. */
+.nc-moon { position: absolute; left: calc(50% - 41 * var(--u)); bottom: calc(55 * var(--u)); width: calc(34 * var(--u)); aspect-ratio: 1; z-index: 1; }
+.nc-moon .ms-photo.nc-moonpic { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 calc(2 * var(--u)) rgba(255, 248, 215, .55)); }
+.nc-halo { position: absolute; inset: -32%; border-radius: 50%; transition: scale .15s ease-out;
+  background: radial-gradient(closest-side, rgba(255, 248, 215, .34), rgba(255, 248, 215, .1) 55%, transparent); }
+.scene-nc[data-beat="a"] .nc-halo { scale: 1.06; }
+.scene-nc[data-tier="4"] .nc-halo { background: radial-gradient(closest-side, rgba(255, 240, 190, .5), rgba(255, 220, 160, .16) 60%, transparent); }
+.nc-face { position: absolute; inset: 0; }
+.nc-face svg { width: 100%; height: 100%; display: block; }
+.nc-face svg > * { display: none; }
+.scene-nc[data-tier="4"] .nc-moon:not([data-face]) :is(.mf-shut, .mf-smile, .mf-blush),
+.nc-moon[data-face="wink"] :is(.mf-open, .mf-wink, .mf-smile, .mf-blush),
+.nc-moon[data-face="gasp"] :is(.mf-open, .mf-gasp) { display: inline; }
+.nc-moon[data-face="wink"] .mf-r { display: none; }
+.nc-moon[data-face] { animation: nc-moonpop .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes nc-moonpop { 40% { scale: 1.08; } }
+
+/* The skyline behind the alley, in silhouette, and the ground. */
+.nc-far { position: absolute; left: calc(50% - 153 * var(--u)); width: calc(306 * var(--u)); height: calc(46 * var(--u)); bottom: calc(4 * var(--u)); z-index: 1; color: var(--far); }
+.nc-far svg { width: 100%; height: 100%; display: block; fill: currentColor; overflow: visible; }
+.nc-far .nc-lit { fill: var(--glow); opacity: .75; }
+.nc-far .nc-blink { fill: #ff4a3a; animation: nc-blink 1.4s steps(2, jump-none) infinite; }
+@keyframes nc-blink { 50% { opacity: .15; } }
+.nc-far .nc-twinkle { fill: #ffe9a0; animation: nc-tw .7s ease-in-out infinite alternate; }
+.nc-far .t1 { animation-delay: -.2s; } .nc-far .t2 { animation-delay: -.45s; } .nc-far .t3 { animation-delay: -.6s; }
+@keyframes nc-tw { to { opacity: .2; } }
+.nc-far .nc-bat > path { transform-box: fill-box; transform-origin: 50% 40%; animation: nc-flap .22s ease-in-out infinite alternate; }
+.nc-far .nc-bat { animation: nc-bat 7s linear infinite; }
+.nc-far .nc-bat.b2 { animation-duration: 9s; animation-direction: reverse; }
+@keyframes nc-flap { to { scale: 1 .35; } }
+@keyframes nc-bat { 0% { translate: -40px 0; } 25% { translate: 0 -8px; } 50% { translate: 40px 0; } 75% { translate: 0 6px; } 100% { translate: -40px 0; } }
+.nc-ground { position: absolute; left: 0; right: 0; bottom: 0; height: calc(5 * var(--u)); z-index: 1;
+  background: linear-gradient(180deg, var(--ground2), var(--ground1) 40%, #050507); }
+.nc-ground::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(.5 * var(--u)); background: rgba(255, 250, 220, .12); }
+.scene-nc[data-theme="yard"] .nc-ground::before, .scene-nc[data-theme="grave"] .nc-ground::before { top: calc(-1.2 * var(--u)); height: calc(1.6 * var(--u)); background: var(--ground2);
+  clip-path: polygon(0 100%, 2% 20%, 3% 100%, 6% 0, 8% 100%, 11% 30%, 13% 100%, 17% 10%, 19% 100%, 23% 40%, 25% 100%, 29% 0, 31% 100%, 36% 30%, 38% 100%, 43% 10%, 45% 100%,
+    50% 40%, 52% 100%, 57% 0, 59% 100%, 64% 30%, 66% 100%, 71% 10%, 73% 100%, 78% 40%, 80% 100%, 85% 0, 87% 100%, 92% 30%, 94% 100%, 98% 10%, 100% 100%); }
+.scene-nc[data-theme="paris"] .nc-ground, .scene-nc[data-theme="junk"] .nc-ground {
+  background: radial-gradient(ellipse calc(1.6 * var(--u)) calc(.8 * var(--u)), rgba(255, 255, 255, .1) 60%, transparent 70%) 0 calc(1.2 * var(--u)) / calc(3.4 * var(--u)) calc(1.8 * var(--u)),
+    linear-gradient(180deg, var(--ground2), var(--ground1) 40%, #050507); }
+/* Graveyard fog, in front of the alley floor (the eyes glow through it). */
+.scene-nc[data-theme="grave"] .nc-lurk::before { content: ''; position: absolute; left: -20%; right: -20%; bottom: 0; height: calc(11 * var(--u)); z-index: 8; pointer-events: none;
+  background: radial-gradient(ellipse 30% 70% at 20% 100%, rgba(190, 230, 210, .28), transparent), radial-gradient(ellipse 30% 60% at 65% 100%, rgba(190, 230, 210, .22), transparent),
+    linear-gradient(0deg, rgba(190, 230, 210, .18), transparent); animation: nc-fog 7s ease-in-out infinite alternate; }
+@keyframes nc-fog { to { translate: 8% 0; } }
+
+/* ---------- the building across the alley ---------- */
+.nc-bldg { position: absolute; left: calc(50% + 5 * var(--u)); width: calc(50 * var(--u)); bottom: calc(4 * var(--u)); height: calc(58 * var(--u)); z-index: 2; }
+.scene-nc.boss .nc-bldg { height: calc(50 * var(--u)); }
+.nc-bldg > i { position: absolute; display: block; }
+.nc-wall { inset: 0; background: repeating-linear-gradient(180deg, var(--wall1) 0 calc(2.6 * var(--u)), var(--wall2) calc(2.6 * var(--u)) calc(3 * var(--u)));
+  box-shadow: inset calc(1.2 * var(--u)) 0 0 rgba(255, 248, 215, .1), inset calc(-1.6 * var(--u)) 0 0 rgba(0, 0, 0, .25); }
+.nc-wall::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .1), transparent 30%, rgba(0, 0, 0, .5)); }
+.scene-nc[data-theme="roofs"] .nc-wall { background: linear-gradient(rgba(25, 10, 30, .5), rgba(25, 10, 30, .5)), #6a3428 url(bg/brick.jpg) left bottom / calc(26 * var(--u)) auto; }
+.scene-nc[data-theme="junk"] .nc-wall { background: radial-gradient(ellipse 18% 14% at 30% 70%, rgba(150, 80, 30, .55), transparent), radial-gradient(ellipse 12% 20% at 80% 30%, rgba(150, 80, 30, .45), transparent),
+  repeating-linear-gradient(90deg, var(--wall2) 0 calc(1.1 * var(--u)), var(--wall1) calc(1.6 * var(--u)), var(--wall2) calc(2.4 * var(--u))); }
+.scene-nc[data-theme="grave"] .nc-wall, .scene-nc[data-theme="grave"] .nc-fence {
+  background: radial-gradient(ellipse 14% 4% at 30% 0, #2f4a2a 60%, transparent 70%) 0 0 / calc(16 * var(--u)) calc(10 * var(--u)),
+    repeating-linear-gradient(180deg, transparent 0 calc(4.6 * var(--u)), rgba(0, 0, 0, .4) calc(4.6 * var(--u)) calc(5 * var(--u))),
+    repeating-linear-gradient(90deg, var(--wall1) 0 calc(9.6 * var(--u)), var(--wall2) calc(9.6 * var(--u)) calc(10 * var(--u))); }
+.scene-nc[data-theme="paris"] .nc-wall { background: repeating-linear-gradient(180deg, var(--wall1) 0 calc(4.6 * var(--u)), var(--wall2) calc(4.6 * var(--u)) calc(5 * var(--u))); }
+.nc-cornice { left: calc(-1.5 * var(--u)); right: calc(-1.5 * var(--u)); top: calc(-1.6 * var(--u)); height: calc(3 * var(--u)); background: var(--trim); border-radius: calc(.5 * var(--u));
+  box-shadow: 0 calc(.6 * var(--u)) 0 rgba(0, 0, 0, .35), inset 0 calc(.5 * var(--u)) 0 rgba(255, 255, 255, .15); }
+.scene-nc[data-theme="junk"] .nc-cornice { rotate: -3deg; background: repeating-linear-gradient(90deg, #7a5638 0 calc(1.4 * var(--u)), #a07a52 calc(1.4 * var(--u)) calc(2.2 * var(--u))); }
+.scene-nc[data-theme="grave"] .nc-cornice { top: calc(-4 * var(--u)); height: calc(4.4 * var(--u)); border-radius: 0; background: var(--trim);
+  clip-path: polygon(0 100%, 0 0, 9% 0, 9% 50%, 18% 50%, 18% 0, 27% 0, 27% 50%, 36% 50%, 36% 0, 45% 0, 45% 50%, 55% 50%, 55% 0, 64% 0, 64% 50%, 73% 50%, 73% 0, 82% 0, 82% 50%, 91% 50%, 91% 0, 100% 0, 100% 100%); }
+/* Paris: a zinc mansard roof, the chimney on top of it. */
+.scene-nc[data-theme="paris"] .nc-cornice::before { content: ''; position: absolute; left: calc(1.5 * var(--u)); right: calc(1.5 * var(--u)); bottom: 70%; height: calc(5.2 * var(--u));
+  background: repeating-linear-gradient(90deg, #4d5a6a 0 calc(2.4 * var(--u)), #66748a calc(2.4 * var(--u)) calc(2.7 * var(--u))); clip-path: polygon(0 100%, 6% 0, 94% 0, 100% 100%); }
+.nc-pipe { left: calc(1 * var(--u)); top: calc(1 * var(--u)); bottom: 0; width: calc(1.3 * var(--u));
+  background: linear-gradient(90deg, #444a52, #8a929c 45%, #3a3f46), #666; box-shadow: 0 0 0 1px rgba(0, 0, 0, .3); }
+.nc-pipe::after { content: ''; position: absolute; inset: 0 calc(-.4 * var(--u)); background: repeating-linear-gradient(180deg, transparent 0 calc(9 * var(--u)), #2e3238 calc(9 * var(--u)) calc(9.8 * var(--u))); }
+.nc-cellar { left: calc(12 * var(--u)); width: calc(8 * var(--u)); bottom: calc(-3.6 * var(--u)); height: calc(3.6 * var(--u)); background: #07070a;
+  border: calc(.4 * var(--u)) solid var(--trim); box-sizing: border-box; border-radius: calc(.3 * var(--u));
+  box-shadow: inset 0 0 calc(1 * var(--u)) #000; }
+.nc-cellar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(1.3 * var(--u)), #3b3e44 calc(1.3 * var(--u)) calc(1.7 * var(--u))); }
+.nc-door { left: calc(42.5 * var(--u)); width: calc(6.6 * var(--u)); bottom: calc(1.4 * var(--u)); height: calc(9.4 * var(--u)); background: var(--door);
+  border-radius: calc(.4 * var(--u)) calc(.4 * var(--u)) 0 0; box-shadow: inset 0 0 0 calc(.45 * var(--u)) rgba(0, 0, 0, .35), inset calc(1.2 * var(--u)) 0 0 rgba(255, 255, 255, .06); }
+.scene-nc:is([data-theme="grave"], [data-theme="paris"]) .nc-door { border-radius: 50% 50% 0 0 / 30% 30% 0 0; }
+.nc-door::after { content: ''; position: absolute; right: 16%; top: 52%; width: calc(.9 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: #e9c45a; }
+/* The stoop light over the door, pulsing with the beat. */
+.nc-door::before { content: ''; position: absolute; left: 50%; top: calc(-2.6 * var(--u)); width: calc(1.6 * var(--u)); aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+  background: #ffe7a0; box-shadow: 0 0 calc(3 * var(--u)) calc(1 * var(--u)) rgba(255, 220, 140, .5); transition: box-shadow .15s; }
+.scene-nc[data-beat="a"] .nc-door::before { box-shadow: 0 0 calc(4 * var(--u)) calc(1.6 * var(--u)) rgba(255, 220, 140, .62); }
+.nc-stoop { left: calc(41 * var(--u)); width: calc(9.6 * var(--u)); bottom: calc(-4 * var(--u)); height: calc(5.4 * var(--u)); background: #6d6a66;
+  clip-path: polygon(10% 0, 90% 0, 90% 33%, 95% 33%, 95% 66%, 100% 66%, 100% 100%, 0 100%, 0 66%, 5% 66%, 5% 33%, 10% 33%);
+  box-shadow: inset 0 calc(.4 * var(--u)) 0 rgba(255, 255, 255, .15); }
+.nc-stoop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 31%, rgba(0, 0, 0, .35) 31% 35%, transparent 35% 64%, rgba(0, 0, 0, .35) 64% 68%, transparent 68%); }
+
+/* Something on the roof or the wall for every night. */
+.nc-deco { display: none; }
+.scene-nc:not(.boss)[data-theme="roofs"] .nc-deco { display: block; left: calc(4 * var(--u)); bottom: 100%; width: calc(11 * var(--u)); height: calc(15 * var(--u));
+  background: linear-gradient(90deg, transparent 12%, #2a2420 12% 18%, transparent 18% 82%, #2a2420 82% 88%, transparent 88%) 0 100% / 100% 40% no-repeat,
+    linear-gradient(90deg, #5a3c28, #8a6040 40%, #4a3020) 0 calc(60% - 1px) / 100% 50% no-repeat; }
+.scene-nc:not(.boss)[data-theme="roofs"] .nc-deco::before { content: ''; position: absolute; left: -6%; right: -6%; top: 0; height: 12%; background: #3a2a1e; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.scene-nc:not(.boss)[data-theme="yard"] .nc-deco { display: block; left: calc(8 * var(--u)); bottom: 100%; width: calc(8 * var(--u)); height: calc(12 * var(--u));
+  background: linear-gradient(90deg, transparent calc(50% - .5px), #c9ced8 calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    repeating-linear-gradient(180deg, #c9ced8 0 1.5px, transparent 1.5px calc(2.6 * var(--u))) 50% 0 / 100% 55% no-repeat; }
+.scene-nc[data-theme="junk"] .nc-deco { display: block; left: calc(4 * var(--u)); top: calc(5 * var(--u)); width: calc(6 * var(--u)); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #333 0 14%, transparent 16%), repeating-conic-gradient(#d8dde4 0 10deg, #8a9099 10deg 30deg); box-shadow: 0 0 0 calc(.6 * var(--u)) #2a2a2e; rotate: 20deg; }
+.scene-nc[data-theme="grave"] .nc-deco { display: block; left: 0; top: 0; width: calc(9 * var(--u)); height: 80%;
+  background: radial-gradient(circle at 30% 8%, #2f5a2a 0 14%, transparent 16%), radial-gradient(circle at 60% 20%, #24481f 0 16%, transparent 18%), radial-gradient(circle at 25% 34%, #2f5a2a 0 15%, transparent 17%),
+    radial-gradient(circle at 55% 50%, #24481f 0 13%, transparent 15%), radial-gradient(circle at 30% 66%, #2f5a2a 0 14%, transparent 16%), radial-gradient(circle at 50% 84%, #24481f 0 12%, transparent 14%); }
+.scene-nc[data-theme="paris"] .nc-deco { display: block; left: calc(40.6 * var(--u)); bottom: calc(11.6 * var(--u)); width: calc(10.4 * var(--u)); height: calc(2.6 * var(--u)); z-index: 1;
+  background: repeating-linear-gradient(90deg, #c8343a 0 calc(1.3 * var(--u)), #efe6d4 calc(1.3 * var(--u)) calc(2.6 * var(--u))); border-radius: 0 0 calc(.6 * var(--u)) calc(.6 * var(--u));
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 92% 100%, 84% 70%, 76% 100%, 68% 70%, 60% 100%, 52% 70%, 44% 100%, 36% 70%, 28% 100%, 20% 70%, 12% 100%, 4% 70%, 0 100%); }
+
+/* The chimney, and Auntie Patina on it (her head a layer of its own, so it can sing). */
+.nc-chim { right: calc(5 * var(--u)); bottom: calc(100% + var(--roof)); width: calc(9 * var(--u)); height: calc(5 * var(--u));
+  background: linear-gradient(rgba(20, 10, 20, .45), rgba(20, 10, 20, .45)), #7a3f30 url(bg/brick.jpg) left bottom / calc(14 * var(--u)) auto; }
+.nc-chim-rim { right: calc(4.2 * var(--u)); bottom: calc(100% + var(--roof) + 4.4 * var(--u)); width: calc(10.6 * var(--u)); height: calc(1.4 * var(--u)); background: #5a5450; border-radius: calc(.3 * var(--u));
+  box-shadow: inset 0 calc(.4 * var(--u)) 0 rgba(255, 255, 255, .2); }
+.nc-patina { position: absolute; left: calc(35.3 * var(--u)); bottom: calc(100% + var(--roof) + 4.8 * var(--u)); height: calc(26 * var(--u)); aspect-ratio: 193 / 480; }
+.nc-patina .ms-photo { position: absolute; left: 0; top: 0; width: 100%; }
+.nc-pt-body { clip-path: polygon(0 31%, 25% 31%, 29% 29%, 33% 30%, 40% 32.5%, 49% 33.5%, 57% 33%, 66% 32%, 71% 31.5%, 100% 31%, 100% 100%, 0 100%); }
+.nc-pt-head { position: absolute; inset: 0; transform-origin: 50% 32%; transition: rotate .22s ease-out; }
+.nc-pt-face { clip-path: polygon(0 0, 100% 0, 100% 31%, 71% 31.5%, 66% 32%, 57% 33%, 49% 33.5%, 40% 32.5%, 33% 30%, 29% 29%, 25% 31%, 0 31%); }
+.scene-nc[data-beat="a"] .nc-pt-head { rotate: 4deg; }
+.scene-nc[data-beat="b"] .nc-pt-head { rotate: -4deg; }
+.nc-pt-head.nc-sing { animation: nc-ptsing .3s ease-out; }
+@keyframes nc-ptsing { 35% { transform: translateY(-5%) rotate(-6deg) scale(1.05); } }
+.nc-pt-mouth { position: absolute; left: 54%; top: 24.5%; width: 16%; height: 6%; translate: -50% -50%; border-radius: 50%; background: #2a0d08; box-shadow: 0 0 0 1px #000; scale: 1 .1; transition: scale .08s; }
+.nc-patina.nc-talk .nc-pt-mouth { scale: 1 1; }
+
+/* ---------- the windows: the tune ---------- */
+.nc-wins { position: absolute; left: calc(7 * var(--u)); right: calc(7 * var(--u)); bottom: calc(13 * var(--u)); height: calc(32 * var(--u)); }
+.scene-nc.boss .nc-wins { bottom: calc(11 * var(--u)); height: calc(24 * var(--u)); }
+.nc-win { position: absolute; left: calc((var(--col) + .5) / var(--n) * 100%); bottom: calc(var(--f) / var(--fl) * 100%);
+  width: calc(var(--ww) * var(--u)); height: calc(var(--wh) * var(--u)); translate: -50% 50%; --rim: transparent; }
+.nc-win > i { position: absolute; display: block; }
+.nc-win::before { content: ''; position: absolute; inset: -60%; border-radius: 50%; opacity: 0; transition: opacity .15s; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c, #ffe9a8) 55%, transparent), transparent); }
+.nc-win:is(.s-call, .s-on, .s-close, .s-off, .s-tap, .s-home)::before { opacity: 1; }
+.nc-win.s-home::before { background: radial-gradient(closest-side, hsl(var(--hue, 40) 90% 65% / .45), transparent); }
+.nc-glass { inset: 0; overflow: hidden; box-sizing: border-box; border: calc(.45 * var(--u)) solid var(--frame); border-radius: var(--win-r);
+  background: linear-gradient(135deg, rgba(255, 255, 255, .08) 0 28%, transparent 28% 52%, rgba(255, 255, 255, .05) 52% 60%, transparent 60%), #0c1330;
+  transition: background .15s, box-shadow .15s, filter .2s; }
+.nc-glass::before { content: ''; position: absolute; inset: 0; z-index: 2; opacity: .85;
+  background: linear-gradient(90deg, transparent calc(50% - .2 * var(--u)), var(--frame) calc(50% - .2 * var(--u)) calc(50% + .2 * var(--u)), transparent calc(50% + .2 * var(--u))),
+    linear-gradient(180deg, transparent calc(46% - .2 * var(--u)), var(--frame) calc(46% - .2 * var(--u)) calc(46% + .2 * var(--u)), transparent calc(46% + .2 * var(--u))); }
+/* A cat's head pops up in every window that gets it right. */
+.nc-glass::after { content: ''; position: absolute; left: 24%; width: 52%; bottom: 0; height: 56%; z-index: 1; background: rgba(28, 12, 30, .82); translate: 0 105%;
+  clip-path: polygon(0 100%, 4% 30%, 14% 0, 30% 26%, 70% 26%, 86% 0, 96% 30%, 100% 100%); transition: translate .22s cubic-bezier(.3, 1.7, .5, 1); }
+.nc-win:is(.s-on, .s-home) .nc-glass::after { translate: 0 0; }
+.nc-win:is(.s-call, .s-on, .s-close, .s-off, .s-tap) .nc-glass {
+  background: radial-gradient(circle at 50% 62%, #fffbe8 0 12%, var(--c, #ffe9a8) 55%, color-mix(in srgb, var(--c, #ffe9a8) 65%, #000)); }
+.nc-win.s-on { --rim: #ffd84a; } .nc-win.s-close { --rim: #e4ebf5; } .nc-win.s-off { --rim: #ff4a3a; } .nc-win.s-tap { --rim: #fff; }
+.nc-win:is(.s-on, .s-close, .s-off, .s-tap) .nc-glass { box-shadow: 0 0 0 calc(.55 * var(--u)) var(--rim), 0 0 calc(2.4 * var(--u)) calc(.5 * var(--u)) var(--rim); }
+.nc-win.s-home .nc-glass { background: radial-gradient(circle at 50% 72%, #fff4d6 0 14%, hsl(var(--hue, 40) 85% 62%) 68%, hsl(var(--hue, 40) 60% 38%)); }
+.nc-win.s-wide .nc-glass { background: radial-gradient(circle at 50% 35%, #ffe6a8, #d08a3a 60%, #5a3010); }
+.nc-shade { left: calc(.45 * var(--u)); right: calc(.45 * var(--u)); top: calc(.45 * var(--u)); height: 22%; z-index: 3; background: rgba(240, 230, 200, .16);
+  border-bottom: calc(.3 * var(--u)) solid rgba(0, 0, 0, .25); border-radius: var(--win-r); transition: height .12s ease-in, background .12s; }
+.nc-shut-l, .nc-shut-r { top: 0; bottom: 0; width: 50%; z-index: 4; box-sizing: border-box; border: calc(.2 * var(--u)) solid rgba(0, 0, 0, .4);
+  background: repeating-linear-gradient(180deg, var(--shutter) 0 calc(.8 * var(--u)), var(--shutter2) calc(.8 * var(--u)) calc(1.1 * var(--u)));
+  scale: -.32 1; transition: scale .12s cubic-bezier(.6, 0, .9, .6); }
+.nc-shut-l { left: 0; transform-origin: 0 50%; }
+.nc-shut-r { right: 0; transform-origin: 100% 50%; }
+.scene-nc:is([data-theme="roofs"], [data-theme="junk"]) :is(.nc-shut-l, .nc-shut-r) { display: none; }
+.nc-sill { left: -12%; right: -12%; bottom: calc(-.9 * var(--u)); height: calc(1.1 * var(--u)); z-index: 5; background: var(--trim); border-radius: calc(.3 * var(--u));
+  box-shadow: 0 calc(.4 * var(--u)) 0 rgba(0, 0, 0, .35); }
+.nc-win.nc-lit { animation: nc-lit .32s ease-out; }
+.nc-win.s-off.nc-lit { animation: nc-litbad .4s ease-out; }
+.nc-win.nc-flash { animation: nc-flash .45s ease-out; }
+@keyframes nc-lit { 0% { scale: 1.32; filter: brightness(1.8); } }
+@keyframes nc-litbad { 0% { scale: 1.25; filter: brightness(1.6); } 25% { rotate: -8deg; } 50% { rotate: 7deg; } 75% { rotate: -4deg; } }
+@keyframes nc-flash { 0% { scale: 1.5; filter: brightness(2.4); } }
+/* The neighbours have had enough: down come the blinds, shut go the shutters, out go the lights. */
+.nc-win.s-slam .nc-shade { height: calc(100% - .9 * var(--u)); background: #3a3026; }
+.nc-win.s-slam :is(.nc-shut-l, .nc-shut-r) { scale: 1 1; }
+.nc-win.s-slam .nc-glass { filter: brightness(.3) saturate(.4); transition: filter .2s .1s; }
+.nc-win.s-slam::before { opacity: 0; }
+.nc-win.s-wide :is(.nc-shut-l, .nc-shut-r) { scale: -.5 1; transition: scale .2s cubic-bezier(.3, 1.8, .5, 1); }
+
+/* ---------- the fence, and Mookie on it ---------- */
+.nc-fence { position: absolute; left: 0; right: calc(50% + 1 * var(--u)); bottom: 0; height: calc(32 * var(--u)); z-index: 4;
+  background: repeating-linear-gradient(90deg, var(--fence1) 0 calc(5.4 * var(--u)), var(--fence2) calc(5.4 * var(--u)) calc(6 * var(--u))); }
+.nc-fence::before { content: ''; position: absolute; left: 0; right: 0; top: 40%; height: calc(2.4 * var(--u)); background: var(--fence2); box-shadow: 0 calc(.5 * var(--u)) 0 rgba(0, 0, 0, .3); }
+.nc-fence::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 245, 210, .1), transparent 25%, rgba(0, 0, 0, .55)); }
+.scene-nc[data-theme="roofs"] .nc-fence { background: linear-gradient(rgba(10, 10, 30, .5), rgba(10, 10, 30, .5)), #6a3428 url(bg/brick.jpg) left bottom / calc(26 * var(--u)) auto; }
+.scene-nc[data-theme="junk"] .nc-fence { background: radial-gradient(ellipse 10% 18% at 70% 60%, rgba(150, 80, 30, .6), transparent), radial-gradient(ellipse 14% 12% at 25% 30%, rgba(150, 80, 30, .5), transparent),
+  repeating-linear-gradient(90deg, var(--fence2) 0 calc(1.2 * var(--u)), var(--fence1) calc(1.7 * var(--u)), var(--fence2) calc(2.5 * var(--u))); }
+.scene-nc[data-theme="paris"] .nc-fence { background: repeating-linear-gradient(90deg, var(--fence2) 0 calc(3.6 * var(--u)), var(--fence1) calc(3.6 * var(--u)) calc(4 * var(--u))); }
+.scene-nc:is([data-theme="roofs"], [data-theme="junk"], [data-theme="grave"], [data-theme="paris"]) .nc-fence::before { display: none; }
+.nc-fence > i { position: absolute; display: block; }
+.nc-rail { left: 0; right: calc(-1 * var(--u)); top: calc(-1.4 * var(--u)); height: calc(2.2 * var(--u)); border-radius: calc(.6 * var(--u)); background: var(--rail);
+  box-shadow: 0 calc(.5 * var(--u)) 0 rgba(0, 0, 0, .4), inset 0 calc(.45 * var(--u)) 0 rgba(255, 255, 255, .2); z-index: 1; }
+/* Knot holes for eyes to peek out of. */
+.nc-knot { width: calc(6 * var(--u)); height: calc(3.4 * var(--u)); border-radius: 50%; background: radial-gradient(closest-side, #000 60%, rgba(0, 0, 0, .4));
+  box-shadow: 0 0 0 calc(.4 * var(--u)) rgba(0, 0, 0, .25); bottom: calc(12.2 * var(--u)); }
+.nc-knot.k1 { left: calc(100% - 38 * var(--u)); }
+.nc-knot.k2 { left: calc(100% - 74 * var(--u)); }
+.nc-mookie { left: calc(50% + (var(--mx, 0) - 42) * var(--u)); bottom: calc(29.5 * var(--u)); height: calc(40 * var(--u)); z-index: 6;
+  transition: left .3s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 0 calc(1.2 * var(--u)) rgba(255, 246, 214, .3)); }
+.rig .nc-pk { transform-box: fill-box; transform-origin: 50% 0; }
+.rig .nc-pk.nc-press { animation: nc-press .26s ease-out; }
+@keyframes nc-press { 0% { transform: translateY(1.6px) scaleY(.9); filter: brightness(1.5); } }
+.nc-mookie.nc-wobble { animation: nc-wobble .3s ease-out; transform-origin: 50% 90%; }
+@keyframes nc-wobble { 25% { rotate: -6deg; } 55% { rotate: 5deg; } 80% { rotate: -2deg; } }
+
+/* The puddle at the foot of the fence, with the moon in it. */
+.nc-puddle { position: absolute; left: calc(50% - 12 * var(--u)); bottom: calc(.3 * var(--u)); width: calc(15 * var(--u)); height: calc(2.6 * var(--u)); translate: -50% 0; z-index: 7; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(120, 140, 200, .5), rgba(30, 40, 80, .75) 70%, transparent 72%); }
+.nc-puddle i { position: absolute; left: 32%; top: 22%; width: 22%; height: 46%; border-radius: 50%; background: radial-gradient(closest-side, #fff8d8, rgba(255, 248, 216, .2)); }
+.nc-puddle::after { content: ''; position: absolute; inset: 20% 30%; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .4); opacity: 0; }
+.nc-puddle.nc-rip::after { animation: nc-rip .6s ease-out; }
+@keyframes nc-rip { 0% { opacity: 1; scale: .3; } 100% { opacity: 0; scale: 1.6; } }
+
+/* ---------- trash cans ---------- */
+.nc-can { position: absolute; left: calc(50% + var(--x) * var(--u)); bottom: 0; height: calc(11 * var(--u)); aspect-ratio: 40 / 52; translate: -50% 0; z-index: 7; transform-origin: 50% 100%; }
+.nc-can svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.nc-can .nc-canlid { transform-box: fill-box; transform-origin: 6% 100%; transition: transform .15s ease-out, opacity .15s; }
+.scene-nc:is([data-tier="3"], [data-tier="4"]) .nc-lidhome .nc-canlid { opacity: 0; }
+.nc-can.nc-pop .nc-canlid { animation: nc-pop .55s cubic-bezier(.3, .6, .6, 1) forwards; }
+@keyframes nc-pop { 30% { transform: translate(-4px, -34px) rotate(-50deg); } 100% { transform: translate(-20px, 26px) rotate(-100deg); } }
+.nc-can.nc-lidup .nc-canlid { transform: rotate(-115deg); }
+.nc-can.nc-clang { animation: nc-clang .35s ease-out; }
+@keyframes nc-clang { 20% { scale: 1.1 .88; rotate: -6deg; } 50% { scale: .95 1.06; rotate: 5deg; } 80% { rotate: -2deg; } }
+.nc-can.nc-peek .nc-canlid { transform: translate(0, -6px) rotate(-10deg); }
+.nc-can::after { content: ''; position: absolute; left: 26%; top: 14%; width: 48%; height: 12%; opacity: 0; transition: opacity .1s;
+  background: radial-gradient(circle at 25% 50%, #111 0 12%, #c8f07a 14% 34%, transparent 36%), radial-gradient(circle at 75% 50%, #111 0 12%, #c8f07a 14% 34%, transparent 36%); }
+.nc-can.nc-peek::after { opacity: 1; }
+.nc-can.nc-shiver { animation: nc-shiver .08s linear 5; }
+@keyframes nc-shiver { 50% { translate: calc(-50% + 1.5px) 0; } }
+.nc-can.nc-rollin { animation: nc-rollin .5s var(--d, 0ms) cubic-bezier(.3, 1.2, .5, 1) both; transform-origin: 50% 60%; }
+@keyframes nc-rollin { from { transform: translateX(calc(70 * var(--u))) rotate(-540deg); } }
+.nc-can.nc-open .nc-canlid { transform: translate(14px, -8px) rotate(40deg); opacity: 0; transition: transform .25s ease-out, opacity .25s .1s; }
+.nc-can.nc-thump { animation: nc-thump .14s ease-out; }
+@keyframes nc-thump { 40% { scale: 1.08 .9; } }
+.nc-can.nc-fly { animation: nc-canfly .5s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes nc-canfly { 30% { transform: translateY(calc(-6 * var(--u))) rotate(-12deg); } 60% { transform: translateY(0) scale(1.1, .9); } }
+
+/* The cat in the trash can with the lids (tier 3), crashing them on the 1. */
+.nc-lidcat { position: absolute; left: calc(50% + 13 * var(--u)); bottom: calc(-1 * var(--u)); height: calc(10 * var(--u)); aspect-ratio: 100 / 110; translate: -50% 0; z-index: 6;
+  transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.scene-nc:is([data-tier="3"], [data-tier="4"]) .nc-lidcat:not(.nc-gone) { transform: translateY(calc(-5.5 * var(--u))); }
+.nc-lidcat > i { position: absolute; display: block; }
+.nc-lidcat-cat { inset: 0; }
+.nc-lidcat svg, .nc-cat svg, .nc-lady svg, .nc-rider svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.nc-cym { bottom: 40%; width: 62%; aspect-ratio: 40 / 14; }
+.nc-cym svg { width: 100%; height: 100%; display: block; }
+.nc-cym.cl { right: 70%; rotate: -20deg; } .nc-cym.cr { left: 70%; rotate: 20deg; }
+.nc-lidcat.nc-crash .cl { animation: nc-cym-l .3s ease-out; }
+.nc-lidcat.nc-crash .cr { animation: nc-cym-r .3s ease-out; }
+@keyframes nc-cym-l { 25% { transform: translateX(40%); } }
+@keyframes nc-cym-r { 25% { transform: translateX(-40%); } }
+.nc-lidcat.nc-crash .nc-lidcat-cat { animation: nc-lidhop .3s ease-out; }
+@keyframes nc-lidhop { 25% { transform: translateY(-12%); } }
+
+/* ---------- eyes in the dark ---------- */
+.nc-eye { position: absolute; left: calc(50% + var(--x) * var(--u)); bottom: calc(var(--y) * var(--u)); width: calc(4.6 * var(--s, 1) * var(--u)); height: calc(1.8 * var(--s, 1) * var(--u));
+  translate: -50% 0; z-index: 8; --ec: #c8f0a0; transition: left .35s ease-in-out, bottom .35s ease-in-out, width .35s, height .35s, opacity .3s, scale .15s;
+  animation: nc-eyein .25s cubic-bezier(.3, 1.8, .5, 1) both, nc-eyeblink 3.2s var(--d, 0s) infinite; }
+.nc-eye::before, .nc-eye::after { content: ''; position: absolute; top: 0; width: 38%; height: 100%; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse 16% 46% at 50% 50%, #0a0a0a 92%, transparent), var(--ec); box-shadow: 0 0 calc(1.1 * var(--u)) var(--ec); }
+.nc-eye::before { left: 0; } .nc-eye::after { right: 0; }
+.nc-eye.s-on { --ec: #ffd84a; } .nc-eye.s-close { --ec: #d8e2f2; } .nc-eye.s-off { --ec: #ff3b2f; }
+.nc-eye.nc-glare::before { clip-path: polygon(0 0, 100% 45%, 100% 100%, 0 100%); }
+.nc-eye.nc-glare::after { clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 100%); }
+.nc-eye.nc-blink { animation: nc-eyein .25s cubic-bezier(.3, 1.8, .5, 1) both, nc-quickblink .2s; }
+.nc-eye.nc-shut { animation: none; scale: 1 0; opacity: 0; }
+@keyframes nc-eyein { from { transform: scale(0, .2); } }
+@keyframes nc-eyeblink { 0%, 92%, 100% { scale: 1 1; } 96% { scale: 1 .1; } }
+@keyframes nc-quickblink { 50% { scale: 1 .1; } }
+
+/* ---------- alley cats ---------- */
+.nc-cat { position: absolute; left: calc(50% + var(--x) * var(--u)); bottom: calc(var(--y) * var(--u)); height: calc(var(--h, 13) * var(--u)); aspect-ratio: 100 / 110;
+  translate: -50% 0; z-index: 9; transform-origin: 50% 100%; transition-property: left, bottom; transition-duration: .4s; transition-timing-function: ease-in-out; }
+.nc-cat.nc-up { z-index: 5; }
+.nc-cat.nc-flip svg { scale: -1 1; }
+.nc-cat svg { filter: brightness(.94); }
+.nc-cat .ac-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: nc-tail 1.6s ease-in-out infinite alternate; }
+.nc-cat .ac-head, .nc-lady .ac-head, .nc-rider .ac-head, .nc-lidcat .ac-head { transform-box: fill-box; transform-origin: 50% 90%; transition: transform .2s; }
+@keyframes nc-tail { from { transform: rotate(-6deg); } to { transform: rotate(8deg); } }
+/* Faces (catSvg): the plain one, or singing, joy, love, hissing. */
+:is(.nc-cat, .nc-lady, .nc-rider, .nc-lidcat) :is(.ac-happy, .ac-love, .ac-m-open, .ac-m-sneer, .ac-m-hiss) { display: none; }
+:is(.nc-cat.nc-mean, .nc-rider) .ac-m-w { display: none; }
+:is(.nc-cat.nc-mean, .nc-rider) .ac-m-sneer { display: inline; }
+.nc-cat.nc-love .ac-eyes, .nc-lady.nc-sigh .ac-eyes { display: none; }
+.nc-cat.nc-love .ac-love, .nc-lady.nc-sigh .ac-love { display: inline; }
+.nc-cat.nc-love .ac-m-sneer { display: none; }
+.nc-cat.nc-love .ac-m-w { display: inline; }
+.nc-cat.nc-love .ac-tail { animation-duration: .45s; }
+:is(.nc-cat.nc-joy, .nc-cat.nc-howl, .nc-lidcat.nc-crash) .ac-eyes { display: none; }
+:is(.nc-cat.nc-joy, .nc-cat.nc-howl, .nc-lidcat.nc-crash) .ac-happy { display: inline; }
+:is(.nc-cat.nc-sing, .nc-cat.nc-joy, .nc-cat.nc-howl, .nc-lidcat.nc-crash) :is(.ac-m-w, .ac-m-sneer) { display: none; }
+:is(.nc-cat.nc-sing, .nc-cat.nc-joy, .nc-cat.nc-howl, .nc-lidcat.nc-crash) .ac-m-open { display: inline; }
+.nc-cat.nc-hiss :is(.ac-m-w, .ac-m-sneer, .ac-m-open) { display: none; }
+.nc-cat.nc-hiss .ac-m-hiss { display: inline; }
+.nc-cat.nc-hiss svg { filter: brightness(.94) drop-shadow(0 0 calc(.8 * var(--u)) rgba(255, 60, 40, .7)); }
+.nc-cat.nc-hiss .ac-head { animation: nc-hisshead .09s linear infinite alternate; }
+.nc-cat.nc-hiss .ac-tail { animation: none; transform: rotate(-30deg) scale(1.2); }
+@keyframes nc-hisshead { from { transform: translateX(-2%) rotate(-3deg); } to { transform: translateX(2%) rotate(3deg); } }
+.nc-cat.nc-sing .ac-head { animation: nc-singhead .3s ease-out; }
+@keyframes nc-singhead { 35% { transform: translateY(-6%) rotate(-8deg) scale(1.06); } }
+.nc-cat.nc-howl .ac-head { transform: translateY(-8%) rotate(-16deg); }
+.nc-cat.nc-howl svg { animation: nc-howl .25s ease-in-out infinite alternate; }
+@keyframes nc-howl { to { transform: scale(1.03, 1.07); } }
+.nc-cat.nc-nod .ac-head { animation: nc-nod .3s ease-out; }
+@keyframes nc-nod { 40% { transform: translateY(6%) rotate(4deg); } }
+/* Coming out of the dark, walking, hopping, kicking, drumming. */
+.nc-cat.nc-in svg { animation: nc-in .45s var(--d, 0ms) cubic-bezier(.3, 1.5, .5, 1) both; transform-origin: 50% 100%; }
+@keyframes nc-in { from { transform: translateY(20%) scale(.3); opacity: 0; } 40% { opacity: .6; } }
+.nc-cat.nc-walk { animation: nc-walk .2s ease-in-out infinite alternate; }
+@keyframes nc-walk { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-6%); } }
+.nc-cat.nc-hopping { animation: nc-hop .3s ease-out infinite; }
+@keyframes nc-hop { 45% { transform: translateY(-40%) scale(.95, 1.05); } 85% { transform: scale(1.08, .9); } }
+.nc-cat.nc-kick { animation: nc-kick .3s ease-out; }
+@keyframes nc-kick { 35% { transform: translateY(-22%) rotate(-14deg); } }
+.nc-cat.nc-rise { z-index: 6; animation: nc-rise .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes nc-rise { from { transform: translateY(70%); } }
+.nc-cat.nc-incan { z-index: 6; animation: nc-incan .35s var(--d, 0ms) cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes nc-incan { from { transform: translateY(80%); } }
+.nc-cat.nc-drum { animation: nc-drum .14s ease-out; }
+@keyframes nc-drum { 40% { transform: translateY(14%) scale(1.06, .9); } }
+/* The backup singers on the fence: out of the dark at tier 2, swaying to the beat. */
+.nc-cat.nc-backup { opacity: 0; transform: translateY(30%) scale(.4); transition-property: left, bottom, opacity, transform; transition-duration: .4s; transition-timing-function: cubic-bezier(.3, 1.6, .5, 1); }
+.scene-nc:is([data-tier="2"], [data-tier="3"], [data-tier="4"]) .nc-cat.nc-backup { opacity: 1; transform: none; }
+.scene-nc .nc-cat.nc-backup.nc-flee { opacity: 0; transform: translateY(40%) scale(.4); }
+.scene-nc[data-beat="a"] .nc-backup .ac-head { rotate: -6deg; }
+.scene-nc[data-beat="b"] .nc-backup .ac-head { rotate: 6deg; }
+.nc-backup .ac-head { transition: rotate .2s ease-out, transform .2s; }
+
+/* Fireflies (tier 1 and up; more of them the higher it goes). */
+.nc-flies i { position: absolute; left: calc(50% + var(--x) * var(--u)); bottom: calc(var(--y) * var(--u)); width: calc(.9 * var(--u)); aspect-ratio: 1; border-radius: 50%; z-index: 10;
+  background: #f6ff9a; box-shadow: 0 0 calc(1.4 * var(--u)) calc(.4 * var(--u)) rgba(230, 255, 120, .75); opacity: 0; transition: opacity .6s;
+  animation: nc-firefly 3.2s ease-in-out infinite alternate, nc-glow 1.1s ease-in-out infinite alternate; }
+.scene-nc:not([data-tier="0"]) .nc-flies i { opacity: 1; }
+.scene-nc[data-tier="1"] .nc-flies i:nth-child(n+5) { opacity: 0; }
+@keyframes nc-firefly { to { transform: translate(calc(var(--dx) * var(--u)), calc(var(--dy) * var(--u))); } }
+@keyframes nc-glow { to { scale: .4; } }
+
+/* ---------- effects (stage px) ---------- */
+.nc-note { position: absolute; translate: -50% -50%; color: var(--c); font-size: clamp(16px, 6cqh, 32px); font-weight: 700; line-height: 1; pointer-events: none;
+  text-shadow: 0 0 6px var(--c), 0 2px 0 #000; animation: nc-note 1s ease-out forwards; }
+.nc-note.s-on { text-shadow: 0 0 2px #fff, 0 0 10px #ffd84a, 0 2px 0 #000; }
+.nc-note.s-off { filter: saturate(.4); animation-name: nc-note-bad; }
+@keyframes nc-note { from { transform: scale(.5); opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--dx), var(--rise)) scale(1.25) rotate(14deg); opacity: 0; } }
+@keyframes nc-note-bad { from { transform: scale(.5); opacity: 1; } 30% { transform: translate(-6px, -10px) rotate(-30deg); } 60% { transform: translate(6px, -16px) rotate(30deg); opacity: 1; }
+  to { transform: translate(var(--dx), calc(var(--rise) * .4)) rotate(120deg) scale(.8); opacity: 0; } }
+.nc-ring { position: absolute; width: 7cqh; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 3px solid var(--rc, #fff); pointer-events: none; animation: nc-ring .5s ease-out forwards; }
+.nc-ring.s-on { --rc: #ffd84a; } .nc-ring.s-close { --rc: #dfe6f2; } .nc-ring.s-off { --rc: #ff4a3a; }
+@keyframes nc-ring { from { scale: .3; opacity: 1; } to { scale: 1.8; opacity: 0; } }
+.nc-spark { position: absolute; width: 3cqh; aspect-ratio: 1; margin: -1.5cqh; background: #fff; pointer-events: none;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: nc-spark .6s ease-out forwards; }
+.nc-spark.gold { background: #ffd84a; }
+@keyframes nc-spark { from { transform: scale(calc(var(--s) * .3)); } 40% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(90deg); opacity: 0; } }
+.nc-heart { position: absolute; translate: -50% -50%; color: #ff4f7a; font-size: clamp(14px, 5cqh, 28px); line-height: 1; pointer-events: none; text-shadow: 0 0 2px #fff, 0 2px 0 #7a1030;
+  animation: nc-heart 1.2s ease-out forwards; }
+@keyframes nc-heart { from { transform: scale(calc(var(--s) * .3)); opacity: 1; } 75% { opacity: 1; } to { transform: translate(var(--dx), -11cqh) scale(var(--s)); opacity: 0; } }
+.ms-dust.nc-dust { background: #cfc8d8; }
+.nc-gust { position: absolute; width: 28cqh; height: 14cqh; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(235, 248, 255, .95), rgba(200, 230, 255, .45) 55%, transparent),
+    repeating-linear-gradient(170deg, transparent 0 6px, rgba(255, 255, 255, .5) 6px 8px); }
+.nc-fx .nc-collar { position: absolute; width: calc(20 * var(--u)); pointer-events: none; }
+.nc-collar svg { width: 100%; height: auto; display: block; overflow: visible; }
+.nc-collar.nc-worn { filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
+.nc-fx .ms-photo.nc-rose { position: absolute; width: calc(8 * var(--u)); }
+.nc-rose.nc-caught { rotate: -60deg; transition: rotate .15s; }
+.nc-fx .ms-photo.nc-boot { position: absolute; width: calc(10 * var(--u)); }
+.nc-boot.nc-bonked { animation: nc-bonk .7s ease-in forwards; }
+@keyframes nc-bonk { 25% { translate: 6cqh -8cqh; rotate: 60deg; } 100% { translate: 12cqh 40cqh; rotate: 220deg; opacity: 0; } }
+.nc-fishbone svg { width: 100%; height: auto; display: block; overflow: visible; }
+.nc-cat .nc-fishbone { position: absolute; left: 46%; top: 42%; width: 70%; rotate: 8deg; }
+.nc-fx .nc-fishbone.nc-given { position: absolute; width: calc(13 * var(--u)); }
+.nc-fishbone.nc-held { animation: nc-held .35s ease-in-out infinite alternate; }
+.nc-fishbone.nc-held.nc-flop { animation: nc-flop .5s ease-out; }
+@keyframes nc-held { from { rotate: -6deg; } to { rotate: 6deg; } }
+@keyframes nc-flop { 20% { translate: 0 -2cqh; rotate: -40deg; } 45% { translate: 0 0; rotate: 30deg; } 70% { translate: 0 -1cqh; rotate: -20deg; } }
+
+/* ---------- wins ---------- */
+/* The balcony: a white cat with a bow, a sigh, a rose. */
+.nc-balcony { position: absolute; left: 50%; bottom: -14%; width: 210%; aspect-ratio: 60 / 44; translate: -50% 0; z-index: 6; transform-origin: 50% 100%;
+  animation: nc-balc .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes nc-balc { from { transform: scale(.2, 0); } }
+.nc-balcony > i { position: absolute; display: block; }
+.nc-lady { left: 50%; bottom: 24%; height: 76%; aspect-ratio: 100 / 110; translate: -50% 0; transform-origin: 50% 100%; }
+.nc-lady.nc-sigh { animation: nc-sigh .5s ease-in-out infinite alternate; }
+@keyframes nc-sigh { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-4%); } }
+.nc-rail2 { left: 0; right: 0; bottom: 0; }
+.nc-rail2 svg { width: 100%; height: auto; display: block; }
+.nc-mookie.nc-swoon { animation: nc-swoon .6s ease-in-out; transform-origin: 50% 95%; }
+@keyframes nc-swoon { 30% { rotate: -14deg; } 60% { rotate: 9deg; } 85% { rotate: -4deg; } }
+
+/* ---------- fails ---------- */
+/* Up a tree: a branch dips in, and he clings on under it. */
+.nc-branch { position: absolute; left: calc(50% - 78 * var(--u)); bottom: calc(72 * var(--u)); width: calc(64 * var(--u)); aspect-ratio: 160 / 70; z-index: 7; color: #2a1d14;
+  opacity: 0; translate: 0 calc(-12 * var(--u)); rotate: -8deg; transform-origin: 0 30%; transition: translate .3s cubic-bezier(.3, 1.5, .5, 1), rotate .3s cubic-bezier(.3, 1.5, .5, 1), opacity .15s; }
+.nc-branch svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.nc-branch.nc-down { opacity: 1; translate: 0 0; rotate: 0deg; }
+.nc-branch.nc-shake { animation: nc-shake .35s ease-in-out; }
+@keyframes nc-shake { 25% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } }
+.scene-nc[data-theme="grave"] .nc-leaves { display: none; }
+.nc-mookie.nc-treed { animation: nc-treed .38s cubic-bezier(.3, 1.4, .5, 1) forwards, nc-dangle .55s .38s ease-in-out infinite alternate; transform-origin: 50% 25%; }
+@keyframes nc-treed { 0% { transform: none; } 30% { transform: translateY(calc(4 * var(--u))) scale(1.1, .85); } 70% { transform: translateY(calc(-30 * var(--u))) scale(.95, 1.08); } 100% { transform: translateY(calc(-27 * var(--u))); } }
+@keyframes nc-dangle { from { rotate: -7deg; } to { rotate: 7deg; } }
+/* Fainted, legs up. */
+.nc-mookie.nc-faint { animation: nc-faint .55s cubic-bezier(.5, 0, .7, 1.4) forwards; transform-origin: 50% 50%; }
+@keyframes nc-faint { 0% { transform: none; } 35% { transform: rotate(-24deg); } 100% { transform: translateY(calc(1.2 * var(--u))) rotate(180deg); } }
+/* The biker: a tiny motorcycle, a wheelie, the eyepatch flipped up (there's nothing wrong with that eye). */
+.nc-bike { position: absolute; left: calc(50% + 8 * var(--u)); bottom: 0; width: calc(30 * var(--u)); height: calc(30 * var(--u)); z-index: 9; transform-origin: 79% 92%;
+  transform: translateX(calc(80 * var(--u))); transition: transform .55s cubic-bezier(.2, 1.25, .4, 1), rotate .15s ease-out; }
+.nc-bike > i { position: absolute; display: block; }
+.nc-ride { left: 0; right: 0; bottom: 0; }
+.nc-ride svg { width: 100%; height: auto; display: block; overflow: visible; }
+.nc-rider { left: 46%; bottom: 34%; width: 54%; aspect-ratio: 100 / 110; translate: -50% 0; }
+.nc-bike.nc-ridein { transform: none; animation: nc-rev .07s linear infinite alternate; }
+.nc-bike.nc-wheelie { rotate: 16deg; }
+.nc-bike.nc-ridein.nc-rideoff { transform: translateX(calc(-190 * var(--u))); transition: transform .7s cubic-bezier(.6, 0, .9, .5), rotate .15s; }
+@keyframes nc-rev { to { translate: 0 -1px; } }
+.nc-rider .ac-patch { transform-box: fill-box; transform-origin: 50% 0; transition: transform .2s cubic-bezier(.3, 1.8, .5, 1); }
+.nc-rider.nc-flip-patch .ac-patch { transform: scaleY(-.9); }
+/* Puffed up like a balloon, on a string, away past the moon. */
+.nc-mookie.nc-puff { animation: nc-puff .6s cubic-bezier(.3, 1.4, .5, 1) forwards; transform-origin: 50% 60%; }
+.nc-mookie.nc-puff.nc-float { animation: nc-puff .6s cubic-bezier(.3, 1.4, .5, 1) forwards, nc-float 1.5s .05s ease-in forwards, nc-bob .3s ease-in-out infinite alternate; }
+.nc-mookie.nc-float::after { content: ''; position: absolute; left: 50%; top: 92%; width: 2px; height: 40%; background: #e8e8e8; transform-origin: 50% 0; animation: nc-bob .4s ease-in-out infinite alternate-reverse; }
+@keyframes nc-puff { 30% { scale: 1.2 1.1; } 55% { scale: 1.15 1.28; } 100% { scale: 1.42 1.48; } }
+@keyframes nc-float { 0% { transform: none; } 20% { transform: translateY(calc(-4 * var(--u))); } 100% { transform: translate(calc(14 * var(--u)), calc(-95 * var(--u))); } }
+@keyframes nc-bob { from { rotate: -8deg; } to { rotate: 8deg; } }
+/* BONK. Off the fence he goes. */
+.nc-mookie.nc-topple { animation: nc-topple .5s cubic-bezier(.55, 0, 1, .6) forwards; transform-origin: 50% 100%; }
+@keyframes nc-topple { 0% { transform: none; } 30% { transform: rotate(-22deg); } 100% { transform: translate(calc(-14 * var(--u)), calc(27 * var(--u))) rotate(-160deg); } }
+/* The neighbour leans out of the window. */
+.nc-neighbour { position: absolute; left: 50%; bottom: 0; width: 170%; translate: -50% 0; z-index: 6; transform-origin: 50% 100%; transition: opacity .25s, scale .25s;
+  animation: nc-lean .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.nc-win:not(.s-wide) .nc-neighbour { opacity: 0; scale: .4; }
+@keyframes nc-lean { from { transform: translateY(40%) scale(.5); } }
+.nc-neighbour .ms-photo { width: 100%; }
+/* Bossed off the fence by the gang. */
+.nc-mookie.nc-run { animation: nc-run .7s cubic-bezier(.5, 0, .9, .5) forwards; transform-origin: 50% 100%; }
+@keyframes nc-run { 0% { transform: none; } 18% { transform: translateY(calc(-6 * var(--u))) scale(.9, 1.1) rotate(-8deg); } 100% { transform: translateX(calc(-130 * var(--u))) rotate(-14deg); } }
+
+/* ---------- Big Tom ---------- */
+.nc-tom { position: absolute; left: calc(50% + 12 * var(--u)); bottom: calc(53 * var(--u) + var(--roof)); height: calc(38 * var(--u)); aspect-ratio: 200 / 210; z-index: 3; transform-origin: 50% 100%; }
+.nc-tom svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; }
+.nc-tom .bt-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: nc-ttail 1.2s ease-in-out infinite alternate; }
+@keyframes nc-ttail { from { transform: rotate(-4deg); } to { transform: rotate(10deg); } }
+.nc-tom .bt-head { transform-box: fill-box; transform-origin: 50% 95%; }
+.nc-tom :is(.bt-wide, .bt-teary, .bt-happy, .bt-m-hiss, .bt-m-sob, .bt-m-o, .bt-crack, .bt-blush) { display: none; }
+.nc-tom[data-mood="hiss"] .bt-m-sneer, .nc-tom:is([data-mood="shock"], [data-mood="sob"], [data-mood="falsetto"]) :is(.bt-glare, .bt-m-sneer) { display: none; }
+.nc-tom[data-mood="hiss"] .bt-m-hiss, .nc-tom[data-mood="shock"] :is(.bt-wide, .bt-m-o), .nc-tom[data-mood="sob"] :is(.bt-teary, .bt-m-sob, .bt-blush),
+.nc-tom[data-mood="falsetto"] :is(.bt-happy, .bt-m-o, .bt-blush), .nc-tom.nc-cracked .bt-crack { display: inline; }
+.nc-tom[data-mood="smug"].nc-talk .bt-m-sneer { display: none; }
+.nc-tom[data-mood="smug"].nc-talk .bt-m-o { display: inline; }
+.nc-tom.nc-bare .bt-collar { display: none; }
+.nc-tom .bt-tear { stroke-dasharray: 18 14; animation: nc-tear .3s linear infinite; }
+@keyframes nc-tear { to { stroke-dashoffset: -32; } }
+.nc-tom.nc-bob .bt-head { animation: nc-tbob .3s ease-out; }
+.nc-tom.nc-bob2 .bt-head { animation: nc-tbob2 .3s ease-out; }
+@keyframes nc-tbob { 35% { transform: rotate(-4deg) translateY(2%); } }
+@keyframes nc-tbob2 { 35% { transform: rotate(4deg) translateY(2%); } }
+.nc-tom.nc-sing svg { animation: nc-tsing .35s ease-out; }
+@keyframes nc-tsing { 35% { transform: scale(.98, 1.05); } }
+.nc-tom[data-mood="hiss"] svg { animation: nc-thiss .08s linear infinite alternate; }
+@keyframes nc-thiss { from { transform: scale(1.06) rotate(-1.5deg); } to { transform: scale(1.08) rotate(1.5deg); } }
+.nc-tom[data-mood="shock"] svg { animation: nc-tjump .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes nc-tjump { 35% { transform: translateY(-8%) scale(.95, 1.08); } }
+.nc-tom[data-mood="sob"] svg { animation: nc-tsob .32s ease-in-out infinite alternate; }
+@keyframes nc-tsob { from { transform: scale(1, .97); } to { transform: scale(1.02, 1.01) translateY(-1%); } }
+.nc-tom[data-mood="falsetto"] svg { animation: nc-tsway .5s ease-in-out infinite alternate; }
+@keyframes nc-tsway { from { transform: rotate(-4deg); } to { transform: rotate(4deg) scale(1, 1.03); } }
+.nc-tom.nc-leap { animation: nc-leap .6s cubic-bezier(.3, .9, .5, 1) forwards; }
+@keyframes nc-leap { 25% { transform: scale(1.06, .9); } 55% { transform: translate(calc(-6 * var(--u)), calc(-10 * var(--u))) scale(.96, 1.06); } 100% { transform: translate(calc(-4 * var(--u)), 0) scale(1.08); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-stars i, .nc-stars::after, .nc-far *, .nc-flies i, .nc-cat .ac-tail, .nc-tom .bt-tail, .nc-eye, .scene-nc .nc-aurora, .scene-nc[data-theme="grave"] .nc-lurk::before,
+  .nc-bike.nc-ridein, .nc-lady.nc-sigh, .nc-fishbone.nc-held, .nc-cat.nc-howl svg, .nc-tom .bt-tear { animation: none !important; }
+}

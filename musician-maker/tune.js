@@ -1,8 +1,9 @@
 /* The tuned instruments for do re mi (Play It, task 'tune'): one key per tone of the unit,
    low on the left, high on the right, in the tone's colour (do red, re orange, mi yellow...).
    Looks: a harp (strings that get shorter as they get higher), gong bowls (smaller as they get
-   higher) and a xylophone (shorter bars). A key's syllable shows on it once the step uses
-   syllables (step 2 on). Fixed markup only: tones come from the pattern catalogue. */
+   higher), a xylophone (shorter bars) and a toy piano (a black key between whole steps). A
+   key's syllable shows on it once the step uses syllables (step 2 on). Fixed markup only:
+   tones come from the pattern catalogue. */
 
 import { toneLabel, TONES } from '/assets/patterns/patterns.js';
 
@@ -30,6 +31,7 @@ export function tunePad(h, { look = 'harp', tones, labels = true, onPress }) {
     }, h('i', { class: 'tk-body' }), h('b', { class: 'tk-label' }, labels ? toneLabel(tone) : ''));
     b.style.setProperty('--c', toneColor(tone));
     b.style.setProperty('--up', up.toFixed(3));
+    if (look === 'piano' && TONES[tones[i + 1]] - TONES[tone] === 2) b.classList.add('sharp');
     keys[tone] = b;
     return b;
   }));
@@ -40,6 +42,7 @@ export function tunePad(h, { look = 'harp', tones, labels = true, onPress }) {
     frame.innerHTML = HARP; // fixed markup
     el.prepend(frame);
   }
+  if (look === 'piano') el.prepend(h('span', { class: 'piano-case' }, h('i', { class: 'pc-legs' })));
   const strike = (tone) => {
     const b = keys[tone];
     if (!b) return;
