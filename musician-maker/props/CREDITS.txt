@@ -74,3 +74,9 @@ For Dancing Time (WebP, which keeps a photo's shading better than PNG):
   owl-jug.webp      Owl, Germany or Switzerland, 1540 (stoneware jug; the head is its lid).
                     Cleveland Museum of Art 1950.370 (Nanny Hoo). Cut out by hand, the
                     bottom of the jug cropped off.  https://clevelandart.org/art/1950.370
+
+From The Metropolitan Museum of Art Open Access (public domain, CC0; https://www.metmuseum.org/about-the-met/policies-and-documents/open-access):
+  For Talent Show:
+  toby.webp         Toby jug, Ralph Wood the Younger, ca. 1780. Lead-glazed earthenware.
+                    43.100.24 (Mr. Toby, the host). Cut out (GrabCut); in the game his hat
+                    is a layer of its own.  https://www.metmuseum.org/art/collection/search/199335

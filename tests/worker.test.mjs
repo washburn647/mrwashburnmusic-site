@@ -217,7 +217,11 @@ test('roster counts never include a title or a score', async () => {
   const st = W.libraryStats(lib, 123);
   assert.equal(st.songs, 2);
   assert.equal(st.runs, 2);
-  assert.doesNotMatch(JSON.stringify(st), /Secret|99/);
+  const json = JSON.stringify(st);
+  assert.doesNotMatch(json, /Secret|accuracy/);
+  // No score anywhere. Whole numbers only: a timestamp can have 99 in it.
+  const nums = json.match(/\d+/g).map(Number);
+  assert.ok(!nums.includes(99) && !nums.includes(50), json);
 });
 
 test('the avatar shop: only its own fields go live, in range, and anyone can read it', async () => {

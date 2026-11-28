@@ -656,6 +656,135 @@ export function toon(name, t, opts = {}) {
         });
       });
       break;
+    /* Talent Show (scene-talent.js) */
+    case 'boo':
+      // "Booooo": a crowd of low voices on an "oo", sagging and wobbling.
+      [123, 147, 165, 196, 220].forEach((fq, i) => {
+        const o = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lg = ctx.createGain();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        const d = i * 0.05;
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(fq * rate, t + d);
+        o.frequency.linearRampToValueAtTime(fq * 0.8 * rate, t + d + 1.1);
+        lfo.frequency.value = 4.5 + i * 0.7;
+        lg.gain.value = fq * 0.025;
+        f.type = 'lowpass';
+        f.frequency.value = 560;
+        f.Q.value = 3;
+        g.gain.setValueAtTime(0, t + d);
+        g.gain.linearRampToValueAtTime(0.07 * vol, t + d + 0.15);
+        g.gain.setValueAtTime(0.07 * vol, t + d + 0.8);
+        g.gain.linearRampToValueAtTime(0, t + d + 1.15);
+        lfo.connect(lg).connect(o.frequency);
+        o.connect(f).connect(g).connect(fxBus);
+        o.start(t + d); lfo.start(t + d);
+        o.stop(t + d + 1.2); lfo.stop(t + d + 1.2);
+      });
+      break;
+    case 'ooh':
+      // "Ooooh!": the crowd, on an "oo", rising together.
+      [220, 262, 330, 392].forEach((fq, i) => {
+        const o = ctx.createOscillator();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        const d = i * 0.03;
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(fq * 0.85 * rate, t + d);
+        o.frequency.exponentialRampToValueAtTime(fq * 1.3 * rate, t + d + 0.7);
+        f.type = 'lowpass';
+        f.frequency.value = 900;
+        f.Q.value = 2;
+        g.gain.setValueAtTime(0, t + d);
+        g.gain.linearRampToValueAtTime(0.05 * vol, t + d + 0.25);
+        g.gain.setValueAtTime(0.05 * vol, t + d + 0.8);
+        g.gain.linearRampToValueAtTime(0, t + d + 1.2);
+        o.connect(f).connect(g).connect(fxBus);
+        o.start(t + d);
+        o.stop(t + d + 1.25);
+      });
+      break;
+    case 'splat':
+      // A tomato hits: a wet slap of noise falling in pitch, a thump, and a squelch.
+      noise(t, 0.16, 0.5 * vol, 'lowpass', 2600 * rate, 260 * rate, 1.4);
+      synth(t, 140 * rate, 0.12, 0.25 * vol, fxBus, 'sine', 0.45);
+      noise(t + 0.05, 0.12, 0.18 * vol, 'bandpass', 900 * rate, 2400 * rate, 4);
+      break;
+    case 'crash': {
+      // A cymbal crash: a splash of bright noise ringing away, with some metal in it.
+      const len = 1.6;
+      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+      const x = buf.getChannelData(0);
+      for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      const f = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      f.type = 'highpass';
+      f.frequency.value = 3800;
+      g.gain.setValueAtTime(0.45 * vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + len);
+      src.connect(f).connect(g).connect(fxBus);
+      src.start(t);
+      [3150, 4470, 5820].forEach((fq) => synth(t, fq * rate, 0.9, 0.02 * vol, fxBus, 'square', 0.98));
+      break;
+    }
+    case 'drumroll':
+      // A snare roll that builds: thirty strokes, each a little louder.
+      for (let k = 0; k < 30; k++) {
+        const d = k * 0.03;
+        const v = (0.08 + 0.22 * (k / 29)) * vol;
+        noise(t + d, 0.05, v, 'bandpass', 2400 * rate, 1800 * rate, 0.9);
+        synth(t + d, 190 * rate, 0.04, v * 0.4, fxBus, 'triangle', 0.8);
+      }
+      break;
+    case 'rimshot':
+      // Ba-dum-tss: snare, tom, and a snare with a cymbal on it.
+      noise(t, 0.1, 0.4 * vol, 'bandpass', 2200, 1600, 0.9);
+      synth(t, 220, 0.08, 0.15 * vol, fxBus, 'triangle', 0.8);
+      synth(t + 0.17, 150, 0.2, 0.32 * vol, fxBus, 'sine', 0.6);
+      noise(t + 0.38, 0.1, 0.4 * vol, 'bandpass', 2200, 1600, 0.9);
+      noise(t + 0.38, 0.9, 0.22 * vol, 'highpass', 6000, 4000, 0.7);
+      break;
+    case 'firework':
+      // A shell bursting: a deep boom, then crackle.
+      synth(t, 90 * rate, 0.5, 0.35 * vol, fxBus, 'sine', 0.4);
+      noise(t, 0.4, 0.35 * vol, 'lowpass', 1400 * rate, 120, 0.8);
+      for (let k = 0; k < 14; k++) noise(t + 0.15 + Math.random() * 0.7, 0.015, (0.05 + Math.random() * 0.08) * vol, 'highpass', 4000, 6000, 0.7);
+      break;
+    case 'cricket':
+      // A cricket in the silence: three chirps, each a little trill.
+      for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) synth(t + c * 0.32 + k * 0.034, 4400 * rate, 0.022, 0.06 * vol, fxBus, 'sine');
+      break;
+    case 'cough':
+      // Somebody at the back: "khm-khm".
+      [0, 0.22].forEach((d, i) => {
+        noise(t + d, 0.13, (0.35 - i * 0.1) * vol, 'bandpass', 1500 * rate, 500 * rate, 1.2);
+        synth(t + d, (170 - i * 20) * rate, 0.1, 0.07 * vol, fxBus, 'sawtooth', 0.7);
+      });
+      break;
+    case 'slap':
+      // A wet fish across the face: a sharp smack, and a squelch after it.
+      noise(t, 0.07, 0.6 * vol, 'bandpass', 3200 * rate, 1200 * rate, 0.7);
+      synth(t, 220 * rate, 0.06, 0.2 * vol, fxBus, 'triangle', 0.5);
+      noise(t + 0.05, 0.1, 0.15 * vol, 'lowpass', 1600, 300, 3);
+      break;
+    case 'flop':
+      // The fish flapping about on the boards: flup-flup-flup.
+      [0, 0.16, 0.3].forEach((d, i) => {
+        noise(t + d, 0.06, (0.3 - i * 0.07) * vol, 'lowpass', 1500 * rate, 400 * rate, 2);
+        synth(t + d, (160 + i * 25) * rate, 0.05, 0.12 * vol, fxBus, 'sine', 0.6);
+      });
+      break;
+    case 'wiper':
+      // A windscreen wiper: the motor's whirr, the rubber squeaking across the glass.
+      noise(t, 0.5, 0.12 * vol, 'bandpass', 300 * rate, 600 * rate, 3);
+      synth(t + 0.05, 1300 * rate, 0.35, 0.05 * vol, fxBus, 'sine', 1.35);
+      synth(t + 0.1, 1700 * rate, 0.25, 0.03 * vol, fxBus, 'square', 0.85);
+      break;
     default: break;
   }
 }
