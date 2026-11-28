@@ -23,8 +23,9 @@ import { litterbox } from './scene-litter.js';
 import { dancingTime } from './scene-dance.js';
 import { bedtime } from './scene-bed.js';
 import { talentShow } from './scene-talent.js';
+import { nightCalls } from './scene-night.js';
 
-export { mouseCatcher, supperTime, brushingTime, pettingTime, litterbox, dancingTime, bedtime, talentShow };
+export { mouseCatcher, supperTime, brushingTime, pettingTime, litterbox, dancingTime, bedtime, talentShow, nightCalls };
 
 /* Restart a CSS animation class. */
 export function bump(el, cls) {
@@ -33,7 +34,7 @@ export function bump(el, cls) {
   el.classList.add(cls);
 }
 
-export const GAMES = [mouseCatcher, supperTime, brushingTime, pettingTime, litterbox, dancingTime, bedtime, talentShow];
+export const GAMES = [mouseCatcher, supperTime, brushingTime, pettingTime, litterbox, dancingTime, bedtime, talentShow, nightCalls];
 
 export const KITS = {
   'mouse-catcher': { object: { name: 'the mouse', icon: '🐭' }, instrument: { name: 'the bongos', icon: '🪘', sound: 'bongo-high' } },
@@ -44,6 +45,7 @@ export const KITS = {
   'dancing-time': { object: { name: 'the disco ball', icon: '🪩' }, instrument: { name: 'the tambourine', icon: '🥁', sound: 'tambourine' } },
   bedtime: { object: { name: 'the pillow', icon: '🛏️' }, instrument: { name: 'the triangle', icon: '🔺', sound: 'triangle' } }, // do re mi only: Play It is the harp (TUNES)
   'talent-show': { object: { name: 'the drum', icon: '🥁' }, instrument: { name: 'the conga', icon: '🪘', sound: 'conga' } },
+  'night-calls': { object: { name: 'the fence', icon: '🪵' }, instrument: { name: 'the trash-can lid', icon: '🗑️', sound: 'cowbell' } }, // do re mi only: Play It is the toy piano (TUNES)
 };
 /* The tuned instruments for do re mi (Play It, task 'tune'), for the games that play it. */
 const TUNES = {
@@ -51,9 +53,10 @@ const TUNES = {
   'dancing-time': { name: 'the xylophone', icon: '🎶', sound: 'xylophone', look: 'xylophone' },
   bedtime: { name: 'the harp', icon: '🎵', sound: 'harp', look: 'harp' },
   'talent-show': { name: 'the xylophone', icon: '🎶', sound: 'xylophone', look: 'xylophone' },
+  'night-calls': { name: 'the toy piano', icon: '🎹', sound: 'piano', look: 'piano' },
 };
 /* Which kinds of pattern each game plays: rhythm (Unit 1), tonal (do re mi, Unit 4), or both. */
-const MODES = { 'supper-time': ['rhythm', 'tonal'], 'dancing-time': ['rhythm', 'tonal'], bedtime: ['tonal'], 'talent-show': ['rhythm', 'tonal'] };
+const MODES = { 'supper-time': ['rhythm', 'tonal'], 'dancing-time': ['rhythm', 'tonal'], bedtime: ['tonal'], 'talent-show': ['rhythm', 'tonal'], 'night-calls': ['tonal'] };
 const DEFAULT_KIT = { object: { name: 'the pad', icon: '👆' }, instrument: { name: 'the drum', icon: '🥁', sound: 'conga' } };
 for (const g of GAMES) {
   g.kit ||= KITS[g.id] || DEFAULT_KIT;

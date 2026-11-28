@@ -117,6 +117,19 @@ export const NECKS = {
     + '<path d="M96 156 L86 192 L91.5 187 L95 194 L103 160 Z M104 156 L114 192 L108.5 187 L105 194 L97 160 Z" fill="#3e6fd0" stroke="#22427f" stroke-width="1.6" stroke-linejoin="round"/>'
     + Array.from({ length: 14 }, (_, k) => { const a = (k / 14) * Math.PI * 2; return `<circle cx="${(100 + Math.cos(a) * 12).toFixed(1)}" cy="${(152 + Math.sin(a) * 12).toFixed(1)}" r="5.2" fill="#5b8fd9" stroke="#22427f" stroke-width="1.2"/>`; }).join('')
     + '<circle cx="100" cy="152" r="9.5" fill="#f2c94c" stroke="#a07a1a" stroke-width="1.6"/><path d="M97.5 148.5 L101 146.5 V157.5 M97.5 157.5 H104.5" stroke="#8a5a0a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  // A boss trophy: Big Tom's spiked collar (Night Calls), the spikes pointing out along the band.
+  spiked: '<path d="M60 128 Q100 156 140 128" stroke="#1d1d22" stroke-width="9" fill="none" stroke-linecap="round"/>'
+    + Array.from({ length: 8 }, (_, k) => {
+      const t = (k + 0.5) / 8;
+      const x = (1 - t) ** 2 * 60 + 2 * (1 - t) * t * 100 + t * t * 140;
+      const y = (1 - t) ** 2 * 128 + 2 * (1 - t) * t * 156 + t * t * 128;
+      const dx = 80;
+      const dy = 56 * (1 - 2 * t);
+      const l = Math.hypot(dx, dy);
+      const f = (v) => v.toFixed(1);
+      return `<path d="M${f(x - (dx / l) * 3.4)} ${f(y - (dy / l) * 3.4)} L${f(x - (dy / l) * 10)} ${f(y + (dx / l) * 10)} L${f(x + (dx / l) * 3.4)} ${f(y + (dy / l) * 3.4)} Z" fill="#e1e4ea" stroke="#6b7180" stroke-width="1.2" stroke-linejoin="round"/>`;
+    }).join('')
+    + '<circle cx="100" cy="151" r="5" fill="none" stroke="#c9ced8" stroke-width="2.6"/><path d="M62 126 Q100 151 138 126" stroke="#fff" stroke-width="1.4" fill="none" opacity=".25"/>',
   // Mastery prizes.
   medal: '<path d="M84 130 L95 160 L105 160 L116 130 L107 130 L100 150 L93 130 Z" fill="#5b8fd9" stroke="#335f9f" stroke-width="1.6" stroke-linejoin="round"/><path d="M93 130 L100 150 L107 130" fill="#d9534f"/>'
     + '<circle cx="100" cy="168" r="11" fill="#e5b93a" stroke="#a8800f" stroke-width="2.4"/>' + star(100, 168, 6.5, '#fff3c4', 'stroke="#a8800f" stroke-width="1"'),

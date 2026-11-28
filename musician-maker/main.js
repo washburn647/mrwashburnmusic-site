@@ -1175,8 +1175,9 @@ function showGame(item, game, turn, tx, spb) {
   const d = R.dom;
   overlay(null);
   // The new scene goes in once the transition has hidden the old one (transitions.js). A
-  // scene can dress for the item: kind is rhythm or tonal, task the task (Talent Show's act).
-  const set = { me: lookOf(st), kind: item.kind, task: item.task };
+  // scene can dress for the item: kind is rhythm or tonal, task the task (Talent Show's act),
+  // doMidi the key (Night Calls' cats sing in it).
+  const set = { me: lookOf(st), kind: item.kind, task: item.task, doMidi: R.doMidi };
   R.api = game.make(h('div'), set);
   TX.play(d.stage.parentElement, tx, spb, () => {
     if (!R || R.dom !== d) return;
@@ -1498,7 +1499,7 @@ function boss(B) {
   const rounds = 4;
   let hits = 0;
   const items = Array.from({ length: rounds }, (_, r) => bossItem(game, r));
-  const set = { boss: true, me: lookOf(st), kind: items[0].kind, task: items[0].task };
+  const set = { boss: true, me: lookOf(st), kind: items[0].kind, task: items[0].task, doMidi: R.doMidi };
   snd.fx.boss(T(B));
   snd.speak('boss', T(B));
   TX.BOSS_TX.sound(snd, T(B), spb);

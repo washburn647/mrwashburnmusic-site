@@ -1230,6 +1230,31 @@ body[data-screen="closet"] {
 .look-xylophone .tune-keys { align-items: center; gap: 8px; }
 .look-xylophone .tk-body { width: 64px; height: calc(150px - var(--up) * 60px); border-radius: 10px; background: var(--c);
   box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .18), 0 4px 0 rgba(0, 0, 0, .25); background-image: radial-gradient(circle at 50% 12%, #0005 0 5px, transparent 6px), radial-gradient(circle at 50% 88%, #0005 0 5px, transparent 6px); }
+/* The toy piano: a red lacquer case on stubby legs, keys in the tones' colours with syllable
+   stickers, and a black key between whole steps (for show: only the unit's tones play). */
+.look-piano { padding: 34px 26px 22px; margin-bottom: 14px; }
+.look-piano .piano-case { position: absolute; inset: 0; border-radius: 20px 20px 12px 12px; pointer-events: none;
+  background: radial-gradient(ellipse 60% 40% at 30% 0, #ffffff30, transparent 70%), linear-gradient(#c62f37, #8a151d);
+  box-shadow: inset 0 0 0 3px #e9b949, inset 0 0 0 6px #8a151d, inset 0 0 0 8px #e9b94988, 0 6px 0 #4d0b10; }
+.look-piano .piano-case::before { content: ''; position: absolute; left: 22px; right: 22px; top: 12px; height: 15px; border-radius: 8px;
+  background: linear-gradient(#2a0709, #4a0e12); box-shadow: inset 0 2px 0 #0007, 0 1px 0 #ffffff26; }
+.look-piano .pc-legs::before, .look-piano .pc-legs::after { content: ''; position: absolute; bottom: -16px; width: 22px; height: 16px;
+  border-radius: 0 0 9px 9px; background: linear-gradient(90deg, #6b1015, #a51f27 40%, #6b1015); box-shadow: inset 0 -4px 0 #e9b949; }
+.look-piano .pc-legs::before { left: 30px; }
+.look-piano .pc-legs::after { right: 30px; }
+.look-piano .tune-keys { gap: 3px; height: 156px; align-items: stretch; padding: 0 2px; border-radius: 4px 4px 12px 12px; background: #2a0709; }
+.look-piano .tune-key { max-width: 100px; justify-content: flex-start; }
+.look-piano .tk-body { width: 100%; height: 100%; border-radius: 2px 2px 12px 12px; transform-origin: 50% 0;
+  background: linear-gradient(90deg, #ffffff38, transparent 18% 82%, #0000001f), linear-gradient(#0000003d, transparent 10%), var(--c);
+  box-shadow: inset 0 -12px 0 #00000026, inset 0 -14px 0 #ffffff30, 0 3px 0 #00000059; }
+.look-piano .tune-key.hit .tk-body { animation: tk-press .32s ease-out; }
+@keyframes tk-press { 12% { transform: perspective(260px) rotateX(-9deg) scaleY(.97); filter: brightness(1.2); box-shadow: inset 0 -5px 0 #00000026, 0 1px 0 #00000059; } }
+.look-piano .tk-label { position: absolute; left: 50%; bottom: 22px; margin: 0; transform: translateX(-50%); padding: 3px 9px;
+  border-radius: 999px; background: #fff8e6; color: #2a1408; font-size: 19px; line-height: 1.1; box-shadow: 0 2px 0 #0003; pointer-events: none; }
+.look-piano .tk-label:empty { display: none; }
+.look-piano .tune-key.sharp::after { content: ''; position: absolute; z-index: 2; top: 0; right: 0; width: 34%; height: 56%;
+  transform: translateX(calc(50% + 1.5px)); border-radius: 0 0 7px 7px; pointer-events: none;
+  background: linear-gradient(90deg, #3a3a3a, #0b0b0b 30% 75%, #2a2a2a); box-shadow: inset 0 -7px 0 #3c3c3c, 0 3px 4px #0009; }
 .win-tile.fx-got { animation: fx-got .45s ease-out; }
 .to-goal { display: flex; justify-content: center; }
 .to-goal:empty { display: none; }

@@ -20,9 +20,9 @@ let G = null; // the groove playing
 
 export const HITS = ['claves', 'log-drum-low', 'log-drum-high', 'bass-drum', 'snare', 'shaker', 'tambourine',
   'cymbal', 'triangle', 'cowbell', 'agogo', 'guiro', 'bongo-high', 'bongo-low', 'conga', 'finger-cymbals', 'sleigh-bells'];
-const PITCHED = { bass: [36, 52], horn: [60, 74], marimba: [60, 88], trombone: [40, 55], harp: [52, 84], xylophone: [60, 89] };
+const PITCHED = { bass: [36, 52], horn: [60, 74], marimba: [60, 88], trombone: [40, 55], harp: [52, 84], xylophone: [60, 89], piano: [52, 81] };
 /* The tuned instruments do re mi is played on (Play It, task 'tune'). 'bowl' is synthesized. */
-export const TUNED = ['harp', 'xylophone', 'marimba', 'bowl'];
+export const TUNED = ['harp', 'xylophone', 'marimba', 'piano', 'bowl'];
 
 export function ac() {
   if (!ctx) {
@@ -779,6 +779,42 @@ export function toon(name, t, opts = {}) {
         synth(t + d, (160 + i * 25) * rate, 0.05, 0.12 * vol, fxBus, 'sine', 0.6);
       });
       break;
+    /* Night Calls (scene-night.js) */
+    case 'sob':
+      // A big tough cat bawling: "WAAH-hu-hu", each one lower and shakier, then a sniff.
+      [[0, 0.42, 1], [0.48, 0.16, 0.7], [0.68, 0.16, 0.6]].forEach(([d, len, v], i) => {
+        const o = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lg = ctx.createGain();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        const p = (i ? 300 : 360) * rate;
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(p * 1.15, t + d);
+        o.frequency.linearRampToValueAtTime(p * 0.8, t + d + len);
+        lfo.frequency.value = 9;
+        lg.gain.value = p * 0.05;
+        f.type = 'bandpass';
+        f.Q.value = 2;
+        f.frequency.setValueAtTime(1100, t + d);
+        f.frequency.linearRampToValueAtTime(650, t + d + len);
+        g.gain.setValueAtTime(0, t + d);
+        g.gain.linearRampToValueAtTime(0.22 * v * vol, t + d + 0.03);
+        g.gain.setValueAtTime(0.22 * v * vol, t + d + len * 0.6);
+        g.gain.linearRampToValueAtTime(0, t + d + len);
+        lfo.connect(lg).connect(o.frequency);
+        o.connect(f).connect(g).connect(fxBus);
+        o.start(t + d); lfo.start(t + d);
+        o.stop(t + d + len + 0.05); lfo.stop(t + d + len + 0.05);
+      });
+      noise(t + 0.92, 0.18, 0.12 * vol, 'highpass', 2500, 4500, 0.8);
+      break;
+    case 'inflate':
+      // A balloon blown up: puffs of air, and a squeak that rises as it stretches.
+      [0, 0.22, 0.44].forEach((d) => noise(t + d, 0.16, 0.18 * vol, 'bandpass', 700, 1800, 1.2));
+      synth(t, 300 * rate, 0.75, 0.07 * vol, fxBus, 'sine', 3.2);
+      synth(t + 0.05, 600 * rate, 0.7, 0.03 * vol, fxBus, 'square', 2.8);
+      break;
     case 'wiper':
       // A windscreen wiper: the motor's whirr, the rubber squeaking across the glass.
       noise(t, 0.5, 0.12 * vol, 'bandpass', 300 * rate, 600 * rate, 3);
@@ -877,13 +913,14 @@ function bowl(midi, t, vol, dest) {
 }
 
 /* A sung note, until Kyle's tonal takes are on the site: a soft voice (buzzy source through
-   two vowel formants, a little vibrato) on "bum" (a b at the start, an m to close) or "oo". */
-function sing(midi, t, dur, vol = 0.5, { bum = false } = {}) {
+   two vowel formants, a little vibrato) on "bum" (a b at the start, an m to close) or "oo".
+   meow: a cat's "ow", scooping up into the note (croon). */
+function sing(midi, t, dur, vol = 0.5, { bum = false, meow = false, dest = null } = {}) {
   const f = 440 * 2 ** ((midi - 69) / 12);
   const o = ctx.createOscillator();
   o.type = 'sawtooth';
-  o.frequency.setValueAtTime(f * (bum ? 0.97 : 0.985), t);
-  o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+  o.frequency.setValueAtTime(f * (meow ? 0.8 : bum ? 0.97 : 0.985), t);
+  o.frequency.exponentialRampToValueAtTime(f, t + (meow ? 0.11 : 0.06));
   const vib = ctx.createOscillator();
   const vg = ctx.createGain();
   vib.frequency.value = 5.2;
@@ -891,7 +928,8 @@ function sing(midi, t, dur, vol = 0.5, { bum = false } = {}) {
   vg.gain.linearRampToValueAtTime(f * 0.012, t + dur * 0.6);
   vib.connect(vg).connect(o.frequency);
   const out = ctx.createGain();
-  [[bum ? 600 : 420, 8, 1], [bum ? 1050 : 900, 10, 0.45], [2600, 12, 0.12]].forEach(([fq, q, g0]) => {
+  const vowel = meow ? [[760, 6, 1], [1250, 8, 0.5], [2800, 10, 0.15]] : [[bum ? 600 : 420, 8, 1], [bum ? 1050 : 900, 10, 0.45], [2600, 12, 0.12]];
+  vowel.forEach(([fq, q, g0]) => {
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.value = fq;
@@ -911,11 +949,19 @@ function sing(midi, t, dur, vol = 0.5, { bum = false } = {}) {
   env.gain.linearRampToValueAtTime(vol * 4, t + (bum ? 0.02 : 0.05));
   env.gain.setValueAtTime(vol * 4, t + dur * 0.7);
   env.gain.linearRampToValueAtTime(0, t + dur);
-  out.connect(lp).connect(env).connect(route || master);
+  out.connect(lp).connect(env).connect(dest || route || master);
   o.start(t);
   vib.start(t);
   o.stop(t + dur + 0.05);
   vib.stop(t + dur + 0.05);
+}
+
+/* A cat singing in a scene (Night Calls' alley choir, Big Tom's falsetto): the sung voice on
+   "ow", through the effects bus, so it stays quiet under a call. midi can be fractional (a cat
+   singing flat). t: audio time, now if left out. */
+export function croon(midi, t, dur = 0.5, vol = 0.3) {
+  if (!ctx) return;
+  sing(midi, Math.max(t ?? ctx.currentTime, ctx.currentTime), dur, vol, { meow: true, dest: route || fxBus });
 }
 
 /* Sounding do for do re mi, from a groove's key (0 = C ... 11 = B): somewhere from A3 to
