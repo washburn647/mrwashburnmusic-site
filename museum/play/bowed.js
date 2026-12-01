@@ -8,19 +8,23 @@
    machines), the ebony fingerboard, narrower at the nut, where the strings are closer
    together, then the varnished spruce top with its shoulders, purfling and f-holes, rosin dust
    under the bow, the maple bridge and the tailpiece with its fine tuners. A bowed string blurs
-   as it vibrates. */
+   as it vibrates. It is the right way round, as its player looks down at it: the lowest string
+   at the bottom. On a tall screen it stands up, the scroll at the top and the lowest string on
+   the left. The bow comes from the side the player holds it: a violinist's from the high side,
+   a cellist's or a bassist's, behind the instrument, from the low side. */
 
-import { surface, rr } from '../surface.js';
+import { surface, rr, lowSide } from '../surface.js';
 import { pitched } from '../audio.js';
 import { wood, metal, string, pool, layer, put, rand, pin } from '../paint.js';
 
 // What each instrument looks like: its varnish, its strings (lowest first: colour, whether wound,
-// how thick, the silk wound round its end), its shoulders, and how it is tuned.
+// how thick, the silk wound round its end), its shoulders, and how it is tuned. upright: played
+// from behind it (a cello, a bass), so the bow's frog is on the low side.
 const LOOKS = {
   violin: { varnish: 'varnish', strings: ['#B5BBC1', '#C3C8CD', '#D3D7DB', '#EEF1F3'], wound: [1, 1, 1, 0], width: [2.2, 1.9, 1.6, 1.15], silk: ['#3E7A4E', '#C9A23A', '#B4423A', '#6E5AA0'], shoulder: 0.05, tuners: true },
   viola: { varnish: 'redvarnish', strings: ['#9EA5AC', '#B5BBC1', '#C8CDD2', '#E6EAED'], wound: [1, 1, 1, 0], width: [2.5, 2.1, 1.8, 1.4], silk: ['#C9A23A', '#3E7A4E', '#B4423A', '#4B6CA0'], shoulder: 0.06, tuners: true },
-  cello: { varnish: 'oldvarnish', strings: ['#8C939A', '#9AA1A8', '#C9CED3', '#E2E6E9'], wound: [1, 1, 0, 0], width: [3.4, 2.8, 2.2, 1.8], silk: ['#B4423A', '#B4423A', '#C9A23A', '#C9A23A'], shoulder: 0.07, tuners: true },
-  bass: { varnish: 'darkvarnish', strings: ['#8E959C', '#979EA5', '#A3AAB0', '#B0B6BC'], wound: [1, 1, 1, 1], width: [5, 4.2, 3.5, 2.8], silk: ['#2B2B2B', '#2B2B2B', '#2B2B2B', '#2B2B2B'], shoulder: 0.2, machines: true },
+  cello: { varnish: 'oldvarnish', strings: ['#8C939A', '#9AA1A8', '#C9CED3', '#E2E6E9'], wound: [1, 1, 0, 0], width: [3.4, 2.8, 2.2, 1.8], silk: ['#B4423A', '#B4423A', '#C9A23A', '#C9A23A'], shoulder: 0.07, tuners: true, upright: true },
+  bass: { varnish: 'darkvarnish', strings: ['#8E959C', '#979EA5', '#A3AAB0', '#B0B6BC'], wound: [1, 1, 1, 1], width: [5, 4.2, 3.5, 2.8], silk: ['#2B2B2B', '#2B2B2B', '#2B2B2B', '#2B2B2B'], shoulder: 0.2, machines: true, upright: true },
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -57,15 +61,16 @@ export async function mount(stage, ex, kit) {
     const reach = 1 - 2 ** (-span / 12);
     const fracOf = (k) => (1 - 2 ** (-k / 12)) / reach;
     // the strings are closer together at the nut, as the fingerboard narrows
-    G = { nut, fbEnd, bridge, mid, spread, fracOf, reach, taper: 0.6, H: s.H, W: s.W };
+    // low: the side the lowest string is on, +1 or -1 across (see lowSide)
+    G = { nut, fbEnd, bridge, mid, spread, fracOf, reach, taper: 0.6, H: s.H, W: s.W, low: lowSide(s) };
     return G;
   }
   // How far apart the strings are at u, and where string i is there.
   const gapAt = (u) => (G.spread / (N - 1)) * (G.taper + (1 - G.taper) * clamp((u - G.nut) / (G.bridge - G.nut), 0, 1));
-  const sv = (i, u) => G.mid + (i - (N - 1) / 2) * gapAt(u);
+  const sv = (i, u) => G.mid - G.low * (i - (N - 1) / 2) * gapAt(u);
   // The string at (u, v), if one is within `within` of a gap of it.
   const stringAt = (u, v, within) => {
-    const i = Math.round((v - G.mid) / gapAt(u) + (N - 1) / 2);
+    const i = Math.round((G.mid - v) * G.low / gapAt(u) + (N - 1) / 2);
     return i >= 0 && i < N && Math.abs(v - sv(i, u)) <= gapAt(u) * within ? i : -1;
   };
   const semisAt = (u) => {
@@ -222,7 +227,7 @@ export async function mount(stage, ex, kit) {
   function draw(g, s) {
     geom(s);
     const now = performance.now();
-    put(g, s, layer(s, 'body', mode, (c) => paintBody(c, s)));
+    put(g, s, layer(s, 'body', `${mode}|${s.tall ? 'tall' : 'wide'}`, (c) => paintBody(c, s)));
     // the strings, from the nut to the bridge; the part between the finger and the bridge rings
     for (let i = 0; i < N; i++) {
       const st = state[i];
@@ -420,14 +425,15 @@ export async function mount(stage, ex, kit) {
 
     // past the bridge: the strings to the tailpiece, and its fine tuners
     const tp = bridge + (W - bridge) * 0.5;
-    const tw = (i) => mid + (i - (N - 1) / 2) * gapAt(G.bridge) * 0.7;
+    const tw = (i) => mid - G.low * (i - (N - 1) / 2) * gapAt(G.bridge) * 0.7;
+    const th = ((N - 1) / 2) * gapAt(bridge) * 0.7 + gapAt(bridge) * 0.45;   // half the tailpiece's width
     c.save();
     c.beginPath();
-    c.moveTo(tp, tw(0) - gapAt(bridge) * 0.45);
+    c.moveTo(tp, mid - th);
     c.lineTo(W + 10, mid - gapAt(bridge) * 0.9);
     c.lineTo(W + 10, mid + gapAt(bridge) * 0.9);
-    c.lineTo(tp, tw(N - 1) + gapAt(bridge) * 0.45);
-    c.quadraticCurveTo(tp - 8, mid, tp, tw(0) - gapAt(bridge) * 0.45);
+    c.lineTo(tp, mid + th);
+    c.quadraticCurveTo(tp - 8, mid, tp, mid - th);
     c.shadowColor = 'rgba(0,0,0,.55)';
     c.shadowBlur = 10;
     c.shadowOffsetX = 3;
@@ -542,18 +548,19 @@ export async function mount(stage, ex, kit) {
       // pegs alternate sides; the middle strings' pegs nearest the nut
       const order = [3, 1, 0, 2][i] ?? i;
       const x = x0 - 6 - ((x0 - sc - 14) * (order + 0.5)) / N;
-      pegs.push({ x, side: i < N / 2 ? -1 : 1 });
+      // the low strings' pegs on the low side
+      pegs.push({ x, side: i < N / 2 ? G.low : -G.low });
+      const yB = mid - G.low * (i - (N - 1) / 2) * half * 0.22;
       c.save();
       c.beginPath();
       c.rect(sc, 0, x0 - sc + 8, G.H);
       c.clip();
-      string(c, nut - 4, sv(i, nut), x, mid + (i - (N - 1) / 2) * half * 0.22, { width: look.width[i] * thick(), color: look.strings[i], wound: !!look.wound[i] });
+      string(c, nut - 4, sv(i, nut), x, yB, { width: look.width[i] * thick(), color: look.strings[i], wound: !!look.wound[i] });
       // the silk wound round its end
       c.strokeStyle = look.silk[i];
       c.lineWidth = look.width[i] * thick() + 1.5;
       c.beginPath();
       const yA = sv(i, nut);
-      const yB = mid + (i - (N - 1) / 2) * half * 0.22;
       const t0 = 0.12;
       const t1 = 0.4;
       c.moveTo(nut - 4 + (x - nut + 4) * t0, yA + (yB - yA) * t0);
@@ -656,7 +663,8 @@ export async function mount(stage, ex, kit) {
   }
 
   /* The bow: a pernambuco stick over a ribbon of horsehair, an ebony frog with its pearl eye at
-     one end and the white tip at the other, lying across the strings. */
+     one end and the white tip at the other, lying across the strings, the frog on the side the
+     player holds it: the high side for a violin or a viola, the low side for a cello or a bass. */
   function drawBow(g, s, now) {
     const b = [...bows.values()][0];
     const ab = [...autoBow.keys()].at(-1);
@@ -676,6 +684,8 @@ export async function mount(stage, ex, kit) {
     g.save();
     g.globalAlpha = b || ab != null ? 1 : 0.55;
     g.translate(x, yc);
+    // drawn with the frog toward +v
+    g.scale(1, look.upright ? G.low : -G.low);
     g.rotate(-0.06);
     // its shadow on the strings and the top
     g.fillStyle = 'rgba(0,0,0,.3)';
@@ -788,6 +798,16 @@ export async function mount(stage, ex, kit) {
       s.redraw();
     },
   });
+
+  // For tests: where on the screen string i can be bowed or plucked, between the fingerboard
+  // and the bridge.
+  s.canvas.museumAt = (what, i) => {
+    if (what !== 'string') return null;
+    geom(s);
+    const u = G.fbEnd + (G.bridge - G.fbEnd) * 0.5;
+    const v = sv(i, u);
+    return s.tall ? { u: v, v: u } : { u, v };
+  };
 
   function keydown(e) {
     if (e.key !== ' ' || e.repeat) return;

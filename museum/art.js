@@ -662,7 +662,8 @@ function electricGuitar() {
     // the pickguard, pickups, bridge, controls
     const guard = smooth([[-26, 2], [-42, -26], [-66, -48], [-92, -44], [-110, 0], [-126, 60], [-130, 120], [-122, 180], [-112, 236], [-92, 280], [-52, 300], [10, 304], [64, 330], [108, 332], [128, 298], [126, 240], [110, 190], [98, 150], [104, 100], [98, 60], [70, 30], [40, 28]], true);
     s += `<path d="${guard}" fill="#F3EEE4" stroke="#9C958A" stroke-width="2"/><path d="${guard}" fill="none" stroke="#1A1A1A" stroke-width=".8" transform="translate(1.6 1.6)" opacity=".5"/>`;
-    for (const [y, a] of [[100, 0], [152, 0], [206, -9]]) s += `<g transform="rotate(${a} 0 ${y})"><rect x="-36" y="${y - 9}" width="72" height="18" rx="9" fill="#F7F3EA" stroke="#B8B0A2" stroke-width="1.4"/>${range(6, (i) => `<circle cx="${-25 + i * 10}" cy="${y}" r="2.6" fill="#B9C3CA"/>`).join('')}</g>`;
+    // (the bridge pickup slants, its high end nearer the bridge)
+    for (const [y, a] of [[100, 0], [152, 0], [206, 9]]) s += `<g transform="rotate(${a} 0 ${y})"><rect x="-36" y="${y - 9}" width="72" height="18" rx="9" fill="#F7F3EA" stroke="#B8B0A2" stroke-width="1.4"/>${range(6, (i) => `<circle cx="${-25 + i * 10}" cy="${y}" r="2.6" fill="#B9C3CA"/>`).join('')}</g>`;
     s += `<rect x="-44" y="244" width="88" height="34" rx="4" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/>${range(6, (i) => `<rect x="${-37 + i * 12.6}" y="250" width="10" height="16" rx="2" fill="#E8EDF0" stroke="#59646C" stroke-width=".8"/>`).join('')}`;
     s += `<path d="M44 270C70 276 96 296 112 322" fill="none" stroke="#C9D2D8" stroke-width="4" stroke-linecap="round"/><circle cx="113" cy="324" r="5" fill="#F3EEE4"/>`;
     for (const [x, y] of [[74, 232], [92, 270], [96, 310]]) s += `<circle cx="${x}" cy="${y}" r="11" fill="url(#cup)" stroke="#8E877C" stroke-width="1.2"/><circle cx="${x - 3}" cy="${y - 3}" r="4" fill="#fff" opacity=".7"/>`;
@@ -731,7 +732,8 @@ function banjo() {
     // tailpiece, bridge, armrest
     s += `<path d="M-14 166L14 166L22 82L-22 82Z" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.4"/>`;
     s += `<path d="M-38 56L38 56L34 46L-34 46Z" fill="#D9B97A" stroke="#8A6A34" stroke-width="1.4"/>`;
-    s += `<path d="M84 104A136 136 0 0 0 120 52" fill="none" stroke="#C9D2D8" stroke-width="9" stroke-linecap="round"/>`;
+    // (the armrest is on the low side, under the picking arm, toward the tailpiece)
+    s += `<path d="M-84 104A136 136 0 0 1 -120 52" fill="none" stroke="#C9D2D8" stroke-width="9" stroke-linecap="round"/>`;
     // the neck, fingerboard, the fifth string's peg, and the head
     s += `<path d="M-22 -600L22 -600L28 -118L-28 -118Z" fill="#3A1C0E" stroke="#1E0E06" stroke-width="1.4"/><path d="M-20 -600L20 -600L25 -120L-25 -120Z" fill="#1E120C"/>`;
     s += frets(667, 1, 22).map((d) => { const y = -600 + d; return y < -120 ? `<path d="M${f(-20 - (y + 600) * 0.01)} ${f(y)}h${f(40 + (y + 600) * 0.02)}" stroke="#C9D2D8" stroke-width="2"/>` : ''; }).join('');

@@ -191,20 +191,24 @@ const DIAGRAMS = {
     for (const x of [4, 14.5, 24.5, 34, 43, 51.5, 59.5, 67, 74, 80.5]) s += `<rect x="${x}" y="59" width="1.4" height="22" fill="#C9CCD0"/>`;
     // the bridge, its white saddle, and the strings tied behind it
     s += `<rect x="170" y="36" width="16" height="68" rx="4" fill="#4A2A14"/><rect x="174.5" y="49" width="2.4" height="42" rx="1" fill="#F2EAD8"/>`;
+    // the strings E A D G B E, the low E at the bottom, as the player sees them: three
+    // silver-wound basses, three nylon trebles. L and R: where each place is, top to bottom, at
+    // the nut and at the bridge.
     const L = [58.4, 63.2, 68, 72.8, 77.6, 82.4];
     const R = [55, 61, 67, 73, 79, 85];
     const wd = [2.2, 1.9, 1.6, 1.3, 1.1, 0.9];
     const col = (i) => (i < 3 ? '#C8CACC' : '#F4EEE0');
     for (let i = 0; i < 6; i++) {
-      s += `<circle cx="182" cy="${R[i]}" r="1.3" fill="#1A0F08"/>`;
-      if (i === 2) continue;
-      s += `<path d="M-6 ${L[i] + 0.8}L176 ${R[i] + 0.8}" stroke="#5A3A1C" stroke-width="${wd[i]}" opacity=".3"/><path d="M-6 ${L[i]}L176 ${R[i]}H182" fill="none" stroke="${col(i)}" stroke-width="${wd[i]}"/>`;
+      const k = 5 - i;
+      s += `<circle cx="182" cy="${R[k]}" r="1.3" fill="#1A0F08"/>`;
+      if (i === 3) continue;
+      s += `<path d="M-6 ${L[k] + 0.8}L176 ${R[k] + 0.8}" stroke="#5A3A1C" stroke-width="${wd[i]}" opacity=".3"/><path d="M-6 ${L[k]}L176 ${R[k]}H182" fill="none" stroke="${col(i)}" stroke-width="${wd[i]}"/>`;
     }
-    // the D string: pulled at the finger, then swinging about its middle
+    // the G string: pulled at the finger, then swinging about its middle
     const pulled = (k) => `M-6 68C120 ${f(68 + 6.2 * k)} 158 ${f(67 + 7 * k)} 176 67`;
     const ringing = (a) => `M-6 68C55 ${f(67.7 + 5 * a)} 115 ${f(67.3 + 5 * a)} 176 67`;
     const fr = swing(ringing, D, { hit: 0.14, end: 0.94, keep: 0.05, lead: [[0, pulled(0)], [0.06, pulled(0)], [0.14, pulled(1)]] });
-    s += `<path d="${ringing(0.8)}" fill="none" stroke="${col(2)}" stroke-width="${wd[2]}">${anim('d', fr, D)}</path><path d="M176 67H182" stroke="${col(2)}" stroke-width="${wd[2]}"/>`;
+    s += `<path d="${ringing(0.8)}" fill="none" stroke="${col(3)}" stroke-width="${wd[3]}">${anim('d', fr, D)}</path><path d="M176 67H182" stroke="${col(3)}" stroke-width="${wd[3]}"/>`;
     // the finger: on the string, pulls it, slips off, and comes back
     const fm = anim('transform:translate', [[0, '0 -7'], [0.06, '0 0'], [0.14, '0 5.5'], [0.18, '0 14'], [0.3, '0 14'], [0.86, '0 -7']], D)
       + anim('opacity', [[0, 1], [0.2, 1], [0.3, 0], [0.86, 0], [0.95, 1]], D);
