@@ -67,3 +67,4 @@ tr.dragging td { opacity: .4; }
   td { border-bottom: 1px solid #ddd; border-radius: 0 !important; }
   tr { break-inside: avoid; }
 }
+.syncmark { color: #8A8170; font-size: 15px; white-space: nowrap; }

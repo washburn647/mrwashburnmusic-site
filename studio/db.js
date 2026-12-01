@@ -1,5 +1,5 @@
 /* On-device storage for the studio tools (IndexedDB 'mwm-studio').
-   Lesson pages also sync through Kyle's private copy on the website (lessons/sync.js);
+   Lesson pages and cue sheets also sync through Kyle's private copy on the website (sync.js);
    every save stamps the record with u, the time it changed. */
 
 const DB_NAME = 'mwm-studio';

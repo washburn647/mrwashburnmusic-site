@@ -87,7 +87,6 @@ dialog .modes label { background: #F6F1E4; border-radius: 10px; padding: 4px 10p
 .rlist small { color: #5B6B5F; font-variant-numeric: tabular-nums; }
 .results h2 + .rdeck h3 { margin-top: 6px; }
 .sort { font: inherit; border: 0; border-radius: 10px; padding: 8px 10px; background: #F6F1E4; }
-.syncmark { color: #8A8170; font-size: 15px; white-space: nowrap; }
 .chips .next::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #E0A458; vertical-align: middle; }
 .chips .older { border-radius: 999px; padding: 6px 12px; font-size: 15px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .chips .older.on { background: #2F4A3A; color: #F6F1E4; }

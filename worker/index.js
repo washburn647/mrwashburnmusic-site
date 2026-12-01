@@ -3,8 +3,9 @@
      files kept on the website (decks, pictures, plans, picture library, slide recordings, timings) in a private R2 bucket. Cloudflare Access guards /api/class (Kyle's login),
      and every request is checked here too, so a missing Access rule never opens it up.
    - /api/s/ and /studio/api/s/: a locked box for each private lesson student (see Box).
-   - /studio/api/lessons/: the studio's lesson pages (students, pieces, practice library), kept
-     in the same private R2 bucket so every device Kyle signs in on sees them (see lessonsApi).
+   - /studio/api/lessons/ and /studio/api/cues/: the studio's lesson pages (students, pieces,
+     practice library) and video cue sheets, kept in the same private R2 bucket so every device
+     Kyle signs in on sees them (see recordsApi).
    - /api/live/ and /studio/api/live/: what Kyle publishes from the studio straight to the
      site (grooves, game options, voice takes, units), read by the games and lessons (see Live).
    - /api/sub/: a substitute's view of the deck Kyle picks for them, opened with a code he
@@ -29,11 +30,12 @@ const TIMINGS = /^[\w-]{1,80}$/;
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/studio/api/lessons/')) {
+    const records = /^\/studio\/api\/(lessons|cues)\/(.*)$/.exec(url.pathname);
+    if (records) {
       if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !env.CLASS_FILES) return reply({ error: 'not set up' }, 503);
       if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
       try {
-        return await lessonsApi(request, env, url.pathname.slice('/studio/api/lessons/'.length).split('/'));
+        return await recordsApi(request, env.CLASS_FILES, RECORDS[records[1]], records[2].split('/'));
       } catch (err) {
         return reply({ error: String(err && err.message || err) }, 500);
       }
@@ -345,31 +347,35 @@ async function subApi(request, env, [what, id, extra]) {
   return reply({ error: 'not found' }, 404);
 }
 
-/* The studio's lesson pages, one JSON file per record under lessons/<kind>/<id>.
-   GET    state                      { students: { id: { u, gone } }, pieces: {...}, library: {...} }
+/* The studio's records that sync between Kyle's devices (studio/sync.js), one JSON file per
+   record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/.
+   GET    state                      { <kind>: { id: { u, gone } }, ... }
    GET    <kind>/<id>                one record
    PUT    <kind>/<id>?u=&base=       save it; base is the version the device last saw (409 if it changed)
    DELETE <kind>/<id>?u=&base=       remove it everywhere (kept as a marker so other devices remove it too) */
-const LESSON_KINDS = new Set(['students', 'pieces', 'library']);
+export const RECORDS = {
+  lessons: { base: 'lessons/', kinds: ['students', 'pieces', 'library'] },
+  cues: { base: 'studio/', kinds: ['cues'] },
+};
 const MAX_RECORD = 8 * 1024 * 1024;
 
-async function lessonsApi(request, env, [what, id, extra]) {
-  const bucket = env.CLASS_FILES;
+export async function recordsApi(request, bucket, { base, kinds }, [what, id, extra]) {
   const method = request.method;
   if (extra !== undefined) return reply({ error: 'not found' }, 404);
   if (what === 'state' && !id && method === 'GET') {
     const out = {};
-    for (const kind of LESSON_KINDS) {
+    for (const kind of kinds) {
       out[kind] = {};
-      for (const o of await listAll(bucket, `lessons/${kind}/`)) {
+      const prefix = `${base}${kind}/`;
+      for (const o of await listAll(bucket, prefix)) {
         const m = o.customMetadata || {};
-        out[kind][o.key.slice(kind.length + 9)] = { u: Number(m.u) || 0, gone: m.gone === '1' };
+        out[kind][o.key.slice(prefix.length)] = { u: Number(m.u) || 0, gone: m.gone === '1' };
       }
     }
     return reply(out);
   }
-  if (!LESSON_KINDS.has(what) || !id || !ID.test(id)) return reply({ error: 'not found' }, 404);
-  const key = `lessons/${what}/${id}`;
+  if (!kinds.includes(what) || !id || !ID.test(id)) return reply({ error: 'not found' }, 404);
+  const key = `${base}${what}/${id}`;
   if (method === 'GET') {
     const o = await bucket.get(key);
     if (!o || (o.customMetadata || {}).gone === '1') return reply({ error: 'not found' }, 404);
