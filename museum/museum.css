@@ -571,6 +571,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- the lobby's floor plan (plan.js) ---------- */
 .plan { max-width: 1180px; margin: 0 auto; }
+.hall-credit { max-width: 1180px; margin: 22px auto 0; font-size: 12.5px; line-height: 1.35; text-align: center; color: rgba(246, 241, 228, .55); }
+.hall-credit a { color: inherit; }
 .plan-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .plan-svg a { cursor: pointer; outline: none; }
 /* the ring round each link is its tap target too, so a tap near an instrument opens it */

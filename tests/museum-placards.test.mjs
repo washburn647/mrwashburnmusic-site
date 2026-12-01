@@ -566,12 +566,29 @@ test('notes ring in the recorded hall once the museum has one, and in the made-u
   }
 });
 
+test('the floor plan credits the recorded hall, and has no credit when there is none', async () => {
+  const hall = { file: 'test-hall.wav', place: 'the Test Hall in Testville', by: 'A. Recordist', license: 'CC BY 4.0', source: 'https://example.org/test-hall', send: 0.3 };
+  const a = await visit('', { media: { hall }, files: { 'test-hall.wav': { type: 'audio/wav', body: ECHO } } });
+  await a.page.waitForSelector('#hall:not([hidden]) #hall-credit:not([hidden]) a');
+  assert.deepEqual(await a.page.evaluate(() => {
+    const p = document.getElementById('hall-credit');
+    const l = p.querySelector('a');
+    return { text: p.textContent, href: l.href, target: l.target, rel: l.rel };
+  }), { text: 'Hall echo: the Test Hall in Testville, recorded by A. Recordist, CC BY 4.0', href: hall.source, target: '_blank', rel: 'noopener' });
+
+  const b = await visit('', { media: {} });
+  await b.page.waitForSelector('#hall:not([hidden]) #families a');
+  assert.equal(await b.page.evaluate(() => document.getElementById('hall-credit').hidden), true);
+  for (const v of [a, b]) assert.deepEqual(v.errors, []);
+});
+
 /* ---------- the photos and recordings ---------- */
 
 test('every photo and recording the museum shows is in museum/media/, freely licensed and credited, and small enough', () => {
   const dir = new URL('../museum/media/', import.meta.url);
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.')) : [];
-  const FREE = /^(CC0( 1\.0)?|CC BY [1-4]\.0|CC BY-SA [1-4]\.0|public domain)$/i;
+  // CC0, CC BY or CC BY-SA (any version, ported ones too, e.g. 'CC BY-SA 2.0 DE'), or public domain
+  const FREE = /^(CC0( 1\.0)?|CC BY(-SA)? [1-4]\.[05]( [A-Z]{2})?|public domain)$/i;
   const listed = [];
   const credited = (what, m, ext, most) => {
     assert.ok(m.file && ext.test(m.file), `${what}: ${m.file} should be ${ext}`);
