@@ -1,5 +1,6 @@
 /* The lobby: the audio tour's ticket, the visitor's passport, and the floor plan (plan.js),
-   drawn again for the width it has when the window changes size. */
+   drawn again for the width it has when the window changes size; under it, the credit for the
+   recorded hall every note rings in, when the museum has one (media.js). */
 
 import { ROOMS, EXHIBITS, GROUPS } from './data.js';
 import { art } from './art.js';
@@ -7,6 +8,7 @@ import { plan } from './plan.js';
 import * as passport from './passport.js';
 import { STOPS, title } from './tour.js';
 import { medal } from './quiz.js';
+import { HALL } from './media.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -19,6 +21,7 @@ export function mount() {
   ticket();
   stamps();
   families();
+  credit();
   draw();
   if (!ro) {
     ro = new ResizeObserver(() => draw());
@@ -70,6 +73,13 @@ function families() {
   box.innerHTML = '<h2>Side by side</h2><div class="fam-row">'
     + GROUPS.map((g) => `<a class="fam" href="#compare/${g.id}"><span class="pic" aria-hidden="true">${art(FACE[g.id])}</span><span>${esc(g.short)}</span></a>`).join('')
     + '</div>';
+}
+
+/* "Hall echo: the Arvedi Auditorium in Cremona, recorded by …, CC BY 4.0" with the source linked. */
+function credit() {
+  const p = $('hall-credit');
+  p.hidden = !HALL;
+  if (HALL) p.innerHTML = `Hall echo: ${esc(HALL.place)}, recorded by ${esc(HALL.by)}, <a href="${esc(HALL.source)}" target="_blank" rel="noopener">${esc(HALL.license)}</a>`;
 }
 
 /* Each room's stamp shows one of its instruments. */
