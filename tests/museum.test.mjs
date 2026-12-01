@@ -250,6 +250,60 @@ test('brass play what is drawn, valve 1 nearest the mouthpiece, big valves on a 
   assert.deepEqual(errors, []);
 });
 
+/* String instruments are drawn as their player sees them, looking down: the string nearest the
+   player's face (a guitar's low E, a violin's G) at the bottom and the highest at the top, as in
+   tab. On a phone the instrument stands up, and that string is on the left, as on a chord chart.
+   Each string plays its own open note where it is drawn. */
+test('string instruments have their lowest string at the bottom, or on the left on a phone', async () => {
+  const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const full = (m) => `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`;
+  const where = (pg, i) => pg.evaluate((i) => {
+    const c = document.querySelector('#stage canvas');
+    const p = c.museumAt('string', i);
+    const r = c.getBoundingClientRect();
+    return { x: r.left + p.u, y: r.top + p.v };
+  }, i);
+  const ready = (pg) => pg.waitForFunction(() => !document.getElementById('stage').classList.contains('loading')
+    && document.querySelector('#stage canvas'), null, { timeout: 15000 });
+  // Plucks each string where it is drawn: where they are, and the notes heard.
+  async function pluckAll(pg, ex) {
+    if (ex.play === 'bowed') await pg.getByRole('radio', { name: 'Pizz' }).click();
+    const at = [];
+    const heard = [];
+    for (let i = 0; i < ex.opts.strings.length; i++) {
+      const p = await where(pg, i);
+      at.push(p);
+      await pg.mouse.click(p.x, p.y);
+      heard.push(await pg.evaluate(() => document.getElementById('nn').textContent));
+    }
+    return { at, heard, want: ex.opts.strings.map((m) => full(m + (ex.written || 0))) };
+  }
+  const strung = EXHIBITS.filter((e) => e.play === 'guitar' || e.play === 'bowed');
+  assert.equal(strung.length, 9);
+  for (const ex of strung) {
+    await open(ex.id);
+    const { at, heard, want } = await pluckAll(page, ex);
+    assert.deepEqual(heard, want, `${ex.name}: each string plays its open note`);
+    for (let i = 1; i < at.length; i++) assert.ok(at[i].y < at[i - 1].y, `${ex.name}: string ${i + 1} above string ${i}`);
+  }
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const phone = await ctx.newPage();
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await phone.goto(mock.base + '/museum/');
+  for (const id of ['guitar', 'electric-bass', 'violin', 'cello']) {
+    const ex = EXHIBITS.find((e) => e.id === id);
+    await phone.evaluate((x) => { location.hash = x; }, id);
+    await ready(phone);
+    const { at, heard, want } = await pluckAll(phone, ex);
+    assert.deepEqual(heard, want, `${ex.name} on a phone: each string plays its open note`);
+    for (let i = 1; i < at.length; i++) assert.ok(at[i].x > at[i - 1].x, `${ex.name} on a phone: string ${i + 1} right of string ${i}`);
+  }
+  await ctx.close();
+  await page.evaluate(() => { location.hash = ''; });
+  assert.deepEqual(errors, []);
+});
+
 /* The drums are drawn as you see them from where you play (the drum set from the drummer's
    seat), and touching a drum, a cymbal or a pedal plays the one drawn there: its middle, and
    near its edge. A tap beside an orchestral percussion instrument strikes nothing. */

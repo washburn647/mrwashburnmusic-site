@@ -1,6 +1,9 @@
 /* Guitar and its relatives (electric guitar, electric bass, banjo, ukulele): the neck on the
    left, where fingers press the frets; the body on the right, where you strum or pick. Chords
    mode puts chord shapes on the left instead: pick one and strum.
+   It is seen as the player sees it, looking down at it: the string nearest the player's face
+   (the low E on a guitar) at the bottom, the highest at the top, as in tab. On a tall screen it
+   stands up, neck at the top, that string on the left, as on a chord chart.
    opts: sound, strings (open notes, from the string nearest the player's face), frets,
    chords (a set below, or none), look (classical, electric, bass, banjo, ukulele) and short
    (a string that starts partway up the neck, like the banjo's fifth: { string, from }).
@@ -14,7 +17,7 @@
    with its chrome hoop and hooks, its thin bridge on the head and pearl inlays up the neck.
    The strings spread a little from the nut to the bridge, and blur as they ring. */
 
-import { surface, rr, label } from '../surface.js';
+import { surface, rr, label, lowSide } from '../surface.js';
 import { pitched } from '../audio.js';
 import { wood, metal, string, pool, layer, put, rand, pin, screw, grain, head, gloss } from '../paint.js';
 
@@ -113,14 +116,19 @@ export async function mount(stage, ex, kit) {
     const fretAt = (n) => nut + ((1 - 2 ** (-n / 12)) / reach) * (neckEnd - nut);
     const bridge = s.W - Math.max(30, s.W * 0.075);
     const hole = neckEnd + (bridge - neckEnd) * 0.36;
-    G = { neckEnd, nut, mid, spread, fretAt, bridge, hole, taper: 0.8, W: s.W, H: s.H };
+    // low: the side the first string (nearest the player's face) is on, +1 or -1 across (see lowSide).
+    const low = lowSide(s);
+    // Y: the parts that differ side to side (horns, pickguard, knobs, headstock) are drawn with
+    // that side up, and moved across to wherever it is.
+    const Y = (y) => mid - low * (y - mid);
+    G = { neckEnd, nut, mid, spread, fretAt, bridge, hole, taper: 0.8, W: s.W, H: s.H, low, Y };
     return G;
   }
   // The strings spread a little from the nut to the bridge, like a real guitar's.
   const gapAt = (u) => (G.spread / (N - 1)) * (G.taper + (1 - G.taper) * clamp((u - G.nut) / (G.bridge - G.nut), 0, 1));
-  const stringV = (i, u) => G.mid + (i - (N - 1) / 2) * gapAt(u);
+  const stringV = (i, u) => G.mid - G.low * (i - (N - 1) / 2) * gapAt(u);
   const stringAt = (u, v, within) => {
-    const i = Math.round((v - G.mid) / gapAt(u) + (N - 1) / 2);
+    const i = Math.round((G.mid - v) * G.low / gapAt(u) + (N - 1) / 2);
     return i >= 0 && i < N && Math.abs(v - stringV(i, u)) <= gapAt(u) * within ? i : -1;
   };
   // Half the fingerboard's width at u.
@@ -236,7 +244,7 @@ export async function mount(stage, ex, kit) {
   function draw(g, s) {
     geom(s);
     const now = performance.now();
-    put(g, s, layer(s, 'guitar', '', (c) => paint(c, s)));
+    put(g, s, layer(s, 'guitar', s.tall ? 'tall' : 'wide', (c) => paint(c, s)));
 
     // the strings, nut to bridge (the banjo's short string from its own peg)
     for (let i = 0; i < N; i++) {
@@ -342,22 +350,22 @@ export async function mount(stage, ex, kit) {
 
   /* The body's edge near the neck: shoulders (an acoustic's), or horns (a solid body's). */
   function bodyPath(c) {
-    const { neckEnd, mid, H, W } = G;
+    const { neckEnd, mid, H, W, Y } = G;
     const nh = boardHalf(neckEnd) * 0.95;
     c.beginPath();
     if (look.horns) {
-      const hl = W * 0.075;                       // the upper horn reaches up the neck
+      const hl = W * 0.075;                       // the upper horn, on the low side, reaches up the neck
       const hl2 = W * 0.04;
-      c.moveTo(W + 20, -20);
-      c.lineTo(neckEnd + W * 0.07, -20);
-      c.bezierCurveTo(neckEnd + W * 0.01, mid - nh - H * 0.16, neckEnd - hl - 10, mid - nh - H * 0.12, neckEnd - hl, mid - nh - H * 0.03);
-      c.quadraticCurveTo(neckEnd - hl + 4, mid - nh, neckEnd - hl + 18, mid - nh);
-      c.lineTo(neckEnd + 2, mid - nh);
-      c.lineTo(neckEnd + 2, mid + nh);
-      c.lineTo(neckEnd - hl2 + 14, mid + nh);
-      c.quadraticCurveTo(neckEnd - hl2, mid + nh, neckEnd - hl2, mid + nh + H * 0.04);
-      c.bezierCurveTo(neckEnd - hl2 - 6, mid + nh + H * 0.14, neckEnd + W * 0.02, mid + nh + H * 0.2, neckEnd + W * 0.08, H + 20);
-      c.lineTo(W + 20, H + 20);
+      c.moveTo(W + 20, Y(-20));
+      c.lineTo(neckEnd + W * 0.07, Y(-20));
+      c.bezierCurveTo(neckEnd + W * 0.01, Y(mid - nh - H * 0.16), neckEnd - hl - 10, Y(mid - nh - H * 0.12), neckEnd - hl, Y(mid - nh - H * 0.03));
+      c.quadraticCurveTo(neckEnd - hl + 4, Y(mid - nh), neckEnd - hl + 18, Y(mid - nh));
+      c.lineTo(neckEnd + 2, Y(mid - nh));
+      c.lineTo(neckEnd + 2, Y(mid + nh));
+      c.lineTo(neckEnd - hl2 + 14, Y(mid + nh));
+      c.quadraticCurveTo(neckEnd - hl2, Y(mid + nh), neckEnd - hl2, Y(mid + nh + H * 0.04));
+      c.bezierCurveTo(neckEnd - hl2 - 6, Y(mid + nh + H * 0.14), neckEnd + W * 0.02, Y(mid + nh + H * 0.2), neckEnd + W * 0.08, Y(H + 20));
+      c.lineTo(W + 20, Y(H + 20));
     } else {
       const fl = W * (look.small ? 0.06 : 0.05);
       c.moveTo(W + 20, -20);
@@ -521,16 +529,18 @@ export async function mount(stage, ex, kit) {
     c.lineWidth = 5;
     c.strokeStyle = 'rgba(0,0,0,.35)';
     c.stroke();
-    // the pickguard: three layers, so its edge shows a black line
+    // the pickguard: three layers, so its edge shows a black line; it is widest on the high
+    // side, where the knobs are
+    const { Y } = G;
     const gx0 = neckEnd + 4;
     const gx1 = bridge - (bridge - neckEnd) * 0.12;
     const half = G.spread / 2;
     const guard = () => {
       c.beginPath();
-      c.moveTo(gx0, mid - half * 0.95);
-      c.bezierCurveTo(gx0 + (gx1 - gx0) * 0.3, mid - half * 1.32, gx0 + (gx1 - gx0) * 0.7, mid - half * 1.05, gx1, mid - half * 1.12);
-      c.bezierCurveTo(gx1 + 30, mid - half * 0.4, gx1 - 10, mid + half * 0.4, gx1 + 10, mid + half * 1.15);
-      c.bezierCurveTo(gx0 + (gx1 - gx0) * 0.6, mid + half * 1.45, gx0 + (gx1 - gx0) * 0.2, mid + half * 1.28, gx0, mid + half * 1.05);
+      c.moveTo(gx0, Y(mid - half * 0.95));
+      c.bezierCurveTo(gx0 + (gx1 - gx0) * 0.3, Y(mid - half * 1.32), gx0 + (gx1 - gx0) * 0.7, Y(mid - half * 1.05), gx1, Y(mid - half * 1.12));
+      c.bezierCurveTo(gx1 + 30, Y(mid - half * 0.4), gx1 - 10, Y(mid + half * 0.4), gx1 + 10, Y(mid + half * 1.15));
+      c.bezierCurveTo(gx0 + (gx1 - gx0) * 0.6, Y(mid + half * 1.45), gx0 + (gx1 - gx0) * 0.2, Y(mid + half * 1.28), gx0, Y(mid + half * 1.05));
       c.closePath();
     };
     c.save();
@@ -554,21 +564,24 @@ export async function mount(stage, ex, kit) {
       const t = k / 9;
       const x = gx0 + 14 + (gx1 - gx0 - 20) * (t < 0.5 ? t * 2 : (1 - t) * 2);
       const y = t < 0.5 ? mid - half * 1.12 + 12 : mid + half * 1.15 - 12;
-      screw(c, x, y + (sr() - 0.5) * 6, 3.2, { kind: 'chrome', angle: sr() * 3 });
+      screw(c, x, Y(y + (sr() - 0.5) * 6), 3.2, { kind: 'chrome', angle: sr() * 3 });
     }
     // the pickups, each with a pole piece under every string
     const n = look.pickups;
     for (let k = 0; k < n; k++) {
       const x = neckEnd + (bridge - neckEnd) * (n === 3 ? 0.2 + k * 0.24 : 0.3 + k * 0.36);
       const pw = clamp(gapAt(x) * 0.62, 18, 56);
-      const slant = n === 3 && k === 2 ? 0.12 : 0;
+      // the bridge pickup slants, its high end nearer the bridge
+      const slant = n === 3 && k === 2 ? 0.12 * G.low : 0;
       const ph = gapAt(x) * (N - 1) + gapAt(x) * 1.1;
+      // a bass's split pickup: the half under the low strings nearer the neck (part -1)
       const split = o.look === 'bass' && k === 0;
       c.save();
       c.translate(x, mid);
       c.rotate(slant);
       for (const part of split ? [-1, 1] : [0]) {
-        const y0 = split ? (part < 0 ? -ph / 2 : 0) + part * 4 : -ph / 2;
+        const side = -part * G.low;               // which way across this half lies
+        const y0 = split ? (side < 0 ? -ph / 2 : 0) + side * 4 : -ph / 2;
         const hh = split ? ph / 2 : ph;
         const dx = split ? part * pw * 0.35 : 0;
         c.fillStyle = 'rgba(0,0,0,.4)';
@@ -594,7 +607,7 @@ export async function mount(stage, ex, kit) {
     const kr = clamp(H * 0.035, 9, 18);
     for (let k = 0; k < (o.look === 'bass' ? 2 : 3); k++) {
       const x = bridge - (bridge - neckEnd) * (0.1 + k * 0.14);
-      const y = mid + half * 1.15 + kr * 1.6 + k * kr * 0.6;
+      const y = Y(mid + half * 1.15 + kr * 1.6 + k * kr * 0.6);
       c.save();
       c.shadowColor = 'rgba(0,0,0,.5)';
       c.shadowBlur = 5;
@@ -612,7 +625,7 @@ export async function mount(stage, ex, kit) {
     }
     if (o.look !== 'bass') {
       const x = neckEnd + (bridge - neckEnd) * 0.62;
-      const y = mid + half * 1.12;
+      const y = Y(mid + half * 1.12);
       c.fillStyle = '#1A1A1C';
       rr(c, x - 22, y - 3, 44, 6, 3);
       c.fill();
@@ -701,9 +714,10 @@ export async function mount(stage, ex, kit) {
       c.fill();
       c.restore();
     }
-    // the armrest, over the hoop where the picking arm lies
+    // the armrest, over the hoop where the picking arm lies: on the low side, toward the tail
     c.beginPath();
-    c.arc(cx, mid, r + 14, 0.25, 1.25);
+    if (G.low > 0) c.arc(cx, mid, r + 14, 0.25, 1.25);
+    else c.arc(cx, mid, r + 14, -1.25, -0.25);
     c.lineWidth = 10;
     c.strokeStyle = metal(c, 'chrome', cx, mid, cx + r, mid + r);
     c.stroke();
@@ -847,7 +861,7 @@ export async function mount(stage, ex, kit) {
 
   /* The headstock, beyond the nut, where the strings go to their tuners. */
   function paintHead(c) {
-    const { nut, mid } = G;
+    const { nut, mid, Y } = G;
     const nh = boardHalf(nut);
     const x1 = nut - 7;
     const hh = nh * 1.25;
@@ -855,11 +869,11 @@ export async function mount(stage, ex, kit) {
     c.save();
     c.beginPath();
     if (look.head === 'inline') {
-      // six (or four) tuners in a line along one side
-      c.moveTo(x1, mid - nh);
-      c.lineTo(-10, mid - hh * 1.05);
-      c.lineTo(-10, mid + nh * 0.6);
-      c.quadraticCurveTo(x1 * 0.6, mid + nh * 0.75, x1, mid + nh);
+      // six (or four) tuners in a line along one side, the low side
+      c.moveTo(x1, Y(mid - nh));
+      c.lineTo(-10, Y(mid - hh * 1.05));
+      c.lineTo(-10, Y(mid + nh * 0.6));
+      c.quadraticCurveTo(x1 * 0.6, Y(mid + nh * 0.75), x1, Y(mid + nh));
     } else {
       c.moveTo(x1, mid - nh);
       c.lineTo(-10, mid - hh);
@@ -881,17 +895,17 @@ export async function mount(stage, ex, kit) {
       let y;
       if (look.head === 'inline') {
         x = x1 - 10 - (i / Math.max(1, N - 1)) * Math.max(10, x1 - 24);
-        y = mid - nh * 0.55 - (i / Math.max(1, N - 1)) * nh * 0.25;
+        y = Y(mid - nh * 0.55 - (i / Math.max(1, N - 1)) * nh * 0.25);
       } else if (look.head === 'slotted') {
-        const side = i < N / 2 ? -1 : 1;
-        const k = side < 0 ? i : N - 1 - i;
+        const side = i < N / 2 ? G.low : -G.low;
+        const k = i < N / 2 ? i : N - 1 - i;
         x = x1 - 12 - k * Math.max(6, (x1 - 22) / 3);
         y = mid + side * nh * 0.42;
       } else {
         const strs = N - (short ? 1 : 0);
         const j = short && i > short.string ? i - 1 : i;
-        const side = j < strs / 2 ? -1 : 1;
-        const k = side < 0 ? j : strs - 1 - j;
+        const side = j < strs / 2 ? G.low : -G.low;
+        const k = j < strs / 2 ? j : strs - 1 - j;
         x = x1 - 12 - k * Math.max(8, (x1 - 20) / 2);
         y = mid + side * nh * 0.55;
       }
@@ -1046,6 +1060,15 @@ export async function mount(stage, ex, kit) {
     finish() { strumming.forEach(clearTimeout); strumming = []; auto.clear(); s.redraw(); },
   });
 
+  // For tests: where on the screen string i can be picked, over the body.
+  s.canvas.museumAt = (what, i) => {
+    if (what !== 'string') return null;
+    geom(s);
+    const u = G.neckEnd + (G.bridge - G.neckEnd) * 0.5;
+    const v = stringV(i, u);
+    return s.tall ? { u: v, v: u } : { u, v };
+  };
+
   function keydown(e) {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === ' ') { e.preventDefault(); strumAll(e.shiftKey); return; }
@@ -1061,13 +1084,14 @@ export async function mount(stage, ex, kit) {
   };
 }
 
-/* A small chord chart: strings up and down, frets across, like the neck beside it. */
+/* A small chord chart: frets across, strings along, as the player sees the neck: the string
+   nearest the player's face at the bottom, as in tab. */
 function diagram(shape, tuning, short) {
   const W = 64;
   const H = 46;
   const x0 = 10;
   const fw = (W - x0 - 2) / 4;
-  const y = (i) => 5 + i * ((H - 10) / (shape.length - 1));
+  const y = (i) => 5 + (shape.length - 1 - i) * ((H - 10) / (shape.length - 1));
   let out = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
   out += `<rect x="${x0 - 3}" y="3" width="3" height="${H - 6}" fill="currentColor"/>`;
   for (let f = 1; f <= 4; f++) out += `<path d="M${x0 + f * fw} 4V${H - 4}" stroke="currentColor" stroke-width="1" opacity=".45"/>`;

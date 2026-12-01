@@ -131,5 +131,12 @@ export function label(g, s, text, u, v, { size = 14, color = '#fff', weight = 60
   g.restore();
 }
 
+/* For an instrument drawn as its player sees it: which way across it (along v) its low side
+   lies, the side of its lowest string. On a wide screen the player looks down at it, so the low
+   side is at the bottom (+1), as in guitar tab; on a tall one it stands up, the low side on the
+   left (-1), as on a chord chart. Turning a tall screen swaps u and v, which shows the mirror
+   image, so the low side has to change sides for the instrument to stay the right way round. */
+export const lowSide = (s) => (s.tall ? -1 : 1);
+
 export const fine = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
