@@ -25,7 +25,23 @@ const LINE_WIDTHS = [0, 1, 2, 3, 5, 8];
 const SNAP = 6;                            // screen px
 const NUDGE = 1, NUDGE_BIG = 10;
 const MIN_SIZE = 4;
-let clip = null;                           // copied elements, kept from deck to deck
+/* What was copied last: { kind: 'els' | 'slides', items }. Kept from deck to deck, and in
+   localStorage too, so it pastes into a deck open in another tab. */
+let clip = null;
+const CLIP_KEY = 'class.clip';
+function setClip(c) {
+  clip = c;
+  try { localStorage.setItem(CLIP_KEY, JSON.stringify(c)); } catch (err) {
+    try { localStorage.removeItem(CLIP_KEY); } catch (err2) { /* no storage */ }
+  }
+}
+function getClip() {
+  try {
+    const s = localStorage.getItem(CLIP_KEY);
+    if (s) return JSON.parse(s);
+  } catch (err) { /* no storage */ }
+  return clip && structuredClone(clip);
+}
 
 export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   const deck = rec.deck;
@@ -43,6 +59,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   let saveTimer = null;
   let dragFrom = null;
   let picked = new Set();                  // more slides picked in the strip (Shift or Ctrl click)
+  let inStrip = false;                     // the strip was clicked last: Ctrl+C/X/V/A act on slides
 
   // ---- layout ---------------------------------------------------------------
 
@@ -176,6 +193,8 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     el('div', { class: 'ed-strip-tools' },
       tool('＋', 'New slide (Ctrl+M)', () => addSlide()),
       tool('⧉', 'Duplicate slide', () => duplicateSlide()),
+      tool('⎘', 'Copy slide (Ctrl+C)', () => copySlides(false)),
+      tool('📋', 'Paste slide (Ctrl+V)', () => pasteSlides()),
       tool('👁', 'Hide or show slide', () => toggleHidden()),
       tool('🗑', 'Delete slide', () => deleteSlide())));
 
@@ -296,6 +315,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
       el('span', { class: 'n' }, String(i + 1), s.grades && s.grades.length ? el('span', { class: 'g' }, s.grades.join(' ')) : null),
       thumb(s, deck, media));
     item.addEventListener('click', (e) => {
+      inStrip = true;
       if (e.shiftKey) {
         const [a, b] = [Math.min(index, i), Math.max(index, i)];
         picked = new Set(Array.from({ length: b - a + 1 }, (_, k) => a + k));
@@ -632,6 +652,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
 
+  box.addEventListener('pointerdown', () => { inStrip = false; });
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     if (editing && editing.txt.contains(e.target)) return;
@@ -1020,17 +1041,20 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     }, 'nudge');
   }
 
+  // With the strip clicked last, or nothing on the slide selected, Ctrl+C copies slides.
   function copy(cut) {
-    if (!sel.length) return;
-    clip = sel.slice().sort((a, b) => a - b).map((i) => structuredClone(cur().els[i]));
+    if (inStrip || !sel.length) { copySlides(cut); return; }
+    setClip({ kind: 'els', items: sel.slice().sort((a, b) => a - b).map((i) => structuredClone(cur().els[i])) });
     if (cut) removeSelected();
   }
 
   function paste() {
+    const clip = getClip();
     if (!clip) return;
+    if (clip.kind === 'slides') { pasteSlides(clip); return; }
     // Pasting on the slide it came from shifts the copy so it doesn't hide the original.
     const same = clip.every((c) => cur().els.some((e) => e.x === c.x && e.y === c.y && e.w === c.w));
-    const copies = clip.map((c) => {
+    const copies = clip.items.map((c) => {
       const x = structuredClone(c);
       if (same) { x.x += 20; x.y += 20; }
       return x;
@@ -1040,9 +1064,59 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
 
   // ---- slides -------------------------------------------------------------------
 
+  /* Copy the picked slides. Their links are kept so they work in any deck: to another copied
+     slide { clip: k }, to another slide of this deck { deck, slide } (as a cut leaves it). */
+  function copySlides(cut) {
+    commitText();
+    const list = pickedSlides();
+    const set = new Set(list);
+    const items = list.map((i) => {
+      const s = structuredClone(deck.slides[i]);
+      eachLink(s, (l) => {
+        if (l.slide == null || l.deck) return l;
+        const k = list.indexOf(l.slide);
+        if (k >= 0) return { clip: k };
+        const t = deck.slides[l.slide];
+        if (!t) return null;
+        const n = cut ? l.slide - list.filter((j) => j < l.slide).length : l.slide;
+        return t.menu ? { deck: rec.id, slide: n, menu: true } : { deck: rec.id, slide: n };
+      });
+      return s;
+    });
+    setClip({ kind: 'slides', items });
+    if (cut && set.size < deck.slides.length) deleteSlide();
+    markStrip();
+  }
+
+  /* Paste copied slides after the current one (the last picked), then pick them. */
+  async function pasteSlides(c = getClip()) {
+    commitText();
+    if (!c || c.kind !== 'slides' || !c.items.length) return;
+    await loadHashes(store.mediaOf({ slides: c.items }));
+    const at = Math.max(...pickedSlides()) + 1;
+    const count = c.items.length;
+    const slides = c.items.map((s) => {
+      delete s.gid;
+      if (!deck.subSongs) delete s.subSong;
+      eachLink(s, (l) => {
+        if (l.clip != null) return { slide: at + l.clip };
+        if (l.deck === rec.id && l.slide != null) {
+          const n = l.slide >= at ? l.slide + count : l.slide;
+          return n < deck.slides.length + count ? { slide: n } : null;
+        }
+        return l;
+      });
+      return s;
+    });
+    const next = deck.slides.slice();
+    next.splice(at, 0, ...slides);
+    picked = count > 1 ? new Set(slides.map((_, k) => at + k)) : new Set();
+    restructure(next, at, new Set(slides));
+  }
+
   /* Put the slides in a new order (some added or removed), and point every
      slide link at the same slide it pointed at before. */
-  function restructure(next, nextIndex) {
+  function restructure(next, nextIndex, fresh = new Set()) {
     begin();
     const before = undo[undo.length - 1].slides;
     const target = (l) => {
@@ -1058,7 +1132,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
       return out.filter((h) => h.link && h.link.slide != null);
     };
     next.forEach((s, j) => {
-      if (!holders(s).some((h) => target(h.link) !== h.link.slide)) return;
+      if (fresh.has(s) || !holders(s).some((h) => target(h.link) !== h.link.slide)) return;
       const copy = structuredClone(s);
       for (const h of holders(copy)) {
         const ni = target(h.link);
@@ -1190,6 +1264,12 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     if (mod && (k === 'd' || k === 'D')) { e.preventDefault(); duplicate(); return; }
     if (mod && (k === 'c' || k === 'C')) { copy(false); return; }
     if (mod && (k === 'x' || k === 'X')) { copy(true); return; }
+    if (mod && (k === 'a' || k === 'A') && inStrip) {
+      e.preventDefault();
+      picked = new Set(deck.slides.map((_, i) => i));
+      markStrip();
+      return;
+    }
     if (mod && (k === 'a' || k === 'A')) { e.preventDefault(); sel = cur().els.map((_, i) => i); paintSel(); tools(); return; }
     if (mod && ['b', 'i', 'u'].includes(k.toLowerCase()) && sel.length) {
       e.preventDefault();
@@ -1200,6 +1280,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     if (k === 'Delete' || k === 'Backspace') {
       e.preventDefault();
       if (sel.length) removeSelected();
+      else if (inStrip) deleteSlide();
       return;
     }
     if (k === 'Enter' && sel.length === 1) { e.preventDefault(); editText(sel[0]); return; }
@@ -1308,6 +1389,14 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
 }
 
 // ---- helpers --------------------------------------------------------------------------
+
+function eachLink(slide, fn) {
+  const fix = (h) => { const l = fn(h.link); if (l) h.link = l; else delete h.link; };
+  for (const e of slide.els) {
+    if (e.link) fix(e);
+    if (e.text) for (const p of e.text.paras) for (const r of p.runs) if (r.link) fix(r);
+  }
+}
 
 function rect(e) { return { x: e.x, y: e.y, w: e.w, h: e.h }; }
 

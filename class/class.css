@@ -161,6 +161,7 @@ body.editing-deck { overflow: hidden; }
 .ed-slide.drop-before { border-top-color: var(--moss); }
 .ed-slide.drop-after { border-bottom-color: var(--moss); }
 .ed-strip-tools { display: flex; justify-content: space-around; padding: 6px; border-top: 1px solid var(--line); }
+.ed-strip-tools .ed-btn:not(.ed-grade) { min-width: 28px; padding: 0 3px; }
 .ed-grade { font-size: 14px; font-weight: 600; border: 1px solid var(--line); min-width: 44px; }
 .ed-slide .n { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .ed-slide .g { font-size: 10px; line-height: 1.2; color: var(--moss); font-weight: 600; text-align: right; }

@@ -13,7 +13,10 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   The header links Decks, Planner, Calendar, Lists and Sub plans, the one on show highlighted.
 - `editor.js`: the slide editor (`#/deck/<id>/edit/<n>`). Select, move (with snapping; Alt turns
   it off), resize, type in boxes (Ctrl+Shift+> and < step text size as Google Slides does, 11 included), add text, shapes and pictures, links, marks, layer order
-  (Ctrl+↑ or Ctrl+↓ one step, with Shift to the front or back), slide strip with drag to reorder. Undo keeps earlier lists of slides: each change copies only
+  (Ctrl+↑ or Ctrl+↓ one step, with Shift to the front or back), slide strip with drag to reorder. Slides copy and paste
+  (Ctrl+C, X, V with the strip clicked last or nothing selected, or the strip's ⎘ and 📋), picked ones too,
+  within a deck or into another, even in another tab (localStorage `class.clip`). Links to another
+  copied slide go to its copy; links to the rest of the source deck stay there (`{ deck, slide }`). Undo keeps earlier lists of slides: each change copies only
   the slides it touches. Slide links follow their slide when slides move. Saves as it goes.
 - `ui.js`: helpers the pages share (thumbnails, picture URLs).
 - `menus.js`: builds a grade's menu on demand: the icon of every song for that grade or an
