@@ -9,7 +9,7 @@ import { openEditor } from './editor.js';
 import { el, thumb, loadMedia } from './ui.js';
 import * as store from './store.js';
 import { missingIcons, forGrade, taggedFor, GRADES, songSection, SECTIONS } from './marks.js';
-import { showPlanner, saveBuild } from './planner.js';
+import { showPlanner, saveBuild, sendLook } from './planner.js';
 import { gradeHint, normName, classAsOf, lockedSlides, indexSongs, firstClasses, readClass, schoolYear } from './plans.js';
 import { makeTemplate } from './builder.js';
 import * as sync from './sync.js';
@@ -173,6 +173,13 @@ async function showDeck(id, startPresenting, editAt) {
       e.target.disabled = true;
       if (await saveBuild(plan, built.grade, built.no)) showDeck(id); else e.target.disabled = false;
     } }, 'Rebuild') : null,
+    built && plan ? el('button', { class: 'btn quiet', title: 'Send this title slide\'s background and box colors to the other blank classes this week',
+      onclick: async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        const sent = await sendLook(plan.year, rec);
+        b.textContent = sent.length ? '✓ ' + sent.join(', ') : 'None blank';
+      } }, '🎨 Send colors') : null,
     el('button', { class: 'btn danger', onclick: async () => {
       if (!window.confirm('Remove "' + rec.name + '"?')) return;
       await store.deleteDeck(rec.id);
