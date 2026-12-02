@@ -21,6 +21,7 @@ import { newCode, cleanCode, publish, results, unpublish, secretFor, PICKS, CODE
 import { cardLabel, KINDS } from '/lesson/cards.js';
 import { editDeck, deckSummary, newDeck } from './decks.js';
 import * as sync from './sync.js';
+import { syncMark } from '../sync.js';
 
 const students = store('students');
 const pieces = store('pieces');
@@ -99,7 +100,7 @@ async function showList() {
   app.replaceChildren(
     h('div', { class: 'bar' },
       h('h1', { class: 'grow' }, 'Lesson pages'),
-      syncMark(),
+      syncMark(sync),
       h('a', { class: 'button', href: '#/calendar' }, 'Calendar'),
       h('a', { class: 'button', href: '#/library' }, 'Library'),
       h('button', { onclick: backup, disabled: !all.length }, 'Backup'),
@@ -978,14 +979,6 @@ window.addEventListener('pagehide', () => { if (student) flush(); });
 route();
 
 /* Sync with the website (not in the offline copy). */
-const SYNC_MARK = { syncing: ['☁', 'Syncing'], ok: ['☁✓', 'Synced'], offline: ['☁✗', 'Offline'], signin: ['☁?', 'Sign in again'], error: ['☁✗', 'Sync failed'] };
-function syncMark() {
-  const m = h('span', { class: 'syncmark' });
-  const show = (s) => { const [t, title] = SYNC_MARK[s] || ['', '']; m.textContent = t; m.title = title; m.hidden = !t; };
-  show(sync.getStatus());
-  sync.onStatus((s) => { if (m.isConnected) show(s); });
-  return m;
-}
 if (API != null) {
   // Records came down: show them, unless Kyle is in the middle of something.
   let stale = false;

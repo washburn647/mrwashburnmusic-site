@@ -3,17 +3,20 @@
    A scene with more than one branch is a choice: one branch per option
    (head_0, head_1, head_2, head_own). Each branch has its clapboard text,
    what happens in it, and notes for editing.
-   Sheets live on this device only (see ../db.js), and move between
-   devices as a backup file. #/ is the list, #/<id> is one sheet. */
+   Sheets live on this device (see ../db.js) and sync through Kyle's private
+   copy on the website (/studio/api/cues/, see ../sync.js), so every device he
+   signs in on has them. #/ is the list, #/<id> is one sheet. */
 
 import { store, newId, downloadJSON } from '../db.js';
 import { h, grow, confirmButton } from '../dom.js';
+import { createSync, syncMark } from '../sync.js';
 
 const cues = store('cues');
 const allSheets = cues.all;
 const getSheet = cues.get;
 const putSheet = cues.put;
 const deleteSheet = cues.delete;
+const sync = createSync('/studio/api/cues/', 'cues.sync', ['cues']);
 const newBranch = () => ({ id: newId(), slate: '', what: '', notes: '' });
 const newScene = () => ({ id: newId(), name: '', branches: [newBranch()] });
 
@@ -97,6 +100,7 @@ async function showList() {
   app.replaceChildren(
     h('div', { class: 'bar' },
       h('h1', { class: 'grow' }, 'Cue sheets'),
+      syncMark(sync),
       h('button', { onclick: () => downloadBackup(sheets), disabled: !sheets.length }, 'Backup'),
       h('button', { onclick: () => restore.click() }, 'Restore'),
       restore,
@@ -327,3 +331,11 @@ async function route() {
 window.addEventListener('hashchange', route);
 window.addEventListener('pagehide', () => { if (sheet) flush(); });
 route();
+
+/* Sheets came down: show them, unless Kyle is typing or has changes still to save. */
+let stale = false;
+const busy = () => saveTimer || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+const refresh = () => { if (busy()) stale = true; else { stale = false; route(); } };
+sync.onPulled(refresh);
+document.addEventListener('focusout', () => { if (stale) setTimeout(refresh, 300); });
+sync.start();
