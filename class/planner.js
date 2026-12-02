@@ -9,8 +9,8 @@ import * as sync from './sync.js';
 import { el } from './ui.js';
 import { readWorkbook } from './xlsx.js';
 import { fromWorkbook, schoolYear, nextYearLabel, newYear, SPECIALS, KIDS_CHOICE, NULL_SLOT, isSpecial,
-         songInfo, slotsOf, playCount, gradeHint, normName, songTimes, classDates } from './plans.js';
-import { buildClass } from './builder.js';
+         songInfo, slotsOf, playCount, gradeHint, normName, songTimes, classDates, classAsOf } from './plans.js';
+import { buildClass, titleLook, blankTitle, applyLook } from './builder.js';
 import { renderCalendar } from './calendar.js';
 import { renderLists } from './lists.js';
 
@@ -114,7 +114,8 @@ export async function saveBuild(plan, grade, no) {
     const decks = await store.listDecks();
     const { deck, name, missing } = buildClass(plan, grade, no, decks);
     const old = decks.find((d) => d.deck.built && d.deck.built.year === plan.year && d.deck.built.grade === grade && d.deck.built.no === no);
-    if (old && old.deck.slides[0] && old.deck.slides[0].bg) deck.slides[0].bg = structuredClone(old.deck.slides[0].bg);
+    if (old && old.deck.slides[0] && !blankTitle(old.deck.slides[0], decks)) applyLook(deck.slides[0], titleLook(old.deck.slides[0]));
+    else if (old && old.deck.slides[0] && old.deck.slides[0].bg) deck.slides[0].bg = structuredClone(old.deck.slides[0].bg);
     const now = Date.now();
     const id = old ? old.id : now.toString(36) + Math.random().toString(36).slice(2, 8);
     await store.putDeck({ id, name, created: old ? old.created : now, updated: now, source: 'planner ' + plan.year, deck });
@@ -125,6 +126,25 @@ export async function saveBuild(plan, grade, no) {
     window.alert(err.message);
     return null;
   }
+}
+
+/** Send a built class's title look (background, box colors) to this week's other built
+    classes (one per grade, as the library's This week shows) whose title slide is blank.
+    Returns the names it went to. */
+export async function sendLook(plan, rec, iso) {
+  const look = titleLook(rec.deck.slides[0]);
+  const decks = await store.listDecks();
+  const out = [];
+  for (const g of plan.grades) {
+    const no = classAsOf(plan, g, iso);
+    const d = no && decks.find((x) => x.id !== rec.id && x.deck.built && x.deck.built.year === plan.year &&
+      x.deck.built.grade === g && x.deck.built.no === no);
+    if (!d || !d.deck.slides[0] || !blankTitle(d.deck.slides[0], decks)) continue;
+    applyLook(d.deck.slides[0], look);
+    await store.putDeck(d);
+    out.push(d.name);
+  }
+  return out;
 }
 
 function emptyView(main) {

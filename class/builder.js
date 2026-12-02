@@ -118,8 +118,36 @@ export function buildClass(plan, grade, no, decks) {
 const norm = (s) => String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
   .replace(/[^a-z0-9']+/g, ' ').trim();
 
+/* A title slide's look: its background and the fill of each text box. Sent from one class
+   to the week's other classes whose title slide is still blank (white, or the template's). */
+export function titleLook(slide) {
+  return { bg: structuredClone(slide.bg || null),
+           boxes: slide.els.filter((e) => e.text).map((e) => ({ ...center(e), fill: structuredClone(e.fill || null) })) };
+}
+
+export function blankTitle(slide, decks) {
+  const bg = slide && slide.bg;
+  if (!bg || (bg.type === 'solid' && /^#?f{6}$/i.test(bg.color))) return true;
+  const t = pickTemplate(decks || []);
+  return !!(t && JSON.stringify(t.deck.slides[0].bg || null) === JSON.stringify(bg));
+}
+
+/** Each text box takes the fill of the look's box nearest it. */
+export function applyLook(slide, look) {
+  slide.bg = structuredClone(look.bg);
+  if (!look.boxes.length) return;
+  for (const e of slide.els) {
+    if (!e.text) continue;
+    const c = center(e);
+    const near = look.boxes.reduce((a, b) => Math.hypot(b.x - c.x, b.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? b : a);
+    if (near.fill) e.fill = structuredClone(near.fill); else delete e.fill;
+  }
+}
+
+function center(e) { return { x: e.x + e.w / 2, y: e.y + e.h / 2 }; }
+
 /** The Class template deck, else the newest class deck brought in by hand, else one built here. */
-function pickTemplate(decks) {
+export function pickTemplate(decks) {
   const own = decks.find((d) => d.deck.template && d.deck.slides.length >= 2);
   if (own) return own;
   const classDecks = decks.filter((d) => CLASS_DECK.test(d.name.trim()) && d.deck.slides.length >= 2)
