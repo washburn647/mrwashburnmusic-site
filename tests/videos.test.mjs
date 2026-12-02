@@ -1,0 +1,219 @@
+/* Song Videos (videos/): what a link is and what a publish may hold (links.js, which the Worker
+   uses too), the Worker's live file, and in Chromium with the site's headers: the categories,
+   🎲, Music Class from start to stars (a video here, an interactive player page and back), and
+   the studio's editor publishing. */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { register } from 'node:module';
+import { createRequire } from 'node:module';
+import { startMock } from './mock-server.mjs';
+
+register('./cf-loader.mjs', import.meta.url);
+const { readLink, readPic, cleanVideos } = await import('../videos/links.js');
+const W = await import('../worker/index.js');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const REPO = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+
+test('links: YouTube in any shape, pages and videos on this site; nothing private or elsewhere', () => {
+  for (const s of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://m.youtube.com/shorts/dQw4w9WgXcQ',
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', 'youtube.com/watch?v=dQw4w9WgXcQ'.replace(/^/, 'https://')]) {
+    const l = readLink(s);
+    assert.equal(l.kind, 'yt', s);
+    assert.equal(l.id, 'dQw4w9WgXcQ');
+  }
+  assert.deepEqual(readLink('https://youtu.be/dQw4w9WgXcQ?t=1m30s'), { kind: 'yt', id: 'dQw4w9WgXcQ', start: 90, link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90' });
+  assert.equal(readLink('/videos/echo/').kind, 'page');
+  assert.equal(readLink('/videos/aiken/clip.mp4').kind, 'file');
+  for (const bad of ['', 'https://vimeo.com/123', 'https://evil.example/watch?v=dQw4w9WgXcQ', '//youtube.com/x', '/studio/videos/',
+    '/class/', '/api/live/home.json', '/sub/', 'javascript:alert(1)', '/videos/"onload', 'https://youtu.be/short']) {
+    assert.equal(readLink(bad), null, bad);
+  }
+  assert.equal(readPic(''), '');
+  assert.equal(readPic('/videos/pics/a.png'), '/videos/pics/a.png');
+  assert.equal(readPic('https://i.ytimg.com/vi/x/0.jpg'), null);
+  assert.equal(readPic('/class/a.png'), null);
+});
+
+test("the repo's file has the eight class categories in order, and passes its own check", () => {
+  assert.deepEqual(REPO.categories.map((c) => c.name), ['Vocal Warmup', 'Song Fragments', 'Simple Songs', 'Arioso',
+    'Movement Exploration', 'Form and Expression', 'Beat Motions', 'Songtales']);
+  assert.deepEqual(cleanVideos(REPO), REPO);
+});
+
+test('a publish keeps only what the page reads, and says what is wrong', () => {
+  const ok = cleanVideos({ categories: [{ id: 'a', name: ' A ', icon: '🎤', color: 'red', extra: 1,
+    items: [{ id: 'v1', title: 'One', link: 'https://youtu.be/dQw4w9WgXcQ', who: 'x' }] }] });
+  assert.deepEqual(ok, { categories: [{ id: 'a', name: 'A', icon: '🎤', color: '#5E7D4F',
+    items: [{ id: 'v1', title: 'One', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }] }] });
+  const cat = (items, more = {}) => ({ categories: [{ id: 'a', name: 'A', items, ...more }] });
+  assert.equal(cleanVideos({}), 'no categories');
+  assert.match(cleanVideos(cat([{ id: 'v1', title: 'X', link: '/studio/' }])), /not a YouTube link/);
+  assert.match(cleanVideos(cat([{ id: 'v1', title: '', link: '/videos/echo/' }])), /no title/);
+  assert.match(cleanVideos(cat([{ id: 'v1', title: 'X', link: '/videos/echo/', pic: 'https://x.example/a.png' }])), /not a picture/);
+  assert.match(cleanVideos(cat([{ id: 'v1', title: 'X', link: '/videos/echo/' }, { id: 'v1', title: 'Y', link: '/videos/echo/' }])), /bad item id/);
+  assert.equal(cleanVideos({ categories: [{ id: 'a', name: 'A' }, { id: 'a', name: 'B' }] }), 'bad category id');
+});
+
+test('the Worker: anyone reads what is published; only the studio publishes', async () => {
+  const store = new Map();
+  const storage = {
+    async get(k) { return Array.isArray(k) ? new Map(k.filter((x) => store.has(x)).map((x) => [x, store.get(x)])) : store.get(k); },
+    async put(k, v) { if (typeof k === 'object') for (const [a, b] of Object.entries(k)) store.set(a, b); else store.set(k, v); },
+    async delete(k) { for (const x of [].concat(k)) store.delete(x); }
+  };
+  const live = new W.Live({ storage }, {});
+  const env = { LIVE: { idFromName: (n) => n, get: () => live }, ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' };
+  const go = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, { waitUntil() {} });
+  assert.equal((await go('/api/live/videos.json')).status, 404);
+  assert.equal((await go('/studio/api/live/videos', { method: 'PUT', body: JSON.stringify(REPO) })).status, 401);
+  assert.equal((await go('/api/live/videos.json', { method: 'PUT', body: JSON.stringify(REPO) })).status, 405);
+  await live.putText('videos', JSON.stringify(REPO));
+  assert.deepEqual(await (await go('/api/live/videos.json')).json(), REPO);
+});
+
+/* ---------- In Chromium ---------- */
+
+const FIX = {
+  categories: [
+    { id: 'vocal-warmup', name: 'Vocal Warmup', icon: '🎤', color: '#E0A800', items: [
+      { id: 'a1', title: 'Sirens', link: '/videos/clips/sirens.mp4' },
+      { id: 'a2', title: 'Roller Coaster', link: 'https://youtu.be/dQw4w9WgXcQ?t=30' },
+      { id: 'a3', title: 'Ghosts', link: '/videos/clips/ghosts.mp4' }] },
+    { id: 'song-fragments', name: 'Song Fragments', icon: '🧩', color: '#EC7F1A', items: [
+      { id: 'b1', title: 'Echo', link: '/videos/echo/' }] },
+    { id: 'arioso', name: 'Arioso', icon: '💬', color: '#D2468C', items: [] },
+    { id: 'songtales', name: 'Songtales', icon: '📖', color: '#5E9E2E', items: [
+      { id: 'c1', title: 'A Story', link: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }] }
+  ]
+};
+
+let browser, mock, page;
+const errors = [];
+before(async () => {
+  mock = await startMock({ headers: true });
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource|youtube/i.test(m.text())) errors.push(m.text()); });
+  await page.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
+  await page.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }));
+});
+after(async () => {
+  await browser?.close();
+  await mock?.close();
+});
+
+test('home: Music Class and a tile per category, empty ones faded', async () => {
+  await page.goto(mock.base + '/videos/');
+  await page.waitForSelector('.tile');
+  assert.deepEqual(await page.locator('.tile-name').allInnerTexts(), ['Vocal Warmup', 'Song Fragments', 'Arioso', 'Songtales']);
+  assert.equal(await page.locator('.tile.empty').count(), 1);
+  assert.equal(await page.locator('.class-btn .head').count(), 3);
+  await page.click('.tile.empty');
+  await page.waitForSelector('.sleep');
+  assert.equal(await page.locator('.dice').count(), 0);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('a category: cards, YouTube through the no-cookie player, and 🎲 lands on one', async () => {
+  await page.goto(mock.base + '/videos/#/c/vocal-warmup');
+  await page.waitForSelector('.card');
+  assert.deepEqual(await page.locator('.card-name').allInnerTexts(), ['Sirens', 'Roller Coaster', 'Ghosts']);
+  await page.click('.card[data-id="a2"]');
+  const src = await page.locator('#screen iframe').getAttribute('src');
+  assert.match(src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?.*start=30/);
+  assert.equal(await page.isVisible('#next'), false);
+  await page.click('#close');
+  await page.waitForFunction(() => location.hash === '#/c/vocal-warmup' && document.getElementById('watch').hidden);
+  assert.equal(await page.locator('#screen *').count(), 0);
+  await page.click('.banner .dice');
+  await page.waitForSelector('#watch:not([hidden])', { timeout: 8000 });
+  assert.match(await page.evaluate(() => location.hash), /^#\/c\/vocal-warmup\/a[123]$/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('watch').hidden);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('Music Class: a step per filled category, stars, a player page and back, the end', async () => {
+  await page.goto(mock.base + '/videos/');
+  await page.click('.class-btn');
+  await page.waitForSelector('.step');
+  assert.equal(await page.locator('.step h1').innerText(), 'Vocal Warmup');
+  assert.equal(await page.locator('.staff .head').count(), 3);
+  // A video here: when it ends, → calls; → gives the star and the next step.
+  await page.click('.card[data-id="a1"]');
+  await page.waitForSelector('#screen video');
+  assert.equal(await page.isVisible('#next'), true);
+  await page.evaluate(() => document.querySelector('#screen video').dispatchEvent(new Event('ended')));
+  assert.equal(await page.locator('#next.ready').count(), 1);
+  await page.click('#next', { force: true });   // it pulses, so never holds still
+  await page.waitForFunction(() => document.querySelector('.step h1')?.textContent === 'Song Fragments' && document.getElementById('watch').hidden);
+  assert.equal(await page.locator('.staff .head.done .star').count(), 1);
+  // An interactive player opens on its own, with back.js's button pointing on.
+  await page.click('.card[data-id="b1"]');
+  await page.waitForURL(/\/videos\/echo\/$/);
+  await page.waitForSelector('.videos-back[aria-label="Next"]');
+  await page.evaluate(() => document.dispatchEvent(new Event('videos:done')));
+  assert.equal(await page.locator('.videos-back.done').count(), 1);
+  await page.click('.videos-back', { force: true });
+  await page.waitForFunction(() => document.querySelector('.step h1')?.textContent === 'Songtales');
+  assert.equal(await page.locator('.staff .head.done').count(), 2);
+  // Skip leaves no star; the end shows the stars earned.
+  await page.click('.skip');
+  await page.waitForSelector('.end');
+  assert.equal(await page.locator('.big-count').innerText(), '2');
+  await page.click('.end-tools a');
+  await page.waitForSelector('.class-btn');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('videos.class')), null);
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('the echo player opened on its own has no Song Videos button', async () => {
+  const p = await browser.newPage();
+  await p.goto(mock.base + '/videos/echo/');
+  await p.waitForSelector('#play');
+  assert.equal(await p.locator('.videos-back').count(), 0);
+  await p.close();
+});
+
+test('on a phone, nothing runs off the side', async () => {
+  const p = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
+  for (const h of ['#/', '#/c/vocal-warmup', '#/class']) {
+    await p.goto(mock.base + '/videos/' + h);
+    await p.waitForSelector('.tile, .card');
+    assert.equal(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true, h);
+  }
+  await p.close();
+});
+
+test('the studio: add a video, see what is wrong, publish the cleaned file', async () => {
+  const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+  let sent = null;
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ status: 404, body: '{}' }));
+  await p.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.goto(mock.base + '/studio/videos/');
+  await p.waitForSelector('.cats button');
+  assert.equal(await p.locator('.cats button').count(), 9);
+  await p.click('.add');
+  await p.fill('[aria-label="Title 1"]', 'Sirens');
+  await p.locator('[aria-label="Title 1"]').dispatchEvent('change');
+  await p.fill('[aria-label="Link, Sirens"]', '/class/');
+  await p.locator('[aria-label="Link, Sirens"]').dispatchEvent('change');
+  await p.waitForSelector('tr.bad .why');
+  assert.equal(await p.locator('button.primary').isDisabled(), true);
+  await p.fill('[aria-label="Link, Sirens"]', 'https://youtu.be/dQw4w9WgXcQ');
+  await p.locator('[aria-label="Link, Sirens"]').dispatchEvent('change');
+  await p.waitForSelector('.kind');
+  assert.equal(await p.locator('.kind').innerText(), 'YOUTUBE');
+  await p.click('button.primary');
+  await p.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
+  assert.equal(sent.categories.length, 8);
+  assert.deepEqual(sent.categories[0].items.map((x) => [x.title, x.link]), [['Sirens', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']]);
+  assert.equal(await p.evaluate(() => localStorage.getItem('studio-videos-draft')), null);
+  await p.close();
+  assert.deepEqual(errors.splice(0), []);
+});

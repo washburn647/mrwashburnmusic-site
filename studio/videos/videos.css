@@ -1,0 +1,29 @@
+/* Song Videos in the studio (radio.css gives it the status line, tabs and buttons). */
+.cats { margin-bottom: 16px; }
+.cats button { display: inline-flex; align-items: center; gap: 6px; }
+.cats .chip { width: 12px; height: 12px; border-radius: 50%; }
+.hint { color: #8A968C; font-size: 14px; margin: -2px 0 10px; }
+
+.items td, .catlist td { vertical-align: middle; }
+.items tr.bad td, .catlist tr.bad td { background: #FBEDE8; }
+.items .move, .catlist .move { white-space: nowrap; width: 1%; }
+.items .thumb { width: 92px; }
+.items .thumb span, .items .thumb img { display: grid; place-items: center; width: 84px; aspect-ratio: 16 / 10; border-radius: 8px; object-fit: cover; font-size: 26px; background: var(--c); }
+.items .title { width: 24%; }
+.items .link input, .items .pic input { font-size: 14px; color: #5B6B5F; }
+.kind { display: block; padding: 0 6px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.items select, .catlist select { font: inherit; font-size: 14px; border: 0; background: transparent; padding: 6px; border-radius: 8px; color: inherit; }
+.catlist .icon-in { width: 64px; }
+.catlist .icon-in input { font-size: 22px; text-align: center; }
+.catlist input[type=color] { width: 44px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer; }
+.catlist .count { color: #8A968C; font-size: 14px; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .items, .items tbody, .items tr, .items td, .catlist, .catlist tbody, .catlist tr, .catlist td { display: block; }
+  .items thead, .catlist thead { display: none; }
+  .items tr, .catlist tr { background: #fff; border-radius: 12px; margin-bottom: 10px; padding: 6px; display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  .items td, .catlist td { width: auto !important; padding: 2px; background: transparent !important; border-radius: 0 !important; }
+  .items .link, .items .pic, .items .tools, .catlist .tools { grid-column: 1 / -1; }
+  .items .tools, .catlist .tools { text-align: right; }
+  .items td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; padding: 4px 6px 0; }
+}

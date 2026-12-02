@@ -18,11 +18,11 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 
 ## Publishing from the studio
 
-Groove Lab, the game workshop, the avatar shop editor, the voice recorder, the radio stations page and the homepage editor
-have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations and homepage go straight to the live
+Groove Lab, the game workshop, the avatar shop editor, the voice recorder, the radio stations page, the homepage editor and
+the Song Videos editor have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage and Song Videos go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `videos/videos.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls.
 
 ## Song Burner (`songburner/`)
@@ -60,6 +60,15 @@ Kyle's classroom slides app, served at `/class/`. Read `class/README.md` first.
   Cloudflare Access. Never make the bucket public or serve its files without the Access check.
   The one exception is the sub view (`/sub/`, `/api/sub/`): only the deck Kyle picks for subs
   (and decks it links into), only with his current code. Keep it that narrow.
+
+## Song Videos (`videos/`)
+
+Kyle's videos and interactive players for students, in his eight class categories, with Music
+Class (one from each category, in class order). Read `videos/README.md` first.
+
+- Kyle adds videos in the studio (`/studio/videos/`), not in the repo. Student privacy: nothing
+  on these pages is sent anywhere or tracked; YouTube plays only through the no-cookie player.
+- A player page under `/videos/` loads `/videos/back.js` (the way back, and on through Music Class).
 
 ## Echo videos (`videos/echo/`)
 
