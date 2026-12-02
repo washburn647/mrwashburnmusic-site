@@ -1,0 +1,12 @@
+{
+ "categories": [
+  { "id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#E0A800", "items": [] },
+  { "id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#EC7F1A", "items": [] },
+  { "id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#DC3B30", "items": [] },
+  { "id": "arioso", "name": "Arioso", "icon": "💬", "color": "#D2468C", "items": [] },
+  { "id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#6B4FA8", "items": [] },
+  { "id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [] },
+  { "id": "beat-motions", "name": "Beat Motions", "icon": "👏", "color": "#0E9384", "items": [] },
+  { "id": "songtales", "name": "Songtales", "icon": "📖", "color": "#5E9E2E", "items": [] }
+ ]
+}

@@ -1,0 +1,412 @@
+/* Song Videos (/videos/): Kyle's videos and interactive players, in his eight class categories.
+   - #/            every category, and Music Class
+   - #/c/<cat>     one category's videos; 🎲 picks one
+   - #/class       Music Class: the categories in class order, one video each (picked or 🎲),
+                   a star on the staff for each, then the end
+   - .../<item>    a video playing over the page (YouTube's no-cookie player, or a file here)
+   An item that is a page of its own (an interactive player like /videos/echo/) opens on its own;
+   coming back (its back.js button, or the browser's) carries on where the class was.
+   What the page lists is in videos.json, or what Kyle published from the studio
+   (/studio/videos/, /api/live/videos.json), which comes first. ?preview shows the studio's
+   unpublished draft, kept in this browser.
+   Nothing here is sent anywhere. Where a class is up to stays in this tab (sessionStorage), and
+   the sound switch in this browser (the homepage's). */
+
+import { readLink, readPic } from './links.js';
+
+const $ = (id) => document.getElementById(id);
+const main = $('main');
+const watch = $('watch');
+const screen = $('screen');
+const nextBtn = $('next');
+const watchTitle = $('watch-title');
+const CLASS_KEY = 'videos.class';
+const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
+const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26];
+
+let CATS = [];
+
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (k === 'class') node.className = v;
+    else if (k === 'style') node.setAttribute('style', v);
+    else if (k in node && k !== 'href') node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid);
+  return node;
+}
+const svg = (inner, cls = '') => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  if (cls) s.setAttribute('class', cls);
+  s.innerHTML = inner;
+  return s;
+};
+const PLAY = '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>';
+const DICE = '<rect x="3" y="3" width="18" height="18" rx="4.5" fill="currentColor"/><g fill="var(--dots,#fff)"><circle cx="8" cy="8" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g>';
+const SKIP = '<path d="M5 5.5v13l9-6.5zM15 5.5v13l0 0" fill="currentColor"/><rect x="16" y="5.5" width="3" height="13" rx="1.2" fill="currentColor"/>';
+const BACK = '<path d="M19 12H6M12 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
+const CLOSE = '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
+const AGAIN = '<path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 3.5v5.5h-5.5z" fill="currentColor"/>';
+const GRID = '<g fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g>';
+const STAR = '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" fill="currentColor"/>';
+
+function recall(store, key) { try { return store.getItem(key); } catch { return null; } }
+function remember(store, key, value) { try { if (value == null) store.removeItem(key); else store.setItem(key, value); } catch { /* private window */ } }
+
+/* ---------- What the page lists ---------- */
+
+async function content() {
+  if (new URLSearchParams(location.search).has('preview')) {
+    try { const d = JSON.parse(recall(localStorage, 'studio-videos-draft') || 'null'); if (d && d.categories) return d; } catch { /* none */ }
+  }
+  for (const u of ['/api/live/videos.json', 'videos.json']) {
+    try {
+      const r = await fetch(u, { cache: 'no-cache' });
+      if (r.ok) return await r.json();
+    } catch { /* next */ }
+  }
+  return { categories: [] };
+}
+
+function tidy(data) {
+  return (data.categories || []).map((c, n) => ({
+    id: String(c.id), name: String(c.name || ''), icon: String(c.icon || '♪'), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#5E7D4F', n,
+    items: (c.items || []).map((it) => ({ ...it, play: readLink(it.link), pic: readPic(it.pic) || '' })).filter((it) => it.play && it.title)
+  }));
+}
+const catById = (id) => CATS.find((c) => c.id === id);
+
+/* ---------- Sound: a soft mallet note, each category a step up the scale ---------- */
+
+let audio = null;
+let soundOn = recall(localStorage, 'mwm-home-sound') !== 'off';
+function ctx() {
+  if (!soundOn) return null;
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch { audio = null; }
+  return audio;
+}
+function tone(semi, delay = 0, len = 0.7, vol = 0.16) {
+  const a = ctx();
+  if (!a) return;
+  const t = a.currentTime + 0.02 + delay;
+  const f = 261.63 * 2 ** (semi / 12);
+  for (const [mult, v] of [[1, 1], [4, 0.18], [10, 0.05]]) {
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * v, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len / mult ** 0.5);
+    g.connect(a.destination);
+    const o = a.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f * mult;
+    o.connect(g);
+    o.start(t);
+    o.stop(t + len + 0.05);
+  }
+}
+const note = (n, delay, len) => tone(SCALE[n % SCALE.length], delay, len);
+function tune(list, gap = 0.12) { list.forEach((n, i) => note(n, i * gap, 0.9)); }
+
+const soundBtn = $('sound');
+function showSound() { soundBtn.setAttribute('aria-pressed', String(soundOn)); }
+soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  remember(localStorage, 'mwm-home-sound', soundOn ? 'on' : 'off');
+  showSound();
+  if (soundOn) tune([0, 2, 4]);
+});
+showSound();
+
+/* ---------- Pieces ---------- */
+
+const head = (cat, extra = '') => el('i', { class: 'head ' + extra, style: `--c:${cat.color};--i:${cat.n}` }, el('i', { class: 'face' }));
+const glyph = (cat) => el('span', { class: 'glyph', 'aria-hidden': 'true' }, cat.icon);
+
+function card(cat, item, onPick) {
+  const pic = item.pic
+    ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
+    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫'));
+  return el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
+    pic,
+    el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
+    el('span', { class: 'card-name' }, item.title));
+}
+
+/* 🎲: a light runs round the cards, slows down, and lands on one. */
+let rolling = false;
+function roll(grid, cat, then) {
+  const cards = [...grid.querySelectorAll('.card')];
+  if (!cards.length || rolling) return;
+  rolling = true;
+  document.body.classList.add('rolling');
+  const pick = Math.floor(Math.random() * cards.length);
+  const laps = cards.length === 1 ? 0 : cards.length < 4 ? 3 : 2;
+  const hops = laps * cards.length + pick;
+  let i = 0;
+  let wait = 60;
+  const step = () => {
+    cards.forEach((c) => c.classList.remove('lit'));
+    const c = cards[i % cards.length];
+    if (i < hops) {
+      c.classList.add('lit');
+      note(cat.n + (i % 3), 0, 0.25);
+      i++;
+      wait = Math.min(wait * (i > hops - 5 ? 1.35 : 1.06), 420);
+      setTimeout(step, wait);
+      return;
+    }
+    c.classList.add('chosen');
+    tune([cat.n, cat.n + 2, cat.n + 4, cat.n + 7], 0.09);
+    setTimeout(() => {
+      rolling = false;
+      document.body.classList.remove('rolling');
+      c.classList.remove('chosen');
+      then(CATS.flatMap((x) => x.items).find((it) => it.id === c.dataset.id));
+    }, 900);
+  };
+  step();
+}
+
+function diceButton(cat, grid, then) {
+  return el('button', { class: 'dice', type: 'button', 'aria-label': 'Pick one for me', style: `--c:${cat.color}`, onclick: () => roll(grid, cat, then) }, svg(DICE));
+}
+
+/* ---------- Home: Music Class and the categories ---------- */
+
+function hub() {
+  document.title = 'Song Videos · Mr. Washburn Music';
+  document.body.dataset.view = 'hub';
+  const ready = CATS.filter((c) => c.items.length);
+  const classBtn = ready.length ? el('a', { class: 'class-btn', href: '#/class', onclick: (e) => { e.preventDefault(); startClass(); } },
+    el('span', { class: 'mini-staff', 'aria-hidden': 'true' }, el('span', { class: 'lines' }), ...ready.map((c, i) => headAt(c, i, ready.length))),
+    el('span', { class: 'class-name' }, 'Music Class'),
+    el('span', { class: 'go' }, svg(PLAY))) : null;
+  main.replaceChildren(
+    classBtn,
+    el('nav', { class: 'tiles', 'aria-label': 'Categories' }, CATS.map((c) =>
+      el('a', { class: 'tile' + (c.items.length ? '' : ' empty'), href: `#/c/${encodeURIComponent(c.id)}`, style: `--c:${c.color};--i:${c.n}`, onpointerdown: () => note(c.n, 0, 0.6) },
+        glyph(c),
+        el('span', { class: 'tile-name' }, c.name),
+        head(c, 'peek')))));
+}
+function headAt(cat, i, count) {
+  const h = head(cat, 'hop');
+  h.style.setProperty('--x', `${((i + 0.5) / count) * 100}%`);
+  h.style.setProperty('--y', String(i % 8));
+  h.style.setProperty('--d', `${i * 0.12}s`);
+  return h;
+}
+
+/* ---------- One category ---------- */
+
+function category(cat) {
+  document.title = `${cat.name} · Song Videos`;
+  document.body.dataset.view = 'cat';
+  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, (x) => open(cat, x, false))));
+  main.replaceChildren(
+    el('section', { class: 'banner', style: `--c:${cat.color};--i:${cat.n}` },
+      el('a', { class: 'round back', href: '#/', 'aria-label': 'Back' }, svg(BACK)),
+      glyph(cat),
+      el('h1', {}, cat.name),
+      cat.items.length > 1 ? diceButton(cat, grid, (x) => open(cat, x, false)) : null),
+    cat.items.length ? grid : sleeping(cat));
+}
+function sleeping(cat) {
+  return el('div', { class: 'sleep', style: `--c:${cat.color}` }, head(cat, 'snooze'), el('p', {}, 'Coming soon'));
+}
+
+/* ---------- Music Class ---------- */
+
+function loadClass() { try { return JSON.parse(recall(sessionStorage, CLASS_KEY) || 'null'); } catch { return null; } }
+function saveClass(s) { remember(sessionStorage, CLASS_KEY, s ? JSON.stringify(s) : null); }
+
+function startClass() {
+  const order = CATS.filter((c) => c.items.length).map((c) => c.id);
+  saveClass({ order, step: 0, stars: [], out: null, pop: -1 });
+  tune([0, 4, 7, 12], 0.1);
+  if (location.hash === '#/class') route(); else location.hash = '#/class';
+}
+
+function classCats(s) { return s.order.map(catById).filter((c) => c && c.items.length); }
+
+function staff(s, cats, big = false) {
+  return el('div', { class: 'staff' + (big ? ' big' : ''), 'aria-hidden': 'true' },
+    el('span', { class: 'lines' }),
+    cats.map((c, i) => {
+      const done = s.stars.includes(c.id);
+      const state = done ? 'done' : i === s.step ? 'now' : 'later';
+      const h = head(c, state + (i === s.pop ? ' pop' : ''));
+      h.style.setProperty('--x', `${((i + 0.5) / cats.length) * 100}%`);
+      h.style.setProperty('--y', String(i));
+      if (done) h.append(el('i', { class: 'star' }, svg(STAR)));
+      return h;
+    }));
+}
+
+function finishStep(s, cats) {
+  const c = cats[s.step];
+  if (c && !s.stars.includes(c.id)) s.stars.push(c.id);
+  s.pop = s.step;
+  s.step++;
+  s.out = null;
+  saveClass(s);
+}
+
+function klass(watching) {
+  let s = loadClass();
+  if (!s || !Array.isArray(s.order)) { startClass(); return; }
+  const cats = classCats(s);
+  if (s.out) {
+    // Back from an interactive player: that one counts.
+    finishStep(s, cats);
+  }
+  document.body.dataset.view = 'class';
+  const exit = el('a', { class: 'round exit', href: '#/', 'aria-label': 'Leave class', onclick: () => saveClass(null) }, svg(CLOSE));
+  if (s.step >= cats.length) { theEnd(s, cats, exit); return; }
+
+  const cat = cats[s.step];
+  document.title = `${cat.name} · Music Class`;
+  const pop = s.pop;
+  const pick = (it) => {
+    if (it.play.kind === 'page') { s.out = it.id; saveClass(s); }
+    open(cat, it, true);
+  };
+  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, pick)));
+  main.replaceChildren(
+    el('section', { class: 'klass', style: `--c:${cat.color};--i:${cat.n}` },
+      el('div', { class: 'klass-top' }, exit, staff(s, cats)),
+      el('div', { class: 'step' },
+        el('div', { class: 'step-head' },
+          el('span', { class: 'step-num', 'aria-hidden': 'true' }, String(s.step + 1)),
+          glyph(cat),
+          el('h1', {}, cat.name),
+          el('span', { class: 'step-tools' },
+            diceButton(cat, grid, pick),
+            el('button', { class: 'round skip', type: 'button', 'aria-label': 'Skip', onclick: () => { s.step++; s.pop = -1; saveClass(s); route(); } }, svg(SKIP)))),
+        grid)));
+  if (pop >= 0 && !watching) {
+    note(cats[pop].n, 0, 0.8);
+    setTimeout(() => note(cats[pop].n + 4, 0, 0.9), 140);
+  } else if (!watching) note(cat.n, 0.15, 0.8);
+  if (pop >= 0) { s.pop = -1; saveClass(s); }
+  if (watching) {
+    const it = cat.items.find((x) => x.id === watching);
+    if (it && it.play.kind !== 'page') show(cat, it, true);
+  }
+}
+
+function theEnd(s, cats, exit) {
+  document.title = 'Music Class · Song Videos';
+  const confetti = el('div', { class: 'confetti', 'aria-hidden': 'true' },
+    [...Array(42).keys()].map((i) => {
+      const c = cats[i % cats.length] || CATS[0];
+      return el('i', { style: `--c:${c.color};--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.18}s;--r:${(i * 53) % 360}deg;--s:${0.7 + (i % 5) * 0.15}` });
+    }));
+  main.replaceChildren(
+    el('section', { class: 'klass end' },
+      confetti,
+      el('div', { class: 'klass-top' }, exit),
+      el('div', { class: 'trophy', 'aria-hidden': 'true' }, svg(STAR)),
+      el('div', { class: 'end-stars' }, el('span', { class: 'big-count' }, String(s.stars.length)), svg(STAR, 'mini')),
+      staff({ ...s, step: -1, pop: -1 }, cats, true),
+      el('div', { class: 'end-tools' },
+        el('button', { class: 'round big', type: 'button', 'aria-label': 'Class again', onclick: startClass }, svg(AGAIN)),
+        el('a', { class: 'round big', href: '#/', 'aria-label': 'All videos', onclick: () => saveClass(null) }, svg(GRID)))));
+  if (s.pop >= 0) {
+    tune([0, 2, 4, 5, 7, 9, 11, 12, 7, 12], 0.11);
+    s.pop = -1;
+    saveClass(s);
+  }
+}
+
+/* ---------- Watching ---------- */
+
+let pushed = false;     // the video's address was added to this tab's history by a tap here
+
+/* A tap on a video: a page of its own opens; anything else plays over the page. */
+function open(cat, item, inClass) {
+  if (item.play.kind === 'page') {
+    remember(sessionStorage, FROM_KEY, location.pathname + location.search + location.hash);
+    location.assign(item.play.href);
+    return;
+  }
+  pushed = true;
+  location.hash = inClass ? `#/class/${encodeURIComponent(item.id)}` : `#/c/${encodeURIComponent(cat.id)}/${encodeURIComponent(item.id)}`;
+}
+
+function show(cat, item, inClass) {
+  const p = item.play;
+  watch.style.setProperty('--c', cat.color);
+  watchTitle.textContent = item.title;
+  nextBtn.hidden = !inClass;
+  nextBtn.classList.remove('ready');
+  let media;
+  if (p.kind === 'yt') {
+    const q = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', iv_load_policy: '3' });
+    if (p.start) q.set('start', String(p.start));
+    media = el('iframe', { src: `https://www.youtube-nocookie.com/embed/${p.id}?${q}`, title: item.title,
+      allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+  } else {
+    media = el('video', { src: p.src, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
+    media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
+  }
+  screen.replaceChildren(media);
+  watch.hidden = false;
+  document.body.classList.add('watching');
+  (inClass ? nextBtn : $('close')).focus({ preventScroll: true });
+}
+
+function hideWatch() {
+  if (watch.hidden) return;
+  screen.replaceChildren();
+  watch.hidden = true;
+  document.body.classList.remove('watching');
+}
+
+function closeWatch() {
+  if (pushed && history.length > 1) { pushed = false; history.back(); return; }
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  location.replace(parts[0] === 'class' ? '#/class' : `#/c/${parts[1]}`);
+}
+
+$('close').addEventListener('click', closeWatch);
+nextBtn.addEventListener('click', () => {
+  const s = loadClass();
+  if (s) finishStep(s, classCats(s));
+  closeWatch();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !watch.hidden) closeWatch(); });
+
+/* ---------- Where we are ---------- */
+
+function route() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  hideWatch();
+  if (parts[0] === 'class') { klass(parts[1] || null); scrollTo(0, 0); return; }
+  const cat = parts[0] === 'c' && catById(parts[1]);
+  if (cat) {
+    if (main.dataset.at !== cat.id) { category(cat); scrollTo(0, 0); }
+    main.dataset.at = cat.id;
+    const it = parts[2] && cat.items.find((x) => x.id === parts[2]);
+    if (it && it.play.kind !== 'page') show(cat, it, false);
+    return;
+  }
+  main.dataset.at = '';
+  hub();
+}
+
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/c/')) main.dataset.at = ''; route(); });
+// Back from a player page, kept whole by the browser: carry on.
+window.addEventListener('pageshow', (e) => { if (e.persisted) { main.dataset.at = ''; route(); } });
+
+CATS = tidy(await content());
+route();

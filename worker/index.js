@@ -21,6 +21,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { EmailMessage } from 'cloudflare:email';
+import { cleanVideos } from '../videos/links.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -523,6 +524,7 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             origin may read it (Kyle's dashboard does)
                                             (radio/stations.json's shape)
    GET  /api/live/home.json                 the homepage's words, menu and photos (home/home.json's shape)
+   GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
    GET  /api/live/voice/:voice.json         a voice's takes (index.json "voices" entry's shape)
@@ -533,6 +535,7 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage                      (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
+   PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
    PUT  /studio/api/live/voice/:voice/:take.mp3   upload a take                       (Kyle)
    PUT  /studio/api/live/voice/:voice       publish the take list and units; takes it
@@ -563,6 +566,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'songburner.json') return live.text('songburner');
     if (path === 'home.json') return live.text('home');
     if (path === 'shop.json') return live.text('shop');
+    if (path === 'videos.json') return live.text('videos');
     if (path === 'radio.json') {
       // Kyle's desktop dashboard reads the station list too, so any page may fetch it (it's public).
       const r = await live.text('radio');
@@ -628,6 +632,15 @@ async function liveApi(request, env, studio, path) {
     const clean = shopFile(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putText('shop', JSON.stringify(clean));
+  }
+  if (path === 'videos' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 512 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanVideos(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putText('videos', JSON.stringify(clean));
   }
   if ((m = /^voice\/([^/]+)$/.exec(path)) && VOICE.test(m[1])) {
     if (method === 'GET') return live.takeIds(m[1]);
@@ -790,7 +803,7 @@ export function shopFile(data) {
 }
 
 export class Live extends DurableObject {
-  // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, shop, voice:<voice>)
+  // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, shop, videos, voice:<voice>)
   // takes:<voice> → [take ids], take:<voice>:<id> → the mp3's bytes
   async text(name) {
     const meta = await this.ctx.storage.get(`text:${name}`);

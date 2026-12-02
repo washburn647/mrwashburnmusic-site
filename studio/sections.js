@@ -37,10 +37,14 @@ export const SECTIONS = [
   },
   {
     id: 'website', name: 'Website', tint: '#4A7896',
-    apps: [{ name: 'Radio', href: '/radio/', icon: '📻' }],
+    apps: [
+      { name: 'Radio', href: '/radio/', icon: '📻' },
+      { name: 'Song Videos', href: '/videos/', icon: '📺' },
+    ],
     tools: [
       { id: 'home', name: 'Homepage', icon: '🏠' },
       { id: 'radio', name: 'Radio stations', icon: '📡' },
+      { id: 'videos', name: 'Song Videos', icon: '🎞️' },
     ],
   },
 ];

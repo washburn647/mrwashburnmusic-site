@@ -3,8 +3,8 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's
-and the homepage editor's "Publish to site" put grooves, game options, the avatar shop, voice
-takes, units, radio stations and the homepage on the live site (/api/live/, see worker/index.js), and the site plays those ahead of the
+the homepage editor's and the Song Videos editor's "Publish to site" put grooves, game options, the avatar shop, voice
+takes, units, radio stations, the homepage and Song Videos on the live site (/api/live/, see worker/index.js), and the site plays those ahead of the
 repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
@@ -14,6 +14,7 @@ is live and the repo stays a full copy:
   - units → assets/patterns/units.json
   - radio stations → radio/stations.json
   - the homepage → home/home.json
+  - Song Videos → videos/videos.json
 Anything not published is left as it is.
 """
 
@@ -67,6 +68,15 @@ def main():
         print('radio: radio/stations.json')
     else:
         print('radio: none published')
+
+    videos = get(base, '/api/live/videos.json')
+    if videos:
+        with open(os.path.join(ROOT, 'videos', 'videos.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(json.loads(videos), f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('videos: videos/videos.json')
+    else:
+        print('videos: none published')
 
     home = get(base, '/api/live/home.json')
     if home:

@@ -159,6 +159,7 @@
     listener.close();
     setMic(micWanted);
     againBtn.classList.remove('hide');
+    document.dispatchEvent(new Event('videos:done'));   // Song Videos' button back (/videos/back.js)
   }
 
   function setMic(on) {
