@@ -68,10 +68,9 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   (`classAsOf` for today, in the plan for this school year), its built deck or a placeholder
   with Build. A built class's page has Rebuild (`saveBuild` in `planner.js`, as the planner and
   calendar use): the deck is made again from the category decks as they are now, keeping its id
-  and its title slide's look (background and box colors). 🎨 Send colors on a built class sends
-  that look to the other classes in its week (any grade) whose title slide is still blank (white or
-  the template's), never over one already set; classes not built yet get it when built (`plan.looks`,
-  `sendLook` in `planner.js`). Other hand edits to a built deck are replaced.
+  and its title slide's look (background and box colors). 🎨 Send colors, on a This week class, sends
+  that look to the other This week classes that are built and whose title slide is still blank
+  (white or the template's); it never overwrites one already set (`sendLook` in `planner.js`). Other hand edits to a built deck are replaced.
   Presenting a built class with every slide shown, through to the end screen, saves a run
   when Present closes (a `timings` row with `kind: 'run'`: each song's time and the total; time
   in a deck a slide links to counts for that slide). The total is class time, first song to last:

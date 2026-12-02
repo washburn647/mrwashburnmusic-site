@@ -350,34 +350,6 @@ export function classDates(rec, grade) {
   return out;
 }
 
-/** The days a class falls on, from the calendar (PK: the Monday of its week). */
-export function classDays(rec, grade, no) {
-  if (grade === 'PK') return Object.entries(rec.pkWeeks || {}).filter(([, n]) => n === no).map(([mon]) => mon);
-  return (rec.calendar || []).filter((d) => { const m = ROTATION.exec(d.code); return m && Number(m[2]) === no; })
-    .map((d) => d.date);
-}
-
-/** A grade's classes that fall in the week (Monday to Sunday) of `monday`. */
-export function classesInWeek(rec, grade, monday) {
-  const end = addDays(monday, 7);
-  const out = new Set();
-  if (grade === 'PK') {
-    for (const [mon, n] of Object.entries(rec.pkWeeks || {})) if (mon >= monday && mon < end) out.add(n);
-  } else {
-    for (const d of rec.calendar || []) {
-      const m = d.date >= monday && d.date < end && ROTATION.exec(d.code);
-      if (m) out.add(Number(m[2]));
-    }
-  }
-  return [...out];
-}
-
-function addDays(iso, n) {
-  const d = new Date(iso + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 /** The last class a grade has reached by `iso` (today), from the calendar: 0 before the
     first, null when the year has no calendar. A class counts from its first day. */
 export function classAsOf(rec, grade, iso) {

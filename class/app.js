@@ -173,11 +173,11 @@ async function showDeck(id, startPresenting, editAt) {
       e.target.disabled = true;
       if (await saveBuild(plan, built.grade, built.no)) showDeck(id); else e.target.disabled = false;
     } }, 'Rebuild') : null,
-    built && plan ? el('button', { class: 'btn quiet', title: 'Send this title slide\'s background and box colors to the other blank classes this week',
+    built && plan && classAsOf(plan, built.grade, today()) === built.no ? el('button', { class: 'btn quiet', title: 'Send this title slide\'s background and box colors to this week\'s other blank classes',
       onclick: async (e) => {
         const b = e.currentTarget;
         b.disabled = true;
-        const sent = await sendLook(plan.year, rec);
+        const sent = await sendLook(plan, rec, today());
         b.textContent = sent.length ? '✓ ' + sent.join(', ') : 'None blank';
       } }, '🎨 Send colors') : null,
     el('button', { class: 'btn danger', onclick: async () => {
