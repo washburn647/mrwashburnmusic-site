@@ -60,3 +60,11 @@ Kyle's classroom slides app, served at `/class/`. Read `class/README.md` first.
   Cloudflare Access. Never make the bucket public or serve its files without the Access check.
   The one exception is the sub view (`/sub/`, `/api/sub/`): only the deck Kyle picks for subs
   (and decks it links into), only with his current code. Keep it that narrow.
+
+## Echo videos (`videos/echo/`)
+
+Sing-back listening for copy-back song videos. Read `videos/echo/README.md` first.
+
+- Student privacy: the mic is analysed in memory on the device only. Never record, store or send
+  audio or anything measured from it (`tests/echo-listen.test.mjs` checks the code for this).
+- Not wired into any of the already-edited videos (Aiken Drum, Jenny Jenkins, Had a Little Rooster).
