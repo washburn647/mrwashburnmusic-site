@@ -15,6 +15,8 @@
      pitch      false: judge loudness only (a whole class singing together).
      minDb      how loud the singing must be, in dB below the mic's full scale (default -40).
      pass       the share of the tune that must be right for "great" (default 0.7).
+     frames     true: listen() also answers with what it measured ({ t, db, midi } every 40 ms),
+                for a player that judges the singing its own way. Kept in memory only.
    judge() answers 'great', 'louder' (not heard, or too quiet) or 'again' (heard, not right).
 
    Works as a plain <script> (window.EchoListen) and in Node (tests). */
@@ -236,7 +238,7 @@
         if (done) finish();
         frames = [];
         until = ctx.currentTime + lengthOf(echo);
-        return new Promise((r) => { done = (f) => r(f ? judge(f, echo) : null); });
+        return new Promise((r) => { done = (f) => r(f ? { ...judge(f, echo), ...(echo.frames ? { frames: f } : {}) } : null); });
       },
       /* Stops listening early (the student skipped ahead): resolves the listen() with null. */
       cancel() {

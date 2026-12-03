@@ -1,0 +1,56 @@
+html, body { margin: 0; height: 100%; background: #0d2a3f; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #7cc6f2 url(pics/cover.jpg) center / cover; color: #3B2A20; }
+#vids { position: absolute; inset: 0; z-index: 0; }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+video.on { opacity: 1; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* buttons */
+#play, #again, #start { position: absolute; width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 5; }
+#play, #again { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#start { left: 72%; top: 57%; width: 14em; transform: translate(-50%, -50%); animation: breathe 2.4s ease-in-out infinite; }
+#play svg, #again svg, #start svg { width: 50%; height: 50%; vertical-align: middle; }
+#play svg, #start svg { margin-left: 8%; }
+@keyframes breathe { 50% { transform: translate(-50%, -50%) scale(1.06); } }
+#skip, #done { position: absolute; right: 2.5%; bottom: 4%; width: 7.5em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.92); box-shadow: 0 .6em 1.6em rgba(0,0,0,.4); z-index: 5; }
+#skip svg, #done svg { width: 56%; height: 56%; vertical-align: middle; }
+#mic { position: absolute; top: 3%; left: 2%; width: 5.5em; min-width: 40px; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(0,0,0,.35); z-index: 5; }
+#mic svg { width: 58%; height: 58%; vertical-align: middle; }
+#mic .slash { display: none; }
+#mic.off svg { opacity: .55; }
+#mic.off .slash { display: inline; }
+
+/* the mic hearing the echo */
+#ring { position: absolute; left: 64%; top: 85%; width: 8em; aspect-ratio: 1; margin: -4em 0 0 -4em; box-sizing: border-box; border-radius: 50%; border: .45em solid #fff; background: rgba(0,0,0,.2); opacity: 0; transform: scale(calc(.85 + var(--lv, 0) * .6)); transition: opacity .2s, transform .06s linear; box-shadow: 0 0 calc(var(--lv, 0) * 3em) #ffd84d; pointer-events: none; z-index: 3; }
+#ring svg { display: block; width: 56%; height: 56%; margin: 22%; }
+.listening #ring { opacity: 1; }
+
+/* the fishing game */
+.game { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.game svg { display: block; width: 100%; height: 100%; }
+.sea { position: absolute; inset: 0; z-index: 4; border: none; background: transparent; outline: none; }
+.card { position: absolute; left: 61em; top: 9.5em; width: 28em; box-sizing: border-box; padding: 1.2em 1.2em 1.7em; border-radius: 2.2em; border: .5em solid #fff; background: #FFFDF6; box-shadow: 0 1em 2.6em rgba(0,0,0,.35); text-align: center; z-index: 3; }
+.card:not(.rising) { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+.card .pic { width: 24em; height: 18em; margin: 0 auto; }
+.card .pic svg, .ico svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.card .name { display: block; margin-top: .15em; font-size: 3.1em; font-weight: 800; line-height: 1.15; }
+.card .size { display: inline-block; margin-top: .4em; padding: .1em .8em; border-radius: 1em; background: #E3F4FC; color: #1F5F86; font-size: 2.2em; font-weight: 700; }
+.card .name, .card .size { transition: opacity .25s; }
+.card.big { border-color: #F2C14E; }
+.card.rare { border-color: #F2C14E; background: linear-gradient(#FFF6D2, #FFFDF6); box-shadow: 0 0 0 .4em rgba(242,193,78,.45), 0 0 3.5em rgba(255,214,102,.95), 0 1em 2.6em rgba(0,0,0,.35); }
+.card.rising { border-color: transparent; background: transparent; box-shadow: none; }
+.card.rising .name, .card.rising .size { opacity: 0; }
+.bit { position: absolute; width: .9em; height: 1.4em; margin: -.7em 0 0 -.45em; border-radius: .15em; z-index: 4; pointer-events: none; }
+
+/* the catches so far */
+.bucket { --s: min(5em, calc((60em - (var(--n, 1) - 1) * .6em) / var(--n, 1))); position: absolute; top: 2.4%; left: 50%; transform: translateX(-50%); display: flex; gap: .6em; z-index: 3; pointer-events: none; }
+.ico { flex: none; width: var(--s); height: var(--s); box-sizing: border-box; padding: .35em; border-radius: 50%; border: .25em solid #fff; background: rgba(255,255,255,.95); box-shadow: 0 .3em .8em rgba(0,0,0,.3); transition: width .2s, height .2s; }
+.ico.rare { border-color: #F2C14E; box-shadow: 0 0 0 .2em #F2C14E, 0 .3em .8em rgba(0,0,0,.3); }
+.ico.new { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { from { transform: scale(.4); } }
+
+#debug { position: absolute; left: 1%; bottom: 1%; max-width: 70%; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.6); color: #fff; font: 11px ui-monospace, monospace; word-break: break-all; z-index: 6; }
+#debug:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { #start, .card, .ico.new { animation: none !important; } }

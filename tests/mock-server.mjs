@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLIPS = /^\/videos\/[\w-]+\/clips\/[\w-]+\.mp4$/;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
   '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4' };
@@ -75,7 +76,21 @@ export function startMock({ headers = false } = {}) {
     if (p.endsWith(path.sep)) p += 'index.html';
     fs.readFile(p, (e, d) => {
       if (e) { s.writeHead(404); s.end('not found'); return; }
-      s.writeHead(200, { ...(rules ? headersFor(u.pathname, rules) : {}), 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+      const head = { ...(rules ? headersFor(u.pathname, rules) : {}), 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' };
+      // A video player's clips come by byte range, as the Worker sends them (clipRange).
+      if (CLIPS.test(u.pathname)) {
+        head['Accept-Ranges'] = 'bytes';
+        const r = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || '');
+        if (r && (r[1] || r[2])) {
+          const start = r[1] ? +r[1] : Math.max(0, d.length - +r[2]);
+          const end = r[1] && r[2] ? Math.min(+r[2], d.length - 1) : d.length - 1;
+          if (start >= d.length) { s.writeHead(416, { ...head, 'Content-Range': `bytes */${d.length}` }); s.end(); return; }
+          s.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${d.length}`, 'Content-Length': end - start + 1 });
+          s.end(d.subarray(start, end + 1));
+          return;
+        }
+      }
+      s.writeHead(200, head);
       s.end(d);
     });
   });

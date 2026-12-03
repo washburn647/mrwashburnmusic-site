@@ -268,3 +268,62 @@ test('the avatar shop: only its own fields go live, in range, and anyone can rea
   const put = await get(env, '/studio/api/live/shop', null, { method: 'PUT', body: JSON.stringify(clean) });
   assert.equal(put.status, 401);
 });
+
+test('a video player\'s clips come by byte range (iPads play nothing else)', async () => {
+  const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 251);
+  const seen = [];
+  const env = { ...makeEnv(), ASSETS: {
+    async fetch(req) {
+      seen.push(new URL(req.url).pathname);
+      // The static files send the whole file, whatever the Range: in pieces, like a real body.
+      const body = new ReadableStream({ start(c) { for (let i = 0; i < 1000; i += 64) c.enqueue(bytes.slice(i, i + 64)); c.close(); } });
+      return new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '1000', ETag: '"x"' } });
+    },
+  } };
+  const clip = (range, method = 'GET') => get(env, '/videos/charlie/clips/verse1.mp4', null, { method, headers: range ? { Range: range } : {} });
+  const part = async (r) => new Uint8Array(await r.arrayBuffer());
+
+  let r = await clip('bytes=0-1');
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get('Content-Range'), 'bytes 0-1/1000');
+  assert.equal(r.headers.get('Content-Length'), '2');
+  assert.equal(r.headers.get('Accept-Ranges'), 'bytes');
+  assert.equal(r.headers.get('Content-Type'), 'video/mp4');
+  assert.deepEqual(await part(r), bytes.slice(0, 2));
+
+  r = await clip('bytes=100-299');
+  assert.equal(r.headers.get('Content-Range'), 'bytes 100-299/1000');
+  assert.deepEqual(await part(r), bytes.slice(100, 300));
+  r = await clip('bytes=990-');
+  assert.deepEqual(await part(r), bytes.slice(990));
+  r = await clip('bytes=-10');
+  assert.equal(r.headers.get('Content-Range'), 'bytes 990-999/1000');
+  assert.deepEqual(await part(r), bytes.slice(990));
+  r = await clip('bytes=500-5000');
+  assert.equal(r.headers.get('Content-Range'), 'bytes 500-999/1000');
+  assert.equal((await part(r)).length, 500);
+
+  r = await clip(null);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Accept-Ranges'), 'bytes');
+  assert.deepEqual(await part(r), bytes);
+  for (const odd of ['bytes=5-2', 'bytes=0-1,5-6', 'items=0-1']) {
+    r = await clip(odd);
+    assert.equal(r.status, 200, odd);
+    assert.equal((await part(r)).length, 1000, odd);
+  }
+  r = await clip('bytes=1000-');
+  assert.equal(r.status, 416);
+  assert.equal(r.headers.get('Content-Range'), 'bytes */1000');
+
+  r = await clip('bytes=0-99', 'HEAD');
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get('Content-Length'), '100');
+
+  // Only the clips: everything else is the static file as it is.
+  seen.length = 0;
+  r = await get(env, '/videos/charlie/player.js', null, { headers: { Range: 'bytes=0-1' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Accept-Ranges'), null);
+  assert.deepEqual(seen, ['/videos/charlie/player.js']);
+});
