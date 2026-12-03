@@ -1,0 +1,137 @@
+/* The tune maker (tune.js): the homepage's, and the studio's for writing tunes.
+   --tune-ink is the lines and stems, --tune-paper what is behind them. */
+
+.tune-band {
+  --ts: 12px;              /* the space between two lines of the staff */
+  position: relative;
+  color: var(--tune-ink, #2F4A3A);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@media (min-width: 480px) { .tune-band { --ts: 14px; } }
+@media (min-width: 760px) { .tune-band { --ts: 17px; } }
+@media (min-width: 1100px) { .tune-band { --ts: 19px; } }
+
+.tune-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.tune-line { fill: none; stroke: currentColor; stroke-width: max(1.5px, calc(var(--ts) * .11)); opacity: .62; }
+.tune-clef { fill: currentColor; }
+
+/* A note: the whole of its column picks it up. */
+.tn {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--ts) * .9);
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+  transition: left .18s ease, top .18s ease, background-color .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.tn.sel { background: color-mix(in srgb, currentColor 10%, transparent); }
+.tn.held { transition: none; cursor: grabbing; z-index: 3; background: transparent; }
+.tn:focus-visible, .tune-add:focus-visible { outline: 3px solid var(--tune-focus, #D9B26F); outline-offset: -3px; }
+.tn:focus { outline-offset: -3px; }
+.dragging, .dragging * { cursor: grabbing !important; }
+
+.tn-fig { position: absolute; width: 0; height: 0; transition: top .12s ease, transform .18s cubic-bezier(.3, 1.8, .5, 1); }
+.tn.held .tn-fig { transition: transform .18s; transform: scale(1.18); }
+@media (hover: hover) { .tn:hover .tn-fig { transform: scale(1.12); } }
+.tn-head {
+  position: absolute;
+  left: calc(var(--ts) * -.72); top: calc(var(--ts) * -.52);
+  width: calc(var(--ts) * 1.44); height: calc(var(--ts) * 1.04);
+  border-radius: 50%;
+  background: var(--c);
+  transform: rotate(-22deg);
+  box-shadow: 0 0 0 2px var(--tune-paper, #F6F1E4);
+}
+.b2 .tn-head { background: var(--tune-paper, #F6F1E4); border: calc(var(--ts) * .24) solid var(--c); }
+.tn.sel .tn-head { box-shadow: 0 0 0 2px var(--tune-paper, #F6F1E4), 0 0 0 calc(var(--ts) * .38) color-mix(in srgb, var(--c) 55%, transparent); }
+.tn-stem { position: absolute; width: max(2px, calc(var(--ts) * .13)); height: calc(var(--ts) * 3.3); border-radius: 2px; background: currentColor; }
+.up .tn-stem { left: calc(var(--ts) * .6); bottom: calc(var(--ts) * .12); }
+.down .tn-stem { left: calc(var(--ts) * -.73); top: calc(var(--ts) * .12); }
+.tn-flag { position: absolute; width: calc(var(--ts) * .85); height: calc(var(--ts) * 1.8); fill: currentColor; overflow: visible; }
+.up .tn-flag { left: calc(var(--ts) * .6); top: calc(var(--ts) * -3.42); }
+.down .tn-flag { left: calc(var(--ts) * -.73); top: calc(var(--ts) * 1.62); transform: scaleY(-1); }
+.tn-dot { position: absolute; left: calc(var(--ts) * 1); top: calc(var(--ts) * -.17); width: calc(var(--ts) * .34); height: calc(var(--ts) * .34); border-radius: 50%; background: currentColor; }
+.tn-dot.online { top: calc(var(--ts) * -.67); }
+.tn-ledger { position: absolute; left: calc(var(--ts) * -1.15); top: -1px; width: calc(var(--ts) * 2.3); height: max(2px, calc(var(--ts) * .11)); background: currentColor; opacity: .8; }
+
+.tune-band.fresh .tn-fig { animation: tn-drop .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+.tune-band.fresh .tn:nth-child(3n) .tn-fig { animation-delay: .1s; }
+.tune-band.fresh .tn:nth-child(3n+1) .tn-fig { animation-delay: .2s; }
+@keyframes tn-drop { from { opacity: 0; transform: translateY(calc(var(--ts) * -3)); } }
+.tn.ping .tn-fig { animation: tn-ping .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes tn-ping { 35% { transform: translateY(calc(var(--ts) * -.6)) scale(1.28); } }
+
+/* Faces, for the kids. */
+.face { display: none; }
+.faces .face { display: block; position: absolute; inset: 0; transform: rotate(22deg); }
+.faces .face::before, .faces .face::after {
+  content: "";
+  position: absolute;
+  top: 30%;
+  width: 15%; height: 26%;
+  border-radius: 50%;
+  background: #2F4A3A;
+  animation: tn-blink 4.5s infinite;
+}
+.faces .face::before { left: 29%; }
+.faces .face::after { right: 29%; }
+.faces .tn:nth-child(3n) .face::before, .faces .tn:nth-child(3n) .face::after { animation-delay: -1.4s; }
+.faces .tn:nth-child(3n+1) .face::before, .faces .tn:nth-child(3n+1) .face::after { animation-delay: -2.9s; }
+@keyframes tn-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+
+/* The empty staff after the last note: tap to add one; a mouse sees where it will go. */
+.tune-add { position: absolute; margin: 0; padding: 0; border: 0; border-radius: calc(var(--ts) * .9); background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tune-ghost { position: absolute; width: 0; height: 0; display: none; pointer-events: none; }
+.tune-ghost.on { display: block; }
+.tune-ghost::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--ts) * -.72); top: calc(var(--ts) * -.52);
+  width: calc(var(--ts) * 1.44); height: calc(var(--ts) * 1.04);
+  border-radius: 50%;
+  background: var(--c);
+  opacity: .5;
+  transform: rotate(-22deg);
+}
+.tune-ghost.ledger::after { content: ""; position: absolute; left: calc(var(--ts) * -1.15); top: -1px; width: calc(var(--ts) * 2.3); height: 2px; background: currentColor; opacity: .5; }
+
+/* The buttons under the staff. */
+.tune-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; color: var(--tune-ink, #2F4A3A); }
+.tune-bar button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tune-play {
+  flex: none;
+  width: 54px; height: 54px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tune-button, #5E7D4F);
+  box-shadow: 3px 4px 0 var(--tune-button-shadow, #D9B26F);
+  display: grid;
+  place-items: center;
+  transition: transform .15s;
+}
+.tune-play:hover { transform: scale(1.07); }
+.tune-play i { border-left: 18px solid #F6F1E4; border-top: 11px solid transparent; border-bottom: 11px solid transparent; margin-left: 5px; }
+.tune-play.playing i { width: 17px; height: 17px; border: 0; margin: 0; background: #F6F1E4; border-radius: 3px; }
+.tune-slot { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tune-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.tune-lens { display: flex; gap: 2px; padding: 2px; border: 2.5px solid currentColor; border-radius: 999px; }
+.tune-len, .tune-del { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; }
+.tune-len[aria-pressed="true"] { background: var(--tune-ink, #2F4A3A); color: var(--tune-paper, #F6F1E4); }
+.tune-len:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, currentColor 14%, transparent); }
+.tune-del { width: 46px; height: 46px; border: 2.5px solid currentColor; }
+.tune-del:hover:not(:disabled) { background: var(--tune-ink, #2F4A3A); color: var(--tune-paper, #F6F1E4); }
+.tune-del:disabled { opacity: .35; cursor: default; }
+.tune-icon { width: 22px; height: 26px; display: block; }
+.tune-del .tune-icon { width: 22px; height: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tn, .tn-fig { transition: none; }
+  .tn.ping .tn-fig, .tune-band.fresh .tn-fig, .faces .face::before, .faces .face::after { animation: none; }
+}

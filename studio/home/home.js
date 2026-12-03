@@ -1,50 +1,51 @@
 /* The homepage (/home/) in the studio.
-   - Question: the first thing a visitor sees, and the two buttons.
    - Kids and Grown-ups: each side's headline, line under it, the button to the other side, and
-     its menu: notes on a staff, in order, each a place, a pitch and a length (for the tune).
-   - Places: everything a note can point to. A place with a link is open; without one it says
-     "Coming soon". Links stay on this site's public pages (the Worker checks the same).
+     which places its grid shows, in order.
+   - Places: every section of the site the grids can show. A place with a link is open; without
+     one it says "Coming soon". Links stay on this site's public pages (clean.js checks).
+   - News: the posts in the column beside the grid, newest first, each on both sides or one, with
+     a video (YouTube or a video on this site) or a picture if wanted.
+   - Tunes: the songs the tune maker offers, written on its own staff.
    - Photos: which of the photos in /home/photos/ show behind the top, in order, and which part
      of each stays in view.
+   - Question: the first thing a visitor sees, its two buttons, and the sign above the places.
    Kept on this device as a draft ("Preview draft" shows it on the homepage, in this browser only);
    "Publish to site" puts it on the homepage right away (/api/live/home.json, see worker/index.js),
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
-import { h, confirmButton } from '../dom.js';
+import { h, grow, confirmButton } from '../dom.js';
+import { cleanHome, pageLink, postVideo, goodDay } from '/home/clean.js';
+import { readPic } from '/videos/links.js';
+import { TuneMaker } from '/home/tune.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-home-draft';   // /home/?preview reads this too
 const TAB_KEY = 'studio-home-tab';
-const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['photos', 'Photos'], ['question', 'Question']];
-const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/lesson/'];
-const PRIVATE = /^\/(studio|class|sub|api|songburner\/account)(\/|$)/;
-
-/* Pitches, from the A below the staff (n = -3) to the B above it (n = 10). n 0 is the bottom line, E. */
-const LETTERS = ['E', 'F', 'G', 'A', 'B', 'C', 'D'];
-const COLORS = ['#E0A800', '#5E9E2E', '#0E9384', '#6B4FA8', '#D2468C', '#DC3B30', '#EC7F1A'];
+const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['posts', 'News'], ['tunes', 'Tunes'], ['photos', 'Photos'], ['question', 'Question']];
+const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/videos/', '/lesson/'];
+const WHO = [['all', 'Both sides'], ['kids', 'Kids'], ['grownups', 'Grown-ups']];
 const SEMITONES = [0, 1, 3, 5, 7, 8, 10];
 const mod7 = (n) => ((n % 7) + 7) % 7;
-const pitchName = (n) => {
-  const octave = 4 + Math.floor((n + 2) / 7);
-  const where = n >= 0 && n <= 8 ? (n % 2 ? ' · space' : ' · line') : '';
-  return `${LETTERS[mod7(n)]}${octave}${where}`;
-};
-const PITCHES = [...Array(14).keys()].map((i) => i - 3).reverse();
-const BEATS = [[0.5, '½ beat'], [1, '1 beat'], [1.5, '1½ beats'], [2, '2 beats']];
 
 let site = null;      // what is on the site now
 let draft = null;     // what is being edited
 let files = [];       // photos in /home/photos/
 let status = '';
 let tab = load(TAB_KEY) || 'kids';
+let tuneAt = 0;       // which tune the Tunes tab is writing
 
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keep = () => save(DRAFT_KEY, same(draft, site) ? null : JSON.stringify(draft));
+const newId = (k) => k + Date.now().toString(36);
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
-/* ---------- Sound, to hear a note or the tune ---------- */
+/* ---------- Sound, to hear the tunes ---------- */
 
 let audio = null;
 function ring(n, delay = 0, length = 0.8) {
@@ -62,23 +63,30 @@ function ring(n, delay = 0, length = 0.8) {
   o.start(t);
   o.stop(t + length + 0.05);
 }
-function playTune(notes) {
-  let at = 0.05;
-  for (const x of notes) { ring(x.n, at, Math.max(0.5, x.beats * 0.86)); at += x.beats * 0.48; }
-}
 
-/* ---------- What is wrong, or '' (the Worker checks the same) ---------- */
+/* ---------- What is wrong, or '' (clean.js checks the whole file the same way) ---------- */
 
 function badLink(v) {
   const s = (v || '').trim();
   if (!s) return '';
-  if (!s.startsWith('/') || s.startsWith('//') || /[\s\\]/.test(s)) return 'Links start with / (a page on this site)';
-  if (PRIVATE.test(s)) return 'That page is private';
+  if (pageLink(s) === null) return /^\/(studio|class|sub|api|songburner\/account)(\/|$)/.test(s) ? 'That page is private' : 'Links start with / (a page on this site)';
   return '';
 }
 function placeProblem(p) {
   if (!p.name.trim()) return 'Needs a name';
   return badLink(p.href) || badLink(p.extraHref) || ((p.extraHref || '').trim() && !(p.extraLabel || '').trim() ? 'The second button needs words' : '');
+}
+function postProblem(p) {
+  if (!p.title.trim() && !p.text.trim()) return 'Needs a title or words';
+  if (!goodDay(p.date)) return 'Needs a date';
+  if (p.video.trim() && !postVideo(p.video)) return 'The video is not a YouTube link or a video on this site';
+  if (readPic(p.pic) === null) return 'The picture is not a picture on this site';
+  return '';
+}
+function tuneProblem(t) {
+  if (!t.name.trim()) return 'Needs a name';
+  if (!t.notes.length) return 'Needs a note';
+  return '';
 }
 
 /* ---------- Load, publish, download ---------- */
@@ -99,32 +107,25 @@ async function start() {
   render();
 }
 
+/* Any homepage file, as the editor holds it. An older one listed each side's places as notes on a staff. */
 function normal(c) {
-  const side = (s) => ({ headline: s?.headline || '', lede: s?.lede || '', switch: s?.switch || '', notes: (s?.notes || []).map((x) => ({ place: x.place, n: Number(x.n) || 0, beats: Number(x.beats) || 1 })) });
+  const side = (s) => ({
+    headline: s?.headline || '', lede: s?.lede || '', switch: s?.switch || '',
+    places: [...new Set(Array.isArray(s?.places) ? s.places : (s?.notes || []).map((x) => x && x.place))].filter((x) => typeof x === 'string')
+  });
   return {
-    question: c.question || '', kidButton: c.kidButton || '', grownButton: c.grownButton || '', sign: c.sign || '',
-    places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '' })),
+    question: c.question || '', kidButton: c.kidButton || '', grownButton: c.grownButton || '', sign: c.sign || '', newsTitle: c.newsTitle || '',
+    places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', icon: p.icon || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '' })),
     kids: side(c.kids), grownups: side(c.grownups),
+    tunes: (c.tunes || []).map((t) => ({ id: t.id, name: t.name || '', notes: (t.notes || []).map((x) => ({ n: Number(x.n) || 0, beats: Number(x.beats) || 1 })) })),
+    posts: (c.posts || []).map((p) => ({ id: p.id, date: p.date || '', who: p.who || 'all', title: p.title || '', text: p.text || '', video: p.video || '', pic: p.pic || '' })),
     photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 }))
   };
 }
 
-/* The file as the homepage reads it: empty fields left out. */
-function packed(d) {
-  const places = d.places.map((p) => {
-    const o = { id: p.id, name: p.name.trim(), about: p.about.trim() };
-    if (p.href.trim()) o.href = p.href.trim();
-    if (p.extraHref.trim()) { o.extraLabel = p.extraLabel.trim(); o.extraHref = p.extraHref.trim(); }
-    return o;
-  });
-  const ids = new Set(places.map((p) => p.id));
-  const side = (s) => ({ headline: s.headline.trim(), lede: s.lede.trim(), switch: s.switch.trim(), notes: s.notes.filter((x) => ids.has(x.place)) });
-  return { question: d.question.trim(), kidButton: d.kidButton.trim(), grownButton: d.grownButton.trim(), sign: d.sign.trim(),
-    places, kids: side(d.kids), grownups: side(d.grownups), photos: d.photos };
-}
-
 async function publish() {
-  const body = packed(draft);
+  const body = cleanHome(draft);
+  if (typeof body === 'string') { status = body; render(); return; }
   status = 'Publishing…';
   render();
   try {
@@ -145,7 +146,9 @@ async function publish() {
 }
 
 function download() {
-  const blob = new Blob([JSON.stringify(packed(draft), null, 1) + '\n'], { type: 'application/json' });
+  const body = cleanHome(draft);
+  if (typeof body === 'string') { status = body; render(); return; }
+  const blob = new Blob([JSON.stringify(body, null, 1) + '\n'], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'home.json' });
   document.body.append(a);
   a.click();
@@ -180,75 +183,147 @@ function move(list, i, by) {
   changed();
 }
 
+function arrows(list, i, what) {
+  return [
+    h('button', { class: 'icon', 'aria-label': `Move ${what} earlier`, disabled: i === 0, onclick: () => move(list, i, -1) }, '▲'),
+    h('button', { class: 'icon', 'aria-label': `Move ${what} later`, disabled: i === list.length - 1, onclick: () => move(list, i, 1) }, '▼')
+  ];
+}
+
+/* ---------- Kids, Grown-ups ---------- */
+
 function sideTab(key) {
   const s = draft[key];
   const byId = new Map(draft.places.map((p) => [p.id, p]));
-  const rows = s.notes.map((x, i) => {
-    const p = byId.get(x.place);
-    const open = p && p.href.trim();
+  const rows = s.places.map((id, i) => {
+    const p = byId.get(id);
     return h('tr', {},
-      h('td', { class: 'move' },
-        h('button', { class: 'icon', 'aria-label': `Move ${p?.name || 'note'} earlier`, disabled: i === 0, onclick: () => move(s.notes, i, -1) }, '▲'),
-        h('button', { class: 'icon', 'aria-label': `Move ${p?.name || 'note'} later`, disabled: i === s.notes.length - 1, onclick: () => move(s.notes, i, 1) }, '▼')),
+      h('td', { class: 'move' }, arrows(s.places, i, p?.name || 'place')),
       h('td', { 'data-label': 'Place' },
-        h('span', { class: 'dot' + (open ? '' : ' soon'), style: `background:${COLORS[mod7(x.n)]};color:${COLORS[mod7(x.n)]}` }),
-        h('select', { 'aria-label': `Place ${i + 1}`, onchange: (e) => { x.place = e.target.value; changed(); } },
-          draft.places.map((q) => h('option', { value: q.id, selected: q.id === x.place }, q.name || '(no name)')))),
-      h('td', { class: 'pitch', 'data-label': 'Pitch' },
-        h('select', { 'aria-label': `Pitch ${i + 1}`, onchange: (e) => { x.n = Number(e.target.value); ring(x.n); changed(); } },
-          PITCHES.map((n) => h('option', { value: n, selected: n === x.n }, pitchName(n))))),
-      h('td', { class: 'beats', 'data-label': 'Length' },
-        h('select', { 'aria-label': `Length ${i + 1}`, onchange: (e) => { x.beats = Number(e.target.value); changed(); } },
-          BEATS.map(([b, l]) => h('option', { value: b, selected: b === x.beats }, l)))),
-      h('td', { class: 'tools' },
-        h('button', { class: 'icon', 'aria-label': `Play ${p?.name || 'note'}`, title: 'Play', onclick: () => ring(x.n) }, '♪'),
-        h('button', { class: 'danger', onclick: () => { s.notes.splice(i, 1); changed(); } }, 'Remove')));
+        h('select', { 'aria-label': `Place ${i + 1}`, onchange: (e) => { s.places[i] = e.target.value; changed(); } },
+          p ? null : h('option', { value: id, selected: true }, '(deleted)'),
+          draft.places.map((q) => h('option', { value: q.id, selected: q.id === id, disabled: q.id !== id && s.places.includes(q.id) }, `${q.icon ? q.icon + ' ' : ''}${q.name || '(no name)'}`)))),
+      h('td', { class: 'used' }, p ? (p.href.trim() ? 'Open' : 'Coming soon') : ''),
+      h('td', { class: 'tools' }, h('button', { class: 'danger', onclick: () => { s.places.splice(i, 1); changed(); } }, 'Remove')));
   });
-  const unused = draft.places.find((p) => !s.notes.some((x) => x.place === p.id));
+  const unused = draft.places.find((p) => !s.places.includes(p.id));
   return [
     h('div', { class: 'form' },
       text(s, 'headline', 'Headline'),
       text(s, 'lede', 'Line under it', { placeholder: '(none)' }),
       text(s, 'switch', key === 'kids' ? 'Button to the grown-ups’ side' : 'Button to the kids’ side')),
-    h('h2', {}, 'Menu'),
-    h('p', { class: 'hint' }, 'The notes on the staff, left to right. The tune plays them in this order.'),
-    h('table', { class: 'notes' },
-      h('thead', {}, h('tr', {}, ['', 'Place', 'Pitch', 'Length', ''].map((t) => h('th', {}, t)))),
-      h('tbody', {}, rows)),
-    h('div', { class: 'bar' },
-      h('button', { class: 'add', disabled: !draft.places.length, onclick: () => {
-        const last = s.notes.at(-1);
-        s.notes.push({ place: (unused || draft.places[0]).id, n: last ? last.n : 4, beats: 1 });
-        changed();
-      } }, '+ Note'),
-      h('button', { disabled: !s.notes.length, onclick: () => playTune(s.notes) }, '▶ Play the tune'))
+    h('h2', {}, 'Places'),
+    h('p', { class: 'hint' }, 'The grid under the tune maker, in this order.'),
+    h('table', { class: 'notes' }, h('tbody', {}, rows)),
+    h('button', { class: 'add', disabled: !unused, onclick: () => { s.places.push(unused.id); changed(); } }, '+ Place')
   ];
 }
 
+/* ---------- Places ---------- */
+
 function placesTab() {
-  const used = (id) => [['kids', 'Kids'], ['grownups', 'Grown-ups']].filter(([k]) => draft[k].notes.some((x) => x.place === id)).map(([, l]) => l).join(', ');
+  const used = (id) => [['kids', 'Kids'], ['grownups', 'Grown-ups']].filter(([k]) => draft[k].places.includes(id)).map(([, l]) => l).join(', ');
   return [
     h('p', { class: 'hint' }, 'A place with a link is open. Without one it says “Coming soon”.'),
     h('table', { class: 'stations places' },
-      h('thead', {}, h('tr', {}, ['Name', 'Mouse-over text', 'Link', 'Second button', 'Its link', 'On', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Icon', 'Name', 'Words under it', 'Link', 'Second button', 'Its link', 'On', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, draft.places.map((p) => {
         const bad = placeProblem(p);
         return h('tr', { class: bad ? 'bad' : '' },
+          h('td', { class: 'icon-cell', 'data-label': 'Icon' }, cellInput(p, 'icon', `Icon, ${p.name || 'new place'}`)),
           h('td', { 'data-label': 'Name' }, cellInput(p, 'name', `Name, ${p.name || 'new place'}`, { placeholder: 'Name' }), bad ? h('small', { class: 'why' }, bad) : null),
-          h('td', { 'data-label': 'Mouse-over text' }, cellInput(p, 'about', `Mouse-over text, ${p.name}`)),
+          h('td', { 'data-label': 'Words under it' }, cellInput(p, 'about', `Words under it, ${p.name}`)),
           h('td', { 'data-label': 'Link' }, cellInput(p, 'href', `Link, ${p.name}`, { placeholder: 'Coming soon', link: true })),
           h('td', { 'data-label': 'Second button' }, cellInput(p, 'extraLabel', `Second button, ${p.name}`, { placeholder: '(none)' })),
           h('td', { 'data-label': 'Its link' }, cellInput(p, 'extraHref', `Second button's link, ${p.name}`, { link: true })),
           h('td', { class: 'used', 'data-label': 'On' }, used(p.id) || '—'),
           h('td', { class: 'tools' }, confirmButton('Delete', 'Delete it?', () => {
             draft.places = draft.places.filter((x) => x !== p);
-            for (const k of ['kids', 'grownups']) draft[k].notes = draft[k].notes.filter((x) => x.place !== p.id);
+            for (const k of ['kids', 'grownups']) draft[k].places = draft[k].places.filter((id) => id !== p.id);
             changed();
           })));
       }))),
-    h('button', { class: 'add', onclick: () => { draft.places.push({ id: 'p' + Date.now().toString(36), name: '', about: '', href: '', extraLabel: '', extraHref: '' }); changed(); } }, '+ Place')
+    h('button', { class: 'add', onclick: () => { draft.places.push({ id: newId('p'), name: '', icon: '', about: '', href: '', extraLabel: '', extraHref: '' }); changed(); } }, '+ Place')
   ];
 }
+
+/* ---------- News ---------- */
+
+function postsTab() {
+  return [
+    h('div', { class: 'form' }, text(draft, 'newsTitle', 'Heading', { placeholder: 'News' })),
+    h('button', { class: 'add', onclick: () => {
+      draft.posts.unshift({ id: newId('n'), date: today(), who: 'all', title: '', text: '', video: '', pic: '' });
+      changed();
+      app.querySelector('.post-edit input')?.focus();
+    } }, '+ Post'),
+    h('ol', { class: 'post-list' }, draft.posts.map((p, i) => {
+      const bad = postProblem(p);
+      const n = i + 1;
+      const set = (k) => (e) => { p[k] = e.target.value; changed(); };
+      const words = h('textarea', { value: p.text, rows: 3, placeholder: 'Words', 'aria-label': `Words, post ${n}`, onchange: set('text'), oninput: (e) => grow(e.target) });
+      requestAnimationFrame(() => grow(words));
+      return h('li', { class: 'post-edit' + (bad ? ' bad' : '') },
+        h('div', { class: 'post-row' },
+          h('input', { class: 'post-title', value: p.title, placeholder: 'Title', 'aria-label': `Title, post ${n}`, onchange: set('title') }),
+          h('input', { type: 'date', value: p.date, 'aria-label': `Date, post ${n}`, onchange: set('date') }),
+          h('select', { 'aria-label': `Shows on, post ${n}`, onchange: set('who') }, WHO.map(([v, l]) => h('option', { value: v, selected: v === p.who }, l))),
+          h('span', { class: 'post-tools' }, arrows(draft.posts, i, `post ${n}`), confirmButton('Delete', 'Delete it?', () => { draft.posts.splice(i, 1); changed(); }))),
+        words,
+        h('div', { class: 'post-row' },
+          h('input', { value: p.video, placeholder: 'Video: a YouTube link, or /videos/….mp4', spellcheck: false, 'aria-label': `Video, post ${n}`, onchange: set('video') }),
+          h('input', { value: p.pic, placeholder: 'Picture: /…/picture.jpg', spellcheck: false, 'aria-label': `Picture, post ${n}`, onchange: set('pic') })),
+        bad ? h('small', { class: 'why' }, bad) : null);
+    }))
+  ];
+}
+
+/* ---------- Tunes ---------- */
+
+let maker = null;
+let makerHost = null;
+let makerTune = null;
+
+function tunesTab() {
+  const list = draft.tunes;
+  tuneAt = Math.max(0, Math.min(list.length - 1, tuneAt));
+  const t = list[tuneAt];
+  const pick = h('div', { class: 'seg' },
+    list.map((x, i) => h('button', { class: i === tuneAt ? 'on' : '', onclick: () => { tuneAt = i; render(); } }, x.name.trim() || '(no name)')),
+    h('button', { 'aria-label': 'Add a tune', disabled: list.length >= 12, onclick: () => {
+      list.push({ id: newId('t'), name: '', notes: [] });
+      tuneAt = list.length - 1;
+      changed();
+      app.querySelector('.tune-name input')?.focus();
+    } }, '+ Tune'));
+  if (!t) return [pick];
+  if (!maker) {
+    const band = h('div', {});
+    const bar = h('div', {});
+    makerHost = h('div', { class: 'tune-host' }, band, bar);
+    maker = new TuneMaker(band, bar, { ring, onChange: (notes) => { if (makerTune) makerTune.notes = notes; changed(); } });
+  }
+  if (makerTune !== t) { makerTune = t; maker.set(t.notes); }
+  const bad = tuneProblem(t);
+  const shift = (by) => {
+    const j = tuneAt + by;
+    [list[tuneAt], list[j]] = [list[j], list[tuneAt]];
+    tuneAt = j;
+    changed();
+  };
+  return [
+    pick,
+    h('div', { class: 'bar tune-name' },
+      h('label', {}, 'Name', h('input', { value: t.name, placeholder: 'Name', 'aria-label': 'Tune name', onchange: (e) => { t.name = e.target.value; changed(); } })),
+      h('button', { class: 'icon', 'aria-label': 'Move the tune earlier', disabled: tuneAt === 0, onclick: () => shift(-1) }, '▲'),
+      h('button', { class: 'icon', 'aria-label': 'Move the tune later', disabled: tuneAt === list.length - 1, onclick: () => shift(1) }, '▼'),
+      confirmButton('Delete', 'Delete it?', () => { list.splice(tuneAt, 1); changed(); }),
+      bad ? h('small', { class: 'why' }, bad) : null),
+    makerHost
+  ];
+}
+
+/* ---------- Photos ---------- */
 
 function photosTab() {
   const shown = draft.photos;
@@ -274,8 +349,7 @@ function photosTab() {
             }), word);
           })() : null),
         h('div', { class: 'row' },
-          p ? h('button', { class: 'icon', 'aria-label': `Move ${file} earlier`, disabled: i === 0, onclick: () => move(shown, i, -1) }, '▲') : null,
-          p ? h('button', { class: 'icon', 'aria-label': `Move ${file} later`, disabled: i === shown.length - 1, onclick: () => move(shown, i, 1) }, '▼') : null,
+          p ? arrows(shown, i, file) : null,
           p ? h('button', { onclick: () => { shown.splice(i, 1); changed(); } }, 'Hide')
             : h('button', { onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
     }))
@@ -287,34 +361,38 @@ function questionTab() {
     text(draft, 'question', 'Question'),
     text(draft, 'kidButton', 'Kid button'),
     text(draft, 'grownButton', 'Grown-up button'),
-    text(draft, 'sign', 'Sign above the menu', { placeholder: '(none)' }))];
+    text(draft, 'sign', 'Sign above the places', { placeholder: '(none)' }))];
 }
 
 /* ---------- The page ---------- */
 
 function render() {
-  const focus = document.activeElement && document.activeElement.getAttribute('aria-label');
+  const active = document.activeElement;
+  const focus = active && active.getAttribute('aria-label');
   const top = [h('div', { class: 'bar' }, h('h1', {}, 'Homepage'),
     h('span', { class: 'grow' }), h('a', { class: 'back', href: '/home/', target: '_blank', rel: 'noopener' }, 'Open the homepage ↗'))];
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(draft, site);
-  const bad = draft.places.filter(placeProblem).length;
-  const body = tab === 'places' ? placesTab() : tab === 'photos' ? photosTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
+  const bad = draft.places.filter(placeProblem).length + draft.posts.filter(postProblem).length + draft.tunes.filter(tuneProblem).length;
+  const whole = bad ? '' : cleanHome(draft);
+  const body = tab === 'places' ? placesTab() : tab === 'posts' ? postsTab() : tab === 'tunes' ? tunesTab()
+    : tab === 'photos' ? photosTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
 
   app.replaceChildren(...top,
     h('div', { class: 'bar' },
-      h('button', { class: 'primary', disabled: !pending || bad > 0, onclick: publish }, 'Publish to site'),
+      h('button', { class: 'primary', disabled: !pending || bad > 0 || typeof whole === 'string', onclick: publish }, 'Publish to site'),
       pending ? h('a', { class: 'back', href: `/home/?preview#${tab === 'grownups' ? 'grownups' : 'kids'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
       pending ? h('button', { onclick: () => { draft = clone(site); changed(); } }, 'Discard changes') : null,
       h('button', { onclick: download }, 'Download')),
-    h('p', { class: 'status' + (pending ? ' draft' : '') + (bad ? ' bad' : '') },
-      status || (bad ? `${bad} ${bad === 1 ? 'place needs' : 'places need'} fixing` : pending ? 'Not published yet' : '')),
+    h('p', { class: 'status' + (pending ? ' draft' : '') + (bad || typeof whole === 'string' ? ' bad' : '') },
+      status || (bad ? `${bad} ${bad === 1 ? 'thing needs' : 'things need'} fixing` : typeof whole === 'string' ? whole : pending ? 'Not published yet' : '')),
     h('div', { class: 'seg tabs' }, TABS.map(([id, name]) => h('button', { class: tab === id ? 'on' : '', onclick: () => { tab = id; save(TAB_KEY, id); render(); } }, name))),
     h('datalist', { id: 'pages' }, PAGES.map((p) => h('option', { value: p }))),
     ...body);
 
-  if (focus) {
+  if (active && makerHost?.contains(active)) active.focus({ preventScroll: true });
+  else if (focus) {
     const el = [...app.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === focus);
     if (el) el.focus();
   }
