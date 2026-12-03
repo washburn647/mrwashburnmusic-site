@@ -36,6 +36,12 @@ Later apps each get their own folder (`/pitch-by-pitch/`, `/play/`) so each PWA 
 
 The site runs on Cloudflare Workers (static assets, plus `worker/index.js` for `/api/`), set up in `wrangler.jsonc`, which also attaches `mrwashburnmusic.com` and `www.mrwashburnmusic.com`. Every push to `main` deploys automatically. Files listed in `.assetsignore` are not served.
 
+## Before launch
+
+Until launch, `PRELAUNCH` in `wrangler.jsonc` keeps the site to the coming soon page for everyone else: any other page sends a visitor to it (see `prelaunchGate` in `worker/index.js`). Signed in to the studio, Kyle sees every page; if a page sends you to Coming Soon, open `/studio/` to sign in again, then go back. In Zero Trust, the studio application's session duration (Access > Applications > the studio > Edit) sets how long that lasts; a month saves signing in every day. The sub view, Class, the lesson pages and Song Burner stay open, because each shows nothing without a code or sign-in.
+
+To launch: set `PRELAUNCH` to `""`, and replace `run_worker_first` with the launch list in the comment above it.
+
 ## Lock the studio
 
 1. Cloudflare dashboard > Zero Trust (free plan, up to 50 users).
