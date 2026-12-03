@@ -41,6 +41,23 @@ A player's own video clips go in its `clips/` folder, served through the Worker,
 byte ranges (iPads play video no other way): add the folder to `run_worker_first` in
 `wrangler.jsonc`, as `charlie/` does.
 
+## Kyle's song videos here
+
+| Folder | Song | Category | What it is |
+|---|---|---|---|
+| `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
+| `telephone-poles/` | Two Tall Telephone Poles | Form and Expression | player: pick 0 to 10, the birds swing that many times |
+| `aiken-drum/` | Aiken Drum | Beat Motions | player: pick or draw each part of the moon man, then he dances |
+| `rooster/` | I Had a Little Rooster | Songtales | player: pick each next animal; the X makes the next one the last |
+| `jenny-jenkins/` | Jenny Jenkins | Songtales | player: pick a color, a take not heard yet plays; the square ends it |
+| `old-woman/` | There Was an Old Woman Who Swallowed a Fly | Songtales | one video (`clips/old-woman.mp4`) |
+| `spaghetti/` | On Top of Spaghetti | Songtales | one video (`clips/spaghetti.mp4`) |
+
+Clips are 720p H.264 with the audio as edited (`-vf scale=1280:720 -crf 23 -g 48 -c:a copy
+-movflags +faststart`), each under Cloudflare's 25 MiB a file. `pics/cover.jpg` is each card's
+picture. Each player says `videos:done` when it ends, and gives every video its tap on Play
+(iPads only let a video make sound after one). `tests/song-players.test.mjs` checks all this.
+
 ## Privacy
 
 Nothing is sent, counted or kept about who watches. No accounts, no analytics. YouTube is only

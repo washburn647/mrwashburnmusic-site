@@ -1,0 +1,40 @@
+html, body { margin: 0; height: 100%; background: #10220f; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #7cc6f2; }
+#vids { position: absolute; inset: 0; z-index: 0; }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+video.on { opacity: 1; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* the animals picked so far, in order */
+#list { --s: min(5.6em, calc((62em - (var(--n, 1) - 1) * .7em) / var(--n, 1))); position: absolute; top: 2.2%; left: 50%; transform: translateX(-50%); display: flex; gap: .7em; z-index: 3; }
+.ico { width: var(--s); height: var(--s); flex: none; border-radius: 50%; background: #fff; box-sizing: border-box; border: .3em solid #fff; box-shadow: 0 .3em .9em rgba(0,0,0,.35); overflow: hidden; transition: transform .2s, border-color .2s, box-shadow .2s; animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+.ico img { display: block; width: 100%; height: 100%; object-fit: contain; transform: scale(1.12); }
+.ico.now { transform: scale(1.28); border-color: #ffd84d; box-shadow: 0 0 0 .25em #ffd84d, 0 .4em 1.2em rgba(0,0,0,.45); }
+@keyframes pop { from { transform: scale(0); } }
+
+/* choosing */
+#grid { position: absolute; left: 49%; top: 21%; width: 48.5%; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.3em; z-index: 3; animation: fadein .3s; }
+#grid button { width: calc((100% - 5.2em) / 5); aspect-ratio: 1; border-radius: 20%; border: .35em solid #fff; background: rgba(255,255,255,.95); box-shadow: 0 .5em 1.3em rgba(0,0,0,.35); transition: transform .15s, opacity .3s, filter .3s; }
+#grid button img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#grid button:active, #grid button.pick { transform: scale(1.15); }
+#grid button.used { opacity: .35; filter: grayscale(1); pointer-events: none; }
+@keyframes fadein { from { opacity: 0; transform: translateY(1.5em); } }
+
+/* buttons */
+#end, #skip { position: absolute; right: 2.5%; bottom: 4%; width: 7.5em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.92); box-shadow: 0 .6em 1.6em rgba(0,0,0,.4); z-index: 4; }
+#end svg, #skip svg { width: 56%; height: 56%; vertical-align: middle; }
+#end svg path { stroke: #e53935; }
+#end.armed { background: #e53935; animation: ring 1.1s ease-out infinite; }
+#end.armed svg path { stroke: #fff; }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(229,57,53,.7), 0 .6em 1.6em rgba(0,0,0,.4); } 100% { box-shadow: 0 0 0 1.6em rgba(229,57,53,0), 0 .6em 1.6em rgba(0,0,0,.4); } }
+#play, #again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 5; }
+#play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
+#play svg { margin-left: 8%; }
+#vbox { position: absolute; top: 2.5%; left: 1.5%; display: flex; align-items: center; gap: .6em; background: rgba(0,0,0,.35); padding: .5em .9em; border-radius: 2em; z-index: 5; }
+#vbox svg { width: 2em; height: 2em; min-width: 18px; min-height: 18px; }
+#vol { width: 11em; min-width: 90px; accent-color: #fff; }
+#list.party .ico { animation: bounce .7s ease-in-out infinite alternate; }
+#list.party .ico:nth-child(2n) { animation-delay: .35s; }
+@keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-.8em) scale(1.08); } }
