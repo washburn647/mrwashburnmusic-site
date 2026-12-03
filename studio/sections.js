@@ -40,12 +40,14 @@ export const SECTIONS = [
     apps: [
       { name: 'Radio', href: '/radio/', icon: '📻' },
       { name: 'Song Videos', href: '/videos/', icon: '📺' },
+      { name: 'Instrument Museum', href: '/museum/', icon: '🏛️' },
     ],
     tools: [
       { id: 'home', name: 'Homepage', icon: '🏠' },
       { id: 'news', name: 'News posts', icon: '📰' },
       { id: 'radio', name: 'Radio stations', icon: '📡' },
       { id: 'videos', name: 'Song Videos', icon: '🎞️' },
+      { id: 'museum', name: 'Museum', icon: '🏛️' },
     ],
   },
 ];

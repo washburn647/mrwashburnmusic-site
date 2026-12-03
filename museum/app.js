@@ -17,6 +17,7 @@ import * as quiz from './quiz.js';
 import * as passport from './passport.js';
 import * as compare from './compare.js';
 import * as placard from './placard.js';
+import * as custom from './custom.js';
 
 const $ = (id) => document.getElementById(id);
 const hall = $('hall');
@@ -184,7 +185,7 @@ async function show() {
   const mine = ++token;
 
   if (to.view === 'lobby') {
-    document.title = 'Instrument Museum · Mr. Washburn Music';
+    document.title = `${custom.NAME} · Mr. Washburn Music`;
     lobby.mount();
     // back from an exhibit, a room or a family: stand where you were on the plan; from the
     // tour or the quiz, at the ticket
@@ -195,7 +196,7 @@ async function show() {
   }
   if (to.view === 'gallery') {
     const room = ROOMS.find((r) => r.id === to.room);
-    document.title = `${to.stop ? `Tour stop ${to.stop}: ` : ''}${room.name} · Instrument Museum`;
+    document.title = `${to.stop ? `Tour stop ${to.stop}: ` : ''}${room.name} · ${custom.NAME}`;
     let from = 'left';
     try { from = sessionStorage.getItem('museum-door') || 'left'; sessionStorage.removeItem('museum-door'); } catch { /* fine */ }
     // back from an exhibit in this room: stand in front of it again
@@ -210,12 +211,12 @@ async function show() {
     return;
   }
   if (to.view === 'quiz') {
-    document.title = 'Museum quiz · Instrument Museum';
+    document.title = `Museum quiz · ${custom.NAME}`;
     quiz.mount();
     return;
   }
   if (to.view === 'compare') {
-    document.title = `${GROUPS.find((g) => g.id === to.group).name}, side by side · Instrument Museum`;
+    document.title = `${GROUPS.find((g) => g.id === to.group).name}, side by side · ${custom.NAME}`;
     compare.mount(to.group);
     $('cmp-main').scrollTop = 0;
     return;
@@ -225,7 +226,7 @@ async function show() {
   exhibit.dataset.room = ex.room;
   exhibit.style.setProperty('--hue', ROOMS.find((r) => r.id === ex.room).hue);
   $('ex-name').textContent = ex.name;
-  document.title = `${ex.name} · Instrument Museum`;
+  document.title = `${ex.name} · ${custom.NAME}`;
   stage.dataset.play = ex.play;
   stage.classList.add('loading');
   tour.showBar(ex);
@@ -294,4 +295,5 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 window.addEventListener('hashchange', show);
 document.addEventListener('pointerdown', () => context(), { once: true });
 
-show();
+// Kyle's own words and pictures (custom.js), then the first page
+custom.load().finally(show);

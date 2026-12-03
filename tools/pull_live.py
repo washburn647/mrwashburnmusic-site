@@ -3,8 +3,8 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's and the Song Videos editor's "Publish to site" put grooves, game options,
-the avatar shop, voice takes, units, radio stations, the homepage, its news and Song Videos on the live site
+the homepage editor's, the news posts tool's, the Song Videos editor's and the Museum tool's "Publish to site" put grooves, game options,
+the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos and the museum's words on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
@@ -16,6 +16,7 @@ is live and the repo stays a full copy:
   - the homepage → home/home.json
   - its news → home/news.json, each post's picture → home/pics/<id>.jpg
   - Song Videos → videos/videos.json
+  - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
 Anything not published is left as it is.
 """
 
@@ -115,6 +116,30 @@ def main():
         print(f'news: home/news.json, {len(data.get("posts", []))} posts')
     else:
         print('news: none published')
+
+    museum = get(base, '/api/live/museum.json')
+    if museum:
+        data = json.loads(museum)
+        pics = os.path.join(ROOT, 'museum', 'pics')
+        for ex in data.get('exhibits', {}).values():
+            m = PIC.match(ex.get('pic', ''))
+            if not m:
+                continue
+            path = os.path.join(pics, m.group(1) + '.jpg')
+            if not os.path.exists(path):
+                pic = get(base, ex['pic'])
+                if pic is None:
+                    raise SystemExit(f'Missing {ex["pic"]}')
+                os.makedirs(pics, exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(pic)
+            ex['pic'] = f'/museum/pics/{m.group(1)}.jpg'
+        with open(os.path.join(ROOT, 'museum', 'museum.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('museum: museum/museum.json')
+    else:
+        print('museum: none published')
 
     units = get(base, '/api/live/units.json')
     if units:

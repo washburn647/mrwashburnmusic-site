@@ -1,0 +1,52 @@
+/* Museum (museum.js). radio.css gives it the status line and the buttons. */
+.mu [hidden] { display: none !important; }
+.mu { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+.mu-side { position: sticky; top: 12px; }
+.mu-list { list-style: none; margin: 0; padding: 2px; display: grid; gap: 4px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.mu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; text-align: left; }
+.mu-item span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-item.room { border-left: 6px solid var(--hue); }
+.mu-item.ex { margin-left: 18px; width: calc(100% - 18px); padding: 6px 12px; font-size: 15px; background: #FBF8F0; }
+.mu-item.on { box-shadow: inset 0 0 0 2px #4A7896; }
+.mu-item:hover, .mu-item:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; }
+.mu-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #C98A1B; }
+
+.mu-edit { display: grid; gap: 16px; min-width: 0; }
+.mu-edit h2 { margin: 0; font-size: 26px; font-weight: 600; }
+.mu-head { display: flex; justify-content: space-between; gap: 12px; }
+.mu-head button.back { padding: 0; background: none; box-shadow: none; }
+
+.mu-field { display: grid; gap: 4px; min-width: 0; }
+.mu-label { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.mu-label .icon { font-size: 16px; padding: 0 6px; }
+.mu-input { box-sizing: border-box; width: 100%; min-width: 0; border: 0; border-radius: 10px; padding: 8px 12px; background: #fff; font-size: 17px; line-height: 1.45; color: #2F4A3A; }
+textarea.mu-input { resize: vertical; overflow: hidden; }
+.mu-input:focus, .mu-colour:focus { outline: 2px solid #2F4A3A; }
+.mu-input.over { outline: 2px solid #A33B2B; }
+.mu-colour { width: 64px; height: 40px; padding: 2px; border: 0; border-radius: 10px; background: #fff; cursor: pointer; }
+
+.mu-facts { margin: 0; padding: 0 0 0 1.4em; display: grid; gap: 6px; }
+.mu-facts li { display: flex; align-items: start; gap: 2px; }
+.mu-facts li::marker { color: #8A968C; }
+.mu-facts .icon { margin-top: 6px; }
+.mu-add { justify-self: start; margin-top: 4px; }
+
+.mu-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.mu-pic img, .mu-pic .mu-art { width: 120px; height: 120px; border-radius: 12px; background: #fff; }
+.mu-pic img { object-fit: cover; }
+.mu-art { display: grid; place-items: center; overflow: hidden; }
+.mu-art svg { width: 86%; height: 86%; }
+
+.mu-exs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mu-ex { display: grid; justify-items: center; gap: 4px; width: 104px; padding: 8px 6px; font-size: 14px; }
+.mu-ex .mu-art { width: 64px; height: 64px; }
+
+.mu-group { display: grid; gap: 10px; margin: 0; padding: 12px 16px 16px; border: 0; border-radius: 14px; background: #EFE8D6; }
+.mu-group legend { float: left; width: 100%; padding: 0; font-weight: 600; font-size: 18px; }
+
+@media (max-width: 760px) {
+  .mu { grid-template-columns: minmax(0, 1fr); }
+  .mu-side { position: static; }
+  .mu-list { max-height: 300px; }
+}

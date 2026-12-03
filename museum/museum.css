@@ -321,6 +321,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .placard h2 { margin: 2px 0 10px; font-size: 30px; font-weight: 600; }
 .placard ul { margin: 0; padding: 0 0 0 1.1em; display: grid; gap: 8px; font-size: 17px; line-height: 1.35; }
 .placard li::marker { color: var(--hue); }
+.placard .pl-note { margin: 12px 0 0; padding-left: 12px; border-left: 3px solid var(--hue); font-size: 17px; line-height: 1.4; font-style: italic; white-space: pre-line; }
 .placard dl { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 14px 0 0; font-size: 16px; }
 .placard dl div { display: flex; gap: 8px; }
 .placard dt { font-weight: 600; }
