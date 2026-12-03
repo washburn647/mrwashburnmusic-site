@@ -16,6 +16,8 @@
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
+   - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
+     prelaunchGate.
 
    wrangler.jsonc sets ACCESS_TEAM (the Zero Trust team domain) and ACCESS_AUD
    (the Access application's Audience tag). */
@@ -33,6 +35,10 @@ const TIMINGS = /^[\w-]{1,80}$/;
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (env.PRELAUNCH) {
+      const shut = await prelaunchGate(request, env, url);
+      if (shut) return shut;
+    }
     const records = /^\/studio\/api\/(lessons|cues)\/(.*)$/.exec(url.pathname);
     if (records) {
       if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !env.CLASS_FILES) return reply({ error: 'not set up' }, 503);
@@ -532,6 +538,45 @@ export async function accessToken(request, env, aud, keys = accessKeys) {
   } catch (e) {
     return null;
   }
+}
+
+// ---- Before launch ------------------------------------------------------------
+
+/* UNTIL LAUNCH THE SITE IS KYLE'S. With PRELAUNCH set, a visitor sees the coming soon page
+   and nothing else: any other page sends them to it, and any other file is not found. Kyle
+   gets everything once signed in to the studio (open /studio/ first): every Access
+   application on this domain shares one CF_Authorization cookie, and the Worker checks it is
+   a genuine, current login for the studio's application.
+   Still open to everyone, because each already shows nothing without a code or sign-in:
+   the sub view (/sub/, /api/sub/), the Class app (an empty shell until Kyle signs in: its
+   decks come from /api/class/, behind Access; locking the page itself could put this page on
+   the classroom TV, through its offline copy, when a login runs out),
+   the lesson students' pages (/lesson/, /api/s/), Song Burner (its own sign-in gate), and the
+   shared files those use (/assets/, the units and voice takes on /api/live/).
+   The studio and its API stay behind Access as before. To launch, empty PRELAUNCH. */
+const OPEN = [
+  /^\/(index\.html|404\.html|favicon\.svg|robots\.txt)?$/,
+  /^\/assets\//,
+  /^\/(sub|class|lesson|songburner|studio)(\/|$)/,
+  /^\/api\/(sub|s|songburner|class)\//, /^\/studio\/api\//,
+  /^\/api\/live\/(units\.json|songburner\.json|voice\/)/,
+];
+
+/** Null when the request may go on; otherwise the answer for a visitor before launch. */
+export async function prelaunchGate(request, env, url = new URL(request.url), keys = accessKeys) {
+  if (OPEN.some((re) => re.test(url.pathname))) return null;
+  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') || '');
+  if (m && env.ACCESS_AUD) {
+    const asHeader = new Request(request.url, { headers: { 'Cf-Access-Jwt-Assertion': m[1] } });
+    if (await accessToken(asHeader, env, env.ACCESS_AUD, keys)) return null;
+  }
+  const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
+  const out = page ? Response.redirect(new URL('/', request.url).href, 302)
+    : new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+  const res = new Response(out.body, out);
+  res.headers.set('Cache-Control', 'no-store');
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return res;
 }
 
 // ---- Lesson students ----------------------------------------------------------
