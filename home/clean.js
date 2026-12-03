@@ -8,7 +8,10 @@
    - kids, grownups: each side's words, and which places its grid shows, in order.
    - tunes: the tune maker's songs. A note's n is its place on the staff (0 the bottom line, 1 the
      space above it, and so on, from middle C at -2 to the A at 10); beats is its length.
-   - photos: which of /home/photos/ show behind the top, and which part of each stays in view.
+   - photos: which show behind the top (one in /home/photos/, or one uploaded from the studio), and
+     which part of each stays in view.
+   - codes: secret codes. A tune written (or played) on the staff that holds a code's notes sets off
+     what the code does (codes.js): words, notes flying, a tune, another page of this site.
    News (cleanNews), from the studio's News posts tool:
    - heading: over the news column.
    - posts: newest first. A post shows on both sides, or on one (who), and may have a video
@@ -20,6 +23,9 @@ export const HIGH = 10;
 export const LENGTHS = [0.5, 1, 1.5, 2];
 export const MAX_NOTES = 32;
 export const WHO = ['all', 'kids', 'grownups'];
+export const CODE_DOES = ['message', 'party', 'tune', 'go'];
+export const CODE_NOTES = [3, 16];   // fewest and most notes in a secret code
+export const CODE_STEPS = 4;          // most things one code does
 
 const ID = /^[a-z0-9-]{1,30}$/;
 const PHOTO = /^[a-z0-9-]{1,40}\.(jpg|png|webp)$/;
@@ -112,13 +118,57 @@ export function cleanHome(data) {
 
   const photos = [];
   for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 8)) {
-    if (!p || !PHOTO.test(p.file)) return 'bad photo';
+    if (!p || !(PHOTO.test(p.file) || LIVE_PIC.test(p.file))) return 'bad photo';
     photos.push({ file: p.file, y: Math.max(0, Math.min(100, Math.round(Number(p.y) || 0))) });
+  }
+
+  const codes = [];
+  const codeIds = new Set();
+  const codeList = Array.isArray(data.codes) ? data.codes : [];
+  if (codeList.length > 24) return 'too many secret codes';
+  for (const c of codeList) {
+    if (!c || typeof c !== 'object' || !ID.test(c.id) || codeIds.has(c.id)) return 'bad code id';
+    const bad = codeProblem(c, tunes);
+    if (bad) return `${bad}: ${str(c.name, 30) || 'a secret code'}`;
+    codeIds.add(c.id);
+    codes.push(cleanCode(c));
   }
 
   return {
     question: str(data.question, 80), kidButton: str(data.kidButton, 30), grownButton: str(data.grownButton, 30),
-    sign: str(data.sign, 40), places, kids, grownups, tunes, photos
+    sign: str(data.sign, 40), places, kids, grownups, tunes, codes, photos
+  };
+}
+
+/* What is wrong with a secret code, or ''. tunes: the tunes it may play. */
+export function codeProblem(c, tunes) {
+  if (!str(c.name, 30)) return 'Needs a name';
+  const notes = cleanNotes(c.notes);
+  if (typeof notes === 'string') return notes;
+  if (notes.length < CODE_NOTES[0]) return `Needs at least ${CODE_NOTES[0]} notes`;
+  if (notes.length > CODE_NOTES[1]) return `At most ${CODE_NOTES[1]} notes`;
+  const steps = Array.isArray(c.do) ? c.do : [];
+  if (!steps.length) return 'Needs something to happen';
+  if (steps.length > CODE_STEPS) return `At most ${CODE_STEPS} things`;
+  for (const x of steps) {
+    const kind = x && x.kind;
+    if (!CODE_DOES.includes(kind)) return 'Something it does is unknown';
+    if (kind === 'message' && !str(x.text, 120)) return 'The words are empty';
+    if (kind === 'tune' && !tunes.some((t) => t.id === x.tune)) return 'Pick a tune';
+    if (kind === 'go' && !pageLink(x.href)) return 'Go to a public page on this site';
+  }
+  return '';
+}
+
+/* A secret code with no problem, as the homepage reads it. */
+function cleanCode(c) {
+  return {
+    id: c.id, name: str(c.name, 30), who: WHO.includes(c.who) ? c.who : 'all',
+    when: c.when === 'played' ? 'played' : 'written', rhythm: c.rhythm === true, anyKey: c.anyKey === true,
+    notes: cleanNotes(c.notes),
+    do: c.do.map((x) => (x.kind === 'message' ? { kind: x.kind, text: str(x.text, 120) }
+      : x.kind === 'tune' ? { kind: x.kind, tune: x.tune }
+      : x.kind === 'go' ? { kind: x.kind, href: pageLink(x.href) } : { kind: x.kind }))
   };
 }
 

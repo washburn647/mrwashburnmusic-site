@@ -10,6 +10,7 @@
 import { cleanHome, cleanNotes, cleanNews } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
 import { postCard } from './news.js';
+import { heard, newlyHeard, act } from './codes.js';
 
 let C = null;
 let N = { heading: '', posts: [] };
@@ -113,7 +114,8 @@ const TUNE_KEY = 'mwm-home-tune';
 const tunebar = $('tunebar');
 const maker = new TuneMaker($('staff'), tunebar, {
   ring,
-  onChange: (notes) => { remember(TUNE_KEY, JSON.stringify(notes)); showTune(); },
+  onChange: (notes) => { remember(TUNE_KEY, JSON.stringify(notes)); listen(notes, 'written'); showTune(); },
+  onPlayed: (notes) => listen(notes, 'played'),
   // The notes line up with the words above; the staff waves on past them to the page's edges.
   inset: () => {
     const band = $('staff').getBoundingClientRect();
@@ -124,6 +126,14 @@ const maker = new TuneMaker($('staff'), tunebar, {
   }
 });
 let tuneBtns = [];
+let lastNotes = [];   // the tune as it was, so a code goes off only as it is written
+
+/* Secret codes (codes.js): this side's codes the tune now holds. */
+function listen(notes, when) {
+  const mine = (C?.codes || []).filter((c) => c.when === when && (c.who === 'all' || c.who === who));
+  const found = when === 'written' ? newlyHeard(mine, notes, lastNotes) : mine.filter((c) => heard(c, notes));
+  for (const c of found) { wake(); act(c, { maker, ring, tunes: C.tunes }); }
+}
 
 // The photos give way to the panel just above the buttons, however tall the staff has grown.
 const stage = document.querySelector('.stage');
@@ -157,7 +167,8 @@ function tunes(list) {
 }
 
 function showTune() {
-  const now = JSON.stringify(maker.get());
+  lastNotes = maker.get();
+  const now = JSON.stringify(lastNotes);
   for (const b of tuneBtns) b.setAttribute('aria-pressed', String(b.notes === now));
 }
 
@@ -248,7 +259,7 @@ function runSlides() {
 }
 function photos(list) {
   slides = list.map((p) => {
-    const img = el('img', { src: `photos/${p.file}`, alt: '' });
+    const img = el('img', { src: p.file.startsWith('/') ? p.file : `photos/${p.file}`, alt: '' });
     img.style.objectPosition = `50% ${p.y}%`;
     return el('div', { class: 'slide' }, img);
   });
