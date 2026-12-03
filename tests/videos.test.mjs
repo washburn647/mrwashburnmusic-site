@@ -201,7 +201,7 @@ test('on a phone, nothing runs off the side', async () => {
   await p.close();
 });
 
-test('the fast-forward button jumps over the intro, then goes away', async () => {
+test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play intro brings it back', async () => {
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   p.on('pageerror', (e) => errors.push(e.message));
   const data = { categories: [{ id: 'songtales', name: 'Songtales', icon: '📖', color: '#5E9E2E', items: [
@@ -221,11 +221,33 @@ test('the fast-forward button jumps over the intro, then goes away', async () =>
   await p.click('#close');
   await p.waitForFunction(() => document.getElementById('watch').hidden);
   assert.equal(await p.isVisible('#ff'), false);
+  // Seen once on this device: the card offers the intro, and a tap plays from the song.
+  await p.waitForSelector('.intro[data-id="ow"]:not([hidden])');
+  assert.equal(await p.isVisible('.intro[data-id="no"]'), false);
+  await p.click('.card[data-id="ow"]');
+  await p.waitForFunction(() => document.querySelector('#screen video')?.currentTime >= 21);
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.click('#close');
+  await p.waitForFunction(() => document.getElementById('watch').hidden);
+  await p.click('.intro[data-id="ow"]');
+  await p.waitForSelector('#screen video');
+  assert.match(await p.evaluate(() => location.hash), /\/ow\/intro$/);
+  await p.waitForFunction(() => document.querySelector('#screen video').currentTime > 0);
+  assert.ok(await p.evaluate(() => document.querySelector('#screen video').currentTime < 5));
+  assert.equal(await p.isVisible('#ff'), true);
+  await p.click('#close');
+  await p.waitForFunction(() => document.getElementById('watch').hidden);
+  assert.equal(await p.locator('.intro[data-id="yt"]').isVisible(), false);
   await p.goto(mock.base + '/videos/#/c/songtales/yt');
   await p.waitForSelector('#screen iframe');
   assert.doesNotMatch(await p.locator('#screen iframe').getAttribute('src'), /start=/);
   await p.click('#ff');
   assert.match(await p.locator('#screen iframe').getAttribute('src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?.*start=12/);
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.click('#close');
+  await p.waitForSelector('.intro[data-id="yt"]:not([hidden])');
+  await p.click('.card[data-id="yt"]');
+  assert.match(await p.locator('#screen iframe').getAttribute('src'), /start=12/);
   assert.equal(await p.isVisible('#ff'), false);
   await p.goto(mock.base + '/videos/#/c/songtales/no');
   await p.waitForSelector('#screen video');

@@ -23,6 +23,7 @@ const ffBtn = $('ff');
 const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
+const SEEN_KEY = 'videos.seen';      // videos whose intro this device has had: later they start at the song
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26];
 
 let CATS = [];
@@ -132,14 +133,28 @@ showSound();
 const head = (cat, extra = '') => el('i', { class: 'head ' + extra, style: `--c:${cat.color};--i:${cat.n}` }, el('i', { class: 'face' }));
 const glyph = (cat) => el('span', { class: 'glyph', 'aria-hidden': 'true' }, cat.icon);
 
-function card(cat, item, onPick) {
+function seenList() { try { const a = JSON.parse(recall(localStorage, SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+const seen = (item) => seenList().includes(item.id);
+function markSeen(item) {
+  const a = seenList();
+  if (!a.includes(item.id)) remember(localStorage, SEEN_KEY, JSON.stringify([...a, item.id].slice(-300)));
+}
+function showIntros() {
+  for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
+}
+
+function card(cat, item, onPick, onIntro) {
   const pic = item.pic
     ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
     : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫'));
-  return el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
+  const button = el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
     pic,
     el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
     el('span', { class: 'card-name' }, item.title));
+  if (!item.skip || item.play.kind === 'page') return button;
+  return el('div', { class: 'card-box' }, button,
+    el('button', { class: 'intro', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, hidden: !seen(item), onclick: () => onIntro(item) },
+      svg(PLAY), 'Play intro'));
 }
 
 /* 🎲: a light runs round the cards, slows down, and lands on one. */
@@ -212,7 +227,7 @@ function headAt(cat, i, count) {
 function category(cat) {
   document.title = `${cat.name} · Song Videos`;
   document.body.dataset.view = 'cat';
-  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, (x) => open(cat, x, false))));
+  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, (x) => open(cat, x, false), (x) => open(cat, x, false, true))));
   main.replaceChildren(
     el('section', { class: 'banner', style: `--c:${cat.color};--i:${cat.n}` },
       el('a', { class: 'round back', href: '#/', 'aria-label': 'Back' }, svg(BACK)),
@@ -262,7 +277,7 @@ function finishStep(s, cats) {
   saveClass(s);
 }
 
-function klass(watching) {
+function klass(watching, intro) {
   let s = loadClass();
   if (!s || !Array.isArray(s.order)) { startClass(); return; }
   const cats = classCats(s);
@@ -281,7 +296,7 @@ function klass(watching) {
     if (it.play.kind === 'page') { s.out = it.id; saveClass(s); }
     open(cat, it, true);
   };
-  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, pick)));
+  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, pick, (x) => open(cat, x, true, true))));
   main.replaceChildren(
     el('section', { class: 'klass', style: `--c:${cat.color};--i:${cat.n}` },
       el('div', { class: 'klass-top' }, exit, staff(s, cats)),
@@ -301,7 +316,7 @@ function klass(watching) {
   if (pop >= 0) { s.pop = -1; saveClass(s); }
   if (watching) {
     const it = cat.items.find((x) => x.id === watching);
-    if (it && it.play.kind !== 'page') show(cat, it, true);
+    if (it && it.play.kind !== 'page') show(cat, it, true, intro);
   }
 }
 
@@ -334,23 +349,25 @@ function theEnd(s, cats, exit) {
 let pushed = false;     // the video's address was added to this tab's history by a tap here
 
 /* A tap on a video: a page of its own opens; anything else plays over the page. */
-function open(cat, item, inClass) {
+function open(cat, item, inClass, intro = false) {
   if (item.play.kind === 'page') {
     remember(sessionStorage, FROM_KEY, location.pathname + location.search + location.hash);
     location.assign(item.play.href);
     return;
   }
   pushed = true;
-  location.hash = inClass ? `#/class/${encodeURIComponent(item.id)}` : `#/c/${encodeURIComponent(cat.id)}/${encodeURIComponent(item.id)}`;
+  location.hash = (inClass ? `#/class/${encodeURIComponent(item.id)}` : `#/c/${encodeURIComponent(cat.id)}/${encodeURIComponent(item.id)}`) + (intro ? '/intro' : '');
 }
 
-function show(cat, item, inClass) {
+function show(cat, item, inClass, intro = false) {
   const p = item.play;
   watch.style.setProperty('--c', cat.color);
   watchTitle.textContent = item.title;
   nextBtn.hidden = !inClass;
   nextBtn.classList.remove('ready');
   const skip = item.skip > (p.start || 0) ? item.skip : 0;
+  // The intro plays the first time on this device; after that the song, unless Play intro was tapped.
+  const atSong = skip && !intro && seen(item);
   let media;
   const yt = (start) => {
     const q = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', iv_load_policy: '3' });
@@ -359,20 +376,24 @@ function show(cat, item, inClass) {
       allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
   };
   if (p.kind === 'yt') {
-    media = yt(p.start);
+    media = yt(atSong ? skip : p.start);
+    if (skip) markSeen(item);
     // No player API here (nothing loads from YouTube but the player), so the jump reloads it there.
     ffBtn.onclick = () => { ffBtn.hidden = true; media = yt(skip); screen.replaceChildren(media); };
   } else {
-    media = el('video', { src: p.src, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
+    media = el('video', { src: p.src + (atSong ? `#t=${skip}` : ''), controls: true, autoplay: true, playsInline: true, preload: 'auto' });
     media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
     if (skip) {
-      const early = () => { ffBtn.hidden = !(media.currentTime < skip - 0.5); };
+      const early = () => {
+        ffBtn.hidden = !(media.currentTime < skip - 0.5);
+        if (media.currentTime >= skip - 0.5) markSeen(item);
+      };
       media.addEventListener('timeupdate', early);
       media.addEventListener('seeked', early);
-      ffBtn.onclick = () => { media.currentTime = skip; media.play().catch(() => {}); ffBtn.hidden = true; };
+      ffBtn.onclick = () => { markSeen(item); media.currentTime = skip; media.play().catch(() => {}); ffBtn.hidden = true; };
     }
   }
-  ffBtn.hidden = !skip;
+  ffBtn.hidden = !skip || atSong;
   screen.replaceChildren(media);
   watch.hidden = false;
   document.body.classList.add('watching');
@@ -385,6 +406,7 @@ function hideWatch() {
   ffBtn.hidden = true;
   ffBtn.onclick = null;
   watch.hidden = true;
+  showIntros();
   document.body.classList.remove('watching');
 }
 
@@ -407,13 +429,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !watch.h
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   hideWatch();
-  if (parts[0] === 'class') { klass(parts[1] || null); scrollTo(0, 0); return; }
+  if (parts[0] === 'class') { klass(parts[1] || null, parts[2] === 'intro'); scrollTo(0, 0); return; }
   const cat = parts[0] === 'c' && catById(parts[1]);
   if (cat) {
     if (main.dataset.at !== cat.id) { category(cat); scrollTo(0, 0); }
     main.dataset.at = cat.id;
     const it = parts[2] && cat.items.find((x) => x.id === parts[2]);
-    if (it && it.play.kind !== 'page') show(cat, it, false);
+    if (it && it.play.kind !== 'page') show(cat, it, false, parts[3] === 'intro');
     return;
   }
   main.dataset.at = '';

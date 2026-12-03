@@ -250,9 +250,31 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   transition: transform .15s, box-shadow .15s;
   animation: rise .4s backwards;
 }
-.card:nth-child(2) { animation-delay: 40ms; }
-.card:nth-child(3) { animation-delay: 80ms; }
-.card:nth-child(n+4) { animation-delay: 120ms; }
+.card:nth-child(2), .card-box:nth-child(2) .card { animation-delay: 40ms; }
+.card:nth-child(3), .card-box:nth-child(3) .card { animation-delay: 80ms; }
+.card:nth-child(n+4), .card-box:nth-child(n+4) .card { animation-delay: 120ms; }
+.card-box { position: relative; display: grid; }
+.intro {
+  position: absolute;
+  top: 17px;
+  left: 17px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px 0 8px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, .95);
+  color: var(--forest);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .15);
+  animation: rise .4s .2s backwards;
+}
+.intro svg { width: 20px; height: 20px; color: var(--c); }
+.intro:hover { transform: translateY(-2px); }
+.intro:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
+.rolling .intro { pointer-events: none; }
 .card:hover { transform: translateY(-4px); box-shadow: 0 10px 0 rgba(47, 74, 58, .14), inset 0 0 0 3px var(--c); }
 .card:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(47, 74, 58, .14), inset 0 0 0 3px var(--c); }
 .pic {
@@ -418,6 +440,8 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   .step-head h1 { flex-basis: calc(100% - 130px); }
   .step-tools { margin-left: auto; }
   .next, .ff { width: 64px; height: 64px; }
+  .intro { top: 14px; left: 14px; height: 30px; padding: 0 9px 0 5px; gap: 2px; font-size: 13px; }
+  .intro svg { width: 16px; height: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
