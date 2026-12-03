@@ -20,7 +20,12 @@ Movement Exploration, Form and Expression, Beat Motions, Songtales.
 ## Adding videos
 
 In the studio: **Song Videos** (`/studio/videos/`). Each video is a title, a link, and if wanted a
-picture on this site for its card (without one the card shows the category's icon). Publish to
+picture on this site for its card (without one the card shows the category's icon). A video can also say
+where its song starts (Song starts, like `0:21`): while it plays before then, a ⏩ button over it
+jumps there. A YouTube video reloads at that point, since nothing from YouTube's own scripts is
+loaded here. The intro plays the first time on a device; after that the video
+starts at the song, and its card has a Play intro button. Which videos a device has seen stays in
+that browser (`videos.seen` in localStorage) and is never sent anywhere. Publish to
 site puts it live at once (`/api/live/videos.json`); the page reads that ahead of `videos.json`
 here. `tools/pull_live.py` copies it back. `links.js` decides what a link is and checks the whole
 file (`cleanVideos`); the studio, this page and the Worker all use it.

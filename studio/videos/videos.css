@@ -10,7 +10,8 @@
 .items .thumb { width: 92px; }
 .items .thumb span, .items .thumb img { display: grid; place-items: center; width: 84px; aspect-ratio: 16 / 10; border-radius: 8px; object-fit: cover; font-size: 26px; background: var(--c); }
 .items .title { width: 24%; }
-.items .link input, .items .pic input { font-size: 14px; color: #5B6B5F; }
+.items .link input, .items .pic input, .items .skip input { font-size: 14px; color: #5B6B5F; }
+.items .skip { width: 90px; }
 .kind { display: block; padding: 0 6px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
 .items select, .catlist select { font: inherit; font-size: 14px; border: 0; background: transparent; padding: 6px; border-radius: 8px; color: inherit; }
 .catlist .icon-in { width: 64px; }

@@ -10,7 +10,7 @@
    same file tools/pull_live.py writes to videos/videos.json. */
 
 import { h, confirmButton } from '../dom.js';
-import { readLink, readPic, cleanVideos } from '/videos/links.js';
+import { readLink, readPic, readSkip, cleanVideos } from '/videos/links.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-videos-draft';   // /videos/?preview reads this too
@@ -34,7 +34,7 @@ function normal(c) {
   return {
     categories: (c.categories || []).map((x) => ({
       id: x.id, name: x.name || '', icon: x.icon || '', color: x.color || '#5E7D4F',
-      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', link: it.link || '', pic: it.pic || '' }))
+      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', link: it.link || '', pic: it.pic || '', skip: it.skip || '' }))
     }))
   };
 }
@@ -44,6 +44,7 @@ function itemProblem(it) {
   if (!it.link.trim()) return 'Needs a link';
   if (!readLink(it.link)) return 'A YouTube link, or a page or video on this site (starting with /)';
   if (readPic(it.pic) === null) return 'Pictures are on this site (starting with /), .png .jpg .webp .gif or .svg';
+  if (readSkip(it.skip) === null) return 'Song starts: seconds, or minutes:seconds';
   return '';
 }
 const catProblem = (c) => (!c.name.trim() ? 'Needs a name' : '');
@@ -128,6 +129,7 @@ function itemsTab(cat) {
       h('td', { class: 'link', 'data-label': 'Link' }, input(it, 'link', `Link, ${it.title || i + 1}`, { placeholder: 'https://youtu.be/…  or  /videos/…', plain: true }),
         link ? h('small', { class: 'kind' }, KIND[link.kind]) : null),
       h('td', { class: 'pic', 'data-label': 'Picture' }, input(it, 'pic', `Picture, ${it.title || i + 1}`, { placeholder: '(the icon)', plain: true })),
+      h('td', { class: 'skip', 'data-label': 'Song starts' }, link && link.kind !== 'page' ? input(it, 'skip', `Song starts, ${it.title || i + 1}`, { placeholder: '0:00', plain: true }) : null),
       h('td', { class: 'tools' },
         link ? h('a', { class: 'listen', href: link.kind === 'page' ? link.href : link.kind === 'file' ? link.src : link.link, target: '_blank', rel: 'noopener', title: 'Open', 'aria-label': `Open ${it.title}` }, '▶') : null,
         h('select', { 'aria-label': `Move ${it.title || 'video'} to`, onchange: (e) => {
@@ -141,9 +143,9 @@ function itemsTab(cat) {
   });
   return [
     cat.items.length ? h('table', { class: 'items stations' },
-      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Link', 'Picture', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Link', 'Picture', 'Song starts', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, rows)) : null,
-    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', link: '', pic: '' }); changed(); } }, '+ Video')
+    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', link: '', pic: '', skip: '' }); changed(); } }, '+ Video')
   ];
 }
 
