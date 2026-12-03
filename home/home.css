@@ -359,24 +359,6 @@ body[data-who="grownups"] .stage :focus-visible { outline-color: var(--wheat); }
 
 .news h2 { margin: 0 0 14px; font-size: clamp(26px, 3vw, 36px); font-weight: 600; line-height: 1.1; }
 .posts { display: grid; gap: 16px; }
-.post {
-  padding: 18px 20px 20px;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 6px 0 color-mix(in srgb, var(--panel-shadow, var(--wheat)) 70%, transparent);
-}
-.post time { display: block; font-size: 14px; font-weight: 500; color: var(--muted); }
-.post h3 { margin: 2px 0 0; font-size: 22px; font-weight: 600; line-height: 1.2; text-wrap: balance; }
-.post p { margin: 10px 0 0; font-size: 17px; line-height: 1.5; color: #3D5446; white-space: pre-line; overflow-wrap: anywhere; }
-.post-pic, .post-video { display: block; width: 100%; margin-top: 12px; border-radius: 14px; background: #1E3327; }
-.post-pic { height: auto; }
-.post-video { aspect-ratio: 16 / 9; }
-.yt { position: relative; overflow: hidden; background: radial-gradient(80% 90% at 50% 40%, #3E6350, #1E3327); }
-.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.yt-play { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; display: grid; place-items: center; }
-.yt-play i { width: 72px; height: 50px; border-radius: 14px; background: #DC3B30; display: grid; place-items: center; transition: transform 0.15s; }
-.yt-play i::after { content: ""; border-left: 20px solid #fff; border-top: 12px solid transparent; border-bottom: 12px solid transparent; margin-left: 4px; }
-.yt-play:hover i, .yt-play:focus-visible i { transform: scale(1.1); }
 .older { margin-top: 14px; padding: 8px 18px; border: 2.5px solid var(--forest); border-radius: 999px; background: transparent; font-weight: 600; font-size: 16px; }
 .older:hover { background: var(--forest); color: var(--cream); }
 

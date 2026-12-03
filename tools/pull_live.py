@@ -2,10 +2,10 @@
 
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
-Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's
-the homepage editor's and the Song Videos editor's "Publish to site" put grooves, game options, the avatar shop, voice
-takes, units, radio stations, the homepage and Song Videos on the live site (/api/live/, see worker/index.js), and the site plays those ahead of the
-repo's files. This brings the repo up to date with them, so a later change starts from what
+Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
+the homepage editor's, the news posts tool's and the Song Videos editor's "Publish to site" put grooves, game options,
+the avatar shop, voice takes, units, radio stations, the homepage, its news and Song Videos on the live site
+(/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
   - game options → musician-maker/games.json (checked by tools/add_games.py)
@@ -14,6 +14,7 @@ is live and the repo stays a full copy:
   - units → assets/patterns/units.json
   - radio stations → radio/stations.json
   - the homepage → home/home.json
+  - its news → home/news.json, each post's picture → home/pics/<id>.jpg
   - Song Videos → videos/videos.json
 Anything not published is left as it is.
 """
@@ -32,6 +33,7 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 SOUNDS = os.path.join(ROOT, 'assets', 'sounds')
 VOICES = ['kyle']
 FILE = re.compile(r'^/api/live/voice/([a-z0-9]+)/([0-9a-f-]{8,40})\.mp3$')
+PIC = re.compile(r'^/api/live/pic/([0-9a-f]{16,32})\.jpg$')
 
 
 def get(base, path):
@@ -80,12 +82,39 @@ def main():
 
     home = get(base, '/api/live/home.json')
     if home:
+        data = json.loads(home)
+        for old in ('posts', 'newsTitle'):   # the news, before it had a file of its own
+            data.pop(old, None)
         with open(os.path.join(ROOT, 'home', 'home.json'), 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(json.loads(home), f, indent=1, ensure_ascii=False)
+            json.dump(data, f, indent=1, ensure_ascii=False)
             f.write('\n')
         print('home: home/home.json')
     else:
         print('home: none published')
+
+    news = get(base, '/api/live/news.json')
+    if news:
+        data = json.loads(news)
+        pics = os.path.join(ROOT, 'home', 'pics')
+        for post in data.get('posts', []):
+            m = PIC.match(post.get('pic', ''))
+            if not m:
+                continue
+            path = os.path.join(pics, m.group(1) + '.jpg')
+            if not os.path.exists(path):
+                pic = get(base, post['pic'])
+                if pic is None:
+                    raise SystemExit(f'Missing {post["pic"]}')
+                os.makedirs(pics, exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(pic)
+            post['pic'] = f'/home/pics/{m.group(1)}.jpg'
+        with open(os.path.join(ROOT, 'home', 'news.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print(f'news: home/news.json, {len(data.get("posts", []))} posts')
+    else:
+        print('news: none published')
 
     units = get(base, '/api/live/units.json')
     if units:
