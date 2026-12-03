@@ -23,7 +23,10 @@
     "run_worker_first": ["/api/*", "/studio/api/*", "/songburner/account/*",
                          "/songburner/", "/songburner/index.html",
                          "/songburner/backup/", "/songburner/backup/index.html",
-                         "/videos/charlie/clips/*"]
+                         "/videos/charlie/clips/*", "/videos/aiken-drum/clips/*",
+                         "/videos/jenny-jenkins/clips/*", "/videos/rooster/clips/*",
+                         "/videos/telephone-poles/clips/*", "/videos/old-woman/clips/*",
+                         "/videos/spaghetti/clips/*"]
   },
   // The Class app's decks, pictures and plans. Private: no public access, only through the Worker.
   "r2_buckets": [

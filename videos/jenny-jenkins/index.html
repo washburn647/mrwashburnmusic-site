@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Jenny Jenkins</title>
+<style>
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,sans-serif}
+#stage{position:relative;width:100vw;height:100vh;max-height:56.25vw;max-width:177.78vh;margin:auto;top:50%;transform:translateY(-50%)}
+video{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .25s linear;pointer-events:none}
+video.on{opacity:1}
+#bar{position:absolute;left:0;right:0;bottom:2%;display:flex;justify-content:center;gap:1.8%;transition:opacity .3s,transform .3s}
+#bar.hide{opacity:0;transform:translateY(30%);pointer-events:none}
+.c{width:5.6%;aspect-ratio:1;border-radius:50%;border:.35vw solid rgba(255,255,255,.95);box-shadow:0 .4vw 1vw rgba(0,0,0,.35);cursor:pointer;padding:0;transition:transform .15s}
+.c:active,.c.pick{transform:scale(1.18)}
+.c.done{filter:grayscale(1) brightness(.75);opacity:.45;cursor:default;box-shadow:none}
+#end{background:#fff;display:flex;align-items:center;justify-content:center}
+#end svg{width:55%;height:55%}
+#play{position:absolute;inset:0;margin:auto;width:16%;aspect-ratio:1;border-radius:50%;border:none;background:rgba(255,255,255,.92);cursor:pointer;box-shadow:0 1vw 3vw rgba(0,0,0,.4)}
+#play svg{width:50%;height:50%;margin-left:8%}
+#play.hide{display:none}
+#skip{position:absolute;right:2%;bottom:3%;width:6.5%;aspect-ratio:1;border-radius:50%;border:none;background:rgba(255,255,255,.9);cursor:pointer;box-shadow:0 .4vw 1vw rgba(0,0,0,.35);padding:0;transition:opacity .3s}
+#skip svg{width:55%;height:55%}
+#skip.hide{opacity:0;pointer-events:none}
+#vbox{position:absolute;top:2.5%;right:2%;display:flex;align-items:center;gap:.6vw;background:rgba(0,0,0,.35);padding:.5vw .9vw;border-radius:2vw}
+#vbox svg{width:2vw;height:2vw;min-width:18px;min-height:18px}
+#vol{width:12vw;min-width:90px;accent-color:#fff}
+</style></head><body>
+<div id="stage">
+  <div id="vids"></div>
+  <div id="bar" class="hide"></div>
+  <label id="vbox" aria-label="volume"><svg viewBox="0 0 10 10"><path d="M1 3.5h2l2.5-2v7L3 6.5H1z" fill="#fff"/><path d="M7 3a3 3 0 0 1 0 4M8.2 2a4.5 4.5 0 0 1 0 6" stroke="#fff" stroke-width=".7" fill="none"/></svg><input id="vol" type="range" min="0" max="1" step="0.05"></label>
+  <button id="skip" class="hide" aria-label="Skip intro"><svg viewBox="0 0 10 10"><path d="M1 2l4 3-4 3zM5 2l4 3-4 3z" fill="#333"/></svg></button>
+  <button id="play" aria-label="Play"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#e53935"/></svg></button>
+</div>
+<script src="clips.js"></script>
+<script src="player.js"></script>
+<script src="/videos/back.js"></script>
+</body></html>
