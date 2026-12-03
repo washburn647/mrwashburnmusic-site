@@ -15,6 +15,7 @@
    - /studio/api/songburner/: the studio's view of the Song Burner testers (see songBurnerStudio).
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
+   - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
 
    wrangler.jsonc sets ACCESS_TEAM (the Zero Trust team domain) and ACCESS_AUD
    (the Access application's Audience tag). */
@@ -79,6 +80,7 @@ export default {
         return reply({ error: 'server error' }, 500);
       }
     }
+    if (CLIPS.test(url.pathname)) return clipRange(request, await env.ASSETS.fetch(request));
     // The studio's picture library page reaches the same files under /studio/ (same Access login).
     const classPath = /^\/(studio\/)?api\/class\/(.*)$/.exec(url.pathname);
     if (!classPath) return env.ASSETS.fetch(request);
@@ -410,6 +412,73 @@ async function listAll(bucket, prefix, meta = true) {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   return out;
+}
+
+/* A player's video clips, by byte range. Safari (iPads) only plays a video from a server that
+   answers a Range request with just those bytes, and the static files are always sent whole,
+   so wrangler.jsonc sends these through here. One range (bytes=a-b, a-, -n); anything else
+   gets the whole file. The part is streamed, not held in memory. */
+const CLIPS = /^\/videos\/[\w-]+\/clips\/[\w-]+\.mp4$/;
+export async function clipRange(request, res) {
+  const head = new Headers(res.headers);
+  head.set('Accept-Ranges', 'bytes');
+  const m = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('Range') || '').trim());
+  if (res.status !== 200 || !m || (!m[1] && !m[2]) || (m[1] && m[2] && Number(m[2]) < Number(m[1]))) {
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: head });
+  }
+  let body = res.body;
+  let size = Number(res.headers.get('Content-Length'));
+  if (!res.headers.has('Content-Length') || !(size >= 0)) { // not said: count it
+    const buf = await res.arrayBuffer();
+    size = buf.byteLength;
+    body = new Response(buf).body;
+  }
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size) {
+    body?.cancel().catch(() => {});
+    head.delete('Content-Length');
+    head.set('Content-Range', `bytes */${size}`);
+    return new Response(null, { status: 416, headers: head });
+  }
+  const length = end - start + 1;
+  head.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  head.set('Content-Length', String(length));
+  if (request.method === 'HEAD' || !body) return new Response(null, { status: 206, headers: head });
+  return new Response(slice(body, start, length), { status: 206, headers: head });
+}
+
+/* length bytes of a stream, from start. */
+function slice(body, start, length) {
+  const reader = body.getReader();
+  let skip = start;
+  let left = length;
+  const part = new ReadableStream({
+    async pull(out) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return out.close();
+        let c = value;
+        if (skip >= c.byteLength) { skip -= c.byteLength; continue; }
+        if (skip) { c = c.subarray(skip); skip = 0; }
+        if (c.byteLength >= left) {
+          out.enqueue(c.subarray(0, left));
+          out.close();
+          reader.cancel().catch(() => {});
+          return;
+        }
+        left -= c.byteLength;
+        out.enqueue(c);
+        return;
+      }
+    },
+    cancel(why) { return reader.cancel(why); },
+  });
+  // Cloudflare sends a stream's Content-Length only through a FixedLengthStream.
+  if (typeof FixedLengthStream !== 'function') return part;
+  const fixed = new FixedLengthStream(length);
+  part.pipeTo(fixed.writable).catch(() => {});
+  return fixed.readable;
 }
 
 function headers(extra) {

@@ -39,6 +39,14 @@ window.scene = (opts = {}, w = 760, ht = 400) => {
   return { stage, api: talentShow.make(stage, opts) };
 };
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Asks f every 40 ms until it answers, up to ms; resolves with its last answer. For what a scene
+   does at the end of a chain of timers, which a busy machine runs late: these looks are timers
+   too, so each waits its turn behind the scene's. */
+window.until = (f, ms) => new Promise((done) => {
+  let left = Math.ceil(ms / 40);
+  const look = () => { const v = f(); if (v || left-- <= 0) done(v); else setTimeout(look, 40); };
+  look();
+});
 /* One round as the game plays it, at the fastest tempo: beats, a call of four notes, then the
    learner's four, a beat apart (jit: how far off each is, in beats; tone: a do re mi note).
    Resolves at the payoff. */
@@ -220,26 +228,26 @@ test('it plays every win and every fail, and the encore in each act', async () =
     await window.wait(4.4 * window.SPB * 1000);
     const has = (stage, sel) => !!stage.querySelector(sel);
     const n = (stage, sel) => stage.querySelectorAll(sel).length;
-    const out = {};
-    for (const { gag, stage } of runs) {
-      out[gag] = {
-        ovation: has(stage, '.ts-crowd.stand') && has(stage, '.ts-rose.landed'),
-        encore: has(stage, '.dr-cymbal.crash') && has(stage, '.ts-pyro.go'),
-        'encore-xylo': n(stage, '.xb.hit') === 8 && has(stage, '.ts-pyro.go'),
-        'encore-mic': n(stage, '.tb-frame .fb.popped') === 34,
-        trophy: has(stage, '.ts-trophy.held.topple') && has(stage, '.ts-mookie.ts-topple'),
-        fans: n(stage, '.ts-superfan.up.faint') === 2 && has(stage, '.ts-fansign.big.drop'),
-        fireworks: n(stage, '.ts-fw') > 40,
-        cape: has(stage, '.ts-drop.up') && stage.classList.contains('glam') && has(stage, '.ts-mookie .ts-crown') && has(stage, '.ts-mookie .ts-cape'),
-        tomatoes: n(stage, '.ts-mookie .ts-goo') >= 6 && has(stage, '.ts-mookie .ts-tomhat'),
-        hook: has(stage, '.ts-hook.yank') && has(stage, '.ts-mookie.ts-yanked') && has(stage, '.ts-tumble'),
-        splat: has(stage, '.ts-glass .ts-glass-splat.smear') && has(stage, '.ts-glass .ts-wiper.go'),
-        fish: has(stage, '.ts-herring.flop'),
-        // Down the trapdoor, not into the curtain (a class they once shared).
-        trapdoor: has(stage, '.ts-toby.lever') && has(stage, '.ts-mookie.ts-falling') && n(stage, '.ts-drop') === 1,
-        crickets: has(stage, '.ts-dark.on.hole') && has(stage, '.ts-spot.thin'),
-      }[gag];
-    }
+    // What each gag leaves on the stage.
+    const signs = {
+      ovation: (stage) => has(stage, '.ts-crowd.stand') && has(stage, '.ts-rose.landed'),
+      encore: (stage) => has(stage, '.dr-cymbal.crash') && has(stage, '.ts-pyro.go'),
+      'encore-xylo': (stage) => n(stage, '.xb.hit') === 8 && has(stage, '.ts-pyro.go'),
+      'encore-mic': (stage) => n(stage, '.tb-frame .fb.popped') === 34,
+      trophy: (stage) => has(stage, '.ts-trophy.held.topple') && has(stage, '.ts-mookie.ts-topple'),
+      fans: (stage) => n(stage, '.ts-superfan.up.faint') === 2 && has(stage, '.ts-fansign.big.drop'),
+      fireworks: (stage) => n(stage, '.ts-fw') > 40,
+      cape: (stage) => has(stage, '.ts-drop.up') && stage.classList.contains('glam') && has(stage, '.ts-mookie .ts-crown') && has(stage, '.ts-mookie .ts-cape'),
+      tomatoes: (stage) => n(stage, '.ts-mookie .ts-goo') >= 6 && has(stage, '.ts-mookie .ts-tomhat'),
+      hook: (stage) => has(stage, '.ts-hook.yank') && has(stage, '.ts-mookie.ts-yanked') && has(stage, '.ts-tumble'),
+      splat: (stage) => has(stage, '.ts-glass .ts-glass-splat.smear') && has(stage, '.ts-glass .ts-wiper.go'),
+      fish: (stage) => has(stage, '.ts-herring.flop'),
+      // Down the trapdoor, not into the curtain (a class they once shared).
+      trapdoor: (stage) => has(stage, '.ts-toby.lever') && has(stage, '.ts-mookie.ts-falling') && n(stage, '.ts-drop') === 1,
+      crickets: (stage) => has(stage, '.ts-dark.on.hole') && has(stage, '.ts-spot.thin'),
+    };
+    // Each is there by now; one at the end of a chain of timers is looked for a while longer.
+    const out = Object.fromEntries(await Promise.all(runs.map(async ({ gag, stage }) => [gag, await window.until(() => signs[gag](stage), 4 * window.SPB * 1000)])));
     await window.wait(1.5 * window.SPB * 1000); // to the end of them all
     return out;
   }, [win, fail]);
@@ -309,7 +317,8 @@ test('The Heckler: hits win him over, a miss and he throws one; beat him and his
     await window.wait(0.5 * ms);
     out.thrown = !!two.stage.querySelector('.ts-tomato');
     await window.wait(0.9 * ms);
-    out.hitMookie = two.stage.querySelectorAll('.ts-mookie .ts-goo').length;
+    // The tomato lands on him at the end of a chain of timers.
+    out.hitMookie = await window.until(() => two.stage.querySelectorAll('.ts-mookie .ts-goo').length, 2 * ms);
     one.api.hit();
     one.api.hit();
     one.api.hit(); // three is all the hearts there are
@@ -322,7 +331,7 @@ test('The Heckler: hits win him over, a miss and he throws one; beat him and his
     out.buried = one.stage.querySelector('.ts-box').classList.contains('buried') && one.stage.querySelector('.bx-crate').classList.contains('tip');
     // His feet don't poke out under the box when he sinks into the tomatoes.
     out.clipped = getComputedStyle(rusty).clipPath !== 'none';
-    out.dumped = !!two.stage.querySelector('.bx-crate.dump') && !!two.stage.querySelector('.ts-mookie.buried');
+    out.dumped = await window.until(() => !!two.stage.querySelector('.bx-crate.dump') && !!two.stage.querySelector('.ts-mookie.buried'), 2 * ms);
     // The heap lands on Mookie, who stands left of centre to leave room for the box.
     const heap = two.stage.querySelector('.ts-heap').getBoundingClientRect();
     const cat = two.stage.querySelector('.ts-mookie').getBoundingClientRect();

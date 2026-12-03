@@ -37,6 +37,10 @@ Opened from Song Videos, that shows a round button top right (← back, or → o
 When the player ends, `document.dispatchEvent(new Event('videos:done'))` makes the button call.
 Opened any other way, it shows nothing.
 
+A player's own video clips go in its `clips/` folder, served through the Worker, which answers
+byte ranges (iPads play video no other way): add the folder to `run_worker_first` in
+`wrangler.jsonc`, as `charlie/` does.
+
 ## Privacy
 
 Nothing is sent, counted or kept about who watches. No accounts, no analytics. YouTube is only

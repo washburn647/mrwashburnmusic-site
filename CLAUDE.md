@@ -77,3 +77,12 @@ Sing-back listening for copy-back song videos. Read `videos/echo/README.md` firs
 - Student privacy: the mic is analysed in memory on the device only. Never record, store or send
   audio or anything measured from it (`tests/echo-listen.test.mjs` checks the code for this).
 - Not wired into any of the already-edited videos (Aiken Drum, Jenny Jenkins, Had a Little Rooster).
+
+## Charlie Over the Ocean (`videos/charlie/`)
+
+Kyle's copy-back song with a fishing game. Read `videos/charlie/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/charlie.test.mjs`
+  checks its code too).
+- Its clips go through the Worker for byte ranges (iPads play video no other way). Another
+  player with clips adds its `clips/` path to `run_worker_first` in `wrangler.jsonc`.

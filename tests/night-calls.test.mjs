@@ -50,6 +50,14 @@ window.h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Asks f every 40 ms until it answers, up to ms; resolves with its last answer. For what a scene
+   does at the end of a chain of timers, which a busy machine runs late: these looks are timers
+   too, so each waits its turn behind the scene's. */
+window.until = (f, ms) => new Promise((done) => {
+  let left = Math.ceil(ms / 40);
+  const look = () => { const v = f(); if (v || left-- <= 0) done(v); else setTimeout(look, 40); };
+  look();
+});
 /* One round as the game plays it, at the fastest tempo: beats, a call of three notes a beat
    apart, then the learner's notes from beat 4 (jit: how far off each is, in beats). Resolves at
    the payoff. */
@@ -294,27 +302,27 @@ test('it plays every win and every fail', async () => {
     const has = (stage, sel) => !!stage.querySelector(sel);
     const n = (stage, sel) => stage.querySelectorAll(sel).length;
     const red = (stage) => n(stage, '.nc-lurk .nc-eye.s-off.nc-glare') >= 2;
-    const out = {};
-    for (const { gag, stage } of runs) {
-      out[gag] = {
-        choir: n(stage, '.nc-crew .nc-cat.nc-joy') === 5 && n(stage, '.nc-win.s-home') === 9,
-        'choir-piano': n(stage, '.nc-cat.nc-joy') === 5 && has(stage, '.nc-mookie .nc-piano'),
-        conga: n(stage, '.nc-cat.nc-up:not(.nc-backup)') === 3 && Number(stage.querySelector('.nc-cam').style.getPropertyValue('--mx')) > 0,
-        fish: has(stage, '.nc-fx .nc-fishbone.nc-given.nc-held.nc-flop') && !has(stage, '.nc-cat .nc-fishbone'),
-        rose: has(stage, '.nc-win .nc-balcony .nc-lady.nc-sigh') && has(stage, '.nc-fx .nc-rose.nc-caught'),
-        pyramid: n(stage, '.nc-cat.nc-howl') === 6 && stage.querySelector('.nc-moon').dataset.face === 'wink',
-        drums: n(stage, '.nc-can') === 5 && n(stage, '.nc-can.nc-fly') === 5 && n(stage, '.nc-cat.nc-incan') === 5,
-        gang: red(stage) && has(stage, '.nc-branch.nc-down') && has(stage, '.nc-mookie.nc-treed') && n(stage, '.nc-cat.nc-rise.nc-mean') === 2,
-        trashcan: red(stage) && has(stage, '.nc-can.nc-clang.nc-shiver') && n(stage, '.nc-cat.nc-mean') === 3,
-        biker: red(stage) && has(stage, '.nc-bike.nc-rideoff .nc-rider.nc-flip-patch') && has(stage, '.nc-mookie.nc-faint'),
-        'biker-piano': has(stage, '.nc-mookie.nc-faint .nc-piano'),
-        balloon: n(stage, '.nc-eye.nc-swarm') === 24 && has(stage, '.nc-mookie.nc-puff.nc-float') && stage.querySelector('.nc-moon').dataset.face === 'gasp',
-        boot: red(stage) && has(stage, '.nc-win .nc-neighbour') && has(stage, '.nc-fx .nc-boot.nc-bonked') && has(stage, '.nc-mookie.nc-topple'),
-        diss: red(stage) && n(stage, '.nc-win.s-slam') === 3 && n(stage, '.nc-cat.nc-mean') === 3,
-      }[gag];
-      // A fail sends the backup singers and the lid cat off.
-      if (fail.includes(gag)) out[gag] = out[gag] && n(stage, '.nc-backup.nc-flee') === 2 && has(stage, '.nc-lidcat.nc-gone');
-    }
+    // What each gag leaves on the stage.
+    const signs = {
+      choir: (stage) => n(stage, '.nc-crew .nc-cat.nc-joy') === 5 && n(stage, '.nc-win.s-home') === 9,
+      'choir-piano': (stage) => n(stage, '.nc-cat.nc-joy') === 5 && has(stage, '.nc-mookie .nc-piano'),
+      conga: (stage) => n(stage, '.nc-cat.nc-up:not(.nc-backup)') === 3 && Number(stage.querySelector('.nc-cam').style.getPropertyValue('--mx')) > 0,
+      fish: (stage) => has(stage, '.nc-fx .nc-fishbone.nc-given.nc-held.nc-flop') && !has(stage, '.nc-cat .nc-fishbone'),
+      rose: (stage) => has(stage, '.nc-win .nc-balcony .nc-lady.nc-sigh') && has(stage, '.nc-fx .nc-rose.nc-caught'),
+      pyramid: (stage) => n(stage, '.nc-cat.nc-howl') === 6 && stage.querySelector('.nc-moon').dataset.face === 'wink',
+      drums: (stage) => n(stage, '.nc-can') === 5 && n(stage, '.nc-can.nc-fly') === 5 && n(stage, '.nc-cat.nc-incan') === 5,
+      gang: (stage) => red(stage) && has(stage, '.nc-branch.nc-down') && has(stage, '.nc-mookie.nc-treed') && n(stage, '.nc-cat.nc-rise.nc-mean') === 2,
+      trashcan: (stage) => red(stage) && has(stage, '.nc-can.nc-clang.nc-shiver') && n(stage, '.nc-cat.nc-mean') === 3,
+      biker: (stage) => red(stage) && has(stage, '.nc-bike.nc-rideoff .nc-rider.nc-flip-patch') && has(stage, '.nc-mookie.nc-faint'),
+      'biker-piano': (stage) => has(stage, '.nc-mookie.nc-faint .nc-piano'),
+      balloon: (stage) => n(stage, '.nc-eye.nc-swarm') === 24 && has(stage, '.nc-mookie.nc-puff.nc-float') && stage.querySelector('.nc-moon').dataset.face === 'gasp',
+      boot: (stage) => red(stage) && has(stage, '.nc-win .nc-neighbour') && has(stage, '.nc-fx .nc-boot.nc-bonked') && has(stage, '.nc-mookie.nc-topple'),
+      diss: (stage) => red(stage) && n(stage, '.nc-win.s-slam') === 3 && n(stage, '.nc-cat.nc-mean') === 3,
+    };
+    // A fail sends the backup singers and the lid cat off.
+    const mark = (gag, stage) => signs[gag](stage) && (!fail.includes(gag) || (n(stage, '.nc-backup.nc-flee') === 2 && has(stage, '.nc-lidcat.nc-gone')));
+    // Each is there by now; one at the end of a chain of timers is looked for a while longer.
+    const out = Object.fromEntries(await Promise.all(runs.map(async ({ gag, stage }) => [gag, await window.until(() => mark(gag, stage), 4 * window.SPB * 1000)])));
     await window.wait(0.8 * window.SPB * 1000); // to the end of them all
     return out;
   }, [win, fail]);
@@ -381,33 +389,40 @@ test('Big Tom: hits win his henchcats over, a miss and his hiss blows Mookie bac
     // He sings the call himself.
     one.api.onCall(0, 'do', { tone: 'do', up: 0 });
     out.talks = tom.classList.contains('nc-talk') && one.stage.querySelectorAll('.nc-win.s-call').length === 1;
+    // Each look is timed from the moment it follows, not from the look before, so that it comes
+    // after what is done by then and before what comes later (Mookie's fur is only puffed from
+    // 0.4 beats to 1.4), however late a busy machine runs the timers.
+    const by = (t, beats) => window.wait(t + beats * ms - performance.now());
+    const missed = performance.now();
     one.api.hit();
     two.api.miss();
-    await window.wait(0.3 * ms);
+    await by(missed, 0.3);
     out.hiss = two.stage.querySelector('.nc-tom').dataset.mood;
-    await window.wait(0.9 * ms);
+    await by(missed, 1.2);
     out.won = one.stage.querySelectorAll('.nc-cat.nc-love').length;
-    out.toFence = one.stage.querySelector('.nc-cat.nc-love').classList.contains('nc-up');
     out.pushed = two.stage.querySelector('.nc-cam').style.getPropertyValue('--mx');
     out.puffed = two.stage.querySelector('.nc-mookie svg').classList.contains('furry');
+    out.toFence = await window.until(() => one.stage.querySelector('.nc-cat.nc-love')?.classList.contains('nc-up'), ms);
     one.api.hit();
     one.api.hit();
     one.api.hit(); // three is all the henchcats there are
     await window.wait(0.4 * ms);
     out.allWon = one.stage.querySelectorAll('.nc-cat.nc-love').length;
+    const ended = performance.now();
     one.api.win();
     two.api.fail();
-    await window.wait(1.3 * ms);
+    await by(ended, 1.3);
     out.sob = tom.dataset.mood === 'sob' && tom.classList.contains('nc-cracked') && getComputedStyle(tom.querySelector('.bt-crack')).display !== 'none';
-    await window.wait(2.4 * ms);
+    await by(ended, 3.7);
     out.falsetto = tom.dataset.mood;
     out.bare = getComputedStyle(tom.querySelector('.bt-collar')).display === 'none';
-    // The collar lands on Mookie's neck.
-    const collar = one.stage.querySelector('.nc-fx .nc-collar.nc-worn');
-    const neck = one.stage.querySelector('.nc-mookie').getBoundingClientRect();
-    const c = collar?.getBoundingClientRect();
-    out.collar = !!c && Math.abs((c.left + c.right) / 2 - (neck.left + neck.right) / 2) < neck.width * 0.12;
     out.chased = two.stage.querySelector('.nc-tom').classList.contains('nc-leap') && !!two.stage.querySelector('.nc-mookie.nc-run');
+    // The collar lands on Mookie's neck.
+    out.collar = await window.until(() => {
+      const c = one.stage.querySelector('.nc-fx .nc-collar.nc-worn')?.getBoundingClientRect();
+      const neck = one.stage.querySelector('.nc-mookie').getBoundingClientRect();
+      return !!c && Math.abs((c.left + c.right) / 2 - (neck.left + neck.right) / 2) < neck.width * 0.12;
+    }, 2 * ms);
     await window.wait(0.6 * ms);
     return out;
   });

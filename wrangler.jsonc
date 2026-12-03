@@ -19,9 +19,11 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Song Burner's pages go through the Worker so only signed-in testers get the app.
+    // A video player's clips do too, for byte ranges (iPads need them; see clipRange).
     "run_worker_first": ["/api/*", "/studio/api/*", "/songburner/account/*",
                          "/songburner/", "/songburner/index.html",
-                         "/songburner/backup/", "/songburner/backup/index.html"]
+                         "/songburner/backup/", "/songburner/backup/index.html",
+                         "/videos/charlie/clips/*"]
   },
   // The Class app's decks, pictures and plans. Private: no public access, only through the Worker.
   "r2_buckets": [
