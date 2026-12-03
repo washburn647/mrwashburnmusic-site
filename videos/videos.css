@@ -390,6 +390,16 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   background: #000;
   box-shadow: 0 0 0 6px var(--c);
 }
+.ff {
+  margin-left: auto;
+  width: 76px;
+  height: 76px;
+  background: var(--cream);
+  color: var(--forest);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, .35);
+}
+.ff + .next { margin-left: 0; }
+.ff[hidden] + .next { margin-left: auto; }
 .next {
   margin-left: auto;
   width: 76px;
@@ -407,7 +417,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   .step-head { flex-wrap: wrap; }
   .step-head h1 { flex-basis: calc(100% - 130px); }
   .step-tools { margin-left: auto; }
-  .next { width: 64px; height: 64px; }
+  .next, .ff { width: 64px; height: 64px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -55,6 +55,20 @@ export function readPic(raw) {
   return p && /\.(png|jpe?g|webp|gif|svg)$/i.test(p.split(/[?#]/)[0]) ? p : null;
 }
 
+/* Where the song starts (seconds, to a tenth), for the fast-forward button over the intro:
+   0 for none, null if it isn't a time. Takes a number, or text like 20.5, 0:20.5 or 1:05. */
+export function readSkip(raw) {
+  if (raw == null || raw === '' || raw === 0) return 0;
+  let t = NaN;
+  if (typeof raw === 'number') t = raw;
+  else if (typeof raw === 'string') {
+    const m = /^\s*(?:(\d{1,2}):)?(\d{1,4}(?:\.\d+)?)\s*$/.exec(raw);
+    if (m && (!m[1] || +m[2] < 60)) t = (+m[1] || 0) * 60 + +m[2];
+  }
+  if (!Number.isFinite(t) || t < 0 || t > 3600) return null;
+  return Math.round(t * 10) / 10;
+}
+
 /* The whole file, cleaned: only the fields the pages read, in range. Returns it, or what is
    wrong with it (a string). The Worker checks every publish with this. */
 const ID = /^[a-z0-9-]{1,30}$/;
@@ -85,6 +99,9 @@ export function cleanVideos(data) {
       if (pic === null) return `not a picture on this site: ${title}`;
       const o = { id: it.id, title, link: link.link };
       if (pic) o.pic = pic;
+      const skip = readSkip(it.skip);
+      if (skip === null) return `not a time in the video: ${title}`;
+      if (skip && link.kind !== 'page') o.skip = skip;
       items.push(o);
     }
     cats.push({ id: c.id, name, icon: str(c.icon, 16), color: COLOR.test(c.color) ? c.color : '#5E7D4F', items });

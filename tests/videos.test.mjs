@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
-const { readLink, readPic, cleanVideos } = await import('../videos/links.js');
+const { readLink, readPic, readSkip, cleanVideos } = await import('../videos/links.js');
 const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -55,6 +55,17 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.match(cleanVideos(cat([{ id: 'v1', title: 'X', link: '/videos/echo/', pic: 'https://x.example/a.png' }])), /not a picture/);
   assert.match(cleanVideos(cat([{ id: 'v1', title: 'X', link: '/videos/echo/' }, { id: 'v1', title: 'Y', link: '/videos/echo/' }])), /bad item id/);
   assert.equal(cleanVideos({ categories: [{ id: 'a', name: 'A' }, { id: 'a', name: 'B' }] }), 'bad category id');
+});
+
+test('where the song starts: seconds or minutes:seconds, kept for videos, not for pages', () => {
+  for (const [raw, t] of [[21, 21], ['21', 21], ['0:28', 28], ['1:05.25', 65.3], [' 20.5 ', 20.5], ['', 0], [undefined, 0], [0, 0]]) assert.equal(readSkip(raw), t, String(raw));
+  for (const bad of ['abc', '1:75', -3, 4000, '1:2:3', {}, NaN]) assert.equal(readSkip(bad), null, String(bad));
+  const one = (it) => cleanVideos({ categories: [{ id: 'a', name: 'A', items: [{ id: 'v1', title: 'X', ...it }] }] });
+  assert.equal(one({ link: '/videos/x/clip.mp4', skip: '0:21' }).categories[0].items[0].skip, 21);
+  assert.equal(one({ link: 'https://youtu.be/dQw4w9WgXcQ', skip: 9 }).categories[0].items[0].skip, 9);
+  assert.equal('skip' in one({ link: '/videos/echo/', skip: 9 }).categories[0].items[0], false);
+  assert.equal('skip' in one({ link: '/videos/x/clip.mp4', skip: '' }).categories[0].items[0], false);
+  assert.match(one({ link: '/videos/x/clip.mp4', skip: 'soon' }), /not a time/);
 });
 
 test('the Worker: anyone reads what is published; only the studio publishes', async () => {
@@ -190,6 +201,39 @@ test('on a phone, nothing runs off the side', async () => {
   await p.close();
 });
 
+test('the fast-forward button jumps over the intro, then goes away', async () => {
+  const p = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  p.on('pageerror', (e) => errors.push(e.message));
+  const data = { categories: [{ id: 'songtales', name: 'Songtales', icon: '📖', color: '#5E9E2E', items: [
+    { id: 'ow', title: 'Old Woman', link: '/videos/old-woman/clips/old-woman.mp4', skip: 21 },
+    { id: 'yt', title: 'Tube', link: 'https://youtu.be/dQw4w9WgXcQ', skip: 12 },
+    { id: 'no', title: 'No Intro', link: '/videos/spaghetti/clips/spaghetti.mp4' }] }] };
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await p.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }));
+  await p.goto(mock.base + '/videos/#/c/songtales/ow');
+  await p.waitForSelector('#screen video');
+  assert.equal(await p.isVisible('#ff'), true);
+  await p.click('#ff');
+  await p.waitForFunction(() => document.querySelector('#screen video').currentTime >= 21);
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.evaluate(() => { const v = document.querySelector('#screen video'); v.pause(); v.currentTime = 3; });
+  await p.waitForSelector('#ff:not([hidden])');
+  await p.click('#close');
+  await p.waitForFunction(() => document.getElementById('watch').hidden);
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.goto(mock.base + '/videos/#/c/songtales/yt');
+  await p.waitForSelector('#screen iframe');
+  assert.doesNotMatch(await p.locator('#screen iframe').getAttribute('src'), /start=/);
+  await p.click('#ff');
+  assert.match(await p.locator('#screen iframe').getAttribute('src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?.*start=12/);
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.goto(mock.base + '/videos/#/c/songtales/no');
+  await p.waitForSelector('#screen video');
+  assert.equal(await p.isVisible('#ff'), false);
+  await p.close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test('the studio: add a video, see what is wrong, publish the cleaned file', async () => {
   const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
   let sent = null;
@@ -209,10 +253,16 @@ test('the studio: add a video, see what is wrong, publish the cleaned file', asy
   await p.locator('[aria-label="Link, Sirens"]').dispatchEvent('change');
   await p.waitForSelector('.kind');
   assert.equal(await p.locator('.kind').innerText(), 'YOUTUBE');
+  await p.fill('[aria-label="Song starts, Sirens"]', 'soon');
+  await p.locator('[aria-label="Song starts, Sirens"]').dispatchEvent('change');
+  await p.waitForSelector('tr.bad .why');
+  await p.fill('[aria-label="Song starts, Sirens"]', '0:21');
+  await p.locator('[aria-label="Song starts, Sirens"]').dispatchEvent('change');
+  await p.waitForFunction(() => !document.querySelector('tr.bad'));
   await p.click('button.primary');
   await p.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
   assert.equal(sent.categories.length, 8);
-  assert.deepEqual(sent.categories[0].items.map((x) => [x.title, x.link]), [['Sirens', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']]);
+  assert.deepEqual(sent.categories[0].items.map((x) => [x.title, x.link, x.skip]), [['Sirens', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 21]]);
   assert.equal(await p.evaluate(() => localStorage.getItem('studio-videos-draft')), null);
   await p.close();
   assert.deepEqual(errors.splice(0), []);

@@ -16,8 +16,8 @@
   {"id": "songtales", "name": "Songtales", "icon": "📖", "color": "#5E9E2E", "items": [
    {"id": "rooster", "title": "I Had a Little Rooster", "link": "/videos/rooster/", "pic": "/videos/rooster/pics/cover.jpg"},
    {"id": "jenny-jenkins", "title": "Jenny Jenkins", "link": "/videos/jenny-jenkins/", "pic": "/videos/jenny-jenkins/pics/cover.jpg"},
-   {"id": "old-woman", "title": "There Was an Old Woman Who Swallowed a Fly", "link": "/videos/old-woman/clips/old-woman.mp4", "pic": "/videos/old-woman/pics/cover.jpg"},
-   {"id": "spaghetti", "title": "On Top of Spaghetti", "link": "/videos/spaghetti/clips/spaghetti.mp4", "pic": "/videos/spaghetti/pics/cover.jpg"}
+   {"id": "old-woman", "title": "There Was an Old Woman Who Swallowed a Fly", "link": "/videos/old-woman/clips/old-woman.mp4", "pic": "/videos/old-woman/pics/cover.jpg", "skip": 21},
+   {"id": "spaghetti", "title": "On Top of Spaghetti", "link": "/videos/spaghetti/clips/spaghetti.mp4", "pic": "/videos/spaghetti/pics/cover.jpg", "skip": 28}
   ] }
  ]
 }

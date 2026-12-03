@@ -12,13 +12,14 @@
    Nothing here is sent anywhere. Where a class is up to stays in this tab (sessionStorage), and
    the sound switch in this browser (the homepage's). */
 
-import { readLink, readPic } from './links.js';
+import { readLink, readPic, readSkip } from './links.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
 const watch = $('watch');
 const screen = $('screen');
 const nextBtn = $('next');
+const ffBtn = $('ff');
 const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
@@ -77,7 +78,7 @@ async function content() {
 function tidy(data) {
   return (data.categories || []).map((c, n) => ({
     id: String(c.id), name: String(c.name || ''), icon: String(c.icon || '♪'), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#5E7D4F', n,
-    items: (c.items || []).map((it) => ({ ...it, play: readLink(it.link), pic: readPic(it.pic) || '' })).filter((it) => it.play && it.title)
+    items: (c.items || []).map((it) => ({ ...it, play: readLink(it.link), pic: readPic(it.pic) || '', skip: readSkip(it.skip) || 0 })).filter((it) => it.play && it.title)
   }));
 }
 const catById = (id) => CATS.find((c) => c.id === id);
@@ -349,16 +350,29 @@ function show(cat, item, inClass) {
   watchTitle.textContent = item.title;
   nextBtn.hidden = !inClass;
   nextBtn.classList.remove('ready');
+  const skip = item.skip > (p.start || 0) ? item.skip : 0;
   let media;
-  if (p.kind === 'yt') {
+  const yt = (start) => {
     const q = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', iv_load_policy: '3' });
-    if (p.start) q.set('start', String(p.start));
-    media = el('iframe', { src: `https://www.youtube-nocookie.com/embed/${p.id}?${q}`, title: item.title,
+    if (start) q.set('start', String(Math.floor(start)));
+    return el('iframe', { src: `https://www.youtube-nocookie.com/embed/${p.id}?${q}`, title: item.title,
       allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+  };
+  if (p.kind === 'yt') {
+    media = yt(p.start);
+    // No player API here (nothing loads from YouTube but the player), so the jump reloads it there.
+    ffBtn.onclick = () => { ffBtn.hidden = true; media = yt(skip); screen.replaceChildren(media); };
   } else {
     media = el('video', { src: p.src, controls: true, autoplay: true, playsInline: true, preload: 'auto' });
     media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
+    if (skip) {
+      const early = () => { ffBtn.hidden = !(media.currentTime < skip - 0.5); };
+      media.addEventListener('timeupdate', early);
+      media.addEventListener('seeked', early);
+      ffBtn.onclick = () => { media.currentTime = skip; media.play().catch(() => {}); ffBtn.hidden = true; };
+    }
   }
+  ffBtn.hidden = !skip;
   screen.replaceChildren(media);
   watch.hidden = false;
   document.body.classList.add('watching');
@@ -368,6 +382,8 @@ function show(cat, item, inClass) {
 function hideWatch() {
   if (watch.hidden) return;
   screen.replaceChildren();
+  ffBtn.hidden = true;
+  ffBtn.onclick = null;
   watch.hidden = true;
   document.body.classList.remove('watching');
 }
