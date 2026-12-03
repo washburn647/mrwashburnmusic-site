@@ -23,7 +23,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { EmailMessage } from 'cloudflare:email';
 import { cleanVideos } from '../videos/links.js';
-import { cleanHome } from '../home/clean.js';
+import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -593,7 +593,9 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/radio.json                the radio's station library and Kyle's picks; any
                                             origin may read it (Kyle's dashboard does)
                                             (radio/stations.json's shape)
-   GET  /api/live/home.json                 the homepage's words, places, tunes, news and photos (home/home.json's shape)
+   GET  /api/live/home.json                 the homepage's words, places, tunes and photos (home/home.json's shape)
+   GET  /api/live/news.json                 the homepage's news posts (home/news.json's shape)
+   GET  /api/live/pic/:id.jpg               a picture in a news post
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
@@ -604,6 +606,9 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/songburner         publish Song Burner's default settings    (Kyle)
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage (checked by cleanHome in home/clean.js)  (Kyle)
+   PUT  /studio/api/live/news               publish the news posts (checked by cleanNews in home/clean.js);
+                                            pictures no post uses, uploaded over a week ago, are deleted  (Kyle)
+   PUT  /studio/api/live/pic/:id.jpg        upload a news post's picture (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
@@ -618,6 +623,24 @@ const VOICE = /^[a-z0-9]{1,20}$/;
 const TAKE = /^[0-9a-f-]{8,40}$/;
 const MAX_TEXT = 4 * 1024 * 1024;
 const MAX_TAKE = 1.5 * 1024 * 1024;   // one stored value; takes are a few seconds of 24 kHz mono
+const MAX_PIC = 1.5 * 1024 * 1024;    // one stored value; the studio sends pictures at most 1600 px across
+const PIC = /^pic\/([0-9a-f]{16,32})\.jpg$/;
+const WEEK = 7 * 24 * 3600 * 1000;
+
+/* A JPEG with nothing before the picture but what describes it: no APP1 segment, where cameras
+   and phones keep Exif and XMP (the time, the place, the device). The studio's pictures are drawn
+   afresh and have none. */
+export function plainJpeg(b) {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return false;
+  let i = 2;
+  while (i + 2 <= b.length && b[i] === 0xff) {
+    const marker = b[i + 1];
+    if (marker === 0xda) return true;
+    if (marker === 0xe1 || i + 4 > b.length) return false;
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return false;
+}
 
 function liveHeaders(type, cache = 'no-cache') {
   return { 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' };
@@ -637,6 +660,8 @@ async function liveApi(request, env, studio, path) {
     if (path === 'home.json') return live.text('home');
     if (path === 'shop.json') return live.text('shop');
     if (path === 'videos.json') return live.text('videos');
+    if (path === 'news.json') return live.text('news');
+    if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
       // Kyle's desktop dashboard reads the station list too, so any page may fetch it (it's public).
       const r = await live.text('radio');
@@ -693,6 +718,22 @@ async function liveApi(request, env, studio, path) {
     const clean = cleanHome(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putText('home', JSON.stringify(clean));
+  }
+  if (path === 'news' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 1024 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanNews(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    const pics = clean.posts.map((p) => LIVE_PIC.exec(p.pic || '')).filter(Boolean).map((x) => x[1]);
+    return live.putNews(JSON.stringify(clean), pics);
+  }
+  if ((m = PIC.exec(path)) && method === 'PUT') {
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_PIC) return reply({ error: 'too big' }, 413);
+    if (!plainJpeg(new Uint8Array(bytes))) return reply({ error: 'not a JPEG without camera data' }, 400);
+    return live.putPic(m[1], bytes);
   }
   if (path === 'shop' && method === 'PUT') {
     const text = await request.text();
@@ -813,8 +854,9 @@ export function shopFile(data) {
 }
 
 export class Live extends DurableObject {
-  // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, shop, videos, voice:<voice>)
+  // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, news, shop, videos, voice:<voice>)
   // takes:<voice> → [take ids], take:<voice>:<id> → the mp3's bytes
+  // pics → { id: when uploaded }, pic:<id> → a news picture's bytes (a JPEG)
   async text(name) {
     const meta = await this.ctx.storage.get(`text:${name}`);
     if (!meta) return reply({ error: 'not published' }, 404);
@@ -833,6 +875,35 @@ export class Live extends DurableObject {
     await this.ctx.storage.put(put);
     if (old && old.chunks > chunks) await this.ctx.storage.delete([...Array(old.chunks - chunks).keys()].map((i) => `text:${name}:${chunks + i}`));
     return reply({ ok: true, at: put[`text:${name}`].at });
+  }
+
+  async pic(id) {
+    const bytes = await this.ctx.storage.get(`pic:${id}`);
+    if (!bytes) return reply({ error: 'not found' }, 404);
+    // A picture's id names one upload, never changed after.
+    return new Response(bytes, { headers: liveHeaders('image/jpeg', 'public, max-age=31536000, immutable') });
+  }
+
+  async putPic(id, bytes) {
+    const pics = (await this.ctx.storage.get('pics')) || {};
+    pics[id] = Date.now();
+    await this.ctx.storage.put({ [`pic:${id}`]: bytes, pics });
+    return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
+  }
+
+  /* The news, once every picture it shows is uploaded. A picture no post uses goes a week after
+     it was uploaded (a post still being written elsewhere may be about to use it). */
+  async putNews(text, used) {
+    const pics = (await this.ctx.storage.get('pics')) || {};
+    if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
+    const res = await this.putText('news', text);
+    const gone = Object.keys(pics).filter((id) => !used.includes(id) && Date.now() - pics[id] > WEEK);
+    if (gone.length) {
+      for (const id of gone) delete pics[id];
+      await this.ctx.storage.put('pics', pics);
+      await this.ctx.storage.delete(gone.map((id) => `pic:${id}`));
+    }
+    return res;
   }
 
   async takeIds(voice) {

@@ -1,15 +1,18 @@
-/* The homepage's content (home.json, or what Kyle publishes from the studio), cleaned: only the
-   fields the page reads, in range, every link on this site's public pages. The Worker checks each
-   publish with it and the homepage reads through it. cleanHome returns the content, or what is
-   wrong with it (a string).
+/* The homepage's content (home.json and news.json, or what Kyle publishes from the studio),
+   cleaned: only the fields the page reads, in range, every link on this site's public pages. The
+   Worker checks each publish with it and the homepage reads through it. cleanHome and cleanNews
+   return the content, or what is wrong with it (a string).
 
    - places: the site's sections, for the grid under the tune maker. A place with a link is open;
      without one it says "Coming soon".
    - kids, grownups: each side's words, and which places its grid shows, in order.
    - tunes: the tune maker's songs. A note's n is its place on the staff (0 the bottom line, 1 the
      space above it, and so on, from middle C at -2 to the A at 10); beats is its length.
-   - posts: the news column, newest first. A post shows on both sides, or on one (who).
-   - photos: which of /home/photos/ show behind the top, and which part of each stays in view. */
+   - photos: which of /home/photos/ show behind the top, and which part of each stays in view.
+   News (cleanNews), from the studio's News posts tool:
+   - heading: over the news column.
+   - posts: newest first. A post shows on both sides, or on one (who), and may have a video
+     (YouTube or a video on this site) and a picture (uploaded from the studio, or on this site). */
 import { readLink, readPic, PRIVATE } from '../videos/links.js';
 
 export const LOW = -2;
@@ -107,30 +110,6 @@ export function cleanHome(data) {
     tunes.push({ id: t.id, name, notes });
   }
 
-  const posts = [];
-  const postIds = new Set();
-  const postList = Array.isArray(data.posts) ? data.posts : [];
-  if (postList.length > 60) return 'too many posts';
-  for (const p of postList) {
-    if (!p || typeof p !== 'object' || !ID.test(p.id) || postIds.has(p.id)) return 'bad post id';
-    const title = str(p.title, 80);
-    const text = str(p.text, 4000);
-    if (!title && !text) return 'a post has no title or words';
-    const what = title || text.slice(0, 30);
-    if (!goodDay(p.date)) return `a post has no date: ${what}`;
-    const o = { id: p.id, date: p.date, who: WHO.includes(p.who) ? p.who : 'all', title, text };
-    if (str(p.video, 300)) {
-      const v = postVideo(p.video);
-      if (!v) return `not a YouTube link or a video on this site: ${what}`;
-      o.video = v.link;
-    }
-    const pic = readPic(p.pic);
-    if (pic === null) return `not a picture on this site: ${what}`;
-    if (pic) o.pic = pic;
-    postIds.add(p.id);
-    posts.push(o);
-  }
-
   const photos = [];
   for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 8)) {
     if (!p || !PHOTO.test(p.file)) return 'bad photo';
@@ -139,7 +118,46 @@ export function cleanHome(data) {
 
   return {
     question: str(data.question, 80), kidButton: str(data.kidButton, 30), grownButton: str(data.grownButton, 30),
-    sign: str(data.sign, 40), newsTitle: str(data.newsTitle, 40),
-    places, kids, grownups, tunes, posts, photos
+    sign: str(data.sign, 40), places, kids, grownups, tunes, photos
   };
+}
+
+/* A post's picture: one uploaded from the studio (/api/live/pic/<id>.jpg) or one on this site;
+   '' for none, null when it is neither. */
+export const LIVE_PIC = /^\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg$/;
+export function postPic(v) {
+  const s = str(v, 300);
+  if (!s) return '';
+  return LIVE_PIC.test(s) ? s : readPic(s);
+}
+
+export function postProblem(p) {
+  const title = str(p.title, 80);
+  const text = str(p.text, 4000);
+  if (!title && !text) return 'Needs a title or words';
+  if (!goodDay(p.date)) return 'Needs a date';
+  if (str(p.video, 300) && !postVideo(p.video)) return 'The video is not a YouTube link or a video on this site';
+  if (postPic(p.pic) === null) return 'The picture is not one on this site';
+  return '';
+}
+
+export function cleanNews(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.posts)) return 'no posts';
+  if (data.posts.length > 200) return 'too many posts';
+  const posts = [];
+  const ids = new Set();
+  for (const p of data.posts) {
+    if (!p || typeof p !== 'object' || !ID.test(p.id) || ids.has(p.id)) return 'bad post id';
+    const bad = postProblem(p);
+    if (bad) return `${bad}: ${str(p.title, 80) || str(p.text, 30)}`;
+    const o = { id: p.id, date: p.date, who: WHO.includes(p.who) ? p.who : 'all', title: str(p.title, 80), text: str(p.text, 4000) };
+    if (str(p.video, 300)) o.video = postVideo(p.video).link;
+    const pic = postPic(p.pic);
+    if (pic) o.pic = pic;
+    ids.add(p.id);
+    posts.push(o);
+  }
+  // Newest first; posts from the same day keep their order.
+  posts.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return { heading: str(data.heading, 40), posts };
 }

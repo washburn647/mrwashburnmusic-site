@@ -1,8 +1,9 @@
-/* The homepage (home/): what its content may hold (clean.js, which the Worker checks every publish
-   with), and in Chromium with the site's headers: the tune maker on the staff under the photos
-   (picking a tune, dragging notes, adding, lengths, the bin, keys, kept in the browser), the news
-   column for each side (YouTube only through the no-cookie player, only once pressed), the grid of
-   places, a phone, and the studio's editor writing a post and a tune and publishing them. */
+/* The homepage (home/): what its content and its news may hold (clean.js, which the Worker checks
+   every publish with), the Worker keeping the news and its pictures, and in Chromium with the
+   site's headers: the tune maker on the staff under the photos (picking a tune, dragging notes,
+   adding, lengths, the bin, keys, kept in the browser), the news column for each side (YouTube only
+   through the no-cookie player, only once pressed), the grid of places, a phone, the studio's
+   homepage editor writing a tune, and its News posts tool writing a post with a picture. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,17 +11,20 @@ import { register, createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
-const { cleanHome, cleanNotes } = await import('../home/clean.js');
+const { cleanHome, cleanNotes, cleanNews } = await import('../home/clean.js');
 const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const REPO = JSON.parse(fs.readFileSync(new URL('../home/home.json', import.meta.url), 'utf8'));
+const NEWS = JSON.parse(fs.readFileSync(new URL('../home/news.json', import.meta.url), 'utf8'));
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const YT = 'dQw4w9WgXcQ';
 
-test("the repo's file passes its own check, with its tunes and both sides' places", () => {
+test("the repo's files pass their own checks, with the tunes, icons and both sides' places", () => {
   assert.deepEqual(cleanHome(REPO), REPO);
+  assert.deepEqual(cleanNews(NEWS), NEWS);
+  assert.ok(REPO.places.every((p) => p.icon), 'icons');
   assert.deepEqual(REPO.tunes.map((t) => t.name), ['Twinkle Twinkle', 'Ode to Joy', 'Hot Cross Buns', 'Mary Had a Little Lamb']);
   for (const t of REPO.tunes) {
     assert.ok(t.notes.length <= 17, t.name);
@@ -35,25 +39,20 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   d.extra = 'x';
   d.places[0].secret = 'x';
   d.places[1].extraLabel = 'No link';
-  d.posts = [{ id: 'n1', date: '2026-12-03', who: 'kids', title: ' Concert ', text: 'Wear red.', video: `https://youtu.be/${YT}?t=1m`, by: 'x' },
-    { id: 'n2', date: '2026-11-30', who: 'nobody', title: '', text: 'Just words', video: '', pic: '' }];
+  // The news has a file of its own now.
+  d.newsTitle = 'News';
+  d.posts = [{ id: 'n1', date: '2026-12-03', title: 'Concert' }];
   const c = cleanHome(d);
   assert.equal(c.extra, undefined);
   assert.equal(c.places[0].secret, undefined);
   assert.equal(c.places[1].extraLabel, undefined);
-  assert.deepEqual(c.posts, [
-    { id: 'n1', date: '2026-12-03', who: 'kids', title: 'Concert', text: 'Wear red.', video: `https://www.youtube.com/watch?v=${YT}&t=60` },
-    { id: 'n2', date: '2026-11-30', who: 'all', title: '', text: 'Just words' }]);
+  assert.equal(c.posts, undefined);
+  assert.equal(c.newsTitle, undefined);
 
   const bad = (change) => { const x = clone(REPO); change(x); return cleanHome(x); };
   assert.match(bad((x) => { x.places[0].href = '/studio/'; }), /public page/);
   assert.match(bad((x) => { x.places[0].href = 'https://example.com/'; }), /public page/);
   assert.match(bad((x) => { x.places[0].extraHref = '/class/'; x.places[0].extraLabel = 'Go'; }), /public page/);
-  assert.match(bad((x) => { x.posts = [{ id: 'a', date: '2026-12-03', title: 'A', video: 'javascript:alert(1)' }]; }), /not a YouTube link/);
-  assert.match(bad((x) => { x.posts = [{ id: 'a', date: '2026-12-03', title: 'A', video: '/videos/echo/' }]; }), /not a YouTube link/);
-  assert.match(bad((x) => { x.posts = [{ id: 'a', date: '2026-12-03', title: 'A', pic: 'https://example.com/a.png' }]; }), /not a picture/);
-  assert.match(bad((x) => { x.posts = [{ id: 'a', date: '2026-02-30', title: 'A' }]; }), /no date/);
-  assert.match(bad((x) => { x.posts = [{ id: 'a', date: '2026-12-03', title: '', text: '' }]; }), /no title or words/);
   assert.match(bad((x) => { x.tunes[0].notes[0].n = 11; }), /too high or low/);
   assert.match(bad((x) => { x.tunes[0].notes = []; }), /no notes/);
   assert.match(bad((x) => { x.tunes[1].id = x.tunes[0].id; }), /bad tune id/);
@@ -66,13 +65,41 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.deepEqual(cleanHome(old).kids.places, ['games']);
 });
 
-test('the Worker: anyone reads what is published; only the studio publishes', async () => {
+test('news: a publish keeps only what the homepage reads, newest first, and says what is wrong', () => {
+  const PIC = '/api/live/pic/0123456789abcdef.jpg';
+  assert.deepEqual(cleanNews({ heading: ' News ', extra: 1, posts: [
+    { id: 'n2', date: '2026-11-30', who: 'nobody', title: '', text: 'Just words', video: '', pic: '' },
+    { id: 'n1', date: '2026-12-03', who: 'kids', title: ' Concert ', text: 'Wear red.', video: `https://youtu.be/${YT}?t=1m`, pic: PIC, by: 'x' },
+    { id: 'n3', date: '2026-11-30', who: 'grownups', title: 'Same day', text: '', pic: '/home/photos/guitar.jpg' }
+  ] }), { heading: 'News', posts: [
+    { id: 'n1', date: '2026-12-03', who: 'kids', title: 'Concert', text: 'Wear red.', video: `https://www.youtube.com/watch?v=${YT}&t=60`, pic: PIC },
+    { id: 'n2', date: '2026-11-30', who: 'all', title: '', text: 'Just words' },
+    { id: 'n3', date: '2026-11-30', who: 'grownups', title: 'Same day', text: '', pic: '/home/photos/guitar.jpg' }
+  ] });
+  const bad = (post) => cleanNews({ posts: [{ id: 'a', date: '2026-12-03', title: 'A', ...post }] });
+  assert.match(bad({ video: 'javascript:alert(1)' }), /not a YouTube link/);
+  assert.match(bad({ video: '/videos/echo/' }), /not a YouTube link/);
+  assert.match(bad({ pic: 'https://example.com/a.png' }), /not one on this site/);
+  assert.match(bad({ pic: '/api/live/pic/nothex.jpg' }), /not one on this site/);
+  assert.match(bad({ pic: '/studio/a.png' }), /not one on this site/);
+  assert.match(bad({ date: '2026-02-30' }), /Needs a date/);
+  assert.match(bad({ title: '', text: '' }), /Needs a title or words/);
+  assert.match(cleanNews({ posts: [{ id: 'a', date: '2026-12-03', title: 'A' }, { id: 'a', date: '2026-12-03', title: 'B' }] }), /bad post id/);
+  assert.match(cleanNews({}), /no posts/);
+});
+
+function memStorage() {
   const store = new Map();
-  const storage = {
-    async get(k) { return Array.isArray(k) ? new Map(k.filter((x) => store.has(x)).map((x) => [x, store.get(x)])) : store.get(k); },
-    async put(k, v) { if (typeof k === 'object') for (const [a, b] of Object.entries(k)) store.set(a, b); else store.set(k, v); },
+  const copy = (v) => (v === undefined ? undefined : structuredClone(v));
+  return {
+    async get(k) { return Array.isArray(k) ? new Map(k.filter((x) => store.has(x)).map((x) => [x, copy(store.get(x))])) : copy(store.get(k)); },
+    async put(k, v) { if (typeof k === 'object') for (const [a, b] of Object.entries(k)) store.set(a, copy(b)); else store.set(k, copy(v)); },
     async delete(k) { for (const x of [].concat(k)) store.delete(x); }
   };
+}
+
+test('the Worker: anyone reads what is published; only the studio publishes', async () => {
+  const storage = memStorage();
   const live = new W.Live({ storage }, {});
   const env = { LIVE: { idFromName: (n) => n, get: () => live }, ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' };
   const go = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, { waitUntil() {} });
@@ -81,6 +108,49 @@ test('the Worker: anyone reads what is published; only the studio publishes', as
   assert.equal((await go('/api/live/home.json', { method: 'PUT', body: JSON.stringify(REPO) })).status, 405);
   await live.putText('home', JSON.stringify(REPO));
   assert.deepEqual(await (await go('/api/live/home.json')).json(), REPO);
+});
+
+/* A JPEG's first bytes: SOI, then APP0 (JFIF), or APP1 (Exif: the time, the place, the device), then SOS. */
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]);
+const EXIF = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0, 0xff, 0xda, 0, 2, 0xff, 0xd9]);
+
+test('the Worker: the news and its pictures, only from the studio, and never with camera data', async () => {
+  const storage = memStorage();
+  const live = new W.Live({ storage }, {});
+  const env = { LIVE: { idFromName: (n) => n, get: () => live }, ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' };
+  const go = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, { waitUntil() {} });
+  assert.equal(W.plainJpeg(JPEG), true);
+  assert.equal(W.plainJpeg(EXIF), false);
+  assert.equal(W.plainJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])), false);
+  assert.equal(W.plainJpeg(JPEG.slice(0, 6)), false);
+
+  const id = '0123456789abcdef';
+  const post = { id: 'a', date: '2026-12-03', who: 'all', title: 'Concert', text: '', pic: `/api/live/pic/${id}.jpg` };
+  const news = JSON.stringify({ heading: 'News', posts: [post] });
+  assert.equal((await go('/api/live/news.json')).status, 404);
+  assert.equal((await go('/studio/api/live/news', { method: 'PUT', body: news })).status, 401);
+  assert.equal((await go(`/studio/api/live/pic/${id}.jpg`, { method: 'PUT', body: JPEG })).status, 401);
+  assert.equal((await go(`/api/live/pic/${id}.jpg`, { method: 'PUT', body: JPEG })).status, 405);
+
+  // News that shows a picture goes up only once the picture has.
+  assert.equal((await live.putNews(news, [id])).status, 409);
+  assert.equal((await go('/api/live/news.json')).status, 404);
+  assert.equal((await live.putPic(id, JPEG.buffer)).status, 200);
+  const pic = await go(`/api/live/pic/${id}.jpg`);
+  assert.equal(pic.headers.get('Content-Type'), 'image/jpeg');
+  assert.match(pic.headers.get('Cache-Control'), /immutable/);
+  assert.deepEqual(new Uint8Array(await pic.arrayBuffer()), JPEG);
+  assert.equal((await live.putNews(news, [id])).status, 200);
+  assert.deepEqual(await (await go('/api/live/news.json')).json(), JSON.parse(news));
+
+  // A picture no post shows goes a week after it was uploaded, not before.
+  const fresh = 'fedcba9876543210';
+  await live.putPic(fresh, JPEG.buffer);
+  await storage.put('pics', { ...(await storage.get('pics')), [id]: Date.now() - 8 * 24 * 3600 * 1000 });
+  await live.putNews(JSON.stringify({ heading: 'News', posts: [] }), []);
+  assert.equal((await go(`/api/live/pic/${id}.jpg`)).status, 404);
+  assert.equal((await go(`/api/live/pic/${fresh}.jpg`)).status, 200);
+  assert.deepEqual(Object.keys(await storage.get('pics')), [fresh]);
 });
 
 /* ---------- In Chromium ---------- */
@@ -102,16 +172,19 @@ after(async () => {
   await mock?.close();
 });
 
-async function open(path, { home = FIX, width = 1280, height = 900, touch = false } = {}) {
+async function open(path, { home = FIX, news = null, published = '', storage = null, width = 1280, height = 900, touch = false } = {}) {
   // Without motion, so the notes stand still where they land to be measured.
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+  // What this browser kept from before, put there once.
+  if (storage) await ctx.addInitScript((s) => { if (!localStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('seeded', '1'); } }, storage);
   const p = await ctx.newPage();
   const errors = [];
   const asked = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   p.on('request', (r) => { if (!r.url().startsWith(mock.base)) asked.push(r.url()); });
-  await p.route('**/api/live/home.json', (r) => (home ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(home) }) : r.fulfill({ status: 404, body: '{}' })));
+  await p.route('**/api/live/home.json', (r) => (home ? r.fulfill({ contentType: 'application/json', headers: published ? { 'Last-Modified': published } : {}, body: JSON.stringify(home) }) : r.fulfill({ status: 404, body: '{}' })));
+  await p.route('**/api/live/news.json', (r) => (news ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(news) }) : r.fulfill({ status: 404, body: '{}' })));
   await p.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>player</p>' }));
   await p.goto(mock.base + path);
   return { p, ctx, errors, asked };
@@ -203,15 +276,16 @@ test('drag a note up and along, tap the staff to add one, change a length, take 
 });
 
 test('news: each side sees its posts; a YouTube video asks nothing of YouTube until pressed', async () => {
-  const home = clone(FIX);
-  home.posts = [
+  const news = { heading: 'What’s new', posts: [
     { id: 'a', date: '2026-12-01', who: 'all', title: 'Winter concert', text: 'December 18.\n\nWear red.', video: `https://www.youtube.com/watch?v=${YT}` },
-    { id: 'b', date: '2026-11-20', who: 'kids', title: 'For kids', text: 'Hi!' },
+    { id: 'b', date: '2026-11-20', who: 'kids', title: 'For kids', text: 'Hi!', pic: '/home/photos/guitar.jpg' },
     { id: 'c', date: '2026-11-10', who: 'grownups', title: 'For grown-ups', text: 'Openings.' }
-  ];
-  const { p, ctx, errors, asked } = await open('/home/#kids', { home });
+  ] };
+  const { p, ctx, errors, asked } = await open('/home/#kids', { news });
   await p.waitForSelector('.post');
+  assert.equal(await p.locator('#news-title').innerText(), 'What’s new');
   assert.deepEqual(await p.locator('.post h3').allInnerTexts(), ['Winter concert', 'For kids']);
+  assert.equal(await p.locator('.post').nth(1).locator('img.post-pic').getAttribute('src'), '/home/photos/guitar.jpg');
   assert.equal(await p.locator('.post').first().locator('p').count(), 2);
   assert.equal(await p.locator('.post time').first().innerText(), 'December 1, 2026');
   assert.equal(await p.locator('.post iframe').count(), 0);
@@ -225,11 +299,11 @@ test('news: each side sees its posts; a YouTube video asks nothing of YouTube un
 });
 
 test('news: four posts, then the older ones on a press; none, and the places take the row', async () => {
-  const home = clone(FIX);
-  home.posts = [1, 2, 3, 4, 5, 6].map((i) => ({ id: `p${i}`, date: `2026-11-0${i}`, who: 'all', title: `Post ${i}`, text: '' }));
-  const { p, ctx } = await open('/home/#grownups', { home });
+  const news = { heading: 'News', posts: [1, 2, 3, 4, 5, 6].map((i) => ({ id: `p${i}`, date: `2026-11-0${i}`, who: 'all', title: `Post ${i}`, text: '' })) };
+  const { p, ctx } = await open('/home/#grownups', { news });
   await p.waitForSelector('.post');
   assert.equal(await p.locator('.post').count(), 4);
+  assert.equal(await p.locator('.post h3').first().innerText(), 'Post 6');
   await p.click('#older');
   assert.equal(await p.locator('.post').count(), 6);
   assert.equal(await p.isVisible('#older'), false);
@@ -277,26 +351,12 @@ test('on a phone: nothing runs off the side, the staff wraps, and a tap adds a n
   await ctx.close();
 });
 
-test('the studio: write a post and a tune, see the draft, publish what clean.js keeps', async () => {
+test('the studio’s homepage editor: write a tune, see the draft, publish what clean.js keeps', async () => {
   const { p, ctx, errors } = await open('/studio/home/', { home: null, width: 1100, height: 800 });
   let sent = null;
   await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await p.waitForSelector('.tabs');
-  await p.click('.tabs button:text-is("News")');
-  await p.click('button:text-is("+ Post")');
-  await p.fill('[aria-label="Title, post 1"]', 'Concert');
-  await p.press('[aria-label="Title, post 1"]', 'Tab');
-  await p.fill('[aria-label="Words, post 1"]', 'Wear red.');
-  await p.press('[aria-label="Words, post 1"]', 'Tab');
-  await p.fill('[aria-label="Video, post 1"]', 'https://vimeo.com/1');
-  await p.press('[aria-label="Video, post 1"]', 'Tab');
-  await p.waitForSelector('.post-edit.bad .why');
-  assert.equal(await p.isDisabled('button.primary'), true);
-  await p.fill('[aria-label="Video, post 1"]', `https://youtu.be/${YT}`);
-  await p.press('[aria-label="Video, post 1"]', 'Tab');
-  await p.selectOption('[aria-label="Shows on, post 1"]', 'kids');
-  assert.equal(await p.locator('.post-edit.bad').count(), 0);
-
+  assert.equal(await p.locator('.tabs button:text-is("News")').count(), 0);
   await p.click('.tabs button:text-is("Tunes")');
   await p.waitForSelector('.tune-host .tn');
   await p.click('button:text-is("+ Tune")');
@@ -311,17 +371,163 @@ test('the studio: write a post and a tune, see the draft, publish what clean.js 
   // The draft shows on the homepage, in this browser only.
   const preview = await ctx.newPage();
   await preview.goto(mock.base + '/home/?preview#kids');
-  await preview.waitForSelector('.post');
-  assert.deepEqual(await preview.locator('.post h3').allInnerTexts(), ['Concert']);
+  await preview.waitForSelector('.chip');
   assert.ok(await preview.locator('.chip:text-is("Mine")').count());
   await preview.close();
 
   await p.click('button.primary');
   await p.waitForSelector('.status:text-is("Published")');
-  assert.deepEqual(sent.posts, [{ id: sent.posts[0].id, date: sent.posts[0].date, who: 'kids', title: 'Concert', text: 'Wear red.', video: `https://www.youtube.com/watch?v=${YT}` }]);
   assert.equal(sent.tunes.at(-1).name, 'Mine');
   assert.equal(sent.tunes.at(-1).notes.length, 2);
+  assert.equal(sent.posts, undefined);
   assert.deepEqual(cleanHome(sent), sent);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a homepage draft from before the tune maker keeps the tunes and icons; its posts go to News posts once', async () => {
+  const old = clone(REPO);
+  delete old.tunes;
+  for (const x of old.places) delete x.icon;
+  old.kids = { headline: 'Old headline', notes: [{ place: 'games', n: 4, beats: 1 }] };
+  old.grownups = { headline: 'Grown', notes: [{ place: 'radio', n: 2, beats: 1 }] };
+  old.newsTitle = 'News';
+  old.posts = [{ id: 'old1', date: '2026-12-02', who: 'all', title: 'Written before', text: 'Hi', video: '' }];
+  const { p, ctx, errors } = await open('/studio/home/', { home: REPO, width: 1100, height: 800, storage: { 'studio-home-draft': JSON.stringify(old) } });
+  let sent = null;
+  await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.waitForSelector('.tabs');
+  await p.click('button.primary');
+  await p.waitForSelector('.status:text-is("Published")');
+  assert.equal(sent.kids.headline, 'Old headline');
+  assert.deepEqual(sent.kids.places, ['games']);
+  assert.deepEqual(sent.tunes, REPO.tunes);
+  assert.deepEqual(sent.places.map((x) => x.icon), REPO.places.map((x) => x.icon));
+
+  await p.goto(mock.base + '/studio/news/');
+  await p.waitForSelector('.nw-item');
+  assert.deepEqual(await p.locator('.nw-item strong').allInnerTexts(), ['Written before']);
+  await p.reload();
+  await p.waitForSelector('.nw-item');
+  assert.deepEqual(await p.locator('.nw-item strong').allInnerTexts(), ['Written before']);
+  assert.equal(await p.evaluate(() => localStorage.getItem('studio-news-from-home')), null);
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('studio-home-draft') || '{}').posts), undefined);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the homepage published on 3 December without its tunes and icons gets them back as a draft', async () => {
+  const lost = clone(REPO);
+  lost.tunes = [];
+  for (const x of lost.places) x.icon = '';
+  const { p, ctx, errors } = await open('/studio/home/', { home: lost, published: 'Thu, 03 Dec 2026 14:40:18 GMT', width: 1100, height: 800 });
+  let sent = null;
+  await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.waitForSelector('.status:text-is("Not published yet")');
+  await p.click('button.primary');
+  await p.waitForSelector('.status:text-is("Published")');
+  assert.deepEqual(sent.tunes, REPO.tunes);
+  assert.deepEqual(sent.places.map((x) => x.icon), REPO.places.map((x) => x.icon));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  // Without tunes on purpose, later: left as it is.
+  const later = await open('/studio/home/', { home: lost, published: 'Fri, 01 Jan 2027 10:00:00 GMT', width: 1100, height: 800 });
+  await later.p.waitForSelector('.tabs');
+  assert.equal(await later.p.locator('.status').innerText(), '');
+  await later.ctx.close();
+});
+
+/* A JPEG the way a camera writes one: the picture, with an Exif block saying where and when. */
+async function cameraJpeg(p) {
+  const b64 = await p.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 48 });
+    const g = c.getContext('2d');
+    g.fillStyle = '#c33';
+    g.fillRect(0, 0, 64, 48);
+    g.fillStyle = '#36c';
+    g.fillRect(32, 0, 32, 48);
+    const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.9));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (const x of bytes) s += String.fromCharCode(x);
+    return btoa(s);
+  });
+  const jpeg = Buffer.from(b64, 'base64');
+  const tiff = Buffer.from('MM\0*\0\0\0\x08\0\0\0\0\0\0', 'latin1');
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+  return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
+}
+
+test('News posts in the studio: write one, add a picture, see it as the homepage will, publish', async () => {
+  const { p, ctx, errors } = await open('/studio/news/', { width: 1100, height: 850 });
+  let sent = null;
+  const ups = [];
+  await p.route('**/studio/api/live/news', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.route(/\/api\/live\/pic\//, async (r) => {
+    if (r.request().method() === 'PUT') {
+      ups.push({ url: r.request().url(), body: r.request().postDataBuffer() });
+      return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
+    }
+    return r.fulfill({ contentType: 'image/jpeg', body: ups.at(-1).body });
+  });
+  await p.waitForSelector('.nw-none');
+  await p.click('.nw-new');
+  assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Title');
+  assert.match(await p.inputValue('[aria-label="Date"]'), /^\d{4}-\d{2}-\d{2}$/);
+
+  // The post as the homepage will show it, while it is written.
+  await p.keyboard.type('Winter concert');
+  assert.equal(await p.locator('.nw-preview .post h3').innerText(), 'Winter concert');
+  assert.equal(await p.locator('.nw-item strong').innerText(), 'Winter concert');
+  await p.fill('[aria-label="Words"]', 'December 18.\n\nWear red.');
+  assert.equal(await p.locator('.nw-preview .post p').count(), 2);
+  await p.fill('[aria-label="Date"]', '2026-12-01');
+  assert.equal(await p.locator('.nw-preview .post time').innerText(), 'December 1, 2026');
+  await p.selectOption('[aria-label="Shows on"]', 'kids');
+
+  // A video that is not YouTube or on this site keeps it from going up.
+  await p.fill('[aria-label="Video"]', 'https://vimeo.com/1');
+  assert.match(await p.locator('.nw-why').innerText(), /not a YouTube link/);
+  assert.equal(await p.locator('.nw-item.bad').count(), 1);
+  assert.equal(await p.isDisabled('button:text-is("Publish to site")'), true);
+  await p.fill('[aria-label="Video"]', `https://youtu.be/${YT}`);
+  assert.equal(await p.isVisible('.nw-why'), false);
+  assert.equal(await p.isDisabled('button:text-is("Publish to site")'), false);
+  assert.equal(await p.locator('.nw-preview .yt-play').count(), 1);
+
+  // A picture goes up drawn afresh: a JPEG without what the camera kept.
+  const photo = await cameraJpeg(p);
+  assert.equal(W.plainJpeg(photo), false);
+  await p.setInputFiles('[aria-label="Picture file"]', { name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await p.waitForSelector('.nw-preview img.post-pic');
+  assert.equal(ups.length, 1);
+  const [, id] = /\/studio\/api\/live\/pic\/([0-9a-f]{16})\.jpg$/.exec(ups[0].url);
+  assert.equal(W.plainJpeg(new Uint8Array(ups[0].body)), true);
+  assert.equal(ups[0].body.includes(Buffer.from('Exif')), false);
+  assert.equal(await p.getAttribute('.nw-preview img.post-pic', 'src'), `/api/live/pic/${id}.jpg`);
+  assert.ok(await p.locator('button:text-is("Change picture")').count());
+
+  // The draft shows on the homepage, in this browser only.
+  const preview = await ctx.newPage();
+  await preview.route(/\/api\/live\/pic\//, (r) => r.fulfill({ contentType: 'image/jpeg', body: ups[0].body }));
+  await preview.goto(mock.base + '/home/?preview#kids');
+  await preview.waitForSelector('.post');
+  assert.deepEqual(await preview.locator('.post h3').allInnerTexts(), ['Winter concert']);
+  assert.equal(await preview.locator('.post img.post-pic').getAttribute('src'), `/api/live/pic/${id}.jpg`);
+  await preview.close();
+
+  await p.click('button:text-is("Publish to site")');
+  await p.waitForSelector('.status:text-is("Published")');
+  assert.deepEqual(sent, { heading: 'News', posts: [{ id: sent.posts[0].id, date: '2026-12-01', who: 'kids', title: 'Winter concert', text: 'December 18.\n\nWear red.',
+    video: `https://www.youtube.com/watch?v=${YT}`, pic: `/api/live/pic/${id}.jpg` }] });
+  assert.deepEqual(cleanNews(sent), sent);
+  assert.equal(await p.locator('.nw-item small').innerText(), 'December 1, 2026 · Kids');
+
+  // Delete asks once more.
+  await p.click('button:text-is("Delete post")');
+  await p.click('button:text-is("Delete it?")');
+  await p.waitForSelector('.nw-none');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

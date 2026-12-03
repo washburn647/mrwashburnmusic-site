@@ -1,29 +1,32 @@
 /* The homepage: a kid or grown-up question, then that side: photos behind the top, the tune maker
-   on the staff under them, and below, the news and a grid of the site's places.
+   on the staff under them, and below, the news (news.js) and a grid of the site's places.
    Nothing here is sent anywhere. The answer, the sound switch and the tune being made stay in
    this browser. */
 
-/* What the page says and links to is in home.json, or what Kyle published from the studio
-   (/studio/home/, /api/live/home.json), which comes first; clean.js says what it may hold.
-   ?preview shows the studio's unpublished draft, kept in this browser. */
-import { cleanHome, cleanNotes, postVideo } from './clean.js';
+/* What the page says and links to is in home.json, and its news in news.json, or what Kyle
+   published from the studio (/studio/home/ and /studio/news/, /api/live/home.json and
+   news.json), which comes first; clean.js says what they may hold. ?preview shows the studio's
+   unpublished drafts, kept in this browser. */
+import { cleanHome, cleanNotes, cleanNews } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
+import { postCard } from './news.js';
 
 let C = null;
+let N = { heading: '', posts: [] };
 let PLACES = {};
 
-async function content() {
+async function load(name, clean) {
   if (new URLSearchParams(location.search).has('preview')) {
     try {
-      const d = cleanHome(JSON.parse(localStorage.getItem('studio-home-draft') || 'null'));
+      const d = clean(JSON.parse(localStorage.getItem(`studio-${name}-draft`) || 'null'));
       if (typeof d !== 'string') return d;
     } catch { /* none */ }
   }
-  for (const u of ['/api/live/home.json', 'home.json']) {
+  for (const u of [`/api/live/${name}.json`, `${name}.json`]) {
     try {
       const r = await fetch(u, { cache: 'no-cache' });
       if (!r.ok) continue;
-      const d = cleanHome(await r.json());
+      const d = clean(await r.json());
       if (typeof d !== 'string') return d;
     } catch { /* next */ }
   }
@@ -197,48 +200,13 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !
 const FIRST = 4;   // posts shown before "Older posts"
 let showAll = false;
 
-function day(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-}
-
-/* A YouTube video waits behind a play button, so nothing is asked of YouTube until it is pressed. */
-function video(link, title) {
-  const v = postVideo(link);
-  if (!v) return null;
-  if (v.kind === 'file') return el('video', { class: 'post-video', src: v.src, controls: '', preload: 'metadata', playsinline: '' });
-  const box = el('div', { class: 'post-video yt' });
-  const play = el('button', { class: 'yt-play', type: 'button', 'aria-label': title ? `Play: ${title}` : 'Play the video', onclick: () => {
-    const q = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1' });
-    if (v.start) q.set('start', String(v.start));
-    box.replaceChildren(el('iframe', {
-      src: `https://www.youtube-nocookie.com/embed/${v.id}?${q}`, title: title || 'Video',
-      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin'
-    }));
-  } }, el('i'));
-  box.append(play);
-  return box;
-}
-
-function post(p) {
-  const words = p.text ? p.text.split(/\n\s*\n/).map((t) => el('p', {}, t.trim())) : [];
-  const media = [];
-  if (p.pic) media.push(el('img', { class: 'post-pic', src: p.pic, alt: '', loading: 'lazy' }));
-  if (p.video) { const v = video(p.video, p.title); if (v) media.push(v); }
-  return el('article', { class: 'post' },
-    el('time', { datetime: p.date }, day(p.date)),
-    ...(p.title ? [el('h3', {}, p.title)] : []),
-    ...media,
-    ...words);
-}
-
 function news() {
-  const list = C.posts.filter((p) => p.who === 'all' || p.who === who);
+  const list = N.posts.filter((p) => p.who === 'all' || p.who === who);
   $('news').hidden = !list.length;
   $('places').classList.toggle('wide', !list.length);
-  $('news-title').textContent = C.newsTitle || 'News';
+  $('news-title').textContent = N.heading || 'News';
   const shown = showAll ? list : list.slice(0, FIRST);
-  $('posts').replaceChildren(...shown.map(post));
+  $('posts').replaceChildren(...shown.map(postCard));
   $('older').hidden = shown.length === list.length;
 }
 $('older').addEventListener('click', () => { showAll = true; news(); });
@@ -303,7 +271,7 @@ bigNote.addEventListener('click', () => {
 
 /* ---------- Start ---------- */
 
-C = await content();
+[C, N] = await Promise.all([load('home', cleanHome), load('news', cleanNews).then((n) => n || N)]);
 if (C) {
   PLACES = Object.fromEntries(C.places.map((p) => [p.id, p]));
   if (C.question) $('gate-q').textContent = C.question;

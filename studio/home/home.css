@@ -43,20 +43,6 @@ h2 { font-weight: 600; font-size: 20px; margin: 24px 0 8px; }
 .places .icon-cell input { text-align: center; font-size: 20px; }
 .notes .used { color: #8A968C; font-size: 14px; white-space: nowrap; }
 
-/* News */
-.post-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; max-width: 900px; }
-.post-edit { display: grid; gap: 8px; background: #fff; border-radius: 14px; padding: 10px; }
-.post-edit.bad { background: #FBEDE8; }
-.post-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.post-edit input, .post-edit select, .post-edit textarea { font: inherit; border: 0; border-radius: 8px; padding: 7px 9px; background: #F6F1E4; color: #2F4A3A; }
-.post-edit input:focus, .post-edit select:focus, .post-edit textarea:focus { outline: 2px solid #2F4A3A; }
-.post-row > input { flex: 1 1 260px; min-width: 0; }
-.post-row > input[type="date"] { flex: none; }
-.post-row > input.post-title { flex: 1 1 320px; font-weight: 600; font-size: 18px; }
-.post-edit textarea { resize: vertical; line-height: 1.45; min-height: 4.5em; }
-.post-tools { display: flex; gap: 2px; margin-left: auto; }
-.post-edit .why { padding: 0 4px; }
-
 /* Tunes */
 .tune-name { align-items: center; flex-wrap: wrap; }
 .tune-name label { display: flex; align-items: center; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }

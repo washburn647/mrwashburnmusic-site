@@ -3,7 +3,6 @@
  "kidButton": "I’m a kid",
  "grownButton": "I’m a grown-up",
  "sign": "More coming soon!",
- "newsTitle": "News",
  "places": [
   {
    "id": "burner",
@@ -92,7 +91,7 @@
  "kids": {
   "headline": "Let’s make music!",
   "lede": "",
-  "switch": "Grown-ups",
+  "switch": "Grown-ups (Boring)",
   "places": [
    "maker",
    "videos",
@@ -382,11 +381,10 @@
    ]
   }
  ],
- "posts": [],
  "photos": [
   {
    "file": "guitar.jpg",
-   "y": 10
+   "y": 20
   },
   {
    "file": "marimba.jpg",

@@ -1,0 +1,41 @@
+/* News posts (news.js). radio.css gives it the status line and the buttons; /home/news.css the
+   post as the homepage shows it. */
+.nw [hidden] { display: none !important; }
+.nw { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+.nw-side { display: grid; gap: 12px; position: sticky; top: 12px; }
+.nw-new { width: 100%; padding: 10px 14px; font-size: 17px; }
+.nw-list { list-style: none; margin: 0; padding: 2px; display: grid; gap: 6px; max-height: calc(100vh - 260px); overflow-y: auto; }
+.nw-item { display: grid; gap: 2px; width: 100%; padding: 10px 12px; text-align: left; }
+.nw-item strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-item small { color: #8A968C; font-size: 13px; font-variant-numeric: tabular-nums; }
+.nw-item.on { box-shadow: inset 0 0 0 2px #4A7896; }
+.nw-item.bad { background: #FBEDE8; }
+.nw-item:hover, .nw-item:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; }
+
+.nw-field, .nw-row label { display: grid; gap: 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.nw-field input, .nw-row input, .nw-row select {
+  box-sizing: border-box; min-width: 0; border: 0; border-radius: 10px; padding: 8px 10px; background: #fff;
+  font: inherit; font-size: 17px; text-transform: none; letter-spacing: 0; color: #2F4A3A;
+}
+.nw-heading input { width: 100%; }
+
+.nw-edit { display: grid; gap: 14px; min-width: 0; }
+.nw-title { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 12px; border-radius: 12px; background: #fff; }
+.nw-words { box-sizing: border-box; width: 100%; min-height: 150px; border: 0; border-radius: 12px; padding: 12px 14px; background: #fff; font-size: 18px; line-height: 1.5; resize: vertical; }
+.nw-title:focus, .nw-words:focus, .nw-field input:focus, .nw-row input:focus, .nw-row select:focus { outline: 2px solid #2F4A3A; }
+.nw-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.nw-row .grow { flex: 1; }
+.nw-pic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px; text-transform: none; letter-spacing: 0; color: #2F4A3A; }
+.nw-pic img { width: 120px; height: 80px; object-fit: cover; border-radius: 10px; background: #EFE8D6; }
+.nw-why { margin: 0; padding: 0; font-size: 15px; }
+
+.nw-look { margin: 10px 0 0; font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.nw-preview { --muted: #5B6B5F; --wheat: #D9B26F; max-width: 520px; padding-bottom: 6px; }
+.nw-none { justify-items: start; }
+
+@media (max-width: 760px) {
+  .nw { grid-template-columns: minmax(0, 1fr); }
+  .nw-side { position: static; }
+  .nw-list { max-height: 260px; }
+}

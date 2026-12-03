@@ -3,27 +3,24 @@
      which places its grid shows, in order.
    - Places: every section of the site the grids can show. A place with a link is open; without
      one it says "Coming soon". Links stay on this site's public pages (clean.js checks).
-   - News: the posts in the column beside the grid, newest first, each on both sides or one, with
-     a video (YouTube or a video on this site) or a picture if wanted.
    - Tunes: the songs the tune maker offers, written on its own staff.
    - Photos: which of the photos in /home/photos/ show behind the top, in order, and which part
      of each stays in view.
    - Question: the first thing a visitor sees, its two buttons, and the sign above the places.
+   The news beside the places has its own tool, News posts (/studio/news/).
    Kept on this device as a draft ("Preview draft" shows it on the homepage, in this browser only);
    "Publish to site" puts it on the homepage right away (/api/live/home.json, see worker/index.js),
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
-import { h, grow, confirmButton } from '../dom.js';
-import { cleanHome, pageLink, postVideo, goodDay } from '/home/clean.js';
-import { readPic } from '/videos/links.js';
+import { h, confirmButton } from '../dom.js';
+import { cleanHome, pageLink } from '/home/clean.js';
 import { TuneMaker } from '/home/tune.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-home-draft';   // /home/?preview reads this too
 const TAB_KEY = 'studio-home-tab';
-const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['posts', 'News'], ['tunes', 'Tunes'], ['photos', 'Photos'], ['question', 'Question']];
+const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['photos', 'Photos'], ['question', 'Question']];
 const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/videos/', '/lesson/'];
-const WHO = [['all', 'Both sides'], ['kids', 'Kids'], ['grownups', 'Grown-ups']];
 const SEMITONES = [0, 1, 3, 5, 7, 8, 10];
 const mod7 = (n) => ((n % 7) + 7) % 7;
 
@@ -31,7 +28,7 @@ let site = null;      // what is on the site now
 let draft = null;     // what is being edited
 let files = [];       // photos in /home/photos/
 let status = '';
-let tab = load(TAB_KEY) || 'kids';
+let tab = TABS.some(([id]) => id === load(TAB_KEY)) ? load(TAB_KEY) : 'kids';
 let tuneAt = 0;       // which tune the Tunes tab is writing
 
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -40,10 +37,6 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keep = () => save(DRAFT_KEY, same(draft, site) ? null : JSON.stringify(draft));
 const newId = (k) => k + Date.now().toString(36);
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /* ---------- Sound, to hear the tunes ---------- */
 
@@ -76,13 +69,6 @@ function placeProblem(p) {
   if (!p.name.trim()) return 'Needs a name';
   return badLink(p.href) || badLink(p.extraHref) || ((p.extraHref || '').trim() && !(p.extraLabel || '').trim() ? 'The second button needs words' : '');
 }
-function postProblem(p) {
-  if (!p.title.trim() && !p.text.trim()) return 'Needs a title or words';
-  if (!goodDay(p.date)) return 'Needs a date';
-  if (p.video.trim() && !postVideo(p.video)) return 'The video is not a YouTube link or a video on this site';
-  if (readPic(p.pic) === null) return 'The picture is not a picture on this site';
-  return '';
-}
 function tuneProblem(t) {
   if (!t.name.trim()) return 'Needs a name';
   if (!t.notes.length) return 'Needs a note';
@@ -93,18 +79,35 @@ function tuneProblem(t) {
 
 async function start() {
   let c = null;
+  let at = 0;   // when the live homepage was published
   for (const u of ['/api/live/home.json', '/home/home.json']) {
     try {
       const r = await fetch(u, { cache: 'no-store' });
-      if (r.ok) { c = await r.json(); break; }
+      if (r.ok) { c = await r.json(); if (u.startsWith('/api/')) at = Date.parse(r.headers.get('Last-Modified')) || 0; break; }
     } catch (e) {}
   }
   try { files = (await (await fetch('/home/photos/photos.json', { cache: 'no-store' })).json()).files || []; } catch (e) {}
   site = normal(c || {});
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
+  // Posts written here before the news had a tool of its own wait for News posts, which takes them.
+  if (mine && Array.isArray(mine.posts) && mine.posts.length && !load('studio-news-from-home')) save('studio-news-from-home', JSON.stringify({ posts: mine.posts }));
   draft = mine && Array.isArray(mine.places) ? normal(mine) : clone(site);
+  // A draft from before the tune maker has no tunes or icons: it keeps the site's.
+  if (mine && Array.isArray(mine.places) && !Array.isArray(mine.tunes)) fill(draft, site);
+  // On 3 December 2026 the homepage went out from such a draft, without them. Until it is
+  // published again, the repo's come back as a draft.
+  if (at && at < Date.UTC(2027, 0, 1) && !site.tunes.length) {
+    try { fill(draft, normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json())); } catch (e) {}
+  }
+  keep();
   render();
+}
+
+/* Tunes and place icons from another copy of the homepage, where this one has none. */
+function fill(d, from) {
+  if (!d.tunes.length) d.tunes = clone(from.tunes);
+  for (const p of d.places) p.icon ||= from.places.find((x) => x.id === p.id)?.icon || '';
 }
 
 /* Any homepage file, as the editor holds it. An older one listed each side's places as notes on a staff. */
@@ -114,11 +117,10 @@ function normal(c) {
     places: [...new Set(Array.isArray(s?.places) ? s.places : (s?.notes || []).map((x) => x && x.place))].filter((x) => typeof x === 'string')
   });
   return {
-    question: c.question || '', kidButton: c.kidButton || '', grownButton: c.grownButton || '', sign: c.sign || '', newsTitle: c.newsTitle || '',
+    question: c.question || '', kidButton: c.kidButton || '', grownButton: c.grownButton || '', sign: c.sign || '',
     places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', icon: p.icon || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '' })),
     kids: side(c.kids), grownups: side(c.grownups),
     tunes: (c.tunes || []).map((t) => ({ id: t.id, name: t.name || '', notes: (t.notes || []).map((x) => ({ n: Number(x.n) || 0, beats: Number(x.beats) || 1 })) })),
-    posts: (c.posts || []).map((p) => ({ id: p.id, date: p.date || '', who: p.who || 'all', title: p.title || '', text: p.text || '', video: p.video || '', pic: p.pic || '' })),
     photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 }))
   };
 }
@@ -247,37 +249,6 @@ function placesTab() {
   ];
 }
 
-/* ---------- News ---------- */
-
-function postsTab() {
-  return [
-    h('div', { class: 'form' }, text(draft, 'newsTitle', 'Heading', { placeholder: 'News' })),
-    h('button', { class: 'add', onclick: () => {
-      draft.posts.unshift({ id: newId('n'), date: today(), who: 'all', title: '', text: '', video: '', pic: '' });
-      changed();
-      app.querySelector('.post-edit input')?.focus();
-    } }, '+ Post'),
-    h('ol', { class: 'post-list' }, draft.posts.map((p, i) => {
-      const bad = postProblem(p);
-      const n = i + 1;
-      const set = (k) => (e) => { p[k] = e.target.value; changed(); };
-      const words = h('textarea', { value: p.text, rows: 3, placeholder: 'Words', 'aria-label': `Words, post ${n}`, onchange: set('text'), oninput: (e) => grow(e.target) });
-      requestAnimationFrame(() => grow(words));
-      return h('li', { class: 'post-edit' + (bad ? ' bad' : '') },
-        h('div', { class: 'post-row' },
-          h('input', { class: 'post-title', value: p.title, placeholder: 'Title', 'aria-label': `Title, post ${n}`, onchange: set('title') }),
-          h('input', { type: 'date', value: p.date, 'aria-label': `Date, post ${n}`, onchange: set('date') }),
-          h('select', { 'aria-label': `Shows on, post ${n}`, onchange: set('who') }, WHO.map(([v, l]) => h('option', { value: v, selected: v === p.who }, l))),
-          h('span', { class: 'post-tools' }, arrows(draft.posts, i, `post ${n}`), confirmButton('Delete', 'Delete it?', () => { draft.posts.splice(i, 1); changed(); }))),
-        words,
-        h('div', { class: 'post-row' },
-          h('input', { value: p.video, placeholder: 'Video: a YouTube link, or /videos/….mp4', spellcheck: false, 'aria-label': `Video, post ${n}`, onchange: set('video') }),
-          h('input', { value: p.pic, placeholder: 'Picture: /…/picture.jpg', spellcheck: false, 'aria-label': `Picture, post ${n}`, onchange: set('pic') })),
-        bad ? h('small', { class: 'why' }, bad) : null);
-    }))
-  ];
-}
-
 /* ---------- Tunes ---------- */
 
 let maker = null;
@@ -374,9 +345,9 @@ function render() {
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(draft, site);
-  const bad = draft.places.filter(placeProblem).length + draft.posts.filter(postProblem).length + draft.tunes.filter(tuneProblem).length;
+  const bad = draft.places.filter(placeProblem).length + draft.tunes.filter(tuneProblem).length;
   const whole = bad ? '' : cleanHome(draft);
-  const body = tab === 'places' ? placesTab() : tab === 'posts' ? postsTab() : tab === 'tunes' ? tunesTab()
+  const body = tab === 'places' ? placesTab() : tab === 'tunes' ? tunesTab()
     : tab === 'photos' ? photosTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
 
   app.replaceChildren(...top,
