@@ -26,7 +26,7 @@
                          "/videos/charlie/clips/*", "/videos/aiken-drum/clips/*",
                          "/videos/jenny-jenkins/clips/*", "/videos/rooster/clips/*",
                          "/videos/telephone-poles/clips/*", "/videos/old-woman/clips/*",
-                         "/videos/spaghetti/clips/*"]
+                         "/videos/spaghetti/clips/*", "/videos/buggy/clips/*"]
   },
   // The Class app's decks, pictures and plans. Private: no public access, only through the Worker.
   "r2_buckets": [

@@ -1,0 +1,16 @@
+Riding in a Buggy: the 360° views (views/<id>.jpg, and their cards views/<id>-card.jpg, cut from them).
+Each is resized to 4096 x 2048. Poly Haven's are CC0 (public domain): https://polyhaven.com/license
+
+colosseum: "Colosseum", Greg Zaal and Rico Cilliers, Poly Haven, CC0. https://polyhaven.com/a/colosseum
+greatwall: "Mutianyu", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/mutianyu
+venice: "Venice Sunrise", Greg Zaal and Rico Cilliers, Poly Haven, CC0. https://polyhaven.com/a/venice_sunrise
+alps: "Alps Field", Andreas Mischok, Poly Haven, CC0. https://polyhaven.com/a/alps_field
+savanna: "Plains Sunset", Dimitrios Savva and Jarod Guest, Poly Haven, CC0. https://polyhaven.com/a/plains_sunset
+desert: "Goegap", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/goegap
+waterfall: "Sterkspruit Falls", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/sterkspruit_falls
+rainforest: "Rainforest Trail", Dimitrios Savva and Jarod Guest, Poly Haven, CC0. https://polyhaven.com/a/rainforest_trail
+japangarden: "Ninomaru Teien", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/ninomaru_teien
+eiffel: "Pont de Bir-Hakeim and the Eiffel Tower, April 2007", Alexandre Duret-Lutz, Wikimedia Commons, CC BY-SA 2.0 (resized). https://commons.wikimedia.org/wiki/File:Pont_de_Bir-Hakeim_and_the_Eiffel_Tower,_April_2007.jpg
+bigben: "Westminster Bridge panosphere 20250522", Domob, Wikimedia Commons, CC BY-SA 4.0 (resized; people blurred). https://commons.wikimedia.org/wiki/File:Westminster_Bridge_panosphere_20250522.jpg
+reef: "Heron Bommie SVII", Underwater Earth / XL Catlin Seaview Survey / Christophe Bailhache, Wikimedia Commons, CC BY-SA 3.0 (resized). https://commons.wikimedia.org/wiki/File:Heron_Bommie_SVII.jpg
+mars: "MSL Sol 1197 - Equirectangular", NASA/JPL-Caltech/MSSS, processed by Kevin M. Gill, Wikimedia Commons, CC BY 2.0 (resized). https://commons.wikimedia.org/wiki/File:MSL_Sol_1197_-_Equirectangular_(23984949771).jpg
