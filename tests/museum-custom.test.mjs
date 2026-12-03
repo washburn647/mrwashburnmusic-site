@@ -75,9 +75,9 @@ test('the Worker: the museum’s changes, only from the studio; a placard’s pi
   const old = Date.now() - 8 * 24 * 3600 * 1000;
   const newsPic = 'fedcba9876543210';
   await live.putPic(newsPic, JPEG.buffer);
-  await live.putNews(JSON.stringify({ heading: 'News', posts: [{ id: 'a', date: '2026-12-03', who: 'all', title: 'x', text: '', pic: `/api/live/pic/${newsPic}.jpg` }] }), [newsPic]);
+  await live.putWithPics('news', JSON.stringify({ heading: 'News', posts: [{ id: 'a', date: '2026-12-03', who: 'all', title: 'x', text: '', pic: `/api/live/pic/${newsPic}.jpg` }] }), [newsPic]);
   await storage.put('pics', { [id]: old, [newsPic]: old });
-  await live.putNews(JSON.stringify({ heading: 'News', posts: [] }), []);
+  await live.putWithPics('news', JSON.stringify({ heading: 'News', posts: [] }), []);
   assert.equal((await go(`/api/live/pic/${id}.jpg`)).status, 200);
   assert.equal((await go(`/api/live/pic/${newsPic}.jpg`)).status, 404);
   await live.putMuseum('{}', []);

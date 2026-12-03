@@ -22,6 +22,9 @@ offline once it has loaded once signed in.
   from the Google Sheets version (File > Download > Microsoft Excel, then
   choose the .xlsx).
 - `sw.js` keeps an offline copy of the app (not the data).
+- `privacy/` and `terms/` are the beta's privacy notice and terms, open to everyone and
+  linked from the sign-in page and Settings > Account. Change the date at the bottom of
+  either when its wording changes.
 - `account/` is where Sign in lands, behind Cloudflare Access. The Worker
   answers it too: a valid Access login there gets a 30-day session cookie of
   the site's own (`sb_session`, sent only to `/api/songburner/`). The cloud copy
@@ -73,11 +76,12 @@ November 2026):
 press Done, and drop off by themselves once that person signs in. To have them
 emailed to you as well:
 
-1. Cloudflare dashboard > mrwashburnmusic.com > **Email > Email Routing**: turn it
-   on, add an address on the site, and verify your own inbox as a destination.
-2. In `wrangler.jsonc`, add `"send_email": [{ "name": "BETA_MAIL" }]`.
-3. In the Worker's **Settings > Variables and Secrets**, add `BETA_TO` (your
-   verified inbox) and `BETA_FROM` (the site address). Not in this repo.
+1. Set up the site's address, `mrwashburn@mrwashburnmusic.com`, with Email Routing
+   (see "Email" in the main README). Your own inbox must be a verified destination.
+2. In the Worker's **Settings > Variables and Secrets**, add `BETA_TO` as a **Secret**
+   (type Secret, not Text, so a deploy doesn't wipe it): your verified inbox.
+3. In `wrangler.jsonc`, add `"send_email": [{ "name": "BETA_MAIL" }]` and deploy.
+   `BETA_FROM` is already set there to the site's address.
 
 Removing a tester: take their address off the policy, then remove them under
 **Team & Resources > Users** to free the seat. Then press **Remove** next to them

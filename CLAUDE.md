@@ -12,6 +12,12 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 - Never put passwords, API keys or personal data in this repo. It is public, and so is the site.
 - `_headers` sets a strict Content-Security-Policy: no inline `<script>`, no external scripts,
   fonts or stylesheets. Self-host anything a page needs.
+- **Not launched yet.** `PRELAUNCH` in `wrangler.jsonc` shows visitors only the coming soon
+  page; Kyle, signed in to the studio, sees everything (`prelaunchGate` in `worker/index.js`).
+  The sub view, Class, lesson pages and Song Burner stay open, since each needs a code or
+  sign-in. A new page is hidden automatically; a new code-locked page that must stay open
+  goes in `OPEN`. To launch: empty `PRELAUNCH` and put back the launch list of
+  `run_worker_first`.
 - `/studio/` is private (Cloudflare Access). Don't link to it from public pages. A new studio
   tool goes in `studio/sections.js` (the hub and each tool's section bar read it), and its page
   loads `../nav.js`.
@@ -85,4 +91,5 @@ Kyle's copy-back song with a fishing game. Read `videos/charlie/README.md` first
 - It listens with `videos/echo/listen.js`, under the same mic rules (`tests/charlie.test.mjs`
   checks its code too).
 - Its clips go through the Worker for byte ranges (iPads play video no other way). Another
-  player with clips adds its `clips/` path to `run_worker_first` in `wrangler.jsonc`.
+  player with clips adds its `clips/` path to the launch list of `run_worker_first` in
+  `wrangler.jsonc` (kept in a comment until launch, while `/*` covers every path).

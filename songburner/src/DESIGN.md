@@ -727,6 +727,11 @@ tester yet: an email and an "I’m 13 or older" box, and Send stays off until th
 box is ticked. Nothing else is asked. The request goes to Kyle's studio, not to
 an account, so applying changes nothing on the device.
 
+**Privacy and Terms sit together** (beta 1.12) under the Account card and on the
+sign-in page, as two quiet links. They are the only rules a tester is shown, and
+nothing asks them to tick a box for the terms: the beta is invite-only, so Kyle
+can point new testers at them when he adds them.
+
 **On the web there is no Songbook button.** The songbook doc is Kyle's own, and
 nobody else can open it, so the web app shows neither Songbook nor "Add this to
 the songbook doc" (beta 1.04). They moved to the studio's Song Burner page,

@@ -29,8 +29,11 @@ test('every video Song Videos lists is on the site, with its picture', () => {
 
 test('clips: through the Worker for byte ranges, and none over 25 MiB', () => {
   const wrangler = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
+  // the live setting, not the launch list kept in a comment
+  const first = JSON.parse(/^\s*"run_worker_first":\s*(\[[^\]]*\])/m.exec(wrangler)[1]);
+  const all = first.includes('/*') && !first.some((r) => r.startsWith('!/videos'));
   for (const d of withClips) {
-    assert.ok(wrangler.includes(`"/videos/${d}/clips/*"`), `${d}/clips in run_worker_first`);
+    assert.ok(all || first.includes(`/videos/${d}/clips/*`), `${d}/clips in run_worker_first`);
     for (const f of fs.readdirSync(path.join(VIDEOS, d, 'clips'))) {
       assert.match(f, /^[\w-]+\.mp4$/, `${d}/clips/${f}`);
       assert.ok(fs.statSync(path.join(VIDEOS, d, 'clips', f)).size <= 25 * 1024 * 1024, `${d}/clips/${f}`);

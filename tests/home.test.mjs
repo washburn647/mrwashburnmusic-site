@@ -12,6 +12,7 @@ import { startMock } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const { cleanHome, cleanNotes, cleanNews } = await import('../home/clean.js');
+const { heard, newlyHeard } = await import('../home/codes.js');
 const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -133,24 +134,78 @@ test('the Worker: the news and its pictures, only from the studio, and never wit
   assert.equal((await go(`/api/live/pic/${id}.jpg`, { method: 'PUT', body: JPEG })).status, 405);
 
   // News that shows a picture goes up only once the picture has.
-  assert.equal((await live.putNews(news, [id])).status, 409);
+  assert.equal((await live.putWithPics('news', news, [id])).status, 409);
   assert.equal((await go('/api/live/news.json')).status, 404);
   assert.equal((await live.putPic(id, JPEG.buffer)).status, 200);
   const pic = await go(`/api/live/pic/${id}.jpg`);
   assert.equal(pic.headers.get('Content-Type'), 'image/jpeg');
   assert.match(pic.headers.get('Cache-Control'), /immutable/);
   assert.deepEqual(new Uint8Array(await pic.arrayBuffer()), JPEG);
-  assert.equal((await live.putNews(news, [id])).status, 200);
+  assert.equal((await live.putWithPics('news', news, [id])).status, 200);
   assert.deepEqual(await (await go('/api/live/news.json')).json(), JSON.parse(news));
 
   // A picture no post shows goes a week after it was uploaded, not before.
   const fresh = 'fedcba9876543210';
   await live.putPic(fresh, JPEG.buffer);
   await storage.put('pics', { ...(await storage.get('pics')), [id]: Date.now() - 8 * 24 * 3600 * 1000 });
-  await live.putNews(JSON.stringify({ heading: 'News', posts: [] }), []);
+  await live.putWithPics('news', JSON.stringify({ heading: 'News', posts: [] }), []);
   assert.equal((await go(`/api/live/pic/${id}.jpg`)).status, 404);
   assert.equal((await go(`/api/live/pic/${fresh}.jpg`)).status, 200);
   assert.deepEqual(Object.keys(await storage.get('pics')), [fresh]);
+
+  // A photo the homepage shows stays, whatever the news shows; the homepage too waits for its photos.
+  const photo = 'aaaaaaaaaaaaaaaa';
+  const home = clone(REPO);
+  home.photos = [{ file: `/api/live/pic/${photo}.jpg`, y: 30 }];
+  assert.equal((await live.putWithPics('home', JSON.stringify(home), [photo])).status, 409);
+  await live.putPic(photo, JPEG.buffer);
+  assert.equal((await live.putWithPics('home', JSON.stringify(home), [photo])).status, 200);
+  await storage.put('pics', { ...(await storage.get('pics')), [photo]: 0, [fresh]: 0 });
+  await live.putWithPics('news', JSON.stringify({ heading: 'News', posts: [] }), []);
+  assert.equal((await go(`/api/live/pic/${photo}.jpg`)).status, 200);
+  assert.equal((await go(`/api/live/pic/${fresh}.jpg`)).status, 404);
+});
+
+/* ---------- Secret codes ---------- */
+
+const N = (...ns) => ns.map((n) => (Array.isArray(n) ? { n: n[0], beats: n[1] } : { n, beats: 1 }));
+const CODE = { id: 'up', name: 'Up', who: 'all', when: 'written', rhythm: false, anyKey: false, notes: N(2, 3, 4), do: [{ kind: 'message', text: 'You found it!' }] };
+
+test('secret codes: heard by pitch, by steps from any note, with rhythm when it counts, once as written', () => {
+  assert.equal(heard(CODE, N(6, 2, 3, 4, 1)), true);
+  assert.equal(heard(CODE, N(2, 3, 5, 4)), false);
+  assert.equal(heard(CODE, N(4, 5, 6)), false);
+  assert.equal(heard({ ...CODE, anyKey: true }, N(4, 5, 6)), true);
+  assert.equal(heard({ ...CODE, anyKey: true }, N(4, 5, 7)), false);
+  assert.equal(heard(CODE, N([2, 2], 3, [4, 0.5])), true);
+  assert.equal(heard({ ...CODE, rhythm: true }, N([2, 2], 3, 4)), false);
+  assert.equal(heard({ ...CODE, rhythm: true }, N(1, 2, 3, 4)), true);
+  assert.deepEqual(newlyHeard([CODE], N(2, 3, 4), N(2, 3)), [CODE]);
+  assert.deepEqual(newlyHeard([CODE], N(2, 3, 4, 5), N(2, 3, 4)), []);
+});
+
+test('secret codes: a publish keeps only what the page reads, and says what is wrong', () => {
+  const d = clone(REPO);
+  d.codes = [{ ...CODE, who: 'nobody', when: 'whenever', rhythm: 'yes', secret: 1,
+    do: [{ kind: 'message', text: ' Hi ', extra: 1 }, { kind: 'party', text: 'x' }, { kind: 'tune', tune: REPO.tunes[0].id }, { kind: 'go', href: '/radio/' }] }];
+  assert.deepEqual(cleanHome(d).codes, [{ id: 'up', name: 'Up', who: 'all', when: 'written', rhythm: false, anyKey: false, notes: N(2, 3, 4),
+    do: [{ kind: 'message', text: 'Hi' }, { kind: 'party' }, { kind: 'tune', tune: REPO.tunes[0].id }, { kind: 'go', href: '/radio/' }] }]);
+  const bad = (change) => { const x = clone(REPO); const c = clone(CODE); change(c); x.codes = [c]; return cleanHome(x); };
+  assert.match(bad((c) => { c.notes = N(2, 3); }), /at least 3 notes/);
+  assert.match(bad((c) => { c.notes = N(...Array(17).fill(2)); }), /At most 16 notes/);
+  assert.match(bad((c) => { c.name = ''; }), /Needs a name/);
+  assert.match(bad((c) => { c.do = []; }), /something to happen/);
+  assert.match(bad((c) => { c.do = [{ kind: 'script' }]; }), /unknown/);
+  assert.match(bad((c) => { c.do = [{ kind: 'message', text: ' ' }]; }), /words are empty/);
+  assert.match(bad((c) => { c.do = [{ kind: 'tune', tune: 'nope' }]; }), /Pick a tune/);
+  assert.match(bad((c) => { c.do = [{ kind: 'go', href: 'https://example.com/' }]; }), /public page/);
+  assert.match(bad((c) => { c.do = [{ kind: 'go', href: '/studio/' }]; }), /public page/);
+  // A photo is one in /home/photos/ or one uploaded from the studio.
+  const ph = clone(REPO);
+  ph.photos = [{ file: '/api/live/pic/0123456789abcdef.jpg', y: 30 }];
+  assert.deepEqual(cleanHome(ph).photos, ph.photos);
+  ph.photos = [{ file: 'https://example.com/a.jpg', y: 30 }];
+  assert.match(cleanHome(ph), /bad photo/);
 });
 
 /* ---------- In Chromium ---------- */
@@ -528,6 +583,103 @@ test('News posts in the studio: write one, add a picture, see it as the homepage
   await p.click('button:text-is("Delete post")');
   await p.click('button:text-is("Delete it?")');
   await p.waitForSelector('.nw-none');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('secret codes on the homepage: as written, as played, on one side, and off to another page', async () => {
+  const home = clone(FIX);
+  const B3 = N(4, 4, 4);
+  home.codes = [
+    { id: 'bbb', name: 'Three Bs', who: 'all', when: 'written', rhythm: false, anyKey: false, notes: B3, do: [{ kind: 'message', text: 'Three Bs!' }] },
+    { id: 'played', name: 'Played', who: 'grownups', when: 'played', rhythm: false, anyKey: false, notes: B3, do: [{ kind: 'party' }, { kind: 'tune', tune: 'three' }] },
+    { id: 'away', name: 'Away', who: 'kids', when: 'written', rhythm: false, anyKey: false, notes: N(4, 4, 4, 4), do: [{ kind: 'go', href: '/radio/' }] }
+  ];
+  const { p, ctx, errors } = await open('/home/#grownups', { home });
+  await p.waitForSelector('.tn');
+  const addB = async () => { await p.focus('.tune-add'); await p.keyboard.press('Enter'); };
+  await p.click('.chip-new');
+  await addB();
+  await addB();
+  assert.equal(await p.locator('.code-msg').count(), 0);
+  await addB();
+  await p.waitForSelector('.code-msg:text-is("Three Bs!")');
+  assert.equal(await p.locator('.code-party').count(), 0);
+  // Played to its end: the grown-ups' code. Away is the kids' only.
+  await p.click('.tune-play');
+  await p.waitForSelector('.code-party', { timeout: 5000 });
+  assert.match(p.url(), /#grownups$/);
+  // Back with the same tune kept: nothing new is written, so nothing goes off; one more B does.
+  await p.goto(mock.base + '/home/?again#kids');
+  await p.waitForSelector('.tn');
+  assert.equal(await p.locator('.tn').count(), 3);
+  assert.equal(await p.locator('.code-msg').count(), 0);
+  await addB();
+  await p.waitForURL(/\/radio\/$/, { timeout: 5000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the studio’s homepage editor: a secret code, and a photo from this device', async () => {
+  const { p, ctx, errors } = await open('/studio/home/', { home: null, width: 1100, height: 850 });
+  let sent = null;
+  const ups = [];
+  await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.route(/\/api\/live\/pic\//, async (r) => {
+    if (r.request().method() === 'PUT') {
+      ups.push({ url: r.request().url(), body: r.request().postDataBuffer() });
+      return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
+    }
+    return r.fulfill({ contentType: 'image/jpeg', body: ups.at(-1).body });
+  });
+  await p.waitForSelector('.tabs');
+  await p.click('.tabs button:text-is("Secret codes")');
+  await p.click('button:text-is("+ Code")');
+  await p.fill('[aria-label="Code name"]', 'Three Bs');
+  await p.press('[aria-label="Code name"]', 'Tab');
+  assert.equal(await p.evaluate(() => [...document.getElementById('app').childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())), false);
+  for (let i = 0; i < 3; i++) { await p.focus('.tune-host .tune-add'); await p.keyboard.press('Enter'); }
+  // Mary Had a Little Lamb holds three Bs too.
+  assert.match(await p.locator('.why.soft').innerText(), /Mary Had a Little Lamb/);
+  assert.equal(await p.locator('.tune-host .tn').count(), 3);
+  await p.fill('[aria-label="Words 1"]', 'Three Bs!');
+  await p.press('[aria-label="Words 1"]', 'Tab');
+  await p.selectOption('[aria-label="Shows on"]', 'kids');
+  await p.check('[aria-label="Starting on any note"]');
+  await p.click('button:text-is("+ Something else")');
+  await p.selectOption('[aria-label="What happens 2"]', 'go');
+  await p.fill('[aria-label="Page 2"]', '/studio/');
+  await p.press('[aria-label="Page 2"]', 'Tab');
+  assert.match(await p.locator('.tune-name .why').innerText(), /public page/);
+  assert.equal(await p.isDisabled('button:text-is("Publish to site")'), true);
+  await p.fill('[aria-label="Page 2"]', '/radio/');
+  await p.press('[aria-label="Page 2"]', 'Tab');
+  assert.equal(await p.locator('.tune-name .why').count(), 0);
+
+  await p.click('.tabs button:text-is("Photos")');
+  const photo = await cameraJpeg(p);
+  await p.setInputFiles('[aria-label="Photo file"]', { name: 'IMG_0002.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await p.waitForSelector(`.photos strong:text-is("Added photo ${REPO.photos.length + 1}")`);
+  assert.equal(W.plainJpeg(new Uint8Array(ups[0].body)), true);
+  const [, id] = /\/studio\/api\/live\/pic\/([0-9a-f]{16})\.jpg$/.exec(ups[0].url);
+
+  // The draft on the homepage: the photo behind the top, the code on the kids' side.
+  const preview = await ctx.newPage();
+  await preview.route(/\/api\/live\/pic\//, (r) => r.fulfill({ contentType: 'image/jpeg', body: ups[0].body }));
+  await preview.goto(mock.base + '/home/?preview#kids');
+  await preview.waitForSelector('.tn');
+  assert.ok(await preview.locator(`.slide img[src="/api/live/pic/${id}.jpg"]`).count());
+  await preview.click('.chip-new');
+  for (let i = 0; i < 3; i++) { await preview.focus('.tune-add'); await preview.keyboard.press('Enter'); }
+  await preview.waitForSelector('.code-msg:text-is("Three Bs!")');
+  await preview.close();
+
+  await p.click('button:text-is("Publish to site")');
+  await p.waitForSelector('.status:text-is("Published")');
+  assert.deepEqual(sent.codes, [{ id: sent.codes[0].id, name: 'Three Bs', who: 'kids', when: 'written', rhythm: false, anyKey: true,
+    notes: N(4, 4, 4), do: [{ kind: 'message', text: 'Three Bs!' }, { kind: 'go', href: '/radio/' }] }]);
+  assert.deepEqual(sent.photos.at(-1), { file: `/api/live/pic/${id}.jpg`, y: 30 });
+  assert.deepEqual(cleanHome(sent), sent);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
