@@ -1265,8 +1265,9 @@ async function songBurnerApi(request, env, path, ctx) {
 
 /* APPLY FOR THE BETA. Anyone can ask, with an email and a yes to "13 or older". The request is
    kept in the roster Vault for the studio's Testers tab, and, once Email Routing is on, mailed
-   to Kyle: a send_email binding named BETA_MAIL, with BETA_TO (his verified address) and
-   BETA_FROM (an address on the site) set in the Worker's settings, never in this repo.
+   to Kyle: a send_email binding named BETA_MAIL, BETA_FROM (the site's address, in
+   wrangler.jsonc) and BETA_TO (his verified inbox, a secret in the Worker's settings, never in
+   this repo).
    No sign-in, so it is held to a few a day from one place and a few hundred waiting. */
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
