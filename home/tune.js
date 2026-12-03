@@ -57,12 +57,14 @@ function binIcon() {
 
 export class TuneMaker {
   /* band: where the staff goes (as wide as it should wave). bar: where the buttons go.
-     ring(n, delay, length) sounds a note; onChange(notes) after every change.
+     ring(n, delay, length) sounds a note; onChange(notes) after every change; onPlayed(notes)
+     when the tune has played to its end.
      inset() says where the notes may go, as { left, right } in px from the band's left edge. */
-  constructor(band, bar, { ring = () => {}, onChange = () => {}, inset = null } = {}) {
+  constructor(band, bar, { ring = () => {}, onChange = () => {}, onPlayed = () => {}, inset = null } = {}) {
     this.band = band;
     this.ring = ring;
     this.onChange = onChange;
+    this.onPlayed = onPlayed;
     this.inset = inset || (() => ({ left: 0, right: band.clientWidth }));
     this.notes = [];
     this.sel = -1;
@@ -194,7 +196,7 @@ export class TuneMaker {
       this.timers.push(setTimeout(() => { this.ring(x.n, 0, Math.max(0.35, x.beats * BEAT * 1.6)); this.ping(i); }, at));
       at += x.beats * BEAT * 1000;
     });
-    this.timers.push(setTimeout(() => this.stop(), at + 150));
+    this.timers.push(setTimeout(() => { this.stop(); this.onPlayed(this.get()); }, at + 150));
   }
 
   stop() {

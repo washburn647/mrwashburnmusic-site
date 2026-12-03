@@ -4,8 +4,11 @@
    - Places: every section of the site the grids can show. A place with a link is open; without
      one it says "Coming soon". Links stay on this site's public pages (clean.js checks).
    - Tunes: the songs the tune maker offers, written on its own staff.
-   - Photos: which of the photos in /home/photos/ show behind the top, in order, and which part
-     of each stays in view.
+   - Secret codes: notes that, written or played on the homepage's staff, set off words, notes
+     flying, a tune or another page (/home/codes.js), on both sides or one.
+   - Photos: which photos show behind the top, in order, and which part of each stays in view:
+     those in /home/photos/, and any added from this device (drawn afresh without what the camera
+     kept, then uploaded: ../pics.js).
    - Question: the first thing a visitor sees, its two buttons, and the sign above the places.
    The news beside the places has its own tool, News posts (/studio/news/).
    Kept on this device as a draft ("Preview draft" shows it on the homepage, in this browser only);
@@ -13,13 +16,17 @@
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
 import { h, confirmButton } from '../dom.js';
-import { cleanHome, pageLink } from '/home/clean.js';
+import { cleanHome, pageLink, codeProblem, WHO, CODE_STEPS } from '/home/clean.js';
 import { TuneMaker } from '/home/tune.js';
+import { heard } from '/home/codes.js';
+import { uploadPicture } from '../pics.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-home-draft';   // /home/?preview reads this too
 const TAB_KEY = 'studio-home-tab';
-const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['photos', 'Photos'], ['question', 'Question']];
+const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['question', 'Question']];
+const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
+const DOES = { message: 'Words pop up', party: 'Notes fly everywhere', tune: 'A tune plays', go: 'Go to a page' };
 const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/videos/', '/lesson/'];
 const SEMITONES = [0, 1, 3, 5, 7, 8, 10];
 const mod7 = (n) => ((n % 7) + 7) % 7;
@@ -30,6 +37,7 @@ let files = [];       // photos in /home/photos/
 let status = '';
 let tab = TABS.some(([id]) => id === load(TAB_KEY)) ? load(TAB_KEY) : 'kids';
 let tuneAt = 0;       // which tune the Tunes tab is writing
+let codeAt = 0;       // which code the Secret codes tab is writing
 
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
@@ -121,6 +129,12 @@ function normal(c) {
     places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', icon: p.icon || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '' })),
     kids: side(c.kids), grownups: side(c.grownups),
     tunes: (c.tunes || []).map((t) => ({ id: t.id, name: t.name || '', notes: (t.notes || []).map((x) => ({ n: Number(x.n) || 0, beats: Number(x.beats) || 1 })) })),
+    codes: (c.codes || []).map((x) => ({
+      id: x.id, name: x.name || '', who: WHO.includes(x.who) ? x.who : 'all', when: x.when === 'played' ? 'played' : 'written',
+      rhythm: x.rhythm === true, anyKey: x.anyKey === true,
+      notes: (x.notes || []).map((y) => ({ n: Number(y.n) || 0, beats: Number(y.beats) || 1 })),
+      do: (x.do || []).map((y) => ({ kind: y.kind, text: y.text || '', tune: y.tune || '', href: y.href || '' }))
+    })),
     photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 }))
   };
 }
@@ -294,22 +308,100 @@ function tunesTab() {
   ];
 }
 
+/* ---------- Secret codes ---------- */
+
+let codeMaker = null;
+let codeHost = null;
+let codeOn = null;
+
+function codesTab() {
+  const list = draft.codes;
+  codeAt = Math.max(0, Math.min(list.length - 1, codeAt));
+  const c = list[codeAt];
+  const pick = h('div', { class: 'seg' },
+    list.map((x, i) => h('button', { class: i === codeAt ? 'on' : '', onclick: () => { codeAt = i; render(); } }, x.name.trim() || '(no name)')),
+    h('button', { 'aria-label': 'Add a secret code', disabled: list.length >= 24, onclick: () => {
+      list.push({ id: newId('c'), name: '', who: 'all', when: 'written', rhythm: false, anyKey: false, notes: [], do: [{ kind: 'message', text: '', tune: '', href: '' }] });
+      codeAt = list.length - 1;
+      changed();
+      app.querySelector('[aria-label="Code name"]')?.focus();
+    } }, '+ Code'));
+  if (!c) return [pick];
+  if (!codeMaker) {
+    const band = h('div', {});
+    const bar = h('div', {});
+    codeHost = h('div', { class: 'tune-host' }, band, bar);
+    codeMaker = new TuneMaker(band, bar, { ring, onChange: (notes) => { if (codeOn) codeOn.notes = notes; changed(); } });
+  }
+  if (codeOn !== c) { codeOn = c; codeMaker.set(c.notes); }
+  const bad = codeProblem(c, draft.tunes);
+  const inTunes = c.notes.length ? draft.tunes.filter((t) => heard(c, t.notes)).map((t) => t.name || '(no name)') : [];
+  const select = (label, value, options, set) => h('select', { 'aria-label': label, onchange: (e) => { set(e.target.value); changed(); } },
+    Object.entries(options).map(([v, name]) => h('option', { value: v, selected: v === value }, name)));
+  const check = (label, key) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: c[key], 'aria-label': label, onchange: (e) => { c[key] = e.target.checked; changed(); } }), label);
+  const steps = c.do.map((x, i) => h('li', {},
+    select(`What happens ${i + 1}`, x.kind, DOES, (v) => { x.kind = v; }),
+    x.kind === 'message' ? h('input', { class: 'grow', value: x.text, placeholder: 'Words', 'aria-label': `Words ${i + 1}`, maxlength: 120, onchange: (e) => { x.text = e.target.value; changed(); } })
+      : x.kind === 'tune' ? select(`Tune ${i + 1}`, x.tune, { '': 'Pick a tune', ...Object.fromEntries(draft.tunes.map((t) => [t.id, t.name || '(no name)'])) }, (v) => { x.tune = v; })
+      : x.kind === 'go' ? (() => {
+        const el = h('input', { class: 'grow', value: x.href, placeholder: '/radio/', 'aria-label': `Page ${i + 1}`, onchange: (e) => { x.href = e.target.value; changed(); } });
+        el.setAttribute('list', 'pages');
+        el.spellcheck = false;
+        return el;
+      })() : h('span', { class: 'grow' }),
+    h('button', { class: 'icon', 'aria-label': `Take out ${i + 1}`, onclick: () => { c.do.splice(i, 1); changed(); } }, '✕')));
+  return [
+    pick,
+    h('div', { class: 'bar tune-name' },
+      h('label', {}, 'Name', h('input', { value: c.name, placeholder: 'Name', 'aria-label': 'Code name', onchange: (e) => { c.name = e.target.value; changed(); } })),
+      confirmButton('Delete', 'Delete it?', () => { list.splice(codeAt, 1); codeOn = null; changed(); }),
+      bad ? h('small', { class: 'why' }, bad) : null),
+    h('div', { class: 'bar code-opts' },
+      select('Shows on', c.who, WHO_NAMES, (v) => { c.who = v; }),
+      select('When', c.when, { written: 'As soon as it’s written', played: 'When it’s played' }, (v) => { c.when = v; }),
+      check('Rhythm counts', 'rhythm'),
+      check('Starting on any note', 'anyKey')),
+    codeHost,
+    inTunes.length ? h('p', { class: 'why soft' }, `Also in ${inTunes.join(', ')}`) : null,
+    h('h2', {}, 'What happens'),
+    h('ol', { class: 'code-steps' }, steps),
+    h('button', { class: 'add', disabled: c.do.length >= CODE_STEPS, onclick: () => { c.do.push({ kind: 'party', text: '', tune: '', href: '' }); changed(); } }, '+ Something else')
+  ].filter(Boolean);
+}
+
 /* ---------- Photos ---------- */
+
+const upload = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Photo file', onchange: async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !draft) return;
+  status = 'Adding the photo…';
+  render();
+  try {
+    draft.photos.push({ file: await uploadPicture(file, 2400), y: 30 });
+    changed();
+  } catch (err) {
+    status = err.message;
+    render();
+  }
+} });
 
 function photosTab() {
   const shown = draft.photos;
   const all = [...shown.map((p) => p.file), ...files.filter((f) => !shown.some((p) => p.file === f))];
   return [
-    h('p', { class: 'hint' }, 'Photos show behind the top of the homepage, one at a time, in this order. New photos are added to the site’s files first.'),
+    h('p', { class: 'hint' }, 'Photos show behind the top of the homepage, one at a time, in this order.'),
     h('ul', { class: 'photos' }, all.map((file) => {
       const i = shown.findIndex((p) => p.file === file);
       const p = shown[i];
-      const thumb = h('img', { class: 'thumb', src: `/home/photos/${file}`, alt: '' });
+      const added = file.startsWith('/');
+      const thumb = h('img', { class: 'thumb', src: added ? file : `/home/photos/${file}`, alt: '' });
       if (p) thumb.style.objectPosition = `50% ${p.y}%`;
       return h('li', { class: p ? '' : 'off' },
         thumb,
         h('div', { class: 'ctl' },
-          h('strong', {}, file),
+          h('strong', {}, added ? `Added photo ${i + 1}` : file),
           p ? (() => {
             const where = (y) => (y <= 20 ? 'top' : y >= 80 ? 'bottom' : 'middle');
             const word = h('span', {}, where(p.y));
@@ -321,9 +413,11 @@ function photosTab() {
           })() : null),
         h('div', { class: 'row' },
           p ? arrows(shown, i, file) : null,
-          p ? h('button', { onclick: () => { shown.splice(i, 1); changed(); } }, 'Hide')
-            : h('button', { onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
-    }))
+          p ? h('button', { onclick: () => { shown.splice(i, 1); changed(); } }, added ? 'Remove' : 'Hide')
+            : h('button', { disabled: shown.length >= 8, onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
+    })),
+    h('button', { class: 'add', disabled: shown.length >= 8, onclick: () => upload.click() }, '+ Add a photo'),
+    upload
   ];
 }
 
@@ -345,9 +439,9 @@ function render() {
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(draft, site);
-  const bad = draft.places.filter(placeProblem).length + draft.tunes.filter(tuneProblem).length;
+  const bad = draft.places.filter(placeProblem).length + draft.tunes.filter(tuneProblem).length + draft.codes.filter((c) => codeProblem(c, draft.tunes)).length;
   const whole = bad ? '' : cleanHome(draft);
-  const body = tab === 'places' ? placesTab() : tab === 'tunes' ? tunesTab()
+  const body = tab === 'places' ? placesTab() : tab === 'tunes' ? tunesTab() : tab === 'codes' ? codesTab()
     : tab === 'photos' ? photosTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
 
   app.replaceChildren(...top,
@@ -362,7 +456,7 @@ function render() {
     h('datalist', { id: 'pages' }, PAGES.map((p) => h('option', { value: p }))),
     ...body);
 
-  if (active && makerHost?.contains(active)) active.focus({ preventScroll: true });
+  if (active && (makerHost?.contains(active) || codeHost?.contains(active))) active.focus({ preventScroll: true });
   else if (focus) {
     const el = [...app.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === focus);
     if (el) el.focus();
