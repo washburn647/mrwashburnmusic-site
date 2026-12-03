@@ -10285,6 +10285,9 @@
       var a = el('a', 'acct-privacy', 'Privacy');
       a.href = 'privacy/';
       body.appendChild(a);
+      var t = el('a', 'acct-privacy acct-terms', 'Terms');
+      t.href = 'terms/';
+      body.appendChild(t);
     }
     function paint() {
       var acc = cl.account();

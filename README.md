@@ -45,6 +45,31 @@ The site runs on Cloudflare Workers (static assets, plus `worker/index.js` for `
 
 Anyone opening `/studio/` then has to enter a code emailed to you. Nothing in this repo should ever hold passwords or API keys, because the files are public on GitHub and the site.
 
+## Email
+
+`mrwashburn@mrwashburnmusic.com` is the site's address (Song Burner's privacy notice and terms
+show it, and beta requests are sent from it). Cloudflare Email Routing receives it and forwards
+to Kyle's own inbox; Gmail sends as it through Gmail's own mail server. No mailbox, server or
+password lives on the site or in this repo.
+
+1. Cloudflare dashboard > mrwashburnmusic.com > **Email > Email Routing** > Get started. Add
+   the address `mrwashburn`, action Send to an email, your Gmail address. Let it add its DNS
+   records (MX and SPF), then open the verification email Cloudflare sends your Gmail.
+2. Google Account > Security: turn on 2-Step Verification if it isn't, then **App passwords**:
+   make one named "mrwashburnmusic" and keep the 16 letters for step 4.
+3. Back in Cloudflare, **DNS > Records**: edit the TXT record on `mrwashburnmusic.com` that
+   starts `v=spf1` to `v=spf1 include:_spf.mx.cloudflare.net include:_spf.google.com ~all`.
+   Add a TXT record named `_dmarc` with `v=DMARC1; p=none;`.
+4. Gmail > Settings > See all settings > **Accounts and Import** > Send mail as > Add another
+   email address. Name: Mr. Washburn. Email: `mrwashburn@mrwashburnmusic.com`. Next: SMTP
+   server `smtp.gmail.com`, port 587, username your Gmail address, password the app password,
+   TLS. Gmail mails a code to the new address, which arrives in the same inbox; enter it.
+5. Same page: "When replying to a message" > **Reply from the same address the message was
+   sent to**. Optionally make it the default.
+6. Test from another account (a phone's mail app): send to the address, then reply.
+
+Beta request emails need two more steps, in `songburner/README.md` (Beta requests).
+
 ## Class sync
 
 The Class app keeps decks, pictures and plans on the website in a private R2 bucket, `mwm-class-files` (public access off). Cloudflare Access guards `/api/class` on `mrwashburnmusic.com` and `www.mrwashburnmusic.com`, as part of the studio application. `wrangler.jsonc` names that Access team domain and the application's Audience (AUD) tag (Access application > Additional settings); they are not secrets. The Worker checks every request's Access login itself as well.

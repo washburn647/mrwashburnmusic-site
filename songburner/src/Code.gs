@@ -14,7 +14,7 @@
  *   5. Open the /exec URL, hit "Import from Doc" on first run.
  */
 
-var BUILD    = 'beta 1.11';
+var BUILD    = 'beta 1.12';
 var APP_NAME = 'Song Burner';
 
 /* NOTHING IN HERE IDENTIFIES A PARTICULAR PERSON ANY MORE - 1.60.
@@ -4453,6 +4453,7 @@ button { font-family: inherit; }
 .acct-btns .btn { flex: 1; }
 .acct-privacy { display: inline-block; margin-top: 12px; margin-left: 16px; font-size: 13px; color: var(--text-muted); }
 .acct-btns + .acct-privacy, .apply-form + .acct-privacy, .btn-block + .acct-privacy { margin-left: 0; }
+.acct-privacy.acct-terms { margin-left: 16px; }
 .apply-form { margin-top: 12px; display: grid; gap: 10px; }
 .apply-age { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .apply-age input { width: 18px; height: 18px; margin: 0; }
@@ -16796,6 +16797,9 @@ body {
       var a = el('a', 'acct-privacy', 'Privacy');
       a.href = 'privacy/';
       body.appendChild(a);
+      var t = el('a', 'acct-privacy acct-terms', 'Terms');
+      t.href = 'terms/';
+      body.appendChild(t);
     }
     function paint() {
       var acc = cl.account();
