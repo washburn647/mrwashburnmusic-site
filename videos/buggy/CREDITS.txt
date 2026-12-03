@@ -1,0 +1,12 @@
+Riding in a Buggy: the 360° views (views/<id>.jpg, and their cards views/<id>-card.jpg, cut from them).
+Each is resized to 4096 x 2048. Poly Haven's are CC0 (public domain): https://polyhaven.com/license
+
+colosseum: "Colosseum", Greg Zaal and Rico Cilliers, Poly Haven, CC0. https://polyhaven.com/a/colosseum
+greatwall: "Mutianyu", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/mutianyu
+venice: "Venice Sunrise", Greg Zaal and Rico Cilliers, Poly Haven, CC0. https://polyhaven.com/a/venice_sunrise
+alps: "Alps Field", Andreas Mischok, Poly Haven, CC0. https://polyhaven.com/a/alps_field
+savanna: "Plains Sunset", Dimitrios Savva and Jarod Guest, Poly Haven, CC0. https://polyhaven.com/a/plains_sunset
+desert: "Goegap", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/goegap
+waterfall: "Sterkspruit Falls", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/sterkspruit_falls
+rainforest: "Rainforest Trail", Dimitrios Savva and Jarod Guest, Poly Haven, CC0. https://polyhaven.com/a/rainforest_trail
+japangarden: "Ninomaru Teien", Greg Zaal, Poly Haven, CC0. https://polyhaven.com/a/ninomaru_teien
