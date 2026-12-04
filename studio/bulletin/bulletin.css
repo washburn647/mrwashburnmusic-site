@@ -1,0 +1,26 @@
+/* Email bulletin (bulletin.js). */
+.bl-write { display: grid; gap: 12px; margin-bottom: 32px; }
+.bl-subject, .bl-words { box-sizing: border-box; width: 100%; border: 0; border-radius: 12px; background: #fff; }
+.bl-subject { padding: 10px 14px; font-size: 22px; font-weight: 500; }
+.bl-words { min-height: 220px; padding: 12px 14px; font-size: 18px; line-height: 1.5; resize: vertical; }
+.bl-subject:focus, .bl-words:focus { outline: 2px solid #2F4A3A; }
+.bl-go { margin: 0; }
+.bl-go button:disabled { opacity: .5; cursor: default; }
+.bl-status { color: #5B6B5F; }
+.bl-problem { padding: 10px 14px; border-radius: 12px; background: #FBEDE8; color: #A33B2B; }
+
+.bl-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; align-items: start; }
+.bl-cols h2 { margin: 0 0 10px; font-size: 20px; font-weight: 600; }
+.bl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bl-list li { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 12px; background: #fff; }
+.bl-list li.off { opacity: .65; }
+.bl-who { display: grid; flex: 1; min-width: 0; }
+.bl-who strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-who small, .bl-state { color: #8A968C; font-size: 14px; }
+.bl-state { white-space: nowrap; }
+.bl-none { color: #8A968C; }
+
+@media (max-width: 760px) {
+  .bl-cols { grid-template-columns: minmax(0, 1fr); }
+  .bl-list li { flex-wrap: wrap; }
+}

@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="codes.css">
   <link rel="stylesheet" href="news.css">
   <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="bulletin.css">
   <script type="module" src="home.js"></script>
+  <script type="module" src="bulletin.js"></script>
 </head>
 <body>
   <section class="gate" id="gate" aria-labelledby="gate-q">
@@ -68,6 +70,17 @@
         <ul class="grid" id="grid"></ul>
       </nav>
     </main>
+
+    <section class="bulletin wrap" id="bulletin" aria-labelledby="bulletin-title" hidden>
+      <h2 id="bulletin-title">Email updates</h2>
+      <form id="bulletin-form" novalidate>
+        <input type="email" name="email" placeholder="Email" aria-label="Email" autocomplete="email" maxlength="254" required>
+        <input type="text" name="name" placeholder="Name (optional)" aria-label="Name (optional)" autocomplete="name" maxlength="80">
+        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button type="submit">Sign up</button>
+      </form>
+      <p class="bulletin-said" id="bulletin-said" role="status"></p>
+    </section>
 
     <footer class="wrap">© 2026 Mr. Washburn Music</footer>
   </div>

@@ -191,6 +191,7 @@ function show(side, { fresh = false } = {}) {
   $('lede').hidden = !s.lede;
   $('switch').textContent = s.switch || (who === 'kids' ? 'Grown-ups' : 'Kids');
   $('staff').classList.toggle('faces', who === 'kids');
+  $('bulletin').hidden = who !== 'grownups';   // only grown-ups sign up for email
   news();
   grid(s.places.map((id) => PLACES[id]).filter(Boolean));
   if (fresh) { site.classList.remove('arrive'); void site.offsetWidth; site.classList.add('arrive'); maker.drop(); scrollTo(0, 0); }

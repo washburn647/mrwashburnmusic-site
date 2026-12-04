@@ -103,3 +103,14 @@ Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). 
   couple of seconds in memory (`tests/closet-key.test.mjs` checks its code too).
 - Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
   Until they're filmed, a drawn stand-in plays Kyle.
+
+## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
+
+Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
+
+- The list lives at Buttondown, never in this repo or the site: the Worker passes sign-ups on and
+  the studio reads the list through it (`bulletinSignup`, `bulletinStudio` in `worker/index.js`).
+  `BUTTONDOWN_API_KEY` is a Worker secret.
+- Ask only for an email and, optionally, a name. Buttondown sends the confirming link (double
+  opt-in) and the unsubscribe link; no open or click tracking.
+- Tests: `tests/bulletin.test.mjs`.
