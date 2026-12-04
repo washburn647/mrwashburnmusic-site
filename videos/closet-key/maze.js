@@ -1,7 +1,8 @@
 /* Closet Key's garden mazes: a grid of hedges with loops and dead ends, now and then a 2 x 2
    garden room with something in the middle, and hiding spots in the dead ends and corners.
 
-   const m = ClosetMaze.make({ cols: 9, rows: 8, rng })
+   const m = ClosetMaze.make({ cols: 9, rows: 8, rng, loops, gaps })
+                  loops: the share of dead ends given a way out; gaps: of other hedges opened
    m.open[r][c]   which ways a cell is open: N 1, E 2, S 4, W 8 (a gap in the hedge that way)
    m.gate         { c, r }: where Mookie comes in, through the west side of the bottom row
    m.room         { c, r, kind } (its top left cell) or null
@@ -83,7 +84,7 @@
     return out;
   }
 
-  function make({ cols = 9, rows = 8, rng = Math.random, room = rng() < 0.6, spots = 12 + Math.floor(rng() * 5) } = {}) {
+  function make({ cols = 9, rows = 8, rng = Math.random, room = rng() < 0.6, spots = 12 + Math.floor(rng() * 5), loops = 0.35, gaps = 0 } = {}) {
     const open = Array.from({ length: rows }, () => Array(cols).fill(0));
     const seen = Array.from({ length: rows }, () => Array(cols).fill(false));
     const gate = { c: 0, r: rows - 1 };
@@ -125,12 +126,12 @@
       visit(c + d.dc, r + d.dr);
     }
 
-    // Loops: about a third of the dead ends get a second way out, so there's more than one way
-    // round, while plenty stay for hiding things in.
+    // Loops: about a third of the dead ends (loops) get a second way out, so there's more than one
+    // way round, while plenty stay for hiding things in.
     const m = { cols, rows, open, gate, room: rm, spots: [] };
     const fromGate = () => dist(m, gate.c, gate.r);
     for (const [c, r] of shuffle(open.flatMap((row, r) => row.map((_, c) => [c, r])), rng)) {
-      if (bits(open[r][c]) !== 1 || (c === gate.c && r === gate.r) || rng() > 0.35) continue;
+      if (bits(open[r][c]) !== 1 || (c === gate.c && r === gate.r) || rng() > loops) continue;
       const shut = DIRS.filter((d) => !(open[r][c] & d.bit) && inside(c + d.dc, r + d.dr));
       if (!shut.length) continue;
       // Rather into another dead end (two fewer), and never right beside the gate.
@@ -140,16 +141,32 @@
       open[r][c] |= d.bit;
       open[r + d.dr][c + d.dc] |= d.back;
     }
+    // Gaps: more ways through the hedges here and there (gaps: the share of hedges opened).
+    if (gaps > 0) {
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          for (const d of [DIRS[1], DIRS[2]]) {
+            const c2 = c + d.dc;
+            const r2 = r + d.dr;
+            if (!inside(c2, r2) || open[r][c] & d.bit || rng() >= gaps) continue;
+            if ((c === gate.c && r === gate.r) || (c2 === gate.c && r2 === gate.r)) continue;
+            open[r][c] |= d.bit;
+            open[r2][c2] |= d.back;
+          }
+        }
+      }
+    }
 
     // Hiding spots: dead ends most of all, then corners, then along the paths; never at the gate
-    // or the cell after it, never in a crossing open on all sides, and spread out.
+    // or beside it, never in a crossing open on all sides, nor in the top right corner (under the
+    // page's back button), and spread out.
     const g = fromGate();
     const cand = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const o = open[r][c];
         const n = bits(o);
-        if (n === 4 || g[r][c] <= 1) continue;
+        if (n === 4 || g[r][c] <= 1 || Math.abs(c - gate.c) + Math.abs(r - gate.r) <= 1 || (c === cols - 1 && r === 0)) continue;
         const shut = DIRS.filter((d) => !(o & d.bit));
         let weight;
         let side;

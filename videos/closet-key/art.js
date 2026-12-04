@@ -185,7 +185,7 @@
   // ---- the stand-in Kyle, until he's filmed: a drawn music teacher with a banjo -------------
 
   const SKIN = '#F2C7A5';
-  const KYLE_FIG = `<svg viewBox="0 0 400 1000" class="kfig">` +
+  const KYLE_FIG = `<svg viewBox="0 0 400 1000" class="kfig" preserveAspectRatio="xMidYMax meet">` +
     e(200, 990, 120, 14, 'rgba(0,0,0,.18)', 'none', 0) +
     `<g class="k-body">` +
       r(146, 610, 50, 360, 22, '#3D5A80', '#1E2E45', 4) + r(204, 610, 50, 360, 22, '#3D5A80', '#1E2E45', 4) +

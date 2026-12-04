@@ -11,7 +11,10 @@
                         'pick' (a tap on a spot picks where the key goes: g.onPick(spot))
    g.closeness()        0 (as far from the key as this maze goes) to 1 (at it), along the paths
    g.onFound()          Mookie found the key (in find mode)
-   g.walkTo(cell, then) Mookie walks there by the shortest way; g.onCell(cell) as he reaches each
+   g.walkTo(cell, then, speedK)  Mookie walks there by the shortest way; g.onCell(cell) as he
+                        reaches each (it can send him on); speedK: of his usual speed
+   g.speed(k), g.turn() a new speed; round mid-step, back to the cell he came from
+   g.pose(name)         'sit', 'look' (listening), 'cover' (eyes), 'happy', 'walk', 'paw'
    g.open(spot)         he looks inside: resolves 'key', or the critter that was there
    g.tick(now)          moves things on, once a frame
 
@@ -205,6 +208,15 @@
     g.stop = () => {
       cat.route = [];
       cat.then = null;
+    };
+    g.speed = (k) => { cat.speedK = k; };
+    /* Turns him round mid-step, back to the cell he came from. */
+    g.turn = () => {
+      if (!cat.to) return false;
+      [cat.from, cat.to] = [cat.to, cat.from];
+      cat.k = 1 - cat.k;
+      cat.route = [];
+      return true;
     };
     g.cat = () => ({ cell: cat.to && cat.k > 0.5 ? cat.to : cat.from, from: cat.from, to: cat.to, k: cat.k, moving: !!cat.to, busy: cat.busy });
 
