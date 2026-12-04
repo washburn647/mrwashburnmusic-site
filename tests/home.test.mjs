@@ -274,6 +274,26 @@ test('the tune maker: a tune on the staff under the photos; another picked plays
   await ctx.close();
 });
 
+test('the instruments: a picture picks who plays the notes, its recorded notes load, and it is kept', async () => {
+  const { p, ctx, errors } = await open('/home/#kids');
+  await p.waitForSelector('.tn');
+  const pressed = () => p.locator('.voice').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')} ${e.getAttribute('aria-pressed')}`));
+  assert.deepEqual(await pressed(), ['Marimba true', 'Piano false', 'Guitar false', 'Trumpet false']);
+  assert.deepEqual(await p.locator('.voice img').evaluateAll((els) => els.map((e) => e.naturalWidth > 0)), [true, true, true, true]);
+  const loaded = p.waitForResponse((r) => /\/assets\/sounds\/guitar\/\d+\.mp3$/.test(r.url()) && r.ok());
+  await p.click('#sound');   // sound off: picking an instrument turns it back on
+  assert.equal(await p.textContent('#sound'), 'Sound off');
+  await p.click('.voice[aria-label="Guitar"]');
+  await loaded;
+  assert.equal(await p.textContent('#sound'), 'Sound on');
+  assert.deepEqual(await pressed(), ['Marimba false', 'Piano false', 'Guitar true', 'Trumpet false']);
+  await p.reload();
+  await p.waitForSelector('.tn');
+  assert.equal(await p.getAttribute('.voice[aria-label="Guitar"]', 'aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('drag a note up and along, tap the staff to add one, change a length, take one out, keys', async () => {
   const { p, ctx, errors } = await open('/home/#kids');
   await p.waitForSelector('.tn');

@@ -337,6 +337,13 @@ body[data-who="grownups"] .tune-play.playing i { background: var(--forest); }
 /* the blank staff: a new tune */
 .chip-new { display: inline-grid; align-content: center; gap: 3px; width: 50px; height: 40px; padding: 0 12px; }
 .chip-new i { display: block; height: 2px; border-radius: 1px; background: currentColor; }
+/* who plays the notes */
+.voices { display: flex; gap: 2px; padding: 2px; border: 2.5px solid var(--panel-ink); border-radius: 999px; }
+.voice { width: 44px; height: 44px; padding: 4px; border: 0; border-radius: 50%; background: color-mix(in srgb, #FFFDF6 30%, transparent); display: grid; place-items: center; }
+.voice img { width: 100%; height: 100%; pointer-events: none; transition: transform .15s; }
+.voice:hover img { transform: scale(1.12); }
+.voice[aria-pressed="true"] { background: #FFFDF6; box-shadow: inset 0 0 0 2.5px var(--panel-ink); }
+.tune-tools { flex-wrap: wrap; }
 .stage :focus-visible { outline-color: var(--panel-ink); }
 body[data-who="grownups"] .stage :focus-visible { outline-color: var(--wheat); }
 @media (max-width: 640px) {

@@ -1,6 +1,6 @@
 /* The homepage: a kid or grown-up question, then that side: photos behind the top, the tune maker
    on the staff under them, and below, the news (news.js) and a grid of the site's places.
-   Nothing here is sent anywhere. The answer, the sound switch and the tune being made stay in
+   Nothing here is sent anywhere. The answer, the sound switch, the instrument and the tune being made stay in
    this browser. */
 
 /* What the page says and links to is in home.json, and its news in news.json, or what Kyle
@@ -11,6 +11,7 @@ import { cleanHome, cleanNotes, cleanNews } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
 import { postCard } from './news.js';
 import { heard, newlyHeard, act } from './codes.js';
+import * as samples from '/assets/sounds/samples.js';
 
 let C = null;
 let N = { heading: '', posts: [] };
@@ -62,19 +63,44 @@ let soundOn = recall('mwm-home-sound') !== 'off';
 function wake() {
   if (!soundOn) return null;
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      samples.setup(audio, audio.destination);
+    }
     if (audio.state === 'suspended') audio.resume();
   } catch { audio = null; }
+  if (audio) loadVoice(voice);
   return audio;
 }
 
-const hz = (n) => 329.63 * 2 ** ((SEMITONES[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7)) / 12);
+/* Who plays the notes: one of the site's recorded instruments (assets/sounds), loaded when
+   first needed. Till it has loaded, or if it can't, the soft mallet note below plays. */
+const VOICES = [
+  { id: 'marimba', name: 'Marimba', vol: 0.16, hold: 1 },
+  { id: 'piano', name: 'Piano', vol: 0.13, hold: 1.3 },
+  { id: 'guitar', name: 'Guitar', vol: 0.15, hold: 1.3 },
+  { id: 'trumpet', name: 'Trumpet', vol: 0.12, hold: 0.6 }
+];
+const VOICE_KEY = 'mwm-home-voice';
+let voice = VOICES.find((v) => v.id === recall(VOICE_KEY)) || VOICES[0];
+const loaded = {};   // id: the instrument, or the promise of it, or null if it couldn't load
 
-/* One soft mallet note. */
+function loadVoice(v) {
+  if (!audio || v.id in loaded) return loaded[v.id];
+  return (loaded[v.id] = samples.instrument(v.id, { lo: 57, hi: 84 })
+    .then((inst) => (loaded[v.id] = inst), () => (loaded[v.id] = null)));
+}
+
+const midi = (n) => 64 + SEMITONES[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7);
+const hz = (n) => 440 * 2 ** ((midi(n) - 69) / 12);
+
+/* One note: on the instrument picked, or a soft mallet note. */
 function ring(n, delay = 0, length = 0.9) {
   const ctx = wake();
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + delay;
+  const inst = loaded[voice.id];
+  if (inst?.note) { inst.note(midi(n), t, length * voice.hold, { vol: voice.vol }); return; }
   const out = ctx.createGain();
   out.gain.setValueAtTime(0.0001, t);
   out.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
@@ -104,6 +130,21 @@ soundBtn.addEventListener('click', () => {
   if (soundOn) { wake(); ring(4, 0.05); }
 });
 showSound();
+
+const voiceBtns = VOICES.map((v) => el('button', { class: 'voice', type: 'button', 'aria-label': v.name, onclick: () => pickVoice(v) },
+  el('img', { src: `instruments/${v.id}.svg`, alt: '', draggable: 'false' })));
+function showVoice() { VOICES.forEach((v, i) => voiceBtns[i].setAttribute('aria-pressed', String(v === voice))); }
+async function pickVoice(v) {
+  voice = v;
+  remember(VOICE_KEY, v.id);
+  showVoice();
+  if (!soundOn) { soundOn = true; remember('mwm-home-sound', 'on'); showSound(); }
+  wake();
+  await loadVoice(v);
+  if (voice === v) [0, 2, 4].forEach((n, i) => ring(n, 0.02 + i * 0.12, 0.6));
+}
+showVoice();
+
 // A browser only lets sound start after a tap or a key.
 addEventListener('pointerdown', wake, { passive: true });
 addEventListener('keydown', wake);
@@ -125,6 +166,7 @@ const maker = new TuneMaker($('staff'), tunebar, {
     return { left: r.left - band.left + parseFloat(cs.paddingLeft), right: r.right - band.left - parseFloat(cs.paddingRight) };
   }
 });
+tunebar.querySelector('.tune-tools').prepend(el('div', { class: 'voices', role: 'group', 'aria-label': 'Instrument' }, ...voiceBtns));
 let tuneBtns = [];
 let lastNotes = [];   // the tune as it was, so a code goes off only as it is written
 
