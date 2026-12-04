@@ -1,7 +1,8 @@
 /* Closet Key (videos/closet-key/): the garden mazes and their hiding spots, Hide mode's ears and
    Mookie's search in Node (classes singing him to the key, made up here), and the player in
-   Chromium: a Find round from Play to the goodbye, a Hide round with a fake mic (closed after),
-   one with the mic refused, and Kyle's packed clips drawn with his cut-out. */
+   Chromium: the spots' drawings fit the room the maze leaves them, a Find round from Play to the
+   goodbye, a Hide round with a fake mic (closed after), one with the mic refused, and Kyle's
+   packed clips drawn with his cut-out. */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,6 +22,17 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const HIDE = { loops: 0.85, gaps: 0.15 }; // player.js's Hide gardens
+const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+/* What a spot, or the room's middle, takes up (in cells): the maze keeps these apart. */
+function boxes(m) {
+  const out = m.spots.map((s) => {
+    const x = s.c + 0.5 + M.SPOT_AT[s.side][0];
+    const y = s.r + 0.5 + M.SPOT_AT[s.side][1];
+    return [x + M.SPOT_BOX[0], y + M.SPOT_BOX[1], x + M.SPOT_BOX[2], y + M.SPOT_BOX[3]];
+  });
+  if (m.room) out.push(M.ROOM_BOX[m.room.kind].map((v, i) => v + (i % 2 ? m.room.r : m.room.c) + 1));
+  return out;
+}
 
 describe('the garden mazes', () => {
   test('every cell can be reached, and the hiding spots are where they should be', () => {
@@ -38,6 +50,10 @@ describe('the garden mazes', () => {
           const dir = M.DIRS.find((x) => x.side === s.side);
           assert.ok(!(m.open[s.r][s.c] & dir.bit), `seed ${seed}: a spot against a gap, not a hedge`);
           assert.ok(M.KINDS.includes(s.kind));
+        }
+        const b = boxes(m);
+        for (let i = 0; i < b.length; i++) {
+          for (let j = i + 1; j < b.length; j++) assert.ok(!meets(b[i], b[j]), `seed ${seed}: one spot on another, or on the room's middle`);
         }
         const k = M.hideKey(m, rng, m.spots[0].id);
         assert.notEqual(k.id, m.spots[0].id);
@@ -318,6 +334,33 @@ describe('the player in Chromium', () => {
       await until(page, /^menu/, 3000);
       assert.deepEqual(errors, []);
       assert.deepEqual(away, []);
+    } finally { await browser.close(); }
+  });
+
+  test('every hiding spot, and each room\'s middle, fits the room the maze leaves it', async () => {
+    const { browser, page } = await open();
+    try {
+      const src = fs.readFileSync(new URL('garden.js', DIR), 'utf8');
+      const size = +/const SPOT_SIZE = ([\d.]+)/.exec(src)[1];
+      const drop = +/rg\._y = Y0 \+ \(maze\.room\.r \+ 1\) \* CELL \+ (\d+)/.exec(src)[1];
+      const sizes = await page.evaluate(() => {
+        const scene = document.getElementById('scene');
+        const measure = (svg) => {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.innerHTML = svg;
+          scene.append(g);
+          const b = g.getBBox();
+          g.remove();
+          return [b.x, b.y, b.x + b.width, b.y + b.height];
+        };
+        return {
+          spots: Object.fromEntries(ClosetMaze.KINDS.map((k) => [k, measure(ClosetArt.spot(k).svg)])),
+          rooms: Object.fromEntries(Object.keys(ClosetMaze.ROOM_BOX).map((k) => [k, measure(ClosetArt.room(k))])),
+        };
+      });
+      const fits = (b, room, k) => assert.ok(b[0] >= room[0] - 0.5 && b[1] >= room[1] - 0.5 && b[2] <= room[2] + 0.5 && b[3] <= room[3] + 0.5, `${k}: ${b.map(Math.round)} in ${room.map(Math.round)}`);
+      for (const [k, b] of Object.entries(sizes.spots)) fits(b.map((v) => v * size), M.SPOT_BOX.map((v) => v * 124), k);
+      for (const [k, b] of Object.entries(sizes.rooms)) fits(b.map((v, i) => v + (i % 2 ? drop : 0)), M.ROOM_BOX[k].map((v) => v * 124), k);
     } finally { await browser.close(); }
   });
 

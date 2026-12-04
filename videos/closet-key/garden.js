@@ -29,7 +29,6 @@
   const X0 = 764;
   const Y0 = 44;
   const FOOT = 16; // Mookie stands this far below the middle of his cell
-  const SPOT_AT = { n: [0, -8], s: [0, 56], e: [40, 4], w: [-40, 4] }; // a spot's foot, from its cell's middle
   const SPOT_SIZE = 0.9;
   const HAND = [380, 640]; // where the key goes to (and comes from): Kyle's side
   const WALK = 360; // Mookie's speed, stage pixels a second
@@ -240,7 +239,7 @@
       drawGround(maze);
       drawHedges(maze);
       g.spots = maze.spots.map((s) => {
-        const [ox, oy] = SPOT_AT[s.side] || [0, 0];
+        const [ox, oy] = (M.SPOT_AT[s.side] || [0, 0]).map((v) => v * CELL); // its foot, from the cell's middle
         const art = A.spot(s.kind);
         const sp = { ...s, x: cx(s.c) + ox, y: cy(s.r) - FOOT + oy, how: art.how, hole: art.hole, checked: false };
         sp.g = el('g', { class: 'spot', transform: `translate(${sp.x} ${sp.y}) scale(${SPOT_SIZE})`, 'data-id': s.id, 'data-c': s.c, 'data-r': s.r });

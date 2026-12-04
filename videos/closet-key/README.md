@@ -92,7 +92,7 @@ in Hide mode what the mic hears and whether Mookie is asking, looking or going b
 
 ## Tests
 
-`tests/closet-key.test.mjs`: every maze and its spots; the ears on made-up singing (a breath is
+`tests/closet-key.test.mjs`: every maze and its spots (none standing on another); the ears on made-up singing (a breath is
 neither louder nor softer; nobody singing, then singing again); Mookie sung to the key by
 made-up classes in Node (sooner than singing at random, and every round ends, mic or not); the
 privacy check; and the player in Chromium: a Find round, a Hide round with a fake mic (closed

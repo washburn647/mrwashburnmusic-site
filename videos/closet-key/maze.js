@@ -27,6 +27,12 @@
     'can', 'barrow', 'bucket', 'boot', 'birdhouse', 'gnome', 'stone', 'log', 'stump', 'birdbath', 'mailbox',
     'crate', 'toadstool', 'berries'];
   const ROOMS = ['fountain', 'pond', 'tree'];
+  /* Where a spot stands in its cell, from the cell's middle, in cells (garden.js draws it there),
+     and room for the biggest drawing round its foot, and for each room's middle round the
+     room's centre: nothing may stand on anything else. */
+  const SPOT_AT = { n: [0, -8 / 124], s: [0, 56 / 124], e: [40 / 124, 4 / 124], w: [-40 / 124, 4 / 124] };
+  const SPOT_BOX = [-0.41, -0.82, 0.44, 0.05];
+  const ROOM_BOX = { fountain: [-0.43, -0.35, 0.43, 0.28], pond: [-0.47, -0.2, 0.47, 0.24], tree: [-0.43, -0.91, 0.43, 0.22] };
 
   const bits = (x) => (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1) + ((x >> 3) & 1);
   const pick = (list, rng) => list[Math.floor(rng() * list.length)];
@@ -159,7 +165,7 @@
 
     // Hiding spots: dead ends most of all, then corners, then along the paths; never at the gate
     // or beside it, never in a crossing open on all sides, nor in the top right corner (under the
-    // page's back button), and spread out.
+    // page's back button); spread out, and none standing on another or on the room's middle.
     const g = fromGate();
     const cand = [];
     for (let r = 0; r < rows; r++) {
@@ -167,25 +173,32 @@
         const o = open[r][c];
         const n = bits(o);
         if (n === 4 || g[r][c] <= 1 || Math.abs(c - gate.c) + Math.abs(r - gate.r) <= 1 || (c === cols - 1 && r === 0)) continue;
-        const shut = DIRS.filter((d) => !(o & d.bit));
+        const shut = shuffle(DIRS.filter((d) => !(o & d.bit)), rng).map((d) => d.side);
         let weight;
-        let side;
+        let sides;
         if (n === 1) {
           weight = 6;
-          side = DIRS.find((d) => o & d.bit).back; // the hedge facing the way in
-          side = DIRS.find((d) => d.bit === side).side;
+          const back = DIRS.find((d) => d.bit === DIRS.find((x) => o & x.bit).back).side;
+          sides = [back, ...shut.filter((x) => x !== back)]; // the hedge facing the way in first
         } else {
           const straight = n === 2 && ((o & (N | S)) === (N | S) || (o & (E | W)) === (E | W));
           weight = n === 2 ? (straight ? 1.4 : 2.6) : 0.8;
           // Against the back hedge (north) when there is one: it reads best from above.
-          side = (shut.find((d) => d.side === 'n') || pick(shut, rng)).side;
+          sides = shut.includes('n') ? ['n', ...shut.filter((x) => x !== 'n')] : shut;
         }
         if (inRoom(c, r)) weight *= 0.6;
-        cand.push({ c, r, weight, side });
+        cand.push({ c, r, weight, sides });
       }
     }
     const chosen = [];
     const near = (a, b) => Math.abs(a.c - b.c) + Math.abs(a.r - b.r);
+    const boxOf = (s) => {
+      const x = s.c + 0.5 + SPOT_AT[s.side][0];
+      const y = s.r + 0.5 + SPOT_AT[s.side][1];
+      return [x + SPOT_BOX[0], y + SPOT_BOX[1], x + SPOT_BOX[2], y + SPOT_BOX[3]];
+    };
+    const taken = rm ? [ROOM_BOX[rm.kind].map((v, i) => v + (i % 2 ? rm.r : rm.c) + 1)] : [];
+    const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     while (chosen.length < spots && cand.length) {
       const w = cand.map((x) => x.weight * 0.45 ** chosen.filter((y) => near(x, y) <= 2).length);
       let k = rng() * w.reduce((a, x) => a + x, 0);
@@ -193,6 +206,9 @@
       while (i < w.length - 1 && k > w[i]) k -= w[i++];
       const s = cand.splice(i, 1)[0];
       if (chosen.some((y) => near(s, y) === 1 && (ways(m, s.c, s.r).some((n) => n.c === y.c && n.r === y.r)))) continue;
+      s.side = s.sides.find((side) => { const b = boxOf({ ...s, side }); return !taken.some((t) => meets(b, t)); });
+      if (!s.side) continue;
+      taken.push(boxOf(s));
       chosen.push(s);
     }
     const kinds = shuffle(KINDS, rng);
@@ -210,5 +226,5 @@
     return pick(far.length ? far : any.length ? any : m.spots, rng);
   }
 
-  root.ClosetMaze = { make, dist, path, ways, hideKey, seeded, shuffle, bits, DIRS, KINDS, N, E, S, W };
+  root.ClosetMaze = { make, dist, path, ways, hideKey, seeded, shuffle, bits, DIRS, KINDS, SPOT_AT, SPOT_BOX, ROOM_BOX, N, E, S, W };
 })(typeof window !== 'undefined' ? window : globalThis);
