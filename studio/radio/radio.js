@@ -2,6 +2,8 @@
    - Every station a listener can add from the radio's Stations sheet, by genre.
    - ★ makes a station one of Kyle's picks: picks are on every listener's dial the first time
      they open the radio after it's published (one they take off stays off), and listed first.
+   - Kids puts a station on the kids' radio too (/radio/kids/): it plays only those, and
+     every one of them is on its dial. The grown-ups' radio can add any station.
    - Dial is where the station sits on the dial (MHz); left empty, the radio picks a free spot.
    - Kept on this device as a draft; "Publish to site" puts it on the radio right away
      (/api/live/radio.json, see worker/index.js), and "Download" saves stations.json, the same
@@ -14,7 +16,7 @@ import { h, confirmButton } from '../dom.js';
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-radio-draft';
 const TAB_KEY = 'studio-radio-tab';
-const PICKS = '★', ALL = '';
+const PICKS = '★', ALL = '', KIDS = 'kids';
 const LO = 87.5, HI = 108;
 
 let site = null;     // what is on the site now
@@ -39,6 +41,7 @@ function packed(d) {
     o.where = s.where.trim();
     o.genre = s.genre.trim();
     o.url = s.url.trim();
+    if (s.kids) o.kids = true;
     return o;
   });
   return { genres, picks: d.picks.filter((id) => ids.has(id)), stations };
@@ -47,7 +50,7 @@ function unpacked(c) {
   return {
     genres: [...(c.genres || [])],
     picks: [...(c.picks || [])],
-    stations: (c.stations || []).map((s) => ({ id: s.id, name: s.name || '', freq: s.freq ?? '', where: s.where || '', genre: s.genre || '', url: s.url || '' }))
+    stations: (c.stations || []).map((s) => ({ id: s.id, name: s.name || '', freq: s.freq ?? '', where: s.where || '', genre: s.genre || '', url: s.url || '', kids: s.kids === true }))
   };
 }
 const keep = () => save(DRAFT_KEY, same(packed(draft), packed(site)) ? null : JSON.stringify(draft));
@@ -116,8 +119,8 @@ function changed() { keep(); status = ''; render(); }
 
 function addStation() {
   const id = 'k' + Date.now().toString(36);
-  const genre = tab && tab !== PICKS ? tab : '';
-  draft.stations.push({ id, name: '', freq: '', where: '', genre, url: '' });
+  const genre = tab && tab !== PICKS && tab !== KIDS ? tab : '';
+  draft.stations.push({ id, name: '', freq: '', where: '', genre, url: '', kids: tab === KIDS });
   if (tab === PICKS) draft.picks.push(id);
   fresh = id;
   changed();
@@ -157,6 +160,10 @@ function rowFor(s) {
     h('td', { class: 'genre', 'data-label': 'Genre' }, field(s, 'genre', { label: 'Genre', list: 'genre-list' })),
     h('td', { class: 'url', 'data-label': 'Link' }, field(s, 'url', { label: 'Link', type: 'url', placeholder: 'https://' })),
     h('td', { class: 'tools' },
+      h('button', {
+        class: 'kid' + (s.kids ? ' on' : ''), 'aria-pressed': String(!!s.kids),
+        'aria-label': `On the kids’ radio, ${s.name || 'new station'}`, onclick: () => { s.kids = !s.kids; changed(); }
+      }, 'Kids'),
       ok ? h('a', { class: 'listen', href: s.url.trim(), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Listen to ${s.name}`, title: 'Listen' }, '▶') : null,
       confirmButton('Delete', 'Delete it?', () => {
         draft.stations = draft.stations.filter((x) => x !== s);
@@ -168,13 +175,14 @@ function rowFor(s) {
 function render() {
   const focus = document.activeElement && document.activeElement.getAttribute('aria-label');
   const top = [h('div', { class: 'bar' }, h('h1', {}, 'Radio stations'),
-    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/radio/', target: '_blank', rel: 'noopener' }, 'Open the radio ↗'))];
+    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/radio/', target: '_blank', rel: 'noopener' }, 'Open the radio ↗'),
+    h('a', { class: 'back', href: '/radio/kids/', target: '_blank', rel: 'noopener' }, 'Kids’ radio ↗'))];
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(packed(draft), packed(site));
   const bad = draft.stations.filter(problem).length;
   const genres = packed(draft).genres;
-  if (tab !== PICKS && tab !== ALL && !genres.includes(tab)) tab = PICKS;
+  if (tab !== PICKS && tab !== ALL && tab !== KIDS && !genres.includes(tab)) tab = PICKS;
   const count = (g) => draft.stations.filter((s) => s.genre.trim() === g).length;
   const pick = (id, name, n) => h('button', { class: tab === id ? 'on' : '', onclick: () => { tab = id; save(TAB_KEY, id); render(); } },
     name, h('span', { class: 'n' }, String(n)));
@@ -183,6 +191,8 @@ function render() {
   if (tab === PICKS) {
     const byId = new Map(draft.stations.map((s) => [s.id, s]));
     list = draft.picks.map((id) => byId.get(id)).filter(Boolean);
+  } else if (tab === KIDS) {
+    list = draft.stations.filter((s) => s.kids);
   } else if (tab === ALL) {
     list = draft.stations;
   } else {
@@ -198,13 +208,14 @@ function render() {
       status || (bad ? `${bad} ${bad === 1 ? 'station needs' : 'stations need'} fixing` : pending ? 'Not published yet' : '')),
     h('div', { class: 'seg tabs' },
       pick(PICKS, '★ Kyle’s picks', draft.picks.filter((id) => draft.stations.some((s) => s.id === id)).length),
+      pick(KIDS, 'Kids', draft.stations.filter((s) => s.kids).length),
       pick(ALL, 'All', draft.stations.length),
       genres.map((g) => pick(g, g, count(g)))),
     h('datalist', { id: 'genre-list' }, genres.map((g) => h('option', { value: g }))),
     h('table', { class: 'stations' },
       h('thead', {}, h('tr', {}, ['', 'Name', 'Dial', 'Where', 'Genre', 'Link', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, list.map(rowFor))),
-    list.length ? null : h('p', { class: 'status' }, tab === PICKS ? 'No picks yet. Star a station to make it one.' : 'No stations here yet.'),
+    list.length ? null : h('p', { class: 'status' }, tab === PICKS ? 'No picks yet. Star a station to make it one.' : tab === KIDS ? 'None yet. Press Kids on a station to put it on the kids’ radio.' : 'No stations here yet.'),
     h('button', { class: 'add', onclick: addStation }, '+ Station'));
 
   const want = fresh ? `Name, new station` : focus;
