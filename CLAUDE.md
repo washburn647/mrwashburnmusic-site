@@ -93,3 +93,13 @@ Kyle's copy-back song with a fishing game. Read `videos/charlie/README.md` first
 - Its clips go through the Worker for byte ranges (iPads play video no other way). Another
   player with clips adds its `clips/` path to the launch list of `run_worker_first` in
   `wrangler.jsonc` (kept in a comment until launch, while `/*` covers every path).
+
+## Closet Key (`videos/closet-key/`)
+
+Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). Read
+`videos/closet-key/README.md` first.
+
+- Hide mode listens with `videos/echo/listen.js`, under the same mic rules: only how loud, kept a
+  couple of seconds in memory (`tests/closet-key.test.mjs` checks its code too).
+- Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
+  Until they're filmed, a drawn stand-in plays Kyle.

@@ -51,6 +51,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | Folder | Song | Category | What it is |
 |---|---|---|---|
 | `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
+| `closet-key/` | Closet Key | Simple Songs | player: Mookie looks for the key in a garden maze, by Kyle's singing or the class's (its own README) |
 | `telephone-poles/` | Two Tall Telephone Poles | Form and Expression | player: pick 0 to 10, the birds swing that many times |
 | `aiken-drum/` | Aiken Drum | Beat Motions | player: pick or draw each part of the moon man, then he dances |
 | `rooster/` | I Had a Little Rooster | Songtales | player: pick each next animal; the X makes the next one the last |
