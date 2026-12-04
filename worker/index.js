@@ -16,6 +16,8 @@
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
+   - /api/bulletin/signup and /studio/api/bulletin/: the email bulletin, kept at Buttondown
+     (see bulletinSignup and bulletinStudio).
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
 
@@ -76,6 +78,23 @@ export default {
     if (url.pathname.startsWith('/api/songburner/')) {
       try {
         return await songBurnerApi(request, env, url.pathname.slice('/api/songburner/'.length), ctx);
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/bulletin/signup') {
+      try {
+        return await bulletinSignup(request, env);
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname.startsWith('/studio/api/bulletin/')) {
+      if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return reply({ error: 'not set up' }, 503);
+      const who = await accessToken(request, env, env.ACCESS_AUD);
+      if (!who) return reply({ error: 'sign in' }, 401);
+      try {
+        return await bulletinStudio(request, env, url.pathname.slice('/studio/api/bulletin/'.length), who.email);
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
@@ -1342,6 +1361,125 @@ function betaMail(env, email) {
     ''
   ].join('\r\n');
   return env.BETA_MAIL.send(new EmailMessage(env.BETA_FROM, env.BETA_TO, raw));
+}
+
+// ---- Email bulletin ------------------------------------------------------------
+
+/* THE EMAIL BULLETIN. Grown-ups sign up on the homepage with an email and, if they like, a name;
+   nothing else is asked or kept. The list lives at Buttondown (buttondown.com), which mails the
+   confirming link (double opt-in), puts an unsubscribe link in every bulletin, and sends them.
+   The site keeps no copy: the studio reads and changes the list through Buttondown's API.
+   BUTTONDOWN_API_KEY is a Worker secret, never in this repo; without it signing up answers 503.
+
+   POST   /api/bulletin/signup                 { email, name? }      anyone (BULLETIN_LIMIT per address)
+   GET    /studio/api/bulletin/subscribers     the list               Kyle, through Cloudflare Access
+   DELETE /studio/api/bulletin/subscribers/:e  take one off           Kyle
+   GET    /studio/api/bulletin/emails          bulletins sent         Kyle
+   POST   /studio/api/bulletin/test            { subject, body } to Kyle's own address only
+   POST   /studio/api/bulletin/send            { subject, body } to everyone confirmed */
+const BD_API = 'https://api.buttondown.com/v1';
+const MAX_NAME = 80;
+const MAX_SUBJECT = 200;
+const MAX_BODY = 100 * 1024;
+
+async function bd(env, path, init = {}) {
+  const res = await fetch(BD_API + path, { ...init, headers: { Authorization: 'Token ' + env.BUTTONDOWN_API_KEY,
+    'Content-Type': 'application/json', ...(init.headers || {}) } });
+  const j = res.status === 204 ? null : await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, j };
+}
+
+function bdError(r) {
+  const j = r.j || {};
+  const d = j.detail;
+  const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x && (x.msg || x.message) || '').join(' ')
+    : typeof j.message === 'string' ? j.message : '';
+  return 'Buttondown: ' + (msg || 'error ' + r.status).slice(0, 300);
+}
+
+export async function bulletinSignup(request, env) {
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  if (!env.BUTTONDOWN_API_KEY) return reply({ error: 'not set up' }, 503);
+  if (Number(request.headers.get('Content-Length')) > 2048) return reply({ error: 'too big' }, 413);
+  const text = await request.text();
+  if (text.length > 2048) return reply({ error: 'too big' }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return reply({ error: 'bad request' }, 400); }
+  // A box people can't see: only a robot fills it in. It is told all went well.
+  if (body?.website) return reply({ ok: true });
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (email.length > 254 || !EMAIL_RE.test(email)) return reply({ error: 'email' }, 400);
+  const name = typeof body?.name === 'string' ? body.name.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, MAX_NAME) : '';
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (env.BULLETIN_LIMIT && !(await env.BULLETIN_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  const r = await bd(env, '/subscribers', { method: 'POST',
+    body: JSON.stringify({ email_address: email, ...(name ? { metadata: { name } } : {}) }) });
+  /* Already on the list: the same answer, so the form can't be used to find out who is.
+     Buttondown says no to an address it thinks is fake. */
+  if (r.ok || r.status === 409 || (r.status === 400 && /already|exists/i.test(JSON.stringify(r.j || '')))) return reply({ ok: true });
+  if (r.status === 400 || r.status === 422) return reply({ error: 'email' }, 400);
+  if (r.status === 429) return reply({ error: 'busy' }, 429);
+  return reply({ error: 'server error' }, 502);
+}
+
+const SHOWN_TYPES = new Set(['regular', 'unactivated', 'unsubscribed', 'undeliverable', 'complained', 'removed', 'blocked']);
+
+export async function bulletinStudio(request, env, path, me) {
+  if (!env.BUTTONDOWN_API_KEY) return reply({ error: 'BUTTONDOWN_API_KEY is not set in the Worker’s settings.' }, 503);
+  const method = request.method;
+  if (path === 'subscribers' && method === 'GET') {
+    const out = [];
+    for (let page = 1; page <= 50; page++) {
+      const r = await bd(env, '/subscribers?ordering=-creation_date&page=' + page);
+      if (!r.ok) return reply({ error: bdError(r) }, 502);
+      for (const s of r.j?.results || []) {
+        if (!SHOWN_TYPES.has(s.type)) continue;
+        out.push({ email: s.email_address, name: String(s.metadata?.name || '').slice(0, MAX_NAME),
+          status: s.type, since: s.creation_date });
+      }
+      if (!r.j?.next) break;
+    }
+    return reply({ subscribers: out });
+  }
+  const one = /^subscribers\/(.+)$/.exec(path);
+  if (one && method === 'DELETE') {
+    const email = decodeURIComponent(one[1]).trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) return reply({ error: 'email' }, 400);
+    const r = await bd(env, '/subscribers/' + encodeURIComponent(email), { method: 'DELETE' });
+    if (!r.ok && r.status !== 404) return reply({ error: bdError(r) }, 502);
+    return reply({ ok: true });
+  }
+  if (path === 'emails' && method === 'GET') {
+    const r = await bd(env, '/emails?ordering=-creation_date');
+    if (!r.ok) return reply({ error: bdError(r) }, 502);
+    const emails = (r.j?.results || []).filter((e) => e.status !== 'draft' && e.status !== 'deleted')
+      .slice(0, 50).map((e) => ({ subject: e.subject, status: e.status, date: e.publish_date || e.creation_date }));
+    return reply({ emails });
+  }
+  if ((path === 'test' || path === 'send') && method === 'POST') {
+    let body;
+    try { body = JSON.parse(await request.text()); } catch { return reply({ error: 'bad request' }, 400); }
+    const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+    const words = typeof body?.body === 'string' ? body.body.trim() : '';
+    if (!subject || subject.length > MAX_SUBJECT) return reply({ error: 'A subject, please.' }, 400);
+    if (!words || words.length > MAX_BODY) return reply({ error: 'Some words, please.' }, 400);
+    // Not kept on a public page at Buttondown: the bulletin goes only to the people on the list.
+    const email = { subject, body: words, archival_mode: 'disabled' };
+    if (path === 'test') {
+      if (!me || !EMAIL_RE.test(String(me).toLowerCase())) return reply({ error: 'No address on your studio sign-in.' }, 400);
+      // A draft at Buttondown, sent only to Kyle. Buttondown keeps it with his drafts.
+      const d = await bd(env, '/emails', { method: 'POST', body: JSON.stringify({ ...email, subject: '[Test] ' + subject, status: 'draft' }) });
+      if (!d.ok || !d.j?.id) return reply({ error: bdError(d) }, 502);
+      const t = await bd(env, '/emails/' + encodeURIComponent(d.j.id) + '/send-draft', { method: 'POST',
+        body: JSON.stringify({ recipients: [String(me).toLowerCase()] }) });
+      if (!t.ok) return reply({ error: bdError(t) }, 502);
+      return reply({ ok: true, to: String(me).toLowerCase() });
+    }
+    const r = await bd(env, '/emails', { method: 'POST', body: JSON.stringify({ ...email, status: 'about_to_send' }) });
+    if (!r.ok) return reply({ error: bdError(r) }, 502);
+    return reply({ ok: true });
+  }
+  return reply({ error: 'not found' }, 404);
 }
 
 const MAX_DASH = 512 * 1024;

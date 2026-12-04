@@ -43,7 +43,10 @@
   ],
   // Wrong sub codes: a few tries a minute per address (see subApi in worker/index.js).
   "ratelimits": [
-    { "name": "SUB_LIMIT", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } }
+    { "name": "SUB_LIMIT", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } },
+    // Email bulletin sign-ups: a few a minute per address (see bulletinSignup). The list itself
+    // is at Buttondown; BUTTONDOWN_API_KEY is a secret in the Worker's settings, not in this repo.
+    { "name": "BULLETIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
   ],
   // Lesson students' locked boxes: one Durable Object each, holding only encrypted data.
   // LIVE: what Kyle publishes from the studio (grooves, game options, voice takes), one Durable Object.
