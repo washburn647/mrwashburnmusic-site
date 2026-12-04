@@ -633,6 +633,7 @@
   const dlg = $('list'), ul = $('stations'), form = $('add'), err = $('err');
   $('open').addEventListener('click', () => { renderList(); renderLibrary(); dlg.showModal(); });
   $('close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => unsure());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- library ----------
@@ -675,6 +676,7 @@
       if (s && !onDial(id)) addFromCat(s, true);
     }
     state.seen = [...seen];
+    resetBtn.hidden = !c.picks.length;
     changed();
   }
   async function loadCatalog() {
@@ -730,6 +732,38 @@
       libUl.appendChild(li);
     }
   }
+
+  // Reset to Kyle's picks: the dial holds his picks again, and nothing else. A second tap does it.
+  const resetBtn = $('reset');
+  let sureTimer = 0;
+  function unsure() {
+    clearTimeout(sureTimer);
+    resetBtn.classList.remove('sure');
+    resetBtn.textContent = 'Reset to Kyle’s picks';
+  }
+  function resetToPicks() {
+    if (!catalog) return;
+    dropAll();
+    state.stations = [];
+    const byId = new Map(catalog.stations.map((s) => [s.id, s]));
+    for (const id of catalog.picks) {
+      const s = byId.get(id);
+      if (s && !onDial(id)) addFromCat(s, true);
+    }
+    state.seen = [...new Set([...(state.seen || []), ...catalog.picks])];
+    changed(); renderList(); renderLibrary();
+  }
+  resetBtn.addEventListener('click', () => {
+    if (!resetBtn.classList.contains('sure')) {
+      resetBtn.classList.add('sure');
+      resetBtn.textContent = 'Tap again to reset';
+      clearTimeout(sureTimer);
+      sureTimer = setTimeout(unsure, 4000);
+      return;
+    }
+    unsure();
+    resetToPicks();
+  });
 
   function clashes(s) {
     return state.stations.some((o) => o !== s && Math.abs(o.freq - s.freq) < 0.15);
