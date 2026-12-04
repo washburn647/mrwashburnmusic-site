@@ -1,0 +1,42 @@
+/* What a secret code does (codes.js): words that pop up, notes flying everywhere. */
+.code-msg {
+  position: fixed;
+  left: 50%;
+  top: 22vh;
+  z-index: 50;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 18px 26px;
+  border-radius: 24px;
+  background: #fff;
+  color: #2F4A3A;
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 8px 0 #D9B26F, 0 18px 40px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  animation: code-pop 0.45s cubic-bezier(.2, 1.6, .4, 1) both;
+  cursor: pointer;
+}
+.code-msg.gone { opacity: 0; transition: opacity 0.5s; }
+@keyframes code-pop { from { transform: translateX(-50%) scale(0.4); opacity: 0; } }
+
+.code-party { position: fixed; inset: 0; z-index: 49; overflow: hidden; pointer-events: none; }
+.code-party span {
+  position: absolute;
+  left: var(--x);
+  top: -60px;
+  font-size: calc(34px * var(--s));
+  font-weight: 600;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+  animation: code-fall 2.6s ease-in var(--d) both;
+}
+@keyframes code-fall {
+  to { transform: translate(var(--dx), calc(100vh + 120px)) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-msg { animation: none; }
+  .code-party span { top: calc(var(--x) * 0.8); animation: code-fade 2s ease-out var(--d) both; }
+  @keyframes code-fade { from { opacity: 1; } to { opacity: 0; } }
+}

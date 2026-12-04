@@ -638,7 +638,7 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/radio.json                the radio's station library and Kyle's picks; any
                                             origin may read it (Kyle's dashboard does)
                                             (radio/stations.json's shape)
-   GET  /api/live/home.json                 the homepage's words, places, tunes and photos (home/home.json's shape)
+   GET  /api/live/home.json                 the homepage's words, places, tunes, secret codes and photos (home/home.json's shape)
    GET  /api/live/news.json                 the homepage's news posts (home/news.json's shape)
    GET  /api/live/pic/:id.jpg               a picture in a news post
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
@@ -652,8 +652,10 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage (checked by cleanHome in home/clean.js)  (Kyle)
    PUT  /studio/api/live/news               publish the news posts (checked by cleanNews in home/clean.js);
-                                            pictures no post uses, uploaded over a week ago, are deleted  (Kyle)
-   PUT  /studio/api/live/pic/:id.jpg        upload a news post's picture (a JPEG without camera data)  (Kyle)
+                                            pictures neither the news nor the homepage shows, uploaded over
+                                            a week ago, are deleted  (Kyle)
+   PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post or the homepage's photos
+                                            (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
@@ -762,7 +764,8 @@ async function liveApi(request, env, studio, path) {
     try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
     const clean = cleanHome(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
-    return live.putText('home', JSON.stringify(clean));
+    const pics = clean.photos.map((p) => LIVE_PIC.exec(p.file)).filter(Boolean).map((x) => x[1]);
+    return live.putWithPics('home', JSON.stringify(clean), pics);
   }
   if (path === 'news' && method === 'PUT') {
     const text = await request.text();
@@ -772,7 +775,7 @@ async function liveApi(request, env, studio, path) {
     const clean = cleanNews(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     const pics = clean.posts.map((p) => LIVE_PIC.exec(p.pic || '')).filter(Boolean).map((x) => x[1]);
-    return live.putNews(JSON.stringify(clean), pics);
+    return live.putWithPics('news', JSON.stringify(clean), pics);
   }
   if ((m = PIC.exec(path)) && method === 'PUT') {
     const bytes = await request.arrayBuffer();
@@ -901,14 +904,21 @@ export function shopFile(data) {
 export class Live extends DurableObject {
   // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, news, shop, videos, voice:<voice>)
   // takes:<voice> → [take ids], take:<voice>:<id> → the mp3's bytes
-  // pics → { id: when uploaded }, pic:<id> → a news picture's bytes (a JPEG)
+  // pics → { id: when uploaded }, pic:<id> → a picture's bytes (a JPEG), for the news or the homepage's photos
   async text(name) {
     const meta = await this.ctx.storage.get(`text:${name}`);
     if (!meta) return reply({ error: 'not published' }, 404);
+    return new Response(await this.raw(name, meta), { headers: { ...liveHeaders('application/json'), 'Last-Modified': new Date(meta.at).toUTCString() } });
+  }
+
+  /* What is published under a name, as text ('' for nothing). */
+  async raw(name, meta) {
+    meta ||= await this.ctx.storage.get(`text:${name}`);
+    if (!meta) return '';
     const parts = await this.ctx.storage.get([...Array(meta.chunks).keys()].map((i) => `text:${name}:${i}`));
     let text = '';
     for (let i = 0; i < meta.chunks; i++) text += parts.get(`text:${name}:${i}`) || '';
-    return new Response(text, { headers: { ...liveHeaders('application/json'), 'Last-Modified': new Date(meta.at).toUTCString() } });
+    return text;
   }
 
   async putText(name, text) {
@@ -936,13 +946,19 @@ export class Live extends DurableObject {
     return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
   }
 
-  /* The news, once every picture it shows is uploaded. A picture no post uses goes a week after
-     it was uploaded (a post still being written elsewhere may be about to use it). */
-  async putNews(text, used) {
+  /* The news or the homepage (name), once every picture it shows (used) is uploaded. A picture
+     neither shows goes a week after it was uploaded (something still being written elsewhere
+     may be about to use it). */
+  async putWithPics(name, text, used) {
     const pics = (await this.ctx.storage.get('pics')) || {};
     if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
-    const res = await this.putText('news', text);
-    const gone = Object.keys(pics).filter((id) => !used.includes(id) && Date.now() - pics[id] > WEEK);
+    const res = await this.putText(name, text);
+    const shown = new Set(used);
+    for (const other of ['home', 'news']) {
+      if (other === name) continue;
+      for (const m of (await this.raw(other)).matchAll(/\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg/g)) shown.add(m[1]);
+    }
+    const gone = Object.keys(pics).filter((id) => !shown.has(id) && Date.now() - pics[id] > WEEK);
     if (gone.length) {
       for (const id of gone) delete pics[id];
       await this.ctx.storage.put('pics', pics);
@@ -1265,8 +1281,9 @@ async function songBurnerApi(request, env, path, ctx) {
 
 /* APPLY FOR THE BETA. Anyone can ask, with an email and a yes to "13 or older". The request is
    kept in the roster Vault for the studio's Testers tab, and, once Email Routing is on, mailed
-   to Kyle: a send_email binding named BETA_MAIL, with BETA_TO (his verified address) and
-   BETA_FROM (an address on the site) set in the Worker's settings, never in this repo.
+   to Kyle: a send_email binding named BETA_MAIL, BETA_FROM (the site's address, in
+   wrangler.jsonc) and BETA_TO (his verified inbox, a secret in the Worker's settings, never in
+   this repo).
    No sign-in, so it is held to a few a day from one place and a few hundred waiting. */
 const EMAIL_RE = /^[^\s@<>",;]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 

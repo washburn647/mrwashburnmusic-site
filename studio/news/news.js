@@ -4,9 +4,8 @@
      of the homepage shows it (both, the kids', the grown-ups'), and if wanted a video (a YouTube
      link, or a video on this site) and a picture from this device. Under it, the post as the
      homepage will show it.
-   - A picture is drawn afresh at most 1600 px across, as a JPEG, which leaves behind what a camera
-     or phone keeps in the file (the time, the place, the device), and is uploaded straight away
-     (/studio/api/live/pic/); the post shows it once it is published.
+   - A picture is drawn afresh at most 1600 px across, without what a camera keeps in the file, and
+     uploaded straight away (../pics.js); the post shows it once it is published.
    Kept on this device as a draft ("Preview draft" shows it on the homepage, in this browser only);
    "Publish to site" puts it on the homepage right away (/api/live/news.json, see worker/index.js),
    and "Download" saves news.json, the same file tools/pull_live.py writes to home/news.json. */
@@ -14,6 +13,7 @@
 import { h, grow, confirmButton } from '../dom.js';
 import { cleanNews, postProblem, WHO } from '/home/clean.js';
 import { postCard, day } from '/home/news.js';
+import { uploadPicture } from '../pics.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-news-draft';   // /home/?preview reads this too
@@ -30,7 +30,6 @@ function save(k, v) { try { if (v == null) localStorage.removeItem(k); else loca
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keep = () => save(DRAFT_KEY, same(draft, site) ? null : JSON.stringify(draft));
-const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -131,54 +130,12 @@ function newPost() {
   app.querySelector('.nw-title')?.focus();
 }
 
-/* A picture from this device, drawn afresh as a JPEG at most 1600 px across, then uploaded. */
-async function decode(file) {
-  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {}
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return img;
-  } catch (e) {
-    throw new Error('Could not read that picture');
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-async function shrink(file) {
-  const bmp = await decode(file);
-  const bw = bmp.naturalWidth || bmp.width;
-  const bh = bmp.naturalHeight || bmp.height;
-  const scale = Math.min(1, 1600 / Math.max(bw, bh));
-  const w = Math.max(1, Math.round(bw * scale));
-  const ht = Math.max(1, Math.round(bh * scale));
-  const canvas = h('canvas', { width: w, height: ht });
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, w, ht);
-  g.drawImage(bmp, 0, 0, w, ht);
-  for (const q of [0.85, 0.75, 0.6, 0.45]) {
-    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
-    if (blob && blob.size <= 1.4 * 1024 * 1024) return blob;
-  }
-  throw new Error('That picture is too big');
-}
-
 async function addPicture(p, file) {
   if (!file) return;
   status = 'Adding the picture…';
   render();
   try {
-    const id = hex(8);
-    const r = await fetch(`/studio/api/live/pic/${id}.jpg`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: await shrink(file) });
-    if (!r.ok) {
-      let why = '';
-      try { why = (await r.json()).error || ''; } catch (e) {}
-      throw new Error(r.status === 401 ? 'Sign in again' : `Could not add the picture (${why || r.status})`);
-    }
-    p.pic = `/api/live/pic/${id}.jpg`;
+    p.pic = await uploadPicture(file);
     status = '';
     keep();
   } catch (e) {

@@ -117,9 +117,9 @@ test('deleting your own cloud copy does not undo a removal', async () => {
   assert.equal(await vault.allowed(Math.floor(Date.now() / 1000) - 60), false);
 });
 
-test('the static files and the privacy page stay open', async () => {
+test('the static files, privacy and terms pages stay open', async () => {
   const env = makeEnv();
-  for (const p of ['/songburner/app.js', '/songburner/privacy/', '/songburner/gate/gate.js', '/songburner/icons/icon-192.png']) {
+  for (const p of ['/songburner/app.js', '/songburner/privacy/', '/songburner/terms/', '/songburner/gate/gate.js', '/songburner/icons/icon-192.png']) {
     assert.equal((await get(env, p)).status, 200, p);
   }
 });

@@ -13,7 +13,7 @@ is live and the repo stays a full copy:
   - each voice's takes → assets/sounds/voice/<voice>/<take id>.mp3, listed in index.json
   - units → assets/patterns/units.json
   - radio stations → radio/stations.json
-  - the homepage → home/home.json
+  - the homepage → home/home.json, each photo added from the studio → home/photos/<id>.jpg
   - its news → home/news.json, each post's picture → home/pics/<id>.jpg
   - Song Videos → videos/videos.json
 Anything not published is left as it is.
@@ -85,6 +85,27 @@ def main():
         data = json.loads(home)
         for old in ('posts', 'newsTitle'):   # the news, before it had a file of its own
             data.pop(old, None)
+        # Photos added from the studio come into home/photos/ (and its list) under their ids.
+        listed_path = os.path.join(ROOT, 'home', 'photos', 'photos.json')
+        listed = json.load(open(listed_path))
+        for photo in data.get('photos', []):
+            m = PIC.match(photo.get('file', ''))
+            if not m:
+                continue
+            name = m.group(1) + '.jpg'
+            path = os.path.join(ROOT, 'home', 'photos', name)
+            if not os.path.exists(path):
+                pic = get(base, photo['file'])
+                if pic is None:
+                    raise SystemExit(f'Missing {photo["file"]}')
+                with open(path, 'wb') as f:
+                    f.write(pic)
+            photo['file'] = name
+            if name not in listed['files']:
+                listed['files'].append(name)
+        with open(listed_path, 'w') as f:
+            json.dump(listed, f)
+            f.write('\n')
         with open(os.path.join(ROOT, 'home', 'home.json'), 'w', encoding='utf-8', newline='\n') as f:
             json.dump(data, f, indent=1, ensure_ascii=False)
             f.write('\n')
