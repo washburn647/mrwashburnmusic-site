@@ -33,6 +33,10 @@
     //    "/videos/closet-key/clips/*"]
     "run_worker_first": ["/*", "!/assets/*", "!/sub/*", "!/lesson/*", "!/class/*"]
   },
+  // Mails beta requests to Kyle (BETA_FROM below, BETA_TO a secret). Email Routing is on.
+  "send_email": [
+    { "name": "BETA_MAIL" }
+  ],
   // The Class app's decks, pictures and plans. Private: no public access, only through the Worker.
   "r2_buckets": [
     { "binding": "CLASS_FILES", "bucket_name": "mwm-class-files" }
