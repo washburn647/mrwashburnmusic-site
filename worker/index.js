@@ -1338,7 +1338,7 @@ function betaMail(env, email) {
     '',
     `${email} asked to join the Song Burner beta and says they are 13 or older.`,
     '',
-    'Add them in Zero Trust: Access controls > Applications > Song Burner beta > Policies.',
+    'Approve them in the studio: Song Burner > Testers.',
     ''
   ].join('\r\n');
   return env.BETA_MAIL.send(new EmailMessage(env.BETA_FROM, env.BETA_TO, raw));
@@ -1450,8 +1450,11 @@ function dashProject(snap, now) {
    only what it takes to see who is using it and how much.
 
    GET    /studio/api/songburner/users          { users: [...] }                       (Kyle)
-   DELETE /studio/api/songburner/users/:hash    delete their cloud copy and end their
-                                                sessions; signing in again starts fresh (Kyle) */
+   DELETE /studio/api/songburner/users/:hash    take them off the beta's Access policy, delete
+                                                their cloud copy and end their sessions (Kyle)
+   GET    /studio/api/songburner/requests       beta requests waiting                   (Kyle)
+   POST   /studio/api/songburner/requests/:hash/approve   add them to the Access policy (Kyle)
+   DELETE /studio/api/songburner/requests/:hash dealt with                              (Kyle) */
 const sbRoster = (env) => env.VAULTS.get(env.VAULTS.idFromName('songburner-roster'));
 const DAY = 86400e3;
 
@@ -1462,13 +1465,83 @@ async function songBurnerStudio(request, env, path) {
   if (path === 'requests' && method === 'GET') return reply({ requests: await roster.requests() });
   const q = /^requests\/([0-9a-f]{64})$/.exec(path);
   if (q && method === 'DELETE') { await roster.dropRequest(q[1]); return reply({ ok: true }); }
-  const m = /^users\/([0-9a-f]{64})$/.exec(path);
-  if (m && method === 'DELETE') {
-    await env.VAULTS.get(env.VAULTS.idFromName('songburner:' + m[1])).remove();
-    await roster.forget(m[1]);
+  const a = /^requests\/([0-9a-f]{64})\/approve$/.exec(path);
+  if (a && method === 'POST') {
+    const r = await roster.request(a[1]);
+    if (!r) return reply({ error: 'That request is gone.' }, 404);
+    try { await betaAccess(env, r.email, true); } catch (e) { return reply({ error: e.message }, 502); }
+    await roster.markApproved(a[1]);
     return reply({ ok: true });
   }
+  const m = /^users\/([0-9a-f]{64})$/.exec(path);
+  if (m && method === 'DELETE') {
+    const u = await roster.user(m[1]);
+    // Off the Access policy first, so they can't sign straight back in. Removed either way.
+    let access = 'removed';
+    if (u && u.email) { try { await betaAccess(env, u.email, false); } catch (e) { access = e.message; } }
+    await env.VAULTS.get(env.VAULTS.idFromName('songburner:' + m[1])).remove();
+    await roster.forget(m[1]);
+    return reply({ ok: true, access });
+  }
   return reply({ error: 'not found' }, 404);
+}
+
+/* LETTING TESTERS IN FROM THE STUDIO. Approve adds the address to the Allow policy of Song
+   Burner's Access application (the one whose Audience tag is SONGBURNER_AUD), and Remove takes it
+   off, through Cloudflare's API with CF_API_TOKEN: a Worker secret, never in this repo, allowed
+   only "Access: Apps and Policies Write". CF_ACCOUNT_ID is optional (else the token's account). */
+const CF_API = 'https://api.cloudflare.com/client/v4';
+const POLICY_READ_ONLY = ['id', 'uid', 'created_at', 'updated_at', 'app_count', 'reusable', 'account_id'];
+
+async function cfApi(env, path, init = {}) {
+  const res = await fetch(CF_API + path, { ...init,
+    headers: { Authorization: 'Bearer ' + env.CF_API_TOKEN, 'Content-Type': 'application/json' } });
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j || !j.success) {
+    const e = new Error('Cloudflare: ' + ((j && j.errors && j.errors[0] && j.errors[0].message) || res.status));
+    e.status = res.status;
+    throw e;
+  }
+  return j.result;
+}
+
+/** The beta's Allow policy and the API path that updates it. */
+async function betaPolicy(env) {
+  if (!env.CF_API_TOKEN) throw new Error('Not set up: add the CF_API_TOKEN secret.');
+  let acc = env.CF_ACCOUNT_ID;
+  if (!acc) acc = ((await cfApi(env, '/accounts'))[0] || {}).id;
+  if (!acc) throw new Error('Cloudflare: the token reaches no account. Set CF_ACCOUNT_ID.');
+  const apps = await cfApi(env, `/accounts/${acc}/access/apps?per_page=100`);
+  const app = (apps || []).find((x) => x.aud === env.SONGBURNER_AUD);
+  if (!app) throw new Error('Cloudflare: no Access application has the Song Burner Audience tag.');
+  const allow = (app.policies || []).filter((x) => x.decision === 'allow')
+    .sort((x, y) => (x.precedence || 0) - (y.precedence || 0))[0];
+  if (!allow) throw new Error('Cloudflare: the Song Burner application has no Allow policy.');
+  // A reusable policy (the usual kind now) is edited on its own; an older one through its app.
+  try {
+    const path = `/accounts/${acc}/access/policies/${allow.id}`;
+    return { path, policy: await cfApi(env, path) };
+  } catch (e) {
+    if (e.status !== 404 && e.status !== 400) throw e;
+    const path = `/accounts/${acc}/access/apps/${app.id}/policies/${allow.id}`;
+    return { path, policy: await cfApi(env, path) };
+  }
+}
+
+const ruleMail = (r) => (r && r.email && typeof r.email.email === 'string' ? r.email.email.toLowerCase() : '');
+
+/** Put an address on the beta's Allow policy (on) or take it off. */
+export async function betaAccess(env, email, on) {
+  email = String(email).trim().toLowerCase();
+  const { path, policy } = await betaPolicy(env);
+  const inc = Array.isArray(policy.include) ? policy.include : [];
+  const has = inc.some((r) => ruleMail(r) === email);
+  if (has === on) return;
+  const include = on ? [...inc, { email: { email } }] : inc.filter((r) => ruleMail(r) !== email);
+  if (!include.length) throw new Error('That would leave the beta with nobody allowed. Not changed.');
+  const body = { ...policy, include };
+  for (const k of POLICY_READ_ONLY) delete body[k];
+  await cfApi(env, path, { method: 'PUT', body: JSON.stringify(body) });
 }
 
 /** Counts only, from a library ({ tabs, order }): songs, runs, and runs per day for the last 60 days. */
@@ -1639,6 +1712,19 @@ export class Vault extends DurableObject {
   async requests() {
     const all = await this.ctx.storage.list({ prefix: 'r:' });
     return [...all].map(([k, r]) => ({ id: k.slice(2), ...r }));
+  }
+
+  async request(hash) {
+    return (await this.ctx.storage.get('r:' + hash)) || null;
+  }
+
+  async markApproved(hash) {
+    const r = await this.ctx.storage.get('r:' + hash);
+    if (r) await this.ctx.storage.put('r:' + hash, { ...r, approved: Date.now() });
+  }
+
+  async user(hash) {
+    return (await this.ctx.storage.get('u:' + hash)) || null;
   }
 
   async dropRequest(hash) {

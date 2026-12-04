@@ -72,20 +72,31 @@ November 2026):
    Users), so testers who stop using it give their seat back after a month.
 
 **Beta requests.** Next to Sign in, "Apply for beta" asks for an email and a yes to
-"I'm 13 or older". Requests wait in the studio (Song Burner > Testers) until you
-press Done, and drop off by themselves once that person signs in. To have them
-emailed to you as well:
+"I'm 13 or older". Requests wait in the studio (Song Burner > Testers). **Approve** puts the
+address on the Song Burner application's Allow policy, then **Email them** opens a short
+"you're in" email to send. Requests drop off once that person signs in, or on **Done**.
+Each request also says if its notification email failed, and why.
+
+Approve and Remove reach Cloudflare's API with a token of their own, set up once:
+
+1. Cloudflare dashboard > My Profile > **API Tokens** > Create Token > Custom token.
+   Permissions: Account > **Access: Apps and Policies** > Edit. Account Resources: your
+   account. Nothing else.
+2. In the Worker's **Settings > Variables and Secrets**, add it as a **Secret** named
+   `CF_API_TOKEN`. Never in this repo.
+
+To have requests emailed to you as well:
 
 1. Set up the site's address, `mrwashburn@mrwashburnmusic.com`, with Email Routing
    (see "Email" in the main README). Your own inbox must be a verified destination.
-2. In the Worker's **Settings > Variables and Secrets**, add `BETA_TO` as a **Secret**
-   (type Secret, not Text, so a deploy doesn't wipe it): your verified inbox.
+2. In the Worker's **Settings > Variables and Secrets**, add `BETA_TO` as a **Secret**:
+   your verified inbox exactly as Email Routing lists it (not the site's address).
 3. `wrangler.jsonc` already has the `BETA_MAIL` binding and `BETA_FROM` (the site's
-   address). Until `BETA_TO` is set, requests only wait in the studio.
+   address).
 
-Removing a tester: take their address off the policy, then remove them under
-**Team & Resources > Users** to free the seat. Then press **Remove** next to them
-in the studio (below): that deletes their cloud copy and ends their session.
+**Removing a tester:** **Remove** in the studio takes them off the Allow policy, deletes
+their cloud copy and ends their session. To free their Zero Trust seat, also remove them
+under **Team & Resources > Users**.
 
 ## Dashboard feed
 
