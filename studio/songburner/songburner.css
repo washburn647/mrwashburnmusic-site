@@ -91,3 +91,7 @@ a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline:
 .req-row:last-child { border-bottom: 0; }
 .req-mail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .req-row .quiet { color: #8A968C; font-size: 14px; }
+.req-note { font-size: 14px; flex-basis: 100%; order: 9; margin-top: -4px; }
+.req-note.bad { color: #A33B2B; }
+.req-note.good { color: #2F6E4A; font-weight: 600; }
+.req-link { font-size: 14px; color: #2F6E62; font-weight: 600; }

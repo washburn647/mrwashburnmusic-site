@@ -1,7 +1,7 @@
 /* Song Burner in the studio.
    - Testers: who has signed in to the beta and how much they use it, from the roster the Worker
      keeps (/studio/api/songburner/users, see worker/index.js). Counts only: no songs or scores.
-     Remove deletes a tester's cloud copy and signs them out everywhere.
+     Approve lets a beta request in (the Access policy); Remove takes a tester out, deletes their cloud copy and signs them out everywhere.
    - Defaults: the settings every tester starts from. A tester's own changes still win; what they
      never changed follows these. Built from Song Burner's own rules (/songburner/engine.js), so
      the ranges and dials are the app's. Kept on this device as a draft; Publish puts only what
@@ -83,6 +83,22 @@ async function loadRequests() {
   render();
 }
 
+async function approve(q, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Approving…';
+  let err = '';
+  try {
+    const r = await fetch(`/studio/api/songburner/requests/${q.id}/approve`, { method: 'POST' });
+    if (r.ok) q.approved = Date.now();
+    else err = ((await r.json().catch(() => null)) || {}).error || `Could not approve (${r.status})`;
+  } catch (e) { err = 'Could not reach the site.'; }
+  q.approveErr = err;
+  render();
+}
+
+const INVITE = 'mailto:?subject=' + encodeURIComponent('You\u2019re in the Song Burner beta') + '&body=' +
+  encodeURIComponent('You\u2019re in! Open https://mrwashburnmusic.com/songburner/ and press Sign in with this email address.');
+
 async function dropRequest(q) {
   const r = await fetch(`/studio/api/songburner/requests/${q.id}`, { method: 'DELETE' });
   if (r.ok) requests = requests.filter((x) => x.id !== q.id);
@@ -96,14 +112,20 @@ function requestsView() {
     list.map((q) => h('div', { class: 'req-row' },
       h('span', { class: 'req-mail' }, q.email),
       h('span', { class: 'quiet' }, ago(q.at)),
-      q.mail && q.mail !== 'sent' ? h('span', { class: 'status bad' }, 'Email ' + q.mail) : null,
-      h('button', { onclick: (e) => { navigator.clipboard.writeText(q.email).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
+      q.mail && q.mail !== 'sent' ? h('span', { class: 'req-note bad' }, 'Email ' + q.mail) : null,
+      q.approveErr ? h('span', { class: 'req-note bad' }, q.approveErr) : null,
+      q.approved
+        ? [h('span', { class: 'req-note good' }, 'Approved'),
+           h('a', { class: 'req-link', href: INVITE.replace('mailto:', 'mailto:' + encodeURIComponent(q.email)) }, 'Email them')]
+        : h('button', { onclick: (e) => approve(q, e.target) }, 'Approve'),
       h('button', { onclick: () => dropRequest(q) }, 'Done'))));
 }
 
 async function remove(u) {
   const r = await fetch(`/studio/api/songburner/users/${u.id}`, { method: 'DELETE' });
   if (!r.ok) { usersErr = `Could not remove (${r.status})`; render(); return; }
+  const j = await r.json().catch(() => ({}));
+  if (j.access && j.access !== 'removed') usersErr = `Cloud copy deleted, but still on the Access policy: ${j.access}`;
   users = users.filter((x) => x.id !== u.id);
   render();
 }
@@ -134,7 +156,7 @@ function usersView() {
         cell('Last seen', ago(u.seen)),
         cell('Since', ago(u.first), 'quiet'),
         cell('Cloud', size(u.bytes), 'quiet'),
-        h('td', {}, confirmButton('Remove', 'Delete their cloud copy?', () => remove(u)))))))
+        h('td', {}, confirmButton('Remove', 'Take them out of the beta and delete their cloud copy?', () => remove(u)))))))
       : null
   ];
 }

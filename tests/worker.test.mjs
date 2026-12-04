@@ -231,6 +231,86 @@ test('beta requests keep how their email went, for the studio', async () => {
   assert.equal(sent[0].to, 'me@example.org');
 });
 
+/* A stand-in for Cloudflare's API: one account, the Song Burner app, and its Allow policy,
+   reusable (the usual kind) or an older app-scoped one. */
+function fakeCloudflare({ reusable = true, include = [{ email: { email: 'kyle@example.org' } }] } = {}) {
+  const policy = { id: 'pol1', name: 'Testers', decision: 'allow', include, exclude: [], require: [],
+    created_at: 'x', updated_at: 'x', reusable, precedence: 1 };
+  const calls = [];
+  const ok = (result) => new Response(JSON.stringify({ success: true, result }), { status: 200 });
+  const fail = (status) => new Response(JSON.stringify({ success: false, errors: [{ message: 'no' }] }), { status });
+  const fn = async (url, init = {}) => {
+    const u = new URL(url);
+    const method = init.method || 'GET';
+    calls.push({ method, path: u.pathname, body: init.body && JSON.parse(init.body), auth: init.headers.Authorization });
+    const p = u.pathname.replace('/client/v4', '');
+    if (p === '/accounts') return ok([{ id: 'acc1' }]);
+    if (p === '/accounts/acc1/access/apps') return ok([{ id: 'other', aud: 'nope', policies: [] },
+      { id: 'app1', aud: 'test-aud', policies: [{ id: 'pol1', decision: 'allow', precedence: 1 }] }]);
+    const own = p === '/accounts/acc1/access/policies/pol1';
+    const old = p === '/accounts/acc1/access/apps/app1/policies/pol1';
+    if ((own && reusable) || (old && !reusable)) {
+      if (method === 'GET') return ok(policy);
+      if (method === 'PUT') { Object.assign(policy, JSON.parse(init.body)); return ok(policy); }
+    }
+    return fail(404);
+  };
+  return { fn, calls, policy };
+}
+
+async function withFetch(fake, run) {
+  const real = globalThis.fetch;
+  globalThis.fetch = fake.fn;
+  try { return await run(); } finally { globalThis.fetch = real; }
+}
+
+test('Approve puts the address on the beta policy, Remove takes it off, others untouched', async () => {
+  const env = { ...makeEnv(), CF_API_TOKEN: 'tok' };
+  const cf = fakeCloudflare();
+  await withFetch(cf, () => W.betaAccess(env, ' New@Example.org ', true));
+  const put = cf.calls.find((c) => c.method === 'PUT');
+  assert.equal(put.path, '/client/v4/accounts/acc1/access/policies/pol1');
+  assert.equal(put.auth, 'Bearer tok');
+  assert.deepEqual(put.body.include.map((r) => r.email.email), ['kyle@example.org', 'new@example.org']);
+  assert.equal(put.body.decision, 'allow');
+  assert.ok(!('id' in put.body) && !('created_at' in put.body) && !('reusable' in put.body));
+  // Again: already there, so nothing is written.
+  cf.calls.length = 0;
+  await withFetch(cf, () => W.betaAccess(env, 'new@example.org', true));
+  assert.ok(!cf.calls.some((c) => c.method === 'PUT'));
+  await withFetch(cf, () => W.betaAccess(env, 'new@example.org', false));
+  assert.deepEqual(cf.policy.include.map((r) => r.email.email), ['kyle@example.org']);
+});
+
+test('Approve works on an older app-scoped policy too', async () => {
+  const env = { ...makeEnv(), CF_API_TOKEN: 'tok' };
+  const cf = fakeCloudflare({ reusable: false });
+  await withFetch(cf, () => W.betaAccess(env, 'a@b.org', true));
+  const put = cf.calls.find((c) => c.method === 'PUT');
+  assert.equal(put.path, '/client/v4/accounts/acc1/access/apps/app1/policies/pol1');
+  assert.equal(put.body.precedence, 1);
+});
+
+test('Approve says what is wrong rather than guessing', async () => {
+  await assert.rejects(W.betaAccess(makeEnv(), 'a@b.org', true), /CF_API_TOKEN/);
+  const env = { ...makeEnv(), CF_API_TOKEN: 'tok', SONGBURNER_AUD: 'missing' };
+  await assert.rejects(withFetch(fakeCloudflare(), () => W.betaAccess(env, 'a@b.org', true)), /Audience tag/);
+  // Never empties the policy, which would let nobody in (or, worse, confuse Access).
+  const cf = fakeCloudflare();
+  await assert.rejects(withFetch(cf, () => W.betaAccess({ ...makeEnv(), CF_API_TOKEN: 't' }, 'kyle@example.org', false)), /nobody/);
+});
+
+test('an approved request stays in the list, marked, until Done or sign-in', async () => {
+  const env = makeEnv();
+  const roster = env.VAULTS.get('songburner-roster');
+  await roster.apply('h1', 'a@b.org', 'ip');
+  assert.equal((await roster.request('h1')).email, 'a@b.org');
+  await roster.markApproved('h1');
+  const [r] = await roster.requests();
+  assert.ok(r.approved > 0);
+  assert.equal(await roster.request('nope'), null);
+});
+
 test('roster counts never include a title or a score', async () => {
   const lib = { tabs: {
     Songs: [['id', 'title'], ['a', 'Secret title'], ['b', 'Other']],
