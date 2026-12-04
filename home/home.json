@@ -19,6 +19,13 @@
    "href": "/radio/"
   },
   {
+   "id": "kidradio",
+   "name": "Radio",
+   "icon": "📻",
+   "about": "Turn the dial and find a station.",
+   "href": "/radio/kids/"
+  },
+  {
    "id": "maker",
    "name": "Musician Maker",
    "icon": "🎵",
@@ -97,7 +104,8 @@
    "videos",
    "games",
    "museum",
-   "mylesson"
+   "mylesson",
+   "kidradio"
   ]
  },
  "grownups": {

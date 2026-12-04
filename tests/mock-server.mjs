@@ -56,6 +56,12 @@ export function startMock({ headers = false } = {}) {
         // The museum asks before every visit; nothing published is the same as the repo's
         // museum.json, answered without the 404 the browser would log as an error.
         if (u.pathname === '/api/live/museum.json') return j(fs.readFileSync(path.join(ROOT, 'museum', 'museum.json'), 'utf8'));
+        // The radio's link finder (radioFind in worker/index.js): a made-up station site.
+        if (u.pathname === '/api/radio/find') {
+          const l = u.searchParams.get('u') || '';
+          if (l.startsWith('https://station.test/')) return j({ url: 'https://stream.station.test/live.mp3', name: 'Station Test' });
+          return j({ error: 'not found' }, 404);
+        }
         if (!state.who) return j({ error: 'sign in' }, 401);
         if (u.pathname === '/api/songburner/me') return j({ email: state.who });
         if (u.pathname === '/api/songburner/dashboard') return j({ on: state.dashOn });

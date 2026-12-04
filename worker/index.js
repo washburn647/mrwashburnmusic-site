@@ -82,6 +82,17 @@ export default {
         return reply({ error: 'server error' }, 500);
       }
     }
+    if (url.pathname === '/api/radio/find' && request.method === 'GET') {
+      const found = await radioFind(url.searchParams.get('u') || '').catch(() => null);
+      return found ? reply(found) : reply({ error: 'not found' }, 404);
+    }
+    if (url.pathname === '/api/radio/search' && request.method === 'GET') {
+      const list = await radioSearch(url.searchParams.get('q') || '').catch(() => null);
+      if (!list) return reply({ error: 'unavailable' }, 502);
+      const res = reply({ stations: list });
+      res.headers.set('Cache-Control', 'public, max-age=3600');
+      return res;
+    }
     if (url.pathname === '/api/bulletin/signup') {
       try {
         return await bulletinSignup(request, env);
@@ -855,7 +866,7 @@ async function liveApi(request, env, studio, path) {
 // The radio plays these links on every visitor's dial, so only the fields it reads are kept,
 // and every link must be https. Returns the cleaned library, or what is wrong with it.
 const STATION = /^[a-z0-9-]{1,40}$/;
-function radioLibrary(data) {
+export function radioLibrary(data) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.stations) || !data.stations.length) return 'no stations';
   if (data.stations.length > 500) return 'too many stations';
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -878,11 +889,223 @@ function radioLibrary(data) {
     s.where = str(o.where, 60);
     s.genre = str(o.genre, 40);
     s.url = url.href;
+    if (o.kids === true) s.kids = true;   // on the kids' radio too (/radio/kids/)
     ids.add(o.id);
     stations.push(s);
   }
   const picks = [...new Set(Array.isArray(data.picks) ? data.picks : [])].filter((id) => ids.has(id));
   return { genres, picks, stations };
+}
+
+/* The radio's "Add your own link": a listener pastes a station's website or playlist file
+   (.pls, .m3u), and this finds the live stream inside it, the way the old help told them to by
+   hand. Only the stream's link and a name go back; nothing about the listener is kept.
+     GET /api/radio/find?u=<link>   → { url, name } or 404
+   A link is a live stream when it answers with audio and no length (or Icecast's icy- headers):
+   a podcast episode or a song file has a length. A website is searched for stream and playlist
+   links; failing that, Radio Browser (a public station directory) is asked for a station whose
+   homepage is that site. Every link found must play over https. */
+const RB_HOSTS = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'all.api.radio-browser.info'];
+const RADIO_UA = 'mrwashburnmusic-radio/1';
+const PLAYLIST = /\.(pls|m3u)$/i;
+const PLAYLIST_TYPE = /scpls|pls\+xml|x-mpegurl|audio\/mpegurl/i;
+
+function radioLink(raw) {
+  let u;
+  try { u = new URL(String(raw).trim()); } catch { return null; }
+  if (u.protocol === 'http:') u.protocol = 'https:';
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  return u;
+}
+
+// Some directory links carry another listener's id: those parts of the query go.
+function noTrack(u) {
+  if (!u) return u;
+  for (const k of [...u.searchParams.keys()]) {
+    if (/^(listenerid|nyprbrowserid|uuid|sid|awparams|aw_0_.*|t302|lsid|aisgetoriginalstream)$/i.test(k)) u.searchParams.delete(k);
+  }
+  return u;
+}
+
+async function radioGet(u, fetcher) {
+  return fetcher(u.href, {
+    headers: { 'User-Agent': RADIO_UA, 'Icy-MetaData': '0', Accept: '*/*' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(6000),
+  });
+}
+
+async function readSome(res, max) {
+  const reader = res.body && res.body.getReader();
+  if (!reader) return '';
+  const parts = [];
+  let n = 0;
+  while (n < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); n += value.length;
+  }
+  reader.cancel().catch(() => {});
+  const all = new Uint8Array(Math.min(n, max));
+  let at = 0;
+  for (const p of parts) { const k = Math.min(p.length, all.length - at); all.set(p.subarray(0, k), at); at += k; if (at >= all.length) break; }
+  return new TextDecoder().decode(all);
+}
+
+const isStream = (res) => {
+  const type = (res.headers.get('Content-Type') || '').toLowerCase();
+  if ([...res.headers.keys()].some((k) => k.startsWith('icy-'))) return true;
+  return /^(audio\/(?!x-mpegurl|mpegurl|x-scpls)|application\/ogg)/.test(type) && !res.headers.get('Content-Length');
+};
+
+// links in a playlist file, in order
+function playlistLinks(text) {
+  return text.split(/\r?\n/).map((l) => l.trim().replace(/^File\d+=/i, '')).filter((l) => /^https?:\/\//i.test(l));
+}
+
+// stream and playlist links on a web page, likeliest first
+function pageLinks(html, base) {
+  const out = new Map();
+  const re = /(?:https?:)?\/\/[^\s"'<>\\)]+/g;
+  for (const m of html.matchAll(re)) {
+    let u;
+    try { u = new URL(m[0].replace(/&amp;/g, '&'), base); } catch { continue; }
+    const s = u.href;
+    if (/\.(m3u8|js|css|png|jpe?g|gif|svg|webp|ico|woff2?|json|xml|html?)(\?|$)/i.test(u.pathname)) continue;
+    let score = 0;
+    if (/\.(mp3|aac|ogg|opus)$/i.test(u.pathname)) score += 2;
+    if (PLAYLIST.test(u.pathname)) score += 2;
+    if (/stream|icecast|shoutcast|live|radio|listen|cdnstream|streamtheworld|broadcasttool|somafm|:\d{4}/i.test(s)) score += 2;
+    if (/\/20\d\d\/\d\d\//.test(u.pathname) || /podcast|episode|segment/i.test(s)) score -= 4;
+    if (score > 1 && !out.has(s)) out.set(s, score);
+  }
+  return [...out].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+}
+
+function pageName(html) {
+  const m = /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i.exec(html) || /<title[^>]*>([^<]+)/i.exec(html);
+  if (!m) return '';
+  return m[1].replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, '’').replace(/&[a-z#0-9]+;/gi, ' ')
+    .split(/\s[|–—-]\s/)[0].trim().slice(0, 40);
+}
+
+// What a link turns out to be: a live stream (its https link), a playlist or page to look inside, or nothing.
+async function radioLook(u, fetcher, depth) {
+  let res;
+  try { res = await radioGet(u, fetcher); } catch { return null; }
+  if (!res.ok) { res.body?.cancel().catch(() => {}); return null; }
+  const final = radioLink(res.url || u.href) || u;
+  // the link as found, not where it redirected: a redirect can carry a listener id
+  if (isStream(res)) { res.body?.cancel().catch(() => {}); return { url: u.href }; }
+  const type = res.headers.get('Content-Type') || '';
+  if (depth > 1) { res.body?.cancel().catch(() => {}); return null; }
+  if (PLAYLIST.test(final.pathname) || PLAYLIST_TYPE.test(type)) {
+    const links = playlistLinks(await readSome(res, 64 * 1024)).map(radioLink).filter(Boolean).slice(0, 4);
+    for (const l of links) { const r = await radioLook(l, fetcher, depth + 1); if (r) return r; }
+    return null;
+  }
+  if (/html/i.test(type) && depth === 0) {
+    const html = await readSome(res, 768 * 1024);
+    const name = pageName(html);
+    const links = pageLinks(html, final).map(radioLink).filter(Boolean).slice(0, 8);
+    const tries = await Promise.all(links.map((l) => radioLook(l, fetcher, 1)));
+    const hit = tries.find(Boolean);
+    if (hit) return { ...hit, name };
+    return { page: final, name };
+  }
+  res.body?.cancel().catch(() => {});
+  return null;
+}
+
+// Radio Browser: a station whose homepage is this site, most listened first
+async function radioDirectory(page, name, fetcher) {
+  const host = page.hostname.replace(/^www\./, '');
+  const words = [...new Set([host.split('.')[0], name].filter((w) => w && w.length > 1))];
+  for (const word of words) {
+    for (const h of RB_HOSTS) {
+      let list;
+      try {
+        const q = new URLSearchParams({ name: word, hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: '50' });
+        const r = await fetcher(`https://${h}/json/stations/search?${q}`, { headers: { 'User-Agent': RADIO_UA }, signal: AbortSignal.timeout(6000) });
+        if (!r.ok) continue;
+        list = await r.json();
+      } catch { continue; }
+      // this site's stations, links without a query first (some carry another listener's id)
+      const found = [];
+      for (const st of Array.isArray(list) ? list : []) {
+        let home;
+        try { home = new URL(st.homepage).hostname.replace(/^www\./, ''); } catch { continue; }
+        if (home !== host && !home.endsWith('.' + host)) continue;
+        for (const raw of [st.url, st.url_resolved]) {
+          const l = noTrack(radioLink(raw || ''));
+          if (l && !found.some((f) => f.l.href === l.href)) found.push({ l, name: String(st.name || '').trim().slice(0, 40) });
+        }
+      }
+      // and the station named like the site ahead of its side channels
+      const flat = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const same = (f) => words.some((w) => flat(f.name) === flat(w));
+      found.sort((a, b) => (!!a.l.search - !!b.l.search) || (same(b) - same(a)));
+      for (const f of found.slice(0, 6)) if (await radioLook(f.l, fetcher, 1)) return { url: f.l.href, name: f.name };
+      break;
+    }
+  }
+  return null;
+}
+
+/* The grown-ups' radio searches Radio Browser by name and by genre: stations that play over
+   https and were working when last checked, most listened first. Anyone can add a station to
+   that directory, so stations with adult words in their name or tags are left out. The kids'
+   radio never searches. */
+const RADIO_ADULT = /erotic|\bsex|xxx|porn|nsfw|\badult(?!\s*(contemporary|alternative|standards|hits|album))|\bexplicit|uncensored|fetish|hentai|playboy|strip ?club|\b18\s?\+|\bnaked|\bnude/i;
+export function radioSafe(st) {
+  return !RADIO_ADULT.test(String(st.name || '') + ' ' + String(st.tags || ''));
+}
+export async function radioSearch(raw, fetcher = fetch) {
+  const q = String(raw).trim().slice(0, 60);
+  if (q.length < 2) return [];
+  const base = { hidebroken: 'true', is_https: 'true', order: 'clickcount', reverse: 'true', limit: '60', tagExact: 'true' };
+  for (const h of RB_HOSTS) {
+    try {
+      const get = async (by) => {
+        const r = await fetcher(`https://${h}/json/stations/search?${new URLSearchParams({ ...base, [by]: q })}`,
+          { headers: { 'User-Agent': RADIO_UA }, signal: AbortSignal.timeout(6000) });
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        return Array.isArray(j) ? j : [];
+      };
+      const [byName, byTag] = await Promise.all([get('name'), get('tag')]);
+      const seen = new Set();
+      const out = [];
+      // most listened first, North American stations ahead of the rest
+      const home = (st) => (/^(US|CA)$/.test(st.countrycode) ? 1 : 0);
+      const all = [...byName, ...byTag].sort((a, b) => (home(b) - home(a)) || ((b.clickcount || 0) - (a.clickcount || 0)));
+      for (const st of all) {
+        if (!st || seen.has(st.stationuuid) || !radioSafe(st)) continue;
+        // the station's own link first: the resolved one can carry another listener's id
+        const url = [st.url, st.url_resolved].map((l) => noTrack(radioLink(l || ''))).find((l) => l && !l.search)
+          || noTrack(radioLink(st.url || '')) || noTrack(radioLink(st.url_resolved || ''));
+        const name = String(st.name || '').trim().slice(0, 40);
+        if (!url || !name || PLAYLIST.test(url.pathname) || /\.m3u8$/i.test(url.pathname) || seen.has(url.href)) continue;
+        seen.add(st.stationuuid); seen.add(url.href);
+        const where = [st.state, st.countrycode === 'US' ? '' : st.country].map((x) => String(x || '').trim()).filter(Boolean).join(', ');
+        const genre = String(st.tags || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 2).join(', ');
+        out.push({ name, url: url.href, where: where.slice(0, 60), genre: genre.slice(0, 40) });
+        if (out.length >= 40) break;
+      }
+      return out;
+    } catch { /* the next server */ }
+  }
+  return null;
+}
+
+export async function radioFind(raw, fetcher = fetch) {
+  const u = radioLink(raw);
+  if (!u || raw.length > 2000) return null;
+  const r = await radioLook(u, fetcher, 0);
+  if (!r) return null;
+  if (r.url) return { url: r.url, name: r.name || '' };
+  const d = await radioDirectory(r.page, r.name, fetcher);
+  return d && { url: d.url, name: r.name || d.name };
 }
 
 /* The avatar shop from the studio's shop editor (musician-maker/shop.js completeShop reads

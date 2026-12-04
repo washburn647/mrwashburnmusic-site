@@ -1,6 +1,10 @@
 // Radio: a tuning dial over internet radio stations. Everything stays in this browser.
+// Two sides: grown-ups (/radio/) can add any station; kids (/radio/kids/) get only the
+// stations Kyle marked for kids, with nothing added by hand.
 (() => {
   'use strict';
+
+  const KIDS = document.body.dataset.side === 'kids';
 
   const LO = 87.5, HI = 108.0;
   const ON = 0.05;     // tuned right on: the readout shows the station's number and name, the
@@ -12,7 +16,7 @@
   const WHEEL_PX = 140; // a tuning wheel moves this many pixels per MHz
   const KNOB_DEG = 180; // the tuning knob turns this many degrees per MHz
   const NOTCH = 60;     // scroll distance (px) per tenth, so a fast scroll can't outrun the loading
-  const KEY = 'mwm-radio';
+  const KEY = KIDS ? 'mwm-radio-kids' : 'mwm-radio';
   const SKINS = { antique: '#3A2617', atomic: '#7FC8BC', eighties: '#14121C', modern: '#F6F1E4' };
   const OPTS = { tuner: 'knob', static: 0.7, chatter: true, scanWait: 7, ahead: true, tag: 'tuning' };
 
@@ -630,15 +634,17 @@
   }
 
   // ---------- station list ----------
-  const dlg = $('list'), ul = $('stations'), form = $('add'), err = $('err');
+  const dlg = $('list'), ul = $('stations'), form = $('add') || document.createElement('form'), err = $('err') || document.createElement('p');
   $('open').addEventListener('click', () => { renderList(); renderLibrary(); dlg.showModal(); });
   $('close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => unsure());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- library ----------
   let catalog = null;
   const libUl = $('library'), chips = $('genres');
   const PICKS = 'picks';
+  const PICKS_NAME = KIDS ? 'Mr. Washburn’s picks' : 'Kyle’s picks';
   const onDial = (id) => state.stations.find((d) => d.cat === id);
   // a spot at least `gap` MHz from every other station, as near to f as there is
   function freeNear(f, gap) {
@@ -656,7 +662,19 @@
     state.stations.push(d);
     return d;
   }
+  // The kids' radio sees only the stations Kyle marked for kids, and all of them are its picks.
+  function forKids(c) {
+    const stations = c.stations.filter((s) => s.kids === true);
+    const ids = new Set(stations.map((s) => s.id));
+    const picks = [...c.picks.filter((id) => ids.has(id)), ...stations.map((s) => s.id).filter((id) => !c.picks.includes(id))];
+    return { genres: (c.genres || []).filter((g) => stations.some((s) => s.genre === g)), picks, stations };
+  }
   function syncCatalog(c) {
+    if (KIDS) {
+      c = forKids(c);
+      const ok = new Set(c.stations.map((s) => s.id));
+      state.stations = state.stations.filter((d) => d.cat && ok.has(d.cat));
+    }
     catalog = c;
     const byId = new Map(c.stations.map((s) => [s.id, s]));
     const byUrl = new Map(c.stations.map((s) => [s.url, s]));
@@ -675,6 +693,7 @@
       if (s && !onDial(id)) addFromCat(s, true);
     }
     state.seen = [...seen];
+    resetBtn.hidden = !c.picks.length;
     changed();
   }
   async function loadCatalog() {
@@ -687,13 +706,15 @@
     };
     let c = null;
     try { c = await get('/api/live/radio.json'); } catch (e) {
-      try { c = await get('stations.json'); } catch (x) { /* offline: keep the dial as it is */ }
+      try { c = await get('/radio/stations.json'); } catch (x) { /* offline: keep the dial as it is */ }
     }
     if (c) syncCatalog(c);
   }
   function renderLibrary() {
+    if (found) { renderFound(); return; }
+    chips.hidden = false;
     if (!catalog) { libUl.textContent = ''; chips.textContent = ''; return; }
-    const tabs = [[PICKS, 'Kyle’s picks'], ...(catalog.genres || []).map((g) => [g, g])];
+    const tabs = [[PICKS, PICKS_NAME], ...(catalog.genres || []).map((g) => [g, g])];
     if (!tabs.some(([k]) => k === state.lib)) state.lib = PICKS;
     chips.textContent = '';
     for (const [k, label] of tabs) {
@@ -729,6 +750,105 @@
       li.append(info, btn);
       libUl.appendChild(li);
     }
+  }
+
+  // Reset to Kyle's picks: the dial holds his picks again, and nothing else. A second tap does it.
+  const resetBtn = $('reset');
+  let sureTimer = 0;
+  function unsure() {
+    clearTimeout(sureTimer);
+    resetBtn.classList.remove('sure');
+    resetBtn.textContent = 'Reset to ' + PICKS_NAME;
+  }
+  function resetToPicks() {
+    if (!catalog) return;
+    dropAll();
+    state.stations = [];
+    const byId = new Map(catalog.stations.map((s) => [s.id, s]));
+    for (const id of catalog.picks) {
+      const s = byId.get(id);
+      if (s && !onDial(id)) addFromCat(s, true);
+    }
+    state.seen = [...new Set([...(state.seen || []), ...catalog.picks])];
+    changed(); renderList(); renderLibrary();
+  }
+  resetBtn.addEventListener('click', () => {
+    if (!resetBtn.classList.contains('sure')) {
+      resetBtn.classList.add('sure');
+      resetBtn.textContent = 'Tap again to reset';
+      clearTimeout(sureTimer);
+      sureTimer = setTimeout(unsure, 4000);
+      return;
+    }
+    unsure();
+    resetToPicks();
+  });
+
+  // ---------- search every station (grown-ups) ----------
+  // Radio Browser, a public directory, through this site (/api/radio/search, worker/index.js).
+  const search = $('q');
+  let found = null, searchTimer = 0, searchFor = '';
+  const ownByUrl = (url) => state.stations.find((d) => d.url === url);
+  function renderFound() {
+    chips.hidden = true;
+    libUl.textContent = '';
+    if (found === 'wait') return;
+    if (!found.length) {
+      const li = document.createElement('li');
+      li.className = 'none'; li.textContent = 'No stations found.';
+      libUl.appendChild(li);
+      return;
+    }
+    for (const s of found) {
+      const li = document.createElement('li');
+      const there = ownByUrl(s.url);
+      const info = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = s.name;
+      const sm = document.createElement('small');
+      sm.textContent = [there ? fmt(there.freq) : '', s.where, s.genre].filter(Boolean).join(' · ');
+      info.append(b, sm);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = there ? 'have' : 'plus';
+      btn.textContent = there ? '✓' : '+';
+      btn.setAttribute('aria-label', (there ? 'Tune to ' : 'Add ') + s.name);
+      btn.addEventListener('click', () => {
+        let d = ownByUrl(s.url);
+        if (!d) {
+          d = { id: 'u' + Date.now().toString(36), name: s.name, url: s.url, freq: autoFreq(s.url) };
+          const cat = catalog && catalog.stations.find((c) => c.url === s.url);
+          if (cat) d.cat = cat.id;
+          failedUrls.delete(s.url);
+          state.stations.push(d);
+          changed(); renderList(); renderLibrary();
+          return;
+        }
+        userTouch(); if (!on) power(true); glideTo(d.freq); dlg.close();
+      });
+      li.append(info, btn);
+      libUl.appendChild(li);
+    }
+  }
+  async function runSearch(q) {
+    searchFor = q;
+    let list = [];
+    try {
+      const r = await fetch('/api/radio/search?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+      if (r.ok) list = (await r.json()).stations || [];
+    } catch (e) { /* offline */ }
+    if (searchFor !== q || !search.value.trim()) return;
+    found = list;
+    renderLibrary();
+  }
+  if (search) {
+    search.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const q = search.value.trim();
+      if (q.length < 2) { found = null; searchFor = ''; renderLibrary(); return; }
+      found = found || 'wait';
+      searchTimer = setTimeout(() => runSearch(q), 400);
+    });
+    search.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   }
 
   function clashes(s) {
@@ -795,29 +915,51 @@
     return r1(88.1 + (h % slots) * 0.2);
   }
 
-  // The page may only fetch from this site, so playlist files (.pls, .m3u) can't be read here.
+  // A station's website or playlist file (.pls, .m3u) is fine: the site finds the stream in it
+  // (/api/radio/find, worker/index.js). Offline, the link goes on the dial as it is.
   function resolve(raw) {
     let u;
-    try { u = new URL(raw.trim()); } catch (e) { throw new Error('That doesn’t look like a link.'); }
+    raw = raw.trim();
+    if (!/^[a-z]+:/i.test(raw)) raw = 'https://' + raw;
+    try { u = new URL(raw); } catch (e) { throw new Error('That doesn’t look like a link.'); }
+    if (!u.hostname.includes('.')) throw new Error('That doesn’t look like a link.');
     if (u.protocol === 'http:') u.protocol = 'https:';
     if (u.protocol !== 'https:') throw new Error('That doesn’t look like a link.');
-    if (/\.(pls|m3u)$/i.test(u.pathname)) throw new Error('Open that file in a text editor and copy the link inside it.');
     return u.href;
   }
+  async function find(url) {
+    let r;
+    try { r = await fetch('/api/radio/find?u=' + encodeURIComponent(url), { credentials: 'same-origin' }); } catch (e) { return { url }; }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* not the finder: keep the link */ }
+    if (!j) return { url };
+    if (!r.ok || !j.url) throw new Error('No station found at that link.');
+    return j;
+  }
 
-  form.addEventListener('submit', (e) => {
+  const addBtn = form.querySelector('button[type=submit]') || document.createElement('button');
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (addBtn.disabled) return;
     err.textContent = '';
     const fd = new FormData(form);
-    let url;
+    let url, found;
     try { url = resolve(String(fd.get('url') || '')); } catch (x) { err.textContent = x.message; return; }
+    const known = catalog && catalog.stations.find((s) => s.url === url);
+    if (known) found = { url };
+    else {
+      addBtn.disabled = true; addBtn.textContent = '…';
+      try { found = await find(url); } catch (x) { err.textContent = x.message; return; }
+      finally { addBtn.disabled = false; addBtn.textContent = 'Add'; }
+    }
+    url = found.url;
     const fv = parseFloat(fd.get('freq'));
     const freq = isNaN(fv) ? autoFreq(url) : r1(clamp(fv, LO, HI));
-    let name = String(fd.get('name') || '').trim();
+    let name = String(fd.get('name') || '').trim() || String(found.name || '').trim();
     if (!name) name = new URL(url).hostname.replace(/^www\./, '').split('.')[0];
-    const st = { id: 'u' + Date.now().toString(36), name, url, freq };
-    const known = catalog && catalog.stations.find((s) => s.url === url);
-    if (known) st.cat = known.id;
+    const st = { id: 'u' + Date.now().toString(36), name: name.slice(0, 40), url, freq };
+    const cat = catalog && catalog.stations.find((s) => s.url === url);
+    if (cat) st.cat = cat.id;
     failedUrls.delete(url);
     state.stations.push(st);
     form.reset();

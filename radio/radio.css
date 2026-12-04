@@ -393,12 +393,35 @@ dialog::backdrop { background: rgba(20, 16, 10, .55); }
 .err:empty { display: none; }
 details { margin-top: 16px; font-size: 15px; line-height: 1.5; }
 summary { cursor: pointer; font-weight: 600; }
-details ol { padding-left: 1.3em; margin: 10px 0; }
-details li + li { margin-top: 6px; }
-details p { margin: 0; color: #5B6B5F; }
+
+.reset {
+  display: block;
+  margin: -10px 0 20px auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #5B6B5F;
+  font-size: 14px;
+}
+.reset:hover { background: #F1EBDC; }
+.reset.sure { background: #A8442A; color: #F6F1E4; }
 
 .lib-h { margin: 8px 0 10px; font-size: 17px; font-weight: 600; }
+.search {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 9px 14px;
+  border: 1.5px solid #D6CDB6;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+}
+#library li.none { color: #5B6B5F; font-size: 15px; }
 .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.chips[hidden] { display: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chips button {
   flex: none;

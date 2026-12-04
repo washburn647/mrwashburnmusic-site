@@ -25,6 +25,8 @@
 .why.soft { color: #A8743A; }
 .listen { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-right: 4px; border-radius: 50%; background: #E3EBD8; color: #2F4A3A; text-decoration: none; font-size: 13px; vertical-align: middle; }
 .listen:hover, .listen:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+.kid { padding: 5px 10px; margin-right: 4px; border-radius: 999px; font-size: 13px; background: #EFE8D6; box-shadow: none; color: #8A968C; vertical-align: middle; }
+.kid.on { background: #2F4A3A; color: #F6F1E4; }
 .add { margin-top: 6px; }
 button:disabled { opacity: .45; cursor: default; box-shadow: none; }
 
