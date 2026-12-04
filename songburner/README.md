@@ -80,8 +80,8 @@ emailed to you as well:
    (see "Email" in the main README). Your own inbox must be a verified destination.
 2. In the Worker's **Settings > Variables and Secrets**, add `BETA_TO` as a **Secret**
    (type Secret, not Text, so a deploy doesn't wipe it): your verified inbox.
-3. In `wrangler.jsonc`, add `"send_email": [{ "name": "BETA_MAIL" }]` and deploy.
-   `BETA_FROM` is already set there to the site's address.
+3. `wrangler.jsonc` already has the `BETA_MAIL` binding and `BETA_FROM` (the site's
+   address). Until `BETA_TO` is set, requests only wait in the studio.
 
 Removing a tester: take their address off the policy, then remove them under
 **Team & Resources > Users** to free the seat. Then press **Remove** next to them
