@@ -66,10 +66,14 @@ window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
 window.SPB = 0.42;
 /* A tune's call (do re mi by default) and the learner's notes a beat later each (fb: what each tap says). */
 window.round = (api, tones = ['do', 're', 'mi'], fbs = [{ cls: 'on' }, { cls: 'on' }, { cls: 'close' }]) => new Promise((done) => {
+  /* Each call at its time in the round, with the clock reading exactly that: a busy machine runs
+     timers late, and the scene places each note and tap by the clock. */
+  const t0 = performance.now();
+  const at = (fn, t) => setTimeout(() => { performance.now = () => t0 + t; try { fn(); } finally { delete performance.now; } }, t);
   const ms = window.SPB * 1000;
-  for (let k = 0; k < 8; k++) setTimeout(() => api.onBeat(k % 2 === 0, window.SPB, 1), k * ms);
-  tones.forEach((tone, i) => setTimeout(() => api.onCall(i, tone, { tone, up: toneHeight(tone) }), i * ms));
-  fbs.forEach((fb, i) => setTimeout(() => api.onTap(fb), (4 + i) * ms));
+  for (let k = 0; k < 8; k++) at(() => api.onBeat(k % 2 === 0, window.SPB, 1), k * ms);
+  tones.forEach((tone, i) => at(() => api.onCall(i, tone, { tone, up: toneHeight(tone) }), i * ms));
+  fbs.forEach((fb, i) => at(() => api.onTap(fb), (4 + i) * ms));
   setTimeout(done, 7.5 * ms);
 });
 `;

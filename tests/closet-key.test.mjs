@@ -261,7 +261,7 @@ function wav(file, seconds, amp) {
   return file;
 }
 
-describe('the player in Chromium', () => {
+describe('the player in Chromium', { concurrency: true }, () => {
   let mock;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'closet-'));
   before(async () => { mock = await startMock({ headers: true }); });

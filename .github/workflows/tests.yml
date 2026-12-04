@@ -30,5 +30,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
+      # Most of the time is Chromium playing songs in real time, not work: six files at once
+      # (Node's default here is three) halves the wait.
       - name: Tests
-        run: node --test tests/*.test.mjs
+        run: node --test --test-concurrency=6 tests/*.test.mjs

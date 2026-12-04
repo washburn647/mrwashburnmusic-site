@@ -52,12 +52,16 @@ window.until = (f, ms) => new Promise((done) => {
    Resolves at the payoff. */
 window.SPB = 0.42;
 window.round = (api, taps = [['on', 0.02], ['on', 0.04], ['close', 0.12], ['on', 0]], tier = 1, tonal = false) => new Promise((done) => {
+  /* Each call at its time in the round, with the clock reading exactly that: a busy machine runs
+     timers late, and the scene places each note and tap by the clock. */
+  const t0 = performance.now();
+  const at = (fn, t) => setTimeout(() => { performance.now = () => t0 + t; try { fn(); } finally { delete performance.now; } }, t);
   const ms = window.SPB * 1000;
   const tones = ['do', 're', 'mi', 'do'];
   const up = { do: 0, re: 0.5, mi: 1 };
-  for (let k = 0; k < 9; k++) setTimeout(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
-  ['du', 'du', 'de', 'du'].forEach((syl, i) => setTimeout(() => api.onCall(i, tonal ? tones[i] : syl, tonal ? { tone: tones[i], up: up[tones[i]] } : null), i * ms));
-  taps.forEach(([cls, jit, tone], i) => setTimeout(() => api.onTap(tone ? { cls, tone, up: up[tone] } : { cls }), (4 + i + jit) * ms));
+  for (let k = 0; k < 9; k++) at(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
+  ['du', 'du', 'de', 'du'].forEach((syl, i) => at(() => api.onCall(i, tonal ? tones[i] : syl, tonal ? { tone: tones[i], up: up[tones[i]] } : null), i * ms));
+  taps.forEach(([cls, jit, tone], i) => at(() => api.onTap(tone ? { cls, tone, up: up[tone] } : { cls }), (4 + i + jit) * ms));
   setTimeout(done, 8 * ms + 20);
 });
 `;
