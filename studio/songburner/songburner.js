@@ -96,6 +96,7 @@ function requestsView() {
     list.map((q) => h('div', { class: 'req-row' },
       h('span', { class: 'req-mail' }, q.email),
       h('span', { class: 'quiet' }, ago(q.at)),
+      q.mail && q.mail !== 'sent' ? h('span', { class: 'status bad' }, 'Email ' + q.mail) : null,
       h('button', { onclick: (e) => { navigator.clipboard.writeText(q.email).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
       h('button', { onclick: () => dropRequest(q) }, 'Done'))));
 }

@@ -1311,10 +1311,17 @@ async function betaApply(request, env, ctx) {
   if (body?.age13 !== true) return reply({ error: 'age' }, 400);
   if (email.length > 254 || !EMAIL_RE.test(email)) return reply({ error: 'email' }, 400);
   const from = await sha256('beta-ip:' + (request.headers.get('CF-Connecting-IP') || ''));
-  const res = await sbRoster(env).apply(await sha256(email), email, from);
+  const roster = sbRoster(env);
+  const hash = await sha256(email);
+  const res = await roster.apply(hash, email, from);
   if (res === 'busy') return reply({ error: 'busy' }, 429);
-  if (res === 'new' && env.BETA_MAIL && env.BETA_TO && env.BETA_FROM && ctx) {
-    ctx.waitUntil(betaMail(env, email).catch(() => {}));
+  if (res === 'new' && ctx) {
+    // How the email went is kept on the request, so the studio can show it.
+    const missing = ['BETA_MAIL', 'BETA_TO', 'BETA_FROM'].filter((k) => !env[k]);
+    ctx.waitUntil((missing.length ? Promise.reject(new Error('not set up: ' + missing.join(', ')))
+      : betaMail(env, email))
+      .then(() => 'sent', (e) => 'failed: ' + String((e && e.message) || e).slice(0, 300))
+      .then((mail) => roster.markMail(hash, mail)).catch(() => {}));
   }
   return reply({ ok: true });
 }
@@ -1622,6 +1629,11 @@ export class Vault extends DurableObject {
     const old = await this.ctx.storage.list({ prefix: 'ip:', end: `ip:${day}:` });
     if (old.size) await this.ctx.storage.delete([...old.keys()]);
     return 'new';
+  }
+
+  async markMail(hash, mail) {
+    const r = await this.ctx.storage.get('r:' + hash);
+    if (r) await this.ctx.storage.put('r:' + hash, { ...r, mail });
   }
 
   async requests() {
