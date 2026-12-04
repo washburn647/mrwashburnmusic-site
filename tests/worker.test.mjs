@@ -209,6 +209,28 @@ test('beta requests: an age yes, a real-looking email, and a few a day per addre
   assert.equal((await apply({ email: 'k9@b.org', age13: true }, '5.6.7.8')).status, 200);
 });
 
+test('beta requests keep how their email went, for the studio', async () => {
+  const env = makeEnv();
+  const waits = [];
+  const c = { waitUntil: (p) => waits.push(p) };
+  const apply = (email) => worker.fetch(new Request('https://mrwashburnmusic.com/api/songburner/apply',
+    { method: 'POST', body: JSON.stringify({ email, age13: true }), headers: { 'CF-Connecting-IP': '9.9.9.9' } }), env, c);
+  await apply('none@b.org');
+  env.BETA_FROM = 'site@example.org'; env.BETA_TO = 'me@example.org';
+  env.BETA_MAIL = { send: async () => { throw new Error('destination address not verified'); } };
+  await apply('bad@b.org');
+  const sent = [];
+  env.BETA_MAIL = { send: async (m) => { sent.push(m); } };
+  await apply('good@b.org');
+  await Promise.all(waits);
+  const mail = Object.fromEntries((await env.VAULTS.get('songburner-roster').requests()).map((r) => [r.email, r.mail]));
+  assert.match(mail['none@b.org'], /^failed: not set up: BETA_MAIL, BETA_TO, BETA_FROM/);
+  assert.equal(mail['bad@b.org'], 'failed: destination address not verified');
+  assert.equal(mail['good@b.org'], 'sent');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'me@example.org');
+});
+
 test('roster counts never include a title or a score', async () => {
   const lib = { tabs: {
     Songs: [['id', 'title'], ['a', 'Secret title'], ['b', 'Other']],
