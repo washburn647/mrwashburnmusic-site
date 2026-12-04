@@ -26,6 +26,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { EmailMessage } from 'cloudflare:email';
 import { cleanVideos } from '../videos/links.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
+import { cleanMuseum, museumPics } from '../museum/clean.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -640,7 +641,8 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             (radio/stations.json's shape)
    GET  /api/live/home.json                 the homepage's words, places, tunes, secret codes and photos (home/home.json's shape)
    GET  /api/live/news.json                 the homepage's news posts (home/news.json's shape)
-   GET  /api/live/pic/:id.jpg               a picture in a news post
+   GET  /api/live/museum.json               Kyle's changes to the Instrument Museum (museum/museum.json's shape)
+   GET  /api/live/pic/:id.jpg               a picture in a news post or on a museum placard
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
@@ -652,10 +654,11 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage (checked by cleanHome in home/clean.js)  (Kyle)
    PUT  /studio/api/live/news               publish the news posts (checked by cleanNews in home/clean.js);
-                                            pictures neither the news nor the homepage shows, uploaded over
-                                            a week ago, are deleted  (Kyle)
-   PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post or the homepage's photos
-                                            (a JPEG without camera data)  (Kyle)
+                                            pictures neither the news, the homepage nor the museum shows,
+                                            uploaded over a week ago, are deleted  (Kyle)
+   PUT  /studio/api/live/museum             publish the museum's changes (checked by cleanMuseum in museum/clean.js)  (Kyle)
+   PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post, the homepage's photos or a
+                                            museum placard (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
@@ -708,6 +711,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'shop.json') return live.text('shop');
     if (path === 'videos.json') return live.text('videos');
     if (path === 'news.json') return live.text('news');
+    if (path === 'museum.json') return live.text('museum');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
       // Kyle's desktop dashboard reads the station list too, so any page may fetch it (it's public).
@@ -776,6 +780,15 @@ async function liveApi(request, env, studio, path) {
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     const pics = clean.posts.map((p) => LIVE_PIC.exec(p.pic || '')).filter(Boolean).map((x) => x[1]);
     return live.putWithPics('news', JSON.stringify(clean), pics);
+  }
+  if (path === 'museum' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 512 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanMuseum(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putMuseum(JSON.stringify(clean), museumPics(clean));
   }
   if ((m = PIC.exec(path)) && method === 'PUT') {
     const bytes = await request.arrayBuffer();
@@ -946,15 +959,17 @@ export class Live extends DurableObject {
     return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
   }
 
-  /* The news or the homepage (name), once every picture it shows (used) is uploaded. A picture
-     neither shows goes a week after it was uploaded (something still being written elsewhere
-     may be about to use it). */
+  /* The news, the homepage or the museum (name), once every picture it shows (used) is
+     uploaded. A picture none shows goes a week after it was uploaded (something still being
+     written elsewhere may be about to use it). */
+  async putMuseum(text, used) { return this.putWithPics('museum', text, used); }
+
   async putWithPics(name, text, used) {
     const pics = (await this.ctx.storage.get('pics')) || {};
     if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
     const res = await this.putText(name, text);
     const shown = new Set(used);
-    for (const other of ['home', 'news']) {
+    for (const other of ['home', 'news', 'museum']) {
       if (other === name) continue;
       for (const m of (await this.raw(other)).matchAll(/\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg/g)) shown.add(m[1]);
     }

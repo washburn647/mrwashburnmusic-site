@@ -25,10 +25,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the voice recorder, the radio stations page, the homepage editor,
-News posts and the Song Videos editor have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts and Song Videos go straight to the live
+News posts, the Song Videos editor and the Museum tool have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos and museum words go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `museum/museum.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls.
 
 ## Song Burner (`songburner/`)

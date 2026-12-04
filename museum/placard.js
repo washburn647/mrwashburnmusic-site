@@ -1,5 +1,5 @@
 /* An exhibit's placard (the ⓘ in its header): its drawing, or a photograph when the museum has
-   one; its family, name, facts, range and size; a real piece to hear it in, when there is one;
+   one (Kyle's own first); its family, name, facts, Kyle's note, range and size; a real piece to hear it in, when there is one;
    how it makes its sound (how.js), moving; and the way to its family, side by side (compare.js). */
 
 import { ROOMS, byId, groupOf } from './data.js';
@@ -45,14 +45,19 @@ function compareLink(id) {
 export function open(ex) {
   const pl = dialog();
   const room = ROOMS.find((r) => r.id === ex.room);
-  const photo = PHOTOS[ex.id];
-  $('pl-art').innerHTML = photo
-    ? `<img src="${esc(url(photo.file))}" alt="${esc(photo.alt)}" loading="lazy"><figcaption>${credit('Photo', photo)}</figcaption>`
-    : art(ex.id, ex.name);
-  $('pl-art').classList.toggle('photo', !!photo);
+  // Kyle's own picture first (custom.js), then the museum's photograph, then the drawing
+  const photo = ex.pic ? null : PHOTOS[ex.id];
+  $('pl-art').innerHTML = ex.pic
+    ? `<img src="${esc(ex.pic)}" alt="${esc(ex.alt || ex.name)}" loading="lazy">`
+    : photo
+      ? `<img src="${esc(url(photo.file))}" alt="${esc(photo.alt)}" loading="lazy"><figcaption>${credit('Photo', photo)}</figcaption>`
+      : art(ex.id, ex.name);
+  $('pl-art').classList.toggle('photo', !!(ex.pic || photo));
   $('pl-fam').textContent = room.name;
   $('pl-name').textContent = ex.name;
-  $('pl-facts').innerHTML = ex.facts.map((t) => `<li>${t}</li>`).join('');
+  $('pl-facts').innerHTML = ex.facts.map((t) => `<li>${esc(t)}</li>`).join('');
+  $('pl-note').textContent = ex.note || '';
+  $('pl-note').hidden = !ex.note;
   const flats = !!ex.flats;
   $('pl-range').innerHTML = (ex.range
     ? `<div><dt>Range</dt><dd>${notes.full(ex.range[0] + (ex.written || 0), flats)} – ${notes.full(ex.range[1] + (ex.written || 0), flats)}</dd></div>`
