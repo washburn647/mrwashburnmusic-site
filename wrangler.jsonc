@@ -74,6 +74,8 @@
     // The site's own address, which beta requests are mailed from (Email Routing must be on).
     // Where they go, BETA_TO, is a secret in the Worker's settings, not in this repo. So is
     // CF_API_TOKEN, which lets the studio's Approve and Remove edit the beta's Access policy.
-    "BETA_FROM": "mrwashburn@mrwashburnmusic.com"
+    "BETA_FROM": "mrwashburn@mrwashburnmusic.com",
+    // The Cloudflare account the Access policy lives in (not a secret; it is in every dashboard link).
+    "CF_ACCOUNT_ID": "a3e49bfb64f767294690bd450e30ad12"
   }
 }
