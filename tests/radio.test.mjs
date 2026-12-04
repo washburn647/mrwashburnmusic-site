@@ -31,8 +31,6 @@ async function open(path, { live } = {}) {
   return { ctx, page, errors };
 }
 const names = (page) => page.$$eval('#stations .n', (l) => l.map((n) => n.value).sort());
-const saved = (page) => page.waitForFunction(() => JSON.parse(localStorage.getItem(document.body.dataset.side === 'kids' ? 'mwm-radio-kids' : 'mwm-radio') || 'null'))
-  .then((h) => h.jsonValue());
 
 test('Reset to Kyle’s picks', async () => {
   const { ctx, page, errors } = await open('/radio/');
@@ -52,7 +50,7 @@ test('Reset to Kyle’s picks', async () => {
   await page.click('#reset');
   assert.deepEqual(await names(page), pickNames);
 
-  await page.waitForTimeout(400);
+  await page.waitForFunction((n) => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || []).length === n, pickNames.length);
   await page.reload();
   await page.click('#open');
   await page.waitForSelector('#reset:not([hidden])');
@@ -72,9 +70,10 @@ test('Add your own link: a station’s website finds its stream', async () => {
   await page.fill('#add input[name=url]', 'station.test/');
   await page.click('#add .pill');
   await page.waitForFunction(() => !document.getElementById('list').open);
-  await page.waitForTimeout(400);
-  const st = (await saved(page)).stations.find((s) => s.name === 'Station Test');
-  assert.equal(st && st.url, 'https://stream.station.test/live.mp3');
+  // saving waits 300 ms after the last change: wait for the station, not for a while
+  const st = await page.waitForFunction(() => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || [])
+    .find((s) => s.name === 'Station Test')).then((h) => h.jsonValue());
+  assert.equal(st.url, 'https://stream.station.test/live.mp3');
   await ctx.close();
 });
 
