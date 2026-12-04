@@ -62,7 +62,8 @@
    "freq": 93.3,
    "where": "Vermont Public",
    "genre": "Jazz",
-   "url": "https://vprjazz.streamguys1.com/vprjazz64.aac"
+   "url": "https://vprjazz.streamguys1.com/vprjazz64.aac",
+   "kids": true
   },
   {
    "id": "wdev",
@@ -86,7 +87,8 @@
    "freq": 99.3,
    "where": "Vermont Public",
    "genre": "Classical",
-   "url": "https://vprclassical.streamguys1.com/vprclassical128.mp3"
+   "url": "https://vprclassical.streamguys1.com/vprclassical128.mp3",
+   "kids": true
   },
   {
    "id": "classichits",
@@ -126,7 +128,8 @@
    "freq": 105.9,
    "where": "New York",
    "genre": "Classical",
-   "url": "https://stream.wqxr.org/wqxr-web"
+   "url": "https://stream.wqxr.org/wqxr-web",
+   "kids": true
   },
   {
    "id": "wfmt",
@@ -134,7 +137,8 @@
    "freq": 98.7,
    "where": "Chicago",
    "genre": "Classical",
-   "url": "https://wfmt.streamguys1.com/main-mp3"
+   "url": "https://wfmt.streamguys1.com/main-mp3",
+   "kids": true
   },
   {
    "id": "king",
@@ -142,7 +146,8 @@
    "freq": 98.1,
    "where": "Seattle",
    "genre": "Classical",
-   "url": "https://classicalking.streamguys1.com/king-fm-aac-128k"
+   "url": "https://classicalking.streamguys1.com/king-fm-aac-128k",
+   "kids": true
   },
   {
    "id": "wcrb",
@@ -150,7 +155,8 @@
    "freq": 99.5,
    "where": "Boston",
    "genre": "Classical",
-   "url": "https://wgbh-live.streamguys1.com/classical-hi"
+   "url": "https://wgbh-live.streamguys1.com/classical-hi",
+   "kids": true
   },
   {
    "id": "wrti",
@@ -166,7 +172,8 @@
    "freq": 99.5,
    "where": "Minnesota Public Radio",
    "genre": "Classical",
-   "url": "https://cms.stream.publicradio.org/cms.mp3"
+   "url": "https://cms.stream.publicradio.org/cms.mp3",
+   "kids": true
   },
   {
    "id": "venice",
@@ -187,7 +194,8 @@
    "name": "Radio Swiss Classic",
    "where": "Switzerland",
    "genre": "Classical",
-   "url": "https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128"
+   "url": "https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128",
+   "kids": true
   },
   {
    "id": "lyric",
@@ -210,7 +218,8 @@
    "name": "Jazz24",
    "where": "Seattle",
    "genre": "Jazz",
-   "url": "https://knkx-live-a.edge.audiocdn.com/6285_128k"
+   "url": "https://knkx-live-a.edge.audiocdn.com/6285_128k",
+   "kids": true
   },
   {
    "id": "kjazz",
@@ -263,7 +272,8 @@
    "name": "Radio Swiss Jazz",
    "where": "Switzerland",
    "genre": "Jazz",
-   "url": "https://stream.srg-ssr.ch/srgssr/rsj/mp3/128"
+   "url": "https://stream.srg-ssr.ch/srgssr/rsj/mp3/128",
+   "kids": true
   },
   {
    "id": "wnyc",
@@ -363,7 +373,8 @@
    "name": "Folk Alley Irish",
    "where": "Ohio",
    "genre": "Folk and roots",
-   "url": "https://freshgrass.streamguys1.com/irish-128mp3"
+   "url": "https://freshgrass.streamguys1.com/irish-128mp3",
+   "kids": true
   },
   {
    "id": "wumb",
@@ -378,14 +389,16 @@
    "name": "Bluegrass Country",
    "where": "Washington, DC",
    "genre": "Folk and roots",
-   "url": "https://ice24.securenetsystems.net/WAMU"
+   "url": "https://ice24.securenetsystems.net/WAMU",
+   "kids": true
   },
   {
    "id": "dronezone",
    "name": "Drone Zone",
    "where": "SomaFM",
    "genre": "Chill",
-   "url": "https://ice2.somafm.com/dronezone-128-mp3"
+   "url": "https://ice2.somafm.com/dronezone-128-mp3",
+   "kids": true
   },
   {
    "id": "deepspace",
@@ -413,7 +426,8 @@
    "name": "Space Station Soma",
    "where": "SomaFM",
    "genre": "Chill",
-   "url": "https://ice2.somafm.com/spacestation-128-mp3"
+   "url": "https://ice2.somafm.com/spacestation-128-mp3",
+   "kids": true
   },
   {
    "id": "fipworld",
@@ -441,14 +455,16 @@
    "name": "ThistleRadio",
    "where": "SomaFM",
    "genre": "World",
-   "url": "https://ice2.somafm.com/thistle-128-mp3"
+   "url": "https://ice2.somafm.com/thistle-128-mp3",
+   "kids": true
   },
   {
    "id": "swing",
    "name": "Ella Swing and Big Band",
    "where": "Germany",
    "genre": "Oldies and swing",
-   "url": "https://stream.ella-radio.de/ella-swing-and-bigband/mp3-192/"
+   "url": "https://stream.ella-radio.de/ella-swing-and-bigband/mp3-192/",
+   "kids": true
   },
   {
    "id": "folkfwd",
