@@ -50,7 +50,6 @@ test('Reset to Kyle’s picks', async () => {
   await page.click('#reset');
   assert.deepEqual(await names(page), pickNames);
 
-  await page.waitForFunction((n) => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || []).length === n, pickNames.length);
   await page.reload();
   await page.click('#open');
   await page.waitForSelector('#reset:not([hidden])');
@@ -107,13 +106,14 @@ test('The kids’ radio plays only stations marked for kids', async () => {
       { id: 'c', name: 'Kid Jazz', genre: 'Jazz', url: 'https://c.test/s', kids: true },
     ],
   };
-  const { ctx, page, errors } = await open('/radio/kids/', { live });
+  // set up on another page of the site: the radio saves its own dial as it leaves
+  const { ctx, page, errors } = await open('/404.html', { live });
   // a station left on this dial from before it was taken off the kids' list goes
   await page.evaluate(() => localStorage.setItem('mwm-radio-kids', JSON.stringify({ seed: 3, seen: ['a', 'b', 'c'], stations: [
     { id: 'c:b', cat: 'b', name: 'Grown Jazz', url: 'https://b.test/s', freq: 95 },
     { id: 'u1', name: 'Own', url: 'https://own.test/s', freq: 97 },
   ] })));
-  await page.reload();
+  await page.goto(mock.base + '/radio/kids/');
   await page.click('#open');
   await page.waitForSelector('#reset:not([hidden])');
   assert.deepEqual(await names(page), []);

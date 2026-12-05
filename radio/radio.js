@@ -45,12 +45,16 @@
   // a phone on "save data" gets no loading ahead
   const saveData = !!(navigator.connection && navigator.connection.saveData);
   let saveTimer = 0;
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
   function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
-    }, 300);
+    saveTimer = setTimeout(saveNow, 300);
   }
+  // leaving within the 300 ms (a reload, a closed tab) still keeps the last change
+  addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
 
   // ---------- elements ----------
   const radio = $('radio'), scale = $('scale'), needle = $('needle'), dial = $('dial');
