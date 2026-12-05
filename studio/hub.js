@@ -17,4 +17,8 @@ list.replaceChildren(...SECTIONS.map((s) => {
   sec.style.setProperty('--tint', s.tint);
   return sec;
 }));
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+if (location.hash) {
+  const id = location.hash.slice(1);
+  const to = SECTIONS.find((s) => s.id === id || (s.was || []).includes(id))?.id || id;
+  document.getElementById(to)?.scrollIntoView({ block: 'start' });
+}

@@ -1,6 +1,7 @@
 /* The studio's sections: every app and tool, grouped by what it's for. The hub (/studio/)
    shows them, and every tool's page has its section's bar at the top (nav.js). A tool lives at
-   /studio/<id>/. An app is a page of the site itself: img is its icon, or icon an emoji. */
+   /studio/<id>/. An app is a page of the site itself: img is its icon, or icon an emoji.
+   was: a section's old ids, so old links to /studio/#<old id> still open on it. */
 export const SECTIONS = [
   {
     id: 'musician-maker', name: 'Musician Maker', tint: '#5E7D4F',
@@ -27,7 +28,6 @@ export const SECTIONS = [
     tools: [
       { id: 'record', name: 'Voice recorder', icon: '🎙️' },
       { id: 'sounds', name: 'Sounds', icon: '🔊' },
-      { id: 'cues', name: 'Video cue sheets', icon: '🎬' },
     ],
   },
   {
@@ -36,20 +36,34 @@ export const SECTIONS = [
     tools: [{ id: 'songburner', name: 'Testers and defaults', icon: '👥' }],
   },
   {
-    id: 'website', name: 'Website', tint: '#4A7896',
-    apps: [
-      { name: 'Radio', href: '/radio/', icon: '📻' },
-      { name: 'Song Videos', href: '/videos/', icon: '📺' },
-      { name: 'Instrument Museum', href: '/museum/', icon: '🏛️' },
-    ],
+    id: 'homepage', name: 'Homepage', tint: '#4A7896', was: ['website'],
+    apps: [{ name: 'mrwashburnmusic.com', href: '/', img: '/assets/logo/option-f-notes-badge-icon.svg' }],
     tools: [
       { id: 'home', name: 'Homepage', icon: '🏠' },
       { id: 'news', name: 'News posts', icon: '📰' },
-      { id: 'bulletin', name: 'Email bulletin', icon: '✉️' },
-      { id: 'radio', name: 'Radio stations', icon: '📡' },
-      { id: 'videos', name: 'Song Videos', icon: '🎞️' },
-      { id: 'museum', name: 'Museum', icon: '🏛️' },
     ],
+  },
+  {
+    id: 'song-videos', name: 'Song Videos', tint: '#7A5C99',
+    apps: [{ name: 'Song Videos', href: '/videos/', icon: '📺' }],
+    tools: [
+      { id: 'videos', name: 'Video editor', icon: '🎞️' },
+      { id: 'cues', name: 'Video cue sheets', icon: '🎬' },
+    ],
+  },
+  {
+    id: 'radio', name: 'Radio', tint: '#3F8A82',
+    apps: [{ name: 'Radio', href: '/radio/', icon: '📻' }],
+    tools: [{ id: 'radio', name: 'Radio stations', icon: '📡' }],
+  },
+  {
+    id: 'museum', name: 'Instrument Museum', tint: '#8A6A4F',
+    apps: [{ name: 'Instrument Museum', href: '/museum/', icon: '🏛️' }],
+    tools: [{ id: 'museum', name: 'Museum words', icon: '✏️' }],
+  },
+  {
+    id: 'email', name: 'Email', tint: '#A15C7A',
+    tools: [{ id: 'bulletin', name: 'Email bulletin', icon: '✉️' }],
   },
 ];
 
