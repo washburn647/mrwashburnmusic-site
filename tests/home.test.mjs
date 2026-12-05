@@ -405,6 +405,35 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   await ctx.close();
 });
 
+test('the grown-ups\' tour: only on that side, only when asked, a stop for each thing on the page, and away', async () => {
+  const { p, ctx, errors, asked } = await open('/home/#grownups');
+  await p.waitForSelector('.place');
+  await p.waitForTimeout(300);
+  assert.equal(await p.locator('.tour-card').isVisible(), false, 'it never opens by itself');
+  await p.click('#tour');
+  const seen = [];
+  for (;;) {
+    seen.push(await p.textContent('.tour-title'));
+    if ((await p.textContent('.tour-next')) === 'Done') break;
+    await p.click('.tour-next');
+  }
+  assert.deepEqual(seen, ['Song Videos', 'Microphone', 'Radio', 'Instrument Museum', 'Kids side', 'Email updates']);
+  await p.click('.tour-next');
+  assert.equal(await p.locator('.tour-card').isVisible(), false);
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'tour');
+  // Esc ends it too; arrows walk it.
+  await p.click('#tour');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.textContent('.tour-count'), '2 of 6');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.tour-card').isVisible(), false);
+  await p.click('#switch');
+  assert.equal(await p.locator('#tour').isVisible(), false, 'not on the kids side');
+  assert.deepEqual(asked, []);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('on a phone: nothing runs off the side, the staff wraps, and a tap adds a note', async () => {
   const { p, ctx, errors } = await open('/home/#kids', { width: 360, height: 740, touch: true });
   await p.waitForSelector('.tn');

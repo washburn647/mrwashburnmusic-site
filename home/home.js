@@ -273,7 +273,7 @@ function grid(list) {
     const c = COLORS[(i * 3 + 5) % COLORS.length];
     const name = el('span', { class: 'place-name' }, p.name);
     const main = open ? el('a', { class: 'place-link', href: p.href }, name) : name;
-    return el('li', { class: `place ${open ? 'open' : 'soon'}`, style: `--c:${c}` },
+    return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
       ...(p.icon ? [el('span', { class: 'place-icon', 'aria-hidden': 'true' }, p.icon)] : []),
       main,
       ...(p.about ? [el('span', { class: 'place-about' }, p.about)] : []),

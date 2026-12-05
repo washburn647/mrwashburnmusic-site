@@ -1,0 +1,60 @@
+/* The grown-ups' tour (tour.js). */
+
+body:not([data-who="grownups"]) #tour { display: none; }
+
+.tour-shade, .tour-ring, .tour-card { display: none; }
+body.touring .tour-shade { display: block; position: fixed; inset: 0; z-index: 50; }
+body.touring .tour-ring:not([hidden]) {
+  display: block;
+  position: fixed;
+  z-index: 51;
+  border: 3px solid var(--wheat);
+  border-radius: 26px;
+  box-shadow: 0 0 0 100vmax rgba(20, 32, 25, 0.55);
+  pointer-events: none;
+  transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+body.touring .tour-card.alone { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+body.touring:has(.tour-ring[hidden]) .tour-shade { background: rgba(20, 32, 25, 0.55); }
+
+body.touring .tour-card {
+  display: block;
+  position: fixed;
+  z-index: 52;
+  width: min(360px, calc(100vw - 20px));
+  padding: 18px 20px 16px;
+  border-radius: 22px;
+  background: var(--cream);
+  color: var(--forest);
+  box-shadow: 0 6px 0 var(--wheat), 0 18px 40px rgba(0, 0, 0, 0.25);
+}
+.tour-title { margin: 0 32px 8px 0; font-size: 22px; font-weight: 600; line-height: 1.15; }
+.tour-text p { margin: 0 0 8px; font-size: 16px; line-height: 1.4; }
+.tour-close {
+  position: absolute;
+  top: 10px; right: 12px;
+  width: 34px; height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+}
+.tour-close:hover { background: color-mix(in srgb, var(--forest) 12%, transparent); }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.tour-count { margin-right: auto; font-size: 14px; color: var(--muted); }
+.tour-back, .tour-next {
+  padding: 6px 16px;
+  border: 2.5px solid var(--forest);
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 16px;
+}
+.tour-next { background: var(--forest); color: var(--cream); }
+.tour-card :focus-visible { outline: 3px solid var(--wheat); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.touring .tour-ring:not([hidden]) { transition: none; }
+}
