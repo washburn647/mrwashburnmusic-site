@@ -216,7 +216,7 @@ test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play
   await p.click('#ff');
   await p.waitForFunction(() => document.querySelector('#screen video').currentTime >= 21);
   assert.equal(await p.isVisible('#ff'), false);
-  await p.evaluate(() => { const v = document.querySelector('#screen video'); v.pause(); v.currentTime = 3; });
+  await p.evaluate(() => { const v = document.querySelector('#screen video'); v.pause(); v.currentTime = 3; window.closedVideo = v; });
   await p.waitForSelector('#ff:not([hidden])');
   await p.click('#close');
   await p.waitForFunction(() => document.getElementById('watch').hidden);
@@ -226,6 +226,9 @@ test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play
   assert.equal(await p.isVisible('.intro[data-id="no"]'), false);
   await p.click('.card[data-id="ow"]');
   await p.waitForFunction(() => document.querySelector('#screen video')?.currentTime >= 21);
+  assert.equal(await p.isVisible('#ff'), false);
+  // The closed video's last events, arriving late, leave this one's ⏩ alone.
+  await p.evaluate(() => { for (const e of ['timeupdate', 'seeked']) window.closedVideo.dispatchEvent(new Event(e)); });
   assert.equal(await p.isVisible('#ff'), false);
   await p.click('#close');
   await p.waitForFunction(() => document.getElementById('watch').hidden);

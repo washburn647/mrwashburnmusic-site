@@ -59,12 +59,14 @@ function measure(s) {
 
 /* Kyle's line through the speakers, as the mic hears it; then the gap: the banjo (turned
    down by duck dB, Infinity: muted) and whatever the student sings (echo(k) -> samples or null). */
+const heardBefore = new Map(); // the same speakers measured once (measuring is the slow part)
+const once = (key, f) => (heardBefore.has(key) ? heardBefore.get(key) : heardBefore.set(key, f()).get(key));
 function verse(echo, { speaker = 0.3, duck = SC.DUCK_DB } = {}) {
   return NOTES.map((notes, k) => {
-    const call = sing(notes.map((n) => [n, 1.4 / notes.length]), speaker);
+    const call = once(`call ${k} ${speaker}`, () => measure(sing(notes.map((n) => [n, 1.4 / notes.length]), speaker)));
     const banjo = sing([[NOTES[k][0], 0.5], ['D4', 0.5], [NOTES[k][0], 0.5], ['B3', 0.5]], speaker * 0.5 * 10 ** (-duck / 20));
     const voice = echo(k);
-    return { call: measure(call), echo: measure(voice ? mix(banjo, voice) : banjo), notes };
+    return { call, echo: voice ? measure(mix(banjo, voice)) : once(`banjo ${k} ${speaker} ${duck}`, () => measure(banjo)), notes };
   });
 }
 const child = (shift = 12, amp = 0.25) => (k) => sing([[null, 0.15], ...NOTES[k].map((n) => [up(n, shift), 1.3 / NOTES[k].length]), [null, 0.3]], amp);
@@ -177,7 +179,7 @@ function wav(file, s) {
   return file;
 }
 
-describe('the player in Chromium', () => {
+describe('the player in Chromium', { concurrency: true }, () => {
   let mock;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'charlie-'));
   before(async () => { mock = await startMock({ headers: true }); });

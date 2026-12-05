@@ -56,13 +56,15 @@ function measure(s) {
 
 /* Kyle singing each phrase with the banjo, through the speakers; then the turn: the banjo
    quieter still (and turned down by duck dB) and whatever the child sings (voice(k)). */
+const heardBefore = new Map(); // the same speakers measured once (measuring is the slow part)
+const once = (key, f) => (heardBefore.has(key) ? heardBefore.get(key) : heardBefore.set(key, f()).get(key));
 function song(voice, { speaker = 0.3, duck = SC.DUCK_DB, notes = true } = {}) {
   return TUNE.map((tune, k) => {
     const banjo = (amp) => sing([['C4', 0.6], ['G3', 0.6], ['E4', 0.6], ['G3', 0.6], ['C4', 0.6]], amp);
-    const call = mix(sing(tune.map((n) => [n, 3 / tune.length]), speaker), banjo(speaker * 0.5));
+    const call = once(`call ${k} ${speaker}`, () => measure(mix(sing(tune.map((n) => [n, 3 / tune.length]), speaker), banjo(speaker * 0.5))));
     const quiet = banjo(speaker * 0.25 * 10 ** (-duck / 20));
     const v = voice(k);
-    return { call: measure(call), echo: measure(v ? mix(quiet, v) : quiet), notes: notes ? tune : null };
+    return { call, echo: v ? measure(mix(quiet, v)) : once(`quiet ${k} ${speaker} ${duck}`, () => measure(quiet)), notes: notes ? tune : null };
   });
 }
 const child = (shift = 12, amp = 0.25) => (k) => sing([[null, 0.1], ...TUNE[k].map((n) => [L.midiOf(n) + shift, 2.8 / TUNE[k].length])], amp);
@@ -160,7 +162,7 @@ function wav(file, s) {
   return file;
 }
 
-describe('the player in Chromium', () => {
+describe('the player in Chromium', { concurrency: true }, () => {
   let mock;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'buggy-'));
   const pano = path.join(dir, 'pano.jpg');

@@ -64,10 +64,14 @@ window.until = (f, ms) => new Promise((done) => {
 window.SPB = 0.42;
 window.UP = { do: 0, re: 0.5, mi: 1 };
 window.round = (api, taps = [['on', 0.02, 'do'], ['on', 0.04, 'mi'], ['close', 0.12, 're']], tier = 1, call = ['do', 'mi', 're']) => new Promise((done) => {
+  /* Each call at its time in the round, with the clock reading exactly that: a busy machine runs
+     timers late, and the scene places each note and tap by the clock. */
+  const t0 = performance.now();
+  const at = (fn, t) => setTimeout(() => { performance.now = () => t0 + t; try { fn(); } finally { delete performance.now; } }, t);
   const ms = window.SPB * 1000;
-  for (let k = 0; k < 9; k++) setTimeout(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
-  call.forEach((t, i) => setTimeout(() => api.onCall(i, t, { tone: t, up: window.UP[t] ?? 0.5 }), i * ms));
-  taps.forEach(([cls, jit, tone], i) => setTimeout(() => api.onTap(tone ? { cls, tone, up: window.UP[tone] ?? 0.5 } : { cls }), (4 + i + jit) * ms));
+  for (let k = 0; k < 9; k++) at(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
+  call.forEach((t, i) => at(() => api.onCall(i, t, { tone: t, up: window.UP[t] ?? 0.5 }), i * ms));
+  taps.forEach(([cls, jit, tone], i) => at(() => api.onTap(tone ? { cls, tone, up: window.UP[tone] ?? 0.5 } : { cls }), (4 + i + jit) * ms));
   setTimeout(done, 8 * ms + 20);
 });
 `;
@@ -203,18 +207,15 @@ test('the call lights a window as high as each note, and each answer lights one 
     for (const fb of [{ cls: 'idle' }, {}, { cls: 'on' }]) api.onTap(fb);
     // The party: backup singers at tier 2, the lid cat at 3, the northern lights and a smiling moon at 4.
     api.onBeat(true, window.SPB, 2);
-    await window.wait(450);
-    out.backups = [...stage.querySelectorAll('.nc-backup')].map((b) => getComputedStyle(b).opacity).join();
+    const backups = () => [...stage.querySelectorAll('.nc-backup')].map((b) => getComputedStyle(b).opacity).join();
+    await window.until(() => backups() === '1,1', 1500);
+    out.backups = backups();
     api.onTap({ cls: 'on', tone: 'do', up: 0 });
     out.harmony = [...stage.querySelectorAll('.nc-backup.nc-sing')].length;
     api.onBeat(true, window.SPB, 3);
-    await window.wait(350);
-    const lid = stage.querySelector('.nc-lidcat').getBoundingClientRect();
-    const can = stage.querySelectorAll('.nc-can')[1].getBoundingClientRect();
-    out.lidUp = lid.top < can.top;
+    out.lidUp = await window.until(() => stage.querySelector('.nc-lidcat').getBoundingClientRect().top < stage.querySelectorAll('.nc-can')[1].getBoundingClientRect().top, 1500);
     api.onBeat(true, window.SPB, 4);
-    await window.wait(1300);
-    out.aurora = Number(getComputedStyle(stage.querySelector('.nc-aurora')).opacity) > 0.5;
+    out.aurora = await window.until(() => Number(getComputedStyle(stage.querySelector('.nc-aurora')).opacity) > 0.5, 3000);
     out.smile = getComputedStyle(stage.querySelector('.mf-smile')).display;
     // The game makes each scene off the stage first, and may talk to it for a moment.
     const off = window.N.nightCalls.make(document.createElement('div'), {});
@@ -390,9 +391,14 @@ test('Big Tom: hits win his henchcats over, a miss and his hiss blows Mookie bac
     one.api.onCall(0, 'do', { tone: 'do', up: 0 });
     out.talks = tom.classList.contains('nc-talk') && one.stage.querySelectorAll('.nc-win.s-call').length === 1;
     // Each look is timed from the moment it follows, not from the look before, so that it comes
-    // after what is done by then and before what comes later (Mookie's fur is only puffed from
-    // 0.4 beats to 1.4), however late a busy machine runs the timers.
+    // after what is done by then and before what comes later, however late a busy machine runs
+    // the timers.
     const by = (t, beats) => window.wait(t + beats * ms - performance.now());
+    // Mookie's fur puffs up at the hiss and settles again: watched as it happens.
+    const fur = two.stage.querySelector('.nc-mookie svg');
+    const puffs = [fur.classList.contains('furry')];
+    new MutationObserver(() => { if (puffs.at(-1) !== fur.classList.contains('furry')) puffs.push(fur.classList.contains('furry')); })
+      .observe(fur, { attributes: true, attributeFilter: ['class'] });
     const missed = performance.now();
     one.api.hit();
     two.api.miss();
@@ -401,7 +407,7 @@ test('Big Tom: hits win his henchcats over, a miss and his hiss blows Mookie bac
     await by(missed, 1.2);
     out.won = one.stage.querySelectorAll('.nc-cat.nc-love').length;
     out.pushed = two.stage.querySelector('.nc-cam').style.getPropertyValue('--mx');
-    out.puffed = two.stage.querySelector('.nc-mookie svg').classList.contains('furry');
+    out.puffed = (await window.until(() => puffs.length >= 3, 2 * ms)) && puffs.join() === 'false,true,false';
     out.toFence = await window.until(() => one.stage.querySelector('.nc-cat.nc-love')?.classList.contains('nc-up'), ms);
     one.api.hit();
     one.api.hit();

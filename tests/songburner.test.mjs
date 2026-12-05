@@ -229,14 +229,24 @@ test('song titles go to the dashboard feed only when it is on', async () => {
 
 test('two open tabs settle down after a change (no sync loop)', async () => {
   const { ctx, page } = await open();
-  await page.waitForTimeout(1000);
   const p2 = await ctx.newPage();
   await p2.goto(mock.base + '/songburner/');
-  await p2.waitForTimeout(1500);
+  await p2.waitForFunction(() => window.google && google.script && google.script.run);
+  // Both tabs on a clock the test moves on, so the quiet-time sync (15 s) and a minute after it
+  // take no real time.
+  await ctx.clock.install();
   await addSong(page, 'One change');
-  await page.waitForTimeout(17000);           // the quiet-time sync fires at 15 s
+  const sb = () => mock.state.log.filter((l) => l.p.startsWith('/api/songburner/')).length;
+  const settle = async () => { // let what a sync fetches come back
+    let n = -1;
+    while (n !== sb()) { n = sb(); await page.waitForTimeout(500); }
+  };
+  const before = sb();
+  await page.clock.runFor(17000); // the quiet-time sync fires at 15 s
+  await settle();
+  assert.ok(sb() > before, 'the change synced');
   const from = mock.state.log.length;
-  await page.waitForTimeout(8000);
+  for (let i = 0; i < 4; i++) { await page.clock.runFor(16000); await settle(); }
   const late = mock.state.log.slice(from).filter((l) => l.p.startsWith('/api/songburner/'));
   assert.deepEqual(late, []);
   await ctx.close();

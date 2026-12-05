@@ -385,6 +385,7 @@ function show(cat, item, inClass, intro = false) {
     media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
     if (skip) {
       const early = () => {
+        if (!media.isConnected) return; // a closed video's last events, after the next one opened
         ffBtn.hidden = !(media.currentTime < skip - 0.5);
         if (media.currentTime >= skip - 0.5) markSeen(item);
       };

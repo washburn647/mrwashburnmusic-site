@@ -44,10 +44,14 @@ window.wait = (ms) => new Promise((r) => setTimeout(r, ms));
    Resolves at the payoff. */
 window.SPB = 0.42;
 window.round = (api, taps = [['on', 0.02], ['on', 0.04], ['close', 0.12], ['on', 0]], tier = 1) => new Promise((done) => {
+  /* Each call at its time in the round, with the clock reading exactly that: a busy machine runs
+     timers late, and the scene places each note and tap by the clock. */
+  const t0 = performance.now();
+  const at = (fn, t) => setTimeout(() => { performance.now = () => t0 + t; try { fn(); } finally { delete performance.now; } }, t);
   const ms = window.SPB * 1000;
-  for (let k = 0; k < 9; k++) setTimeout(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
-  ['du', 'du', 'de', 'du'].forEach((syl, i) => setTimeout(() => api.onCall(i, syl), i * ms));
-  taps.forEach(([cls, jit], i) => setTimeout(() => api.onTap({ cls }), (4 + i + jit) * ms));
+  for (let k = 0; k < 9; k++) at(() => api.onBeat(k % 2 === 0, window.SPB, tier), k * ms);
+  ['du', 'du', 'de', 'du'].forEach((syl, i) => at(() => api.onCall(i, syl), i * ms));
+  taps.forEach(([cls, jit], i) => at(() => api.onTap({ cls }), (4 + i + jit) * ms));
   setTimeout(done, 8 * ms + 20);
 });
 `;
