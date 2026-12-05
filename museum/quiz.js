@@ -14,17 +14,17 @@ export const QUESTIONS = [
     room: 'keyboard', about: 'piano', ask: 'Press a piano key. What makes the sound?',
     words: ['A felt hammer strikes steel strings', 'Air rushes through a pipe', 'A bow rubs a string', 'Lips buzz in a mouthpiece'],
     answer: 'A felt hammer strikes steel strings',
-    why: 'Inside a piano, a felt hammer strikes steel strings. Air through a pipe is the organ.',
+    why: 'Inside a piano, a felt hammer strikes steel strings. Air through a pipe is how an organ works.',
   },
   {
     room: 'strings', ask: 'Listen! Which one is playing?', hear: 'bass',
     pics: ['violin', 'bass'], answer: 'bass',
-    why: 'Low and deep: the double bass. The bigger the string instrument, the lower its voice.',
+    why: 'That low, deep sound is the double bass. The bigger the string instrument, the lower its voice.',
   },
   {
     room: 'woodwinds', ask: 'Which woodwind has no reed?',
     pics: ['clarinet', 'flute', 'oboe', 'saxophone'], answer: 'flute',
-    why: 'The flute: you blow across a hole, like blowing across a bottle.',
+    why: 'It’s the flute! You blow across a hole, like blowing across the top of a bottle.',
   },
   {
     room: 'brass', about: 'trumpet', ask: 'How does a trumpet player make a sound?',
@@ -35,12 +35,12 @@ export const QUESTIONS = [
   {
     room: 'percussion', ask: 'Listen! Which drum is playing these notes?', hear: 'timpani',
     pics: ['snare', 'timpani', 'bassdrum', 'drums'], answer: 'timpani',
-    why: 'Timpani play notes: a pedal tightens the drumhead, and the note goes up.',
+    why: 'Timpani can play real notes. A pedal tightens the drumhead, and the note goes up.',
   },
   {
     room: 'world', ask: 'Which one do you play with your thumbs?',
     pics: ['claves', 'shaker', 'kalimba', 'bongos'], answer: 'kalimba',
-    why: 'The kalimba: your thumbs pluck its metal tines.',
+    why: 'It’s the kalimba! Your thumbs pluck its metal tines.',
   },
 ];
 
@@ -152,7 +152,7 @@ function done() {
   const main = $('quiz-main');
   main.style.removeProperty('--hue');
   main.innerHTML = `<section class="won" aria-labelledby="won-title">${medal()}`
-    + `<p class="qno">${perfect ? 'Six out of six, first time!' : 'All six answered!'}</p>`
+    + `<p class="qno">${perfect ? 'Six out of six, first time!' : 'You got all six!'}</p>`
     + `<h3 id="won-title" tabindex="-1">Museum Explorer</h3>`
     + `<p>${fresh ? 'You earned the Museum Explorer badge. It’s in your passport, in the lobby.' : 'You’ve earned this badge before. It’s in your passport, in the lobby.'}</p>`
     + `<div class="acts"><a class="tool next" href="#">${NEXT}<span>Back to the museum</span></a><a class="tool" href="#quiz" data-again>Take it again</a></div></section>`;

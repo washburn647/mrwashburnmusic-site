@@ -55,10 +55,10 @@ function ticket() {
     words = `You’re at stop ${stop} of ${STOPS.length}: ${esc(title(stop).toLowerCase())}.`;
     go = `<a class="tool go" href="#tour/${stop}">Carry on the tour</a><a class="tool" href="#tour/1">Start again</a>`;
   } else if (stop > STOPS.length && !b.quiz) {
-    words = 'You’ve finished the tour. Ready for the quiz?';
+    words = 'You finished the tour! Ready to try the quiz?';
     go = '<a class="tool go" href="#quiz">Take the quiz</a><a class="tool" href="#tour/1">Tour again</a>';
   } else {
-    words = 'Six stops, one in each room. Hear each instrument play, then take the quiz to earn your badge.';
+    words = 'The tour stops at one instrument in each of the six rooms. Listen to each one play, then try the quiz to earn a badge.';
     go = `<a class="tool go" href="#tour/1">${b.quiz ? 'Take the tour again' : 'Start the tour'}</a>${b.quiz ? '<a class="tool" href="#quiz">Quiz again</a>' : ''}`;
   }
   $('ticket').innerHTML = `<div class="stub">${HEADPHONES}</div><div class="body"><h2>Audio tour</h2><p>${words}</p><div class="acts">${go}</div></div>`;

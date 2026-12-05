@@ -10,33 +10,33 @@ import * as passport from './passport.js';
 export const STOPS = [
   {
     room: 'keyboard', id: 'piano',
-    say: 'Welcome to the Keyboards room! Press a piano key, and a little felt hammer inside jumps up and strikes steel strings. So a piano is a string instrument and a percussion instrument at once.',
-    listen: 'Listen for Für Elise, by Beethoven. Its notes ring on after the hammer has struck.',
+    say: 'Welcome to the Keyboards room! When you press a piano key, a little felt hammer inside jumps up and strikes steel strings. That means a piano is a string instrument and a percussion instrument at the same time.',
+    listen: 'Listen to Für Elise, by Beethoven. Notice how each note keeps ringing after the hammer strikes.',
   },
   {
     room: 'strings', id: 'violin',
-    say: 'The violin is the smallest of the string family, so it sings the highest. Walk along the wall: the viola, the cello and the double bass are each bigger, and lower.',
-    listen: 'Listen for the bow pulling a long, singing sound from the strings in Vivaldi’s Spring.',
+    say: 'The violin is the smallest member of the string family, so it sings the highest. As you walk along the wall, the viola, the cello and the double bass each get bigger, and lower.',
+    listen: 'In Vivaldi’s Spring, listen for the bow pulling a long, singing sound from the strings.',
   },
   {
     room: 'woodwinds', id: 'flute',
-    say: 'The flute has no reed. You blow across a hole, like blowing across the top of a bottle. The clarinet, oboe, saxophone and bassoon all have a reed that buzzes.',
-    listen: 'Listen for the flute’s airy voice: the sun coming up in Grieg’s Morning Mood.',
+    say: 'The flute has no reed. You blow across a hole, the way you’d blow across the top of a bottle. The clarinet, oboe, saxophone and bassoon all have a reed that buzzes.',
+    listen: 'Listen to the flute’s light, airy voice. In Grieg’s Morning Mood, it plays the sun coming up.',
   },
   {
     room: 'brass', id: 'trumpet',
-    say: 'A trumpet player buzzes their lips into the mouthpiece. Its three valves send the air round extra tubing to make lower notes.',
-    listen: 'Taps needs no valves at all: the player just tightens and loosens their lips.',
+    say: 'A trumpet player buzzes their lips into the mouthpiece. Pressing the three valves sends the air through extra tubing, which makes lower notes.',
+    listen: 'Taps doesn’t use the valves at all! The player just tightens and loosens their lips.',
   },
   {
     room: 'percussion', id: 'timpani',
-    say: 'Most drums can’t play a tune, but timpani can. Press the pedal and the drumhead stretches tighter, and the note goes up.',
+    say: 'Most drums can’t play a tune, but timpani can! When the player presses the pedal, the drumhead gets tighter and the note goes up.',
     listen: 'Listen for the timpani pounding out two notes, C and G, in Also sprach Zarathustra.',
   },
   {
     room: 'world', id: 'kalimba',
-    say: 'The kalimba grew from African instruments like the mbira of Zimbabwe. You pluck its metal tines with your thumbs: a shorter tine plays a higher note.',
-    listen: 'Listen for rolling chords, one thumb and then the other.',
+    say: 'The kalimba grew from African instruments like the mbira of Zimbabwe. You pluck its metal tines with your thumbs, and a shorter tine plays a higher note.',
+    listen: 'Listen for the rolling chords as each thumb takes its turn.',
   },
 ];
 
