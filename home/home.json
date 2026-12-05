@@ -399,5 +399,60 @@
    "file": "marimba.jpg",
    "y": 0
   }
+ ],
+ "tour": [
+  {
+   "id": "videos",
+   "title": "Song Videos",
+   "text": "Sing and move along with Mr. Washburn. Some videos listen for your child to sing back.",
+   "at": "place:videos"
+  },
+  {
+   "id": "mic",
+   "title": "Microphone",
+   "text": "When the browser asks to use the microphone, choose Allow. The singing is checked on this device as it happens, and never sent anywhere.\n\nChose Don’t Allow? Click the icon at the left of the address bar to change it. On iPhone or iPad: Settings › Apps › Safari › Microphone."
+  },
+  {
+   "id": "radio",
+   "title": "Radio",
+   "text": "Turn the dial to find a station, or add your own. The kids side’s radio plays only stations picked for kids.",
+   "at": "place:radio"
+  },
+  {
+   "id": "museum",
+   "title": "Instrument Museum",
+   "text": "Play every instrument in the hall, or take the audio tour together.",
+   "at": "place:museum"
+  },
+  {
+   "id": "app-iphone",
+   "title": "As an app: iPhone or iPad",
+   "text": "Song Burner, the Instrument Museum and Radio can open like apps. Open one in Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
+   "pic": "/home/tour/install-iphone.svg"
+  },
+  {
+   "id": "app-android",
+   "title": "As an app: Android",
+   "text": "Open it in Chrome, tap ⋮, then Add to home screen, then Install.",
+   "pic": "/home/tour/install-android.svg"
+  },
+  {
+   "id": "app-computer",
+   "title": "As an app: computer or Chromebook",
+   "text": "Open it in Chrome or Edge, then click the install icon at the right end of the address bar.",
+   "pic": "/home/tour/install-computer.svg"
+  },
+  {
+   "id": "kids",
+   "title": "Kids side",
+   "text": "Your child’s own page, with their games, videos and radio.",
+   "at": "switch"
+  },
+  {
+   "id": "email",
+   "title": "Email updates",
+   "text": "News from Mr. Washburn. Every email has a link to unsubscribe.",
+   "at": "bulletin"
+  }
  ]
 }

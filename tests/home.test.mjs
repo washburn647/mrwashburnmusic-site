@@ -405,31 +405,99 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   await ctx.close();
 });
 
-test('the grown-ups\' tour: only on that side, only when asked, a stop for each thing on the page, and away', async () => {
+test('tour stops: a publish keeps only what the page reads, and says what is wrong', () => {
+  const bad = (change) => { const x = clone(REPO); change(x); return cleanHome(x); };
+  assert.match(bad((x) => { x.tour[0].title = ' '; }), /Needs a title/);
+  assert.match(bad((x) => { x.tour[0].at = 'place:gone'; }), /not on the page/);
+  assert.match(bad((x) => { x.tour[0].at = '#studio'; }), /not on the page/);
+  assert.match(bad((x) => { x.tour[0].pic = 'https://example.com/a.png'; }), /picture/);
+  assert.match(bad((x) => { x.tour[1].id = x.tour[0].id; }), /bad tour stop id/);
+  const ok = clone(REPO);
+  ok.tour[0].pic = '/api/live/pic/0123456789abcdef.jpg';
+  ok.tour[0].secret = 'x';
+  assert.equal(cleanHome(ok).tour[0].pic, ok.tour[0].pic);
+  assert.equal(cleanHome(ok).tour[0].secret, undefined);
+  // A homepage from before the tour has none, so the page knows to use the repo's.
+  const old = clone(REPO);
+  delete old.tour;
+  assert.equal(cleanHome(old).tour, undefined);
+});
+
+test('the grown-ups\' tour: only on that side, only when asked, each stop with its words and picture, and away', async () => {
   const { p, ctx, errors, asked } = await open('/home/#grownups');
   await p.waitForSelector('.place');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('#tour:not([hidden])');
   assert.equal(await p.locator('.tour-card').isVisible(), false, 'it never opens by itself');
   await p.click('#tour');
   const seen = [];
   for (;;) {
-    seen.push(await p.textContent('.tour-title'));
+    const pic = p.locator('.tour-pic');
+    const has = !(await pic.evaluate((i) => i.hidden));
+    seen.push([await p.textContent('.tour-title'), has ? await pic.getAttribute('src') : '', await p.locator('.tour-text p').count()]);
+    if (has) await p.waitForFunction(() => { const i = document.querySelector('.tour-pic'); return i.complete && i.naturalWidth > 0; });
     if ((await p.textContent('.tour-next')) === 'Done') break;
     await p.click('.tour-next');
   }
-  assert.deepEqual(seen, ['Song Videos', 'Microphone', 'Radio', 'Instrument Museum', 'Kids side', 'Email updates']);
+  assert.deepEqual(seen, REPO.tour.map((t) => [t.title, t.pic || '', t.text.split(/\n\s*\n/).length]));
   await p.click('.tour-next');
   assert.equal(await p.locator('.tour-card').isVisible(), false);
   assert.equal(await p.evaluate(() => document.activeElement.id), 'tour');
   // Esc ends it too; arrows walk it.
   await p.click('#tour');
   await p.keyboard.press('ArrowRight');
-  assert.equal(await p.textContent('.tour-count'), '2 of 6');
+  assert.equal(await p.textContent('.tour-count'), `2 of ${REPO.tour.length}`);
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.tour-card').isVisible(), false);
   await p.click('#switch');
   assert.equal(await p.locator('#tour').isVisible(), false, 'not on the kids side');
   assert.deepEqual(asked, []);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the tour: a stop whose thing is not on the page is passed by; a homepage from before the tour shows the repo\'s', async () => {
+  const home = clone(REPO);
+  home.grownups.places = home.grownups.places.filter((id) => id !== 'museum');
+  home.tour = [{ id: 'a', title: 'One', text: 'Hi' }, { id: 'b', title: 'Museum', text: '', at: 'place:museum' }, { id: 'c', title: 'Two', text: '', at: 'sound' }];
+  let { p, ctx, errors } = await open('/home/#grownups', { home });
+  await p.click('#tour');
+  assert.equal(await p.textContent('.tour-count'), '1 of 2');
+  await p.click('.tour-next');
+  assert.equal(await p.textContent('.tour-title'), 'Two');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  const old = clone(REPO);
+  delete old.tour;
+  ({ p, ctx, errors } = await open('/home/#grownups', { home: old }));
+  await p.click('#tour');
+  assert.equal(await p.textContent('.tour-title'), REPO.tour[0].title);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the studio’s homepage editor: the tour’s words, what a stop points at, and its picture', async () => {
+  const { p, ctx, errors } = await open('/studio/home/', { home: null, width: 1100, height: 800 });
+  let sent = null;
+  await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.waitForSelector('.tabs');
+  await p.click('.tabs button:text-is("Tour")');
+  assert.equal(await p.locator('.tour-stops > li').count(), REPO.tour.length);
+  await p.fill('[aria-label="Words 2"]', 'Choose Allow.\n\nNothing is sent.');
+  await p.locator('[aria-label="Words 2"]').blur();
+  await p.selectOption('[aria-label="Points at 2"]', 'sound');
+  await p.selectOption('[aria-label="Picture 1"]', '/home/tour/install-android.svg');
+  assert.equal(await p.locator('.tour-stops > li').first().locator('.tour-thumb').getAttribute('src'), '/home/tour/install-android.svg');
+  await p.click('button.add:text-is("+ Stop")');
+  assert.match(await p.textContent('.status'), /1 thing needs fixing/);
+  await p.fill(`[aria-label="Title ${REPO.tour.length + 1}"]`, 'Last');
+  await p.locator(`[aria-label="Title ${REPO.tour.length + 1}"]`).blur();
+  await p.click('button:text-is("Publish to site")');
+  await p.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
+  assert.equal(sent.tour[1].text, 'Choose Allow.\n\nNothing is sent.');
+  assert.equal(sent.tour[1].at, 'sound');
+  assert.equal(sent.tour[0].pic, '/home/tour/install-android.svg');
+  assert.equal(sent.tour.at(-1).title, 'Last');
+  assert.equal(sent.tour.length, REPO.tour.length + 1);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

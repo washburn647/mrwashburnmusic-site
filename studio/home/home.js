@@ -9,14 +9,16 @@
    - Photos: which photos show behind the top, in order, and which part of each stays in view:
      those in /home/photos/, and any added from this device (drawn afresh without what the camera
      kept, then uploaded: ../pics.js).
+   - Tour: the grown-ups' tour (/home/tour.js), its stops in order: a title, words, what it points
+     at on the page, and a picture (one of the drawings in /home/tour/, or one from this device).
    - Question: the first thing a visitor sees, its two buttons, and the sign above the places.
    The news beside the places has its own tool, News posts (/studio/news/).
    Kept on this device as a draft ("Preview draft" shows it on the homepage, in this browser only);
    "Publish to site" puts it on the homepage right away (/api/live/home.json, see worker/index.js),
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
-import { h, confirmButton } from '../dom.js';
-import { cleanHome, pageLink, codeProblem, WHO, CODE_STEPS } from '/home/clean.js';
+import { h, confirmButton, grow } from '../dom.js';
+import { cleanHome, pageLink, codeProblem, tourProblem, WHO, CODE_STEPS, TOUR_STOPS, TOUR_PICS, LIVE_PIC } from '/home/clean.js';
 import { TuneMaker } from '/home/tune.js';
 import { heard } from '/home/codes.js';
 import { uploadPicture } from '../pics.js';
@@ -24,7 +26,7 @@ import { uploadPicture } from '../pics.js';
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-home-draft';   // /home/?preview reads this too
 const TAB_KEY = 'studio-home-tab';
-const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['question', 'Question']];
+const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['tour', 'Tour'], ['question', 'Question']];
 const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
 const DOES = { message: 'Words pop up', party: 'Notes fly everywhere', tune: 'A tune plays', go: 'Go to a page' };
 const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/videos/', '/lesson/'];
@@ -96,6 +98,11 @@ async function start() {
   }
   try { files = (await (await fetch('/home/photos/photos.json', { cache: 'no-store' })).json()).files || []; } catch (e) {}
   site = normal(c || {});
+  // A homepage published before the tour has none: the homepage shows the repo's, and so does this.
+  if (!site.tour) {
+    try { site.tour = normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json()).tour; } catch (e) {}
+    site.tour ||= [];
+  }
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
   // Posts written here before the news had a tool of its own wait for News posts, which takes them.
@@ -103,6 +110,7 @@ async function start() {
   draft = mine && Array.isArray(mine.places) ? normal(mine) : clone(site);
   // A draft from before the tune maker has no tunes or icons: it keeps the site's.
   if (mine && Array.isArray(mine.places) && !Array.isArray(mine.tunes)) fill(draft, site);
+  if (!draft.tour) draft.tour = clone(site.tour);
   // On 3 December 2026 the homepage went out from such a draft, without them. Until it is
   // published again, the repo's come back as a draft.
   if (at && at < Date.UTC(2027, 0, 1) && !site.tunes.length) {
@@ -135,7 +143,8 @@ function normal(c) {
       notes: (x.notes || []).map((y) => ({ n: Number(y.n) || 0, beats: Number(y.beats) || 1 })),
       do: (x.do || []).map((y) => ({ kind: y.kind, text: y.text || '', tune: y.tune || '', href: y.href || '' }))
     })),
-    photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 }))
+    photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 })),
+    tour: Array.isArray(c.tour) ? c.tour.map((t) => ({ id: t.id, title: t.title || '', text: t.text || '', at: t.at || '', pic: t.pic || '' })) : null
   };
 }
 
@@ -421,6 +430,65 @@ function photosTab() {
   ];
 }
 
+/* ---------- Tour ---------- */
+
+const tourUpload = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Tour picture file', onchange: async (e) => {
+  const file = e.target.files[0];
+  const stop = tourUpload.stop;
+  e.target.value = '';
+  if (!file || !stop) return;
+  status = 'Adding the picture…';
+  render();
+  try {
+    stop.pic = await uploadPicture(file, 1200);
+    changed();
+  } catch (err) {
+    status = err.message;
+    render();
+  }
+} });
+
+function tourTab() {
+  const list = draft.tour;
+  const ids = new Set(draft.places.map((p) => p.id));
+  const targets = {
+    '': 'Nothing (middle of the screen)',
+    ...Object.fromEntries(draft.places.map((p) => [`place:${p.id}`, `${p.icon ? p.icon + ' ' : ''}${p.name || '(no name)'}`])),
+    switch: 'Kids button', sound: 'Sound button', bulletin: 'Email updates'
+  };
+  const select = (label, value, options, set) => h('select', { 'aria-label': label, onchange: (e) => { set(e.target.value); } },
+    Object.entries(options).map(([v, name]) => h('option', { value: v, selected: v === value }, name)));
+  return [
+    h('ol', { class: 'tour-stops' }, list.map((t, i) => {
+      const n = i + 1;
+      const bad = tourProblem(t, ids);
+      const pics = { '': 'No picture', ...TOUR_PICS, ...(LIVE_PIC.test(t.pic) ? { [t.pic]: 'Picture from this device' } : {}), upload: 'Add one from this device…' };
+      return h('li', { class: bad ? 'bad' : '' },
+        h('div', { class: 'bar' },
+          h('span', { class: 'n' }, String(n)),
+          h('input', { class: 'grow', value: t.title, placeholder: 'Title', maxlength: 40, 'aria-label': `Title ${n}`, onchange: (e) => { t.title = e.target.value; changed(); } }),
+          arrows(list, i, `stop ${n}`),
+          confirmButton('Delete', 'Delete it?', () => { list.splice(i, 1); changed(); })),
+        h('textarea', { rows: 2, maxlength: 600, 'aria-label': `Words ${n}`, oninput: (e) => grow(e.target), onchange: (e) => { t.text = e.target.value; changed(); } }, t.text),
+        h('div', { class: 'bar' },
+          h('label', {}, 'Points at', select(`Points at ${n}`, t.at in targets ? t.at : '', targets, (v) => { t.at = v; changed(); })),
+          h('label', {}, 'Picture', select(`Picture ${n}`, t.pic, pics, (v) => {
+            if (v === 'upload') { tourUpload.stop = t; tourUpload.click(); render(); return; }
+            t.pic = v;
+            changed();
+          }))),
+        t.pic && (t.pic in TOUR_PICS || LIVE_PIC.test(t.pic)) ? h('img', { class: 'tour-thumb', src: t.pic, alt: '' }) : null,
+        bad ? h('small', { class: 'why' }, bad) : null);
+    })),
+    h('button', { class: 'add', disabled: list.length >= TOUR_STOPS, onclick: () => {
+      list.push({ id: newId('s'), title: '', text: '', at: '', pic: '' });
+      changed();
+      app.querySelector(`[aria-label="Title ${list.length}"]`)?.focus();
+    } }, '+ Stop'),
+    tourUpload
+  ];
+}
+
 function questionTab() {
   return [h('div', { class: 'form' },
     text(draft, 'question', 'Question'),
@@ -439,15 +507,16 @@ function render() {
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(draft, site);
-  const bad = draft.places.filter(placeProblem).length + draft.tunes.filter(tuneProblem).length + draft.codes.filter((c) => codeProblem(c, draft.tunes)).length;
+  const bad = draft.places.filter(placeProblem).length + draft.tunes.filter(tuneProblem).length + draft.codes.filter((c) => codeProblem(c, draft.tunes)).length
+    + draft.tour.filter((t) => tourProblem(t, new Set(draft.places.map((p) => p.id)))).length;
   const whole = bad ? '' : cleanHome(draft);
   const body = tab === 'places' ? placesTab() : tab === 'tunes' ? tunesTab() : tab === 'codes' ? codesTab()
-    : tab === 'photos' ? photosTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
+    : tab === 'photos' ? photosTab() : tab === 'tour' ? tourTab() : tab === 'question' ? questionTab() : sideTab(tab === 'grownups' ? 'grownups' : 'kids');
 
   app.replaceChildren(...top,
     h('div', { class: 'bar' },
       h('button', { class: 'primary', disabled: !pending || bad > 0 || typeof whole === 'string', onclick: publish }, 'Publish to site'),
-      pending ? h('a', { class: 'back', href: `/home/?preview#${tab === 'grownups' ? 'grownups' : 'kids'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
+      pending ? h('a', { class: 'back', href: `/home/?preview#${tab === 'grownups' || tab === 'tour' ? 'grownups' : 'kids'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
       pending ? h('button', { onclick: () => { draft = clone(site); changed(); } }, 'Discard changes') : null,
       h('button', { onclick: download }, 'Download')),
     h('p', { class: 'status' + (pending ? ' draft' : '') + (bad || typeof whole === 'string' ? ' bad' : '') },
@@ -456,6 +525,7 @@ function render() {
     h('datalist', { id: 'pages' }, PAGES.map((p) => h('option', { value: p }))),
     ...body);
 
+  for (const el of app.querySelectorAll('.tour-stops textarea')) grow(el);
   if (active && (makerHost?.contains(active) || codeHost?.contains(active))) active.focus({ preventScroll: true });
   else if (focus) {
     const el = [...app.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === focus);

@@ -1,27 +1,26 @@
 /* The grown-ups' tour of the homepage: a Tour button by Sound on, on the grown-ups side only.
-   It never opens by itself. Each stop lights up one thing on the page with a short card; a stop
-   whose thing isn't on the page is passed by. Esc, ×, or a click outside the card ends it.
+   It never opens by itself. Its stops are in home.json's tour (Kyle edits them in the studio's
+   Homepage tool, Tour tab; clean.js says what they may hold). Each stop lights up one thing on
+   the page with a short card, or sits in the middle, and may show a picture; a stop whose thing
+   isn't on the page is passed by. Esc, ×, or a click outside the card ends it.
    Nothing is kept or sent. */
 
-const STOPS = [
-  { at: '[data-place="videos"]', title: 'Song Videos', say: ['Sing and move along with Mr. Washburn. Some videos listen for your child to sing back.'] },
-  { title: 'Microphone', say: [
-    'When the browser asks to use the microphone, choose Allow. The singing is checked on this device as it happens, and never sent anywhere.',
-    'Chose Don’t Allow? Click the icon at the left of the address bar to change it. On iPhone or iPad: Settings › Apps › Safari › Microphone.'
-  ] },
-  { at: '[data-place="radio"]', title: 'Radio', say: ['Turn the dial to find a station, or add your own. The kids side’s radio plays only stations picked for kids.'] },
-  { at: '[data-place="museum"]', title: 'Instrument Museum', say: ['Play every instrument in the hall, or take the audio tour together.'] },
-  { at: '#switch', title: 'Kids side', say: ['Your child’s own page, with their games, videos and radio.'] },
-  { at: '#bulletin', title: 'Email updates', say: ['News from Mr. Washburn. Every email has a link to unsubscribe.'] }
-];
+const TARGETS = { switch: '#switch', sound: '#sound', bulletin: '#bulletin' };
 
-const $ = (id) => document.getElementById(id);
-const button = $('tour');
+const button = document.getElementById('tour');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-let stops = [];
+let all = [];       // the stops, as home.json has them
+let stops = [];     // those this page can show now
 let at = -1;
-let parts = null;   // { shade, ring, card, title, text, count, back, next }
+let parts = null;   // { shade, ring, card, title, pic, text, count, back, next }
+
+/* The stops to give, from home.json (home.js calls this once it has loaded). */
+export function setTour(list) {
+  all = Array.isArray(list) ? list : [];
+  button.hidden = !all.length;
+}
+button.hidden = true;
 
 function el(tag, cls, ...kids) {
   const n = document.createElement(tag);
@@ -30,7 +29,10 @@ function el(tag, cls, ...kids) {
   return n;
 }
 
-function shown(sel) {
+const selector = (stop) => (!stop.at ? '' : stop.at.startsWith('place:') ? `[data-place="${CSS.escape(stop.at.slice(6))}"]` : TARGETS[stop.at] || '');
+
+function shown(stop) {
+  const sel = selector(stop);
   const n = sel && document.querySelector(sel);
   return n && n.getClientRects().length ? n : null;
 }
@@ -40,6 +42,8 @@ function build() {
   const ring = el('div', 'tour-ring');
   const title = el('h2', 'tour-title');
   title.id = 'tour-title';
+  const pic = el('img', 'tour-pic');
+  pic.alt = '';
   const text = el('div', 'tour-text');
   const count = el('span', 'tour-count');
   const back = el('button', 'tour-back', 'Back');
@@ -47,19 +51,20 @@ function build() {
   const close = el('button', 'tour-close', '×');
   for (const b of [back, next, close]) b.type = 'button';
   close.setAttribute('aria-label', 'Close tour');
-  const card = el('div', 'tour-card', close, title, text, el('div', 'tour-foot', count, back, next));
+  const card = el('div', 'tour-card', close, title, pic, text, el('div', 'tour-foot', count, back, next));
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', 'tour-title');
+  pic.addEventListener('load', place);
   shade.addEventListener('click', end);
   close.addEventListener('click', end);
   back.addEventListener('click', () => go(at - 1));
   next.addEventListener('click', () => (at === stops.length - 1 ? end() : go(at + 1)));
   document.body.append(shade, ring, card);
-  return { shade, ring, card, title, text, count, back, next };
+  return { shade, ring, card, title, pic, text, count, back, next };
 }
 
 function start() {
-  stops = STOPS.filter((s) => !s.at || shown(s.at));
+  stops = all.filter((s) => !selector(s) || shown(s));
   if (!stops.length) return;
   parts ||= build();
   document.body.classList.add('touring');
@@ -89,11 +94,14 @@ function go(i) {
   at = Math.max(0, Math.min(stops.length - 1, i));
   const s = stops[at];
   parts.title.textContent = s.title;
-  parts.text.replaceChildren(...s.say.map((t) => el('p', '', t)));
+  parts.pic.hidden = !s.pic;
+  if (s.pic) parts.pic.src = s.pic;
+  else parts.pic.removeAttribute('src');
+  parts.text.replaceChildren(...(s.text || '').split(/\n\s*\n/).filter((t) => t.trim()).map((t) => el('p', '', t.trim())));
   parts.count.textContent = `${at + 1} of ${stops.length}`;
   parts.back.hidden = at === 0;
   parts.next.textContent = at === stops.length - 1 ? 'Done' : 'Next';
-  const target = shown(s.at);
+  const target = shown(s);
   if (target) target.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
   place();
   parts.next.focus({ preventScroll: true });
@@ -104,7 +112,7 @@ function go(i) {
 function place() {
   if (at < 0) return;
   const { ring, card } = parts;
-  const target = shown(stops[at].at);
+  const target = shown(stops[at]);
   ring.hidden = !target;
   card.classList.toggle('alone', !target);
   if (!target) { card.style.left = card.style.top = ''; return; }

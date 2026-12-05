@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 280" width="600" height="280" font-family="ui-rounded, 'Segoe UI', system-ui, -apple-system, sans-serif">
+<rect width="600" height="280" rx="18" fill="#F6F1E4"/>
+<rect x="24" y="26" width="130" height="236" rx="22" fill="#2F4A3A"/><rect x="30" y="32" width="118" height="224" rx="17" fill="#fff"/>
+<rect x="42" y="48" width="94" height="34" rx="6" fill="#9DB58C"/><rect x="42" y="92" width="94" height="6" rx="3" fill="#D8D2C2"/><rect x="42" y="106" width="68" height="6" rx="3" fill="#D8D2C2"/><rect x="42" y="120" width="94" height="6" rx="3" fill="#D8D2C2"/><rect x="42" y="134" width="68" height="6" rx="3" fill="#D8D2C2"/>
+<rect x="36" y="186" width="106" height="26" rx="13" fill="#F6F1E4"/><text x="89" y="203" font-size="8.5" font-weight="500" fill="#8A968C" text-anchor="middle">mrwashburnmusic.com</text>
+<path d="M57 230h-3v14h20v-14h-3" fill="none" stroke="#2F4A3A" stroke-width="2.2" stroke-linejoin="round"/><path d="M64 237v-15M59 227l5-5 5 5" fill="none" stroke="#2F4A3A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="114" y="238" font-size="18" font-weight="700" fill="#2F4A3A" text-anchor="middle">···</text>
+<circle cx="64" cy="232" r="17" fill="none" stroke="#D9B26F" stroke-width="4"/>
+<circle cx="32" cy="34" r="13" fill="#2F4A3A"/><text x="32" y="39" font-size="14" font-weight="600" fill="#F6F1E4" text-anchor="middle">1</text>
+<path d="M170 140h22" stroke="#2F4A3A" stroke-width="4" stroke-linecap="round"/><path d="M184 131l10 9-10 9" fill="none" stroke="#2F4A3A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="218" y="26" width="130" height="236" rx="22" fill="#2F4A3A"/><rect x="224" y="32" width="118" height="224" rx="17" fill="#fff"/>
+<rect x="224" y="96" width="118" height="160" rx="16" fill="#F6F1E4"/><rect x="230" y="110" width="106" height="28" rx="7" fill="#fff"/><text x="236" y="128" font-size="9" font-weight="500" fill="#2F4A3A" text-anchor="start">Copy</text>
+<rect x="230" y="144" width="106" height="28" rx="7" fill="#fff"/><text x="236" y="162" font-size="9" font-weight="500" fill="#2F4A3A" text-anchor="start">Add to Bookmarks</text>
+<rect x="230" y="178" width="106" height="28" rx="7" fill="#fff"/><text x="236" y="196" font-size="9" font-weight="600" fill="#2F4A3A" text-anchor="start">Add to Home Screen</text>
+<rect x="230" y="212" width="106" height="28" rx="7" fill="#fff"/><text x="236" y="230" font-size="9" font-weight="500" fill="#2F4A3A" text-anchor="start">Find on Page</text>
+<rect x="227" y="177" width="112" height="34" rx="9" fill="none" stroke="#D9B26F" stroke-width="4"/>
+<circle cx="226" cy="34" r="13" fill="#2F4A3A"/><text x="226" y="39" font-size="14" font-weight="600" fill="#F6F1E4" text-anchor="middle">2</text>
+<path d="M364 140h22" stroke="#2F4A3A" stroke-width="4" stroke-linecap="round"/><path d="M378 131l10 9-10 9" fill="none" stroke="#2F4A3A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="412" y="26" width="130" height="236" rx="22" fill="#2F4A3A"/><rect x="418" y="32" width="118" height="224" rx="17" fill="#fff"/>
+<rect x="434" y="66" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="468" y="66" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="502" y="66" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="434" y="118" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="502" y="118" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="434" y="170" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="468" y="170" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="502" y="170" width="24" height="24" rx="7" fill="#D8D2C2"/><rect x="458" y="111" width="38" height="38" rx="10" fill="#2F4A3A"/><text x="477" y="137" font-size="22" font-weight="600" fill="#F6F1E4" text-anchor="middle">♪</text>
+<text x="477" y="164" font-size="10" font-weight="500" fill="#2F4A3A" text-anchor="middle">Radio</text>
+<rect x="453" y="106" width="48" height="48" rx="9" fill="none" stroke="#D9B26F" stroke-width="4"/>
+<circle cx="420" cy="34" r="13" fill="#2F4A3A"/><text x="420" y="39" font-size="14" font-weight="600" fill="#F6F1E4" text-anchor="middle">3</text>
+</svg>

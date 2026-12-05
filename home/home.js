@@ -11,6 +11,7 @@ import { cleanHome, cleanNotes, cleanNews } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
 import { postCard } from './news.js';
 import { heard, newlyHeard, act } from './codes.js';
+import { setTour } from './tour.js';
 import * as samples from '/assets/sounds/samples.js';
 
 let C = null;
@@ -335,6 +336,10 @@ if (C) {
   $('sign').hidden = !C.sign;
   photos(C.photos);
   tunes(C.tunes);
+  // A homepage published before the tour has none: the repo's stops stand in.
+  let tour = C.tour;
+  if (!tour) try { tour = cleanHome(await (await fetch('home.json', { cache: 'no-cache' })).json()).tour; } catch { /* none */ }
+  setTour(tour);
 }
 const asked = location.hash.slice(1);
 show(SIDES.includes(asked) ? asked : asked === 'choose' ? '' : recall('mwm-home-who') || '');

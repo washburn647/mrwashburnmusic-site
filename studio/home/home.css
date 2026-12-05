@@ -70,3 +70,18 @@ h2 { font-weight: 600; font-size: 20px; margin: 24px 0 8px; }
 .code-steps input { font: inherit; font-size: 16px; border: 0; border-radius: 8px; padding: 7px 8px; background: #F6F1E4; color: #2F4A3A; }
 .code-steps input:focus, .code-steps select:focus, .code-opts select:focus { outline: 2px solid #2F4A3A; }
 .code-steps select { background: #F6F1E4; }
+
+/* Tour */
+.tour-stops { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; max-width: 760px; }
+.tour-stops li { display: grid; gap: 8px; background: #fff; border-radius: 14px; padding: 10px 12px; }
+.tour-stops li.bad { background: #FBEDE8; }
+.tour-stops .bar { margin: 0; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tour-stops .n { font-weight: 600; color: #8A968C; min-width: 1.4em; }
+.tour-stops .grow { flex: 1; min-width: 180px; }
+.tour-stops input, .tour-stops textarea, .tour-stops select { font: inherit; font-size: 16px; border: 0; border-radius: 8px; padding: 7px 8px; background: #F6F1E4; color: #2F4A3A; }
+.tour-stops input.grow { font-size: 18px; font-weight: 600; }
+.tour-stops textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; line-height: 1.4; }
+.tour-stops label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.tour-stops label select { text-transform: none; letter-spacing: 0; }
+.tour-stops :focus { outline: 2px solid #2F4A3A; }
+.tour-thumb { max-width: 320px; width: 100%; border-radius: 10px; background: #F6F1E4; }

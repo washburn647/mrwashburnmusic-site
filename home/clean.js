@@ -10,6 +10,10 @@
      space above it, and so on, from middle C at -2 to the A at 10); beats is its length.
    - photos: which show behind the top (one in /home/photos/, or one uploaded from the studio), and
      which part of each stays in view.
+   - tour: the grown-ups' tour (tour.js), its stops in order. Each has a title and words (a blank
+     line starts a new paragraph), may point at something on the page (at: a place, the Kids
+     button, Sound, Email updates, or nothing), and may show a picture (one of the drawings in
+     /home/tour/, or one uploaded from the studio). A file from before the tour has none (undefined).
    - codes: secret codes. A tune written (or played) on the staff that holds a code's notes sets off
      what the code does (codes.js): words, notes flying, a tune, another page of this site.
    News (cleanNews), from the studio's News posts tool:
@@ -26,6 +30,9 @@ export const WHO = ['all', 'kids', 'grownups'];
 export const CODE_DOES = ['message', 'party', 'tune', 'go'];
 export const CODE_NOTES = [3, 16];   // fewest and most notes in a secret code
 export const CODE_STEPS = 4;          // most things one code does
+export const TOUR_STOPS = 16;          // most stops in the tour
+export const TOUR_AT = ['', 'switch', 'sound', 'bulletin'];   // and 'place:<id>'
+export const TOUR_PICS = { '/home/tour/install-iphone.svg': 'iPhone or iPad', '/home/tour/install-android.svg': 'Android', '/home/tour/install-computer.svg': 'Computer or Chromebook' };
 
 const ID = /^[a-z0-9-]{1,30}$/;
 const PHOTO = /^[a-z0-9-]{1,40}\.(jpg|png|webp)$/;
@@ -134,10 +141,39 @@ export function cleanHome(data) {
     codes.push(cleanCode(c));
   }
 
-  return {
+  let tour;
+  if (Array.isArray(data.tour)) {
+    if (data.tour.length > TOUR_STOPS) return 'too many tour stops';
+    tour = [];
+    const stopIds = new Set();
+    for (const t of data.tour) {
+      if (!t || typeof t !== 'object' || !ID.test(t.id) || stopIds.has(t.id)) return 'bad tour stop id';
+      const bad = tourProblem(t, ids);
+      if (bad) return `${bad}: ${str(t.title, 40) || 'a tour stop'}`;
+      stopIds.add(t.id);
+      const o = { id: t.id, title: str(t.title, 40), text: str(t.text, 600) };
+      if (str(t.at, 40)) o.at = str(t.at, 40);
+      if (str(t.pic, 300)) o.pic = str(t.pic, 300);
+      tour.push(o);
+    }
+  }
+
+  const out = {
     question: str(data.question, 80), kidButton: str(data.kidButton, 30), grownButton: str(data.grownButton, 30),
     sign: str(data.sign, 40), places, kids, grownups, tunes, codes, photos
   };
+  if (tour) out.tour = tour;
+  return out;
+}
+
+/* What is wrong with a tour stop, or ''. placeIds: the places it may point at. */
+export function tourProblem(t, placeIds) {
+  if (!str(t.title, 40)) return 'Needs a title';
+  const at = str(t.at, 40);
+  if (at && !TOUR_AT.includes(at) && !(at.startsWith('place:') && placeIds.has(at.slice(6)))) return 'Points at something not on the page';
+  const pic = str(t.pic, 300);
+  if (pic && !(pic in TOUR_PICS) && !LIVE_PIC.test(pic)) return 'The picture is not one of the drawings or an uploaded picture';
+  return '';
 }
 
 /* What is wrong with a secret code, or ''. tunes: the tunes it may play. */
