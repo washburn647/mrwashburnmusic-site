@@ -50,7 +50,11 @@ video.on{opacity:1}
 @keyframes glow{to{opacity:.75}}
 #pname{font:800 3.4vw system-ui;color:#fff;letter-spacing:.08em;text-shadow:0 .3vw .9vw rgba(0,0,0,.7)}
 #vol{width:12vw;min-width:90px;accent-color:#fff}
-</style></head><body>
+</style>  <link rel="manifest" href="/videos/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Song Videos">
+  <script src="/assets/app/app.js" data-home="/videos/" data-home-at="right" defer></script>
+</head><body>
 <div id="stage">
   <div id="vids" class="L"></div>
   <svg id="fake" viewBox="0 0 100 300"><circle cx="50" cy="40" r="28" fill="#8c93b8"/><path d="M12 300V120q0-38 38-38t38 38v180z" fill="#8c93b8"/></svg>

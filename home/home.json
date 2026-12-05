@@ -427,19 +427,19 @@
   {
    "id": "app-iphone",
    "title": "As an app: iPhone or iPad",
-   "text": "Song Burner, the Instrument Museum and Radio can open like apps. Open one in Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
+   "text": "Add this page for the whole site, or any one part, like Radio, from its own page. In Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
    "pic": "/home/tour/install-iphone.svg"
   },
   {
    "id": "app-android",
    "title": "As an app: Android",
-   "text": "Open it in Chrome, tap ⋮, then Add to home screen, then Install.",
+   "text": "In Chrome, tap ⋮, then Add to home screen, then Install.",
    "pic": "/home/tour/install-android.svg"
   },
   {
    "id": "app-computer",
    "title": "As an app: computer or Chromebook",
-   "text": "Open it in Chrome or Edge, then click the install icon at the right end of the address bar.",
+   "text": "In Chrome or Edge, click the install icon at the right end of the address bar.",
    "pic": "/home/tour/install-computer.svg"
   },
   {
