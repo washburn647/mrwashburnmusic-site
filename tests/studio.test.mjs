@@ -29,6 +29,7 @@ test('every studio tool is in one section, and its page loads the section bar', 
     }
     assert.ok(t.name && t.icon, t.id);
   }
+  assert.equal(new Set(SECTIONS.flatMap((s) => [s.id, ...(s.was || [])])).size, SECTIONS.flatMap((s) => [s.id, ...(s.was || [])]).length);
   for (const s of SECTIONS) assert.ok(s.id && s.name && /^#[0-9A-F]{6}$/i.test(s.tint) && s.tools.length, s.id);
 });
 
@@ -54,8 +55,9 @@ test('the hub shows each section with its apps first, then its tools', async () 
     const hrefs = await page.locator(`#${s.id} a`).evaluateAll((els) => els.map((a) => a.getAttribute('href')));
     assert.deepEqual(hrefs, [...(s.apps || []).map((a) => a.href), ...s.tools.map(toolHref)]);
   }
-  // On a phone the sections stack, and a link to one opens on it.
+  // On a phone the sections stack, and a link to one opens on it, by an old id too.
   assert.ok(await page.evaluate(() => scrollY > 0));
+  assert.ok(await page.evaluate(() => Math.abs(document.getElementById('homepage').getBoundingClientRect().top - 16) < 2));
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors.splice(0), []);
 });
