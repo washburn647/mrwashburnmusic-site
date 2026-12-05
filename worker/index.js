@@ -798,7 +798,8 @@ async function liveApi(request, env, studio, path) {
     try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
     const clean = cleanHome(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
-    const pics = clean.photos.map((p) => LIVE_PIC.exec(p.file)).filter(Boolean).map((x) => x[1]);
+    const pics = [...clean.photos.map((p) => p.file), ...(clean.tour || []).map((t) => t.pic || '')]
+      .map((f) => LIVE_PIC.exec(f)).filter(Boolean).map((x) => x[1]);
     return live.putWithPics('home', JSON.stringify(clean), pics);
   }
   if (path === 'news' && method === 'PUT') {

@@ -11,6 +11,7 @@ import { cleanHome, cleanNotes, cleanNews } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
 import { postCard } from './news.js';
 import { heard, newlyHeard, act } from './codes.js';
+import { setTour } from './tour.js';
 import * as samples from '/assets/sounds/samples.js';
 
 let C = null;
@@ -273,7 +274,7 @@ function grid(list) {
     const c = COLORS[(i * 3 + 5) % COLORS.length];
     const name = el('span', { class: 'place-name' }, p.name);
     const main = open ? el('a', { class: 'place-link', href: p.href }, name) : name;
-    return el('li', { class: `place ${open ? 'open' : 'soon'}`, style: `--c:${c}` },
+    return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
       ...(p.icon ? [el('span', { class: 'place-icon', 'aria-hidden': 'true' }, p.icon)] : []),
       main,
       ...(p.about ? [el('span', { class: 'place-about' }, p.about)] : []),
@@ -335,6 +336,10 @@ if (C) {
   $('sign').hidden = !C.sign;
   photos(C.photos);
   tunes(C.tunes);
+  // A homepage published before the tour has none: the repo's stops stand in.
+  let tour = C.tour;
+  if (!tour) try { tour = cleanHome(await (await fetch('home.json', { cache: 'no-cache' })).json()).tour; } catch { /* none */ }
+  setTour(tour);
 }
 const asked = location.hash.slice(1);
 show(SIDES.includes(asked) ? asked : asked === 'choose' ? '' : recall('mwm-home-who') || '');
