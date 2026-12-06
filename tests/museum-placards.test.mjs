@@ -52,7 +52,8 @@ function wav(seconds, fill, { channels = 1, rate = 22050 } = {}) {
   return b;
 }
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const TONE = wav(2, (t) => 0.3 * Math.sin(2 * Math.PI * 440 * t));
+// long enough that a pause and a play on a busy machine still land before its end
+const TONE = wav(8, (t) => 0.3 * Math.sin(2 * Math.PI * 440 * t));
 let seed = 7;
 const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
 const ECHO = wav(0.6, (t) => noise() * Math.exp(-t * 8), { channels: 2, rate: 44100 });
@@ -280,7 +281,7 @@ test('a placard shows the photo and plays the real piece when the museum has the
   // it plays, shows how far it has got, pauses, and stops when the placard closes
   await page.click('#pl-play');
   await page.waitForFunction(() => document.getElementById('pl-play').getAttribute('aria-label') === 'Pause Test Piece in A');
-  await page.waitForFunction(() => /^0:0\d \/ 0:02$/.test(document.getElementById('pl-time').textContent) && parseFloat(document.getElementById('pl-bar').style.width) > 0);
+  await page.waitForFunction(() => /^0:0\d \/ 0:08$/.test(document.getElementById('pl-time').textContent) && parseFloat(document.getElementById('pl-bar').style.width) > 0);
   await page.click('#pl-play');
   await page.waitForFunction(() => document.getElementById('pl-play').getAttribute('aria-label') === 'Play Test Piece in A');
   await page.click('#pl-play');
@@ -440,9 +441,13 @@ test('Hear each one plays the family in turn, lighting each, and Stop stops it',
   await page.waitForFunction(() => document.getElementById('cmp-now').textContent === 'Now playing: Trumpet' && document.querySelector('#cmp-line a.mem[data-id="trumpet"].lit'));
   // the tune's seven notes
   await page.waitForFunction(() => window.museumStarts.length >= 7, null, { timeout: 8000 });
-  await page.waitForFunction(() => document.getElementById('cmp-now').textContent === 'Now playing: French horn', null, { timeout: 12000 });
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#cmp-main .lit')].map((e) => `${e.dataset.id} ${e.classList.contains('mem') ? 'in the row' : 'in the ranges'}`)),
-    ['horn in the row', 'horn in the ranges']);
+  // the horn's turn: its name, and it alone lit, in the row and in the ranges (all in one look:
+  // on a busy machine the horn can be done before a second look)
+  await page.waitForFunction(() => document.getElementById('cmp-now').textContent === 'Now playing: French horn'
+    && [...document.querySelectorAll('#cmp-main .lit')].map((e) => `${e.dataset.id} ${e.classList.contains('mem') ? 'in the row' : 'in the ranges'}`).join() === 'horn in the row,horn in the ranges',
+    null, { timeout: 12000 });
+  // Stop (by the time the click lands, the trombone may be on): the line keeps the one it stopped on
+  await page.evaluate(() => document.addEventListener('click', () => { window.stoppedOn = document.getElementById('cmp-now').textContent; }, { capture: true, once: true }));
   await page.click('#cmp-hear');
   assert.equal(await page.getAttribute('#cmp-hear', 'aria-pressed'), 'false');
   assert.equal(await page.textContent('#cmp-hear .word'), 'Hear each one');
@@ -450,7 +455,9 @@ test('Hear each one plays the family in turn, lighting each, and Stop stops it',
   const n = await page.evaluate(() => window.museumStarts.length);
   await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => window.museumStarts.length), n, 'it went on playing after Stop');
-  assert.equal(await page.textContent('#cmp-now'), 'Now playing: French horn');
+  const stoppedOn = await page.evaluate(() => window.stoppedOn);
+  assert.match(stoppedOn, /^Now playing: (French horn|Trombone|Tuba)$/);
+  assert.equal(await page.textContent('#cmp-now'), stoppedOn);
 
   // a family with no notes to play plays the tune's rhythm
   await page.evaluate(() => { location.hash = 'compare/bells'; });
