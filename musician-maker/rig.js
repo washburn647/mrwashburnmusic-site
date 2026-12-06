@@ -248,10 +248,17 @@ export function rigMookie() {
     if (!el.isConnected) { raf = 0; return; }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    for (const s of Object.values(S)) {
-      const a = s.k * (s.t - s.x) - s.d * s.v;
-      s.v += a * dt;
-      s.x += s.v * dt;
+    // In steps of a 60th of a second at most: on a slow frame (an iPad at 30 frames a second,
+    // a busy machine) one big step sends the stiffest springs (the reach, the blink) flying.
+    const n = Math.max(1, Math.ceil(dt * 60 - 0.01));
+    const sub = dt / n;
+    const springs = Object.values(S);
+    for (let i = 0; i < n; i++) {
+      for (const s of springs) {
+        const a = s.k * (s.t - s.x) - s.d * s.v;
+        s.v += a * sub;
+        s.x += s.v * sub;
+      }
     }
     if (now > nextBlink) {
       blink();
