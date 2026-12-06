@@ -1,0 +1,807 @@
+{
+ "shelves": [
+  {
+   "id": "marches",
+   "name": "Marches"
+  },
+  {
+   "id": "stories",
+   "name": "Stories in Sound"
+  },
+  {
+   "id": "animals",
+   "name": "Animals and Nature"
+  },
+  {
+   "id": "beat",
+   "name": "Feel the Beat"
+  },
+  {
+   "id": "instruments",
+   "name": "Meet the Instruments"
+  },
+  {
+   "id": "quiet",
+   "name": "Quiet Listening"
+  },
+  {
+   "id": "roots",
+   "name": "Ragtime, Jazz and Fiddle"
+  },
+  {
+   "id": "orchestra",
+   "name": "Big Orchestra"
+  }
+ ],
+ "tracks": [
+  {
+   "id": "sousa-high-school-cadets",
+   "file": "sousa-high-school-cadets.mp3",
+   "title": "The High School Cadets",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa_The_High_School_Cadets_United_States_Marine_Band.ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches",
+    "beat"
+   ],
+   "secs": 154
+  },
+  {
+   "id": "sousa-stars-and-stripes-forever",
+   "file": "sousa-stars-and-stripes-forever.mp3",
+   "title": "The Stars and Stripes Forever",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22The_Stars_and_Stripes_Forever%22_-_United_States_Marine_Band_(2017).ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches"
+   ],
+   "secs": 214
+  },
+  {
+   "id": "sousa-washington-post",
+   "file": "sousa-washington-post.mp3",
+   "title": "The Washington Post",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22The_Washington_Post%22_-_United_States_Marine_Band_(2017).ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches",
+    "beat"
+   ],
+   "secs": 158
+  },
+  {
+   "id": "sousa-liberty-bell",
+   "file": "sousa-liberty-bell.mp3",
+   "title": "The Liberty Bell",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa_The_Liberty_Bell_United_States_Marine_Band.ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches"
+   ],
+   "secs": 213
+  },
+  {
+   "id": "sousa-semper-fidelis",
+   "file": "sousa-semper-fidelis.mp3",
+   "title": "Semper Fidelis",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22Semper_Fidelis%22_-_United_States_Marine_Band_(2016).ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches"
+   ],
+   "secs": 168
+  },
+  {
+   "id": "sousa-el-capitan",
+   "file": "sousa-el-capitan.mp3",
+   "title": "El Capitan",
+   "composer": "John Philip Sousa",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Sousa%27s_%22El_Capitan%22_-_United_States_Marine_Band_(2017).ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches"
+   ],
+   "secs": 141
+  },
+  {
+   "id": "bach-goldberg-aria",
+   "file": "bach-goldberg-aria.mp3",
+   "title": "Goldberg Variations: Aria",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "CC0",
+   "source": "https://archive.org/details/The_Open_Goldberg_Variations-11823",
+   "era": "baroque",
+   "shelves": [
+    "quiet",
+    "instruments"
+   ],
+   "secs": 300
+  },
+  {
+   "id": "bach-goldberg-var-1",
+   "file": "bach-goldberg-var-1.mp3",
+   "title": "Goldberg Variations: Variation 1",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "CC0",
+   "source": "https://archive.org/details/The_Open_Goldberg_Variations-11823",
+   "era": "baroque",
+   "shelves": [
+    "instruments"
+   ],
+   "secs": 116
+  },
+  {
+   "id": "bach-goldberg-var-5",
+   "file": "bach-goldberg-var-5.mp3",
+   "title": "Goldberg Variations: Variation 5",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "CC0",
+   "source": "https://archive.org/details/The_Open_Goldberg_Variations-11823",
+   "era": "baroque",
+   "shelves": [
+    "beat"
+   ],
+   "secs": 94
+  },
+  {
+   "id": "bach-wtc1-prelude-c-major",
+   "file": "bach-wtc1-prelude-c-major.mp3",
+   "title": "Prelude in C Major",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg",
+   "era": "baroque",
+   "shelves": [
+    "quiet"
+   ],
+   "secs": 163
+  },
+  {
+   "id": "bach-brandenburg-3-adagio",
+   "file": "bach-brandenburg-3-adagio.mp3",
+   "title": "Brandenburg Concerto No. 3: Adagio",
+   "composer": "Johann Sebastian Bach",
+   "by": "Advent Chamber Orchestra",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Bach_-_Brandenburg_Concerto_No._3_-_2._Adagio.ogg",
+   "era": "baroque",
+   "shelves": [
+    "quiet"
+   ],
+   "secs": 24
+  },
+  {
+   "id": "mozart-eine-kleine-nachtmusik-1",
+   "file": "mozart-eine-kleine-nachtmusik-1.mp3",
+   "title": "Eine kleine Nachtmusik",
+   "composer": "Wolfgang Amadeus Mozart",
+   "by": "Advent Chamber Orchestra",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Mozart_-_Eine_kleine_Nachtmusik_-_1._Allegro.ogg",
+   "era": "classical",
+   "shelves": [
+    "instruments",
+    "beat"
+   ],
+   "secs": 355
+  },
+  {
+   "id": "vivaldi-spring-1",
+   "file": "vivaldi-spring-1.mp3",
+   "title": "Spring, from The Four Seasons: I",
+   "composer": "Antonio Vivaldi",
+   "by": "John Harrison, violin, with the Wichita State University Chamber Players",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga",
+   "era": "baroque",
+   "shelves": [
+    "animals"
+   ],
+   "secs": 215
+  },
+  {
+   "id": "vivaldi-spring-3",
+   "file": "vivaldi-spring-3.mp3",
+   "title": "Spring, from The Four Seasons: III",
+   "composer": "Antonio Vivaldi",
+   "by": "John Harrison, violin, with the Wichita State University Chamber Players",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_3_Allegro_-_John_Harrison_violin.oga",
+   "era": "baroque",
+   "shelves": [
+    "animals",
+    "beat"
+   ],
+   "secs": 244
+  },
+  {
+   "id": "vivaldi-winter-2",
+   "file": "vivaldi-winter-2.mp3",
+   "title": "Winter, from The Four Seasons: II",
+   "composer": "Antonio Vivaldi",
+   "by": "John Harrison, violin, with the Wichita State University Chamber Players",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:11_-_Vivaldi_Winter_mvt_2_Largo_-_John_Harrison_violin.ogg",
+   "era": "baroque",
+   "shelves": [
+    "quiet",
+    "animals"
+   ],
+   "secs": 132
+  },
+  {
+   "id": "vivaldi-winter-3",
+   "file": "vivaldi-winter-3.mp3",
+   "title": "Winter, from The Four Seasons: III",
+   "composer": "Antonio Vivaldi",
+   "by": "John Harrison, violin, with the Wichita State University Chamber Players",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:12_-_Vivaldi_Winter_mvt_3_Allegro_-_John_Harrison_violin.ogg",
+   "era": "baroque",
+   "shelves": [
+    "animals"
+   ],
+   "secs": 193
+  },
+  {
+   "id": "grieg-hall-of-the-mountain-king",
+   "file": "grieg-hall-of-the-mountain-king.mp3",
+   "title": "In the Hall of the Mountain King",
+   "composer": "Edvard Grieg",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg",
+   "era": "romantic",
+   "shelves": [
+    "stories",
+    "beat"
+   ],
+   "secs": 154
+  },
+  {
+   "id": "beethoven-symphony-5-4",
+   "file": "beethoven-symphony-5-4.mp3",
+   "title": "Symphony No. 5: Finale",
+   "composer": "Ludwig van Beethoven",
+   "by": "Skidmore College Orchestra",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._5_in_c_minor,_op._67_-_iv._allegro.ogg",
+   "era": "classical",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 707
+  },
+  {
+   "id": "saint-saens-tortues",
+   "file": "saint-saens-tortues.mp3",
+   "title": "Tortoises, from The Carnival of the Animals",
+   "composer": "Camille Saint-Saëns",
+   "by": "Advent Chamber Orchestra",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_04_Tortues.ogg",
+   "era": "romantic",
+   "shelves": [
+    "animals",
+    "beat"
+   ],
+   "secs": 123
+  },
+  {
+   "id": "saint-saens-elephant",
+   "file": "saint-saens-elephant.mp3",
+   "title": "The Elephant, from The Carnival of the Animals",
+   "composer": "Camille Saint-Saëns",
+   "by": "Advent Chamber Orchestra",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_05_L%27%C3%89l%C3%A9phant.ogg",
+   "era": "romantic",
+   "shelves": [
+    "animals",
+    "instruments"
+   ],
+   "secs": 87
+  },
+  {
+   "id": "saint-saens-aquarium",
+   "file": "saint-saens-aquarium.mp3",
+   "title": "Aquarium, from The Carnival of the Animals",
+   "composer": "Camille Saint-Saëns",
+   "by": "Advent Chamber Orchestra",
+   "license": "CC BY-SA 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_07_Aquarium.ogg",
+   "era": "romantic",
+   "shelves": [
+    "animals",
+    "quiet"
+   ],
+   "secs": 148
+  },
+  {
+   "id": "offenbach-genevieve-galop",
+   "file": "offenbach-genevieve-galop.mp3",
+   "title": "Galop, from Geneviève de Brabant",
+   "composer": "Jacques Offenbach",
+   "by": "United States Marine Band",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Galop_from_Genevieve_de_Brabant_-_transcribed_by_J._R._Bourgeois_-_U.S._Marine_Band.ogg",
+   "era": "romantic",
+   "shelves": [
+    "marches"
+   ],
+   "secs": 139
+  },
+  {
+   "id": "joplin-pleasant-moments",
+   "file": "joplin-pleasant-moments.mp3",
+   "title": "Pleasant Moments",
+   "composer": "Scott Joplin",
+   "by": "Scott Joplin, piano roll (1916)",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Pleasant_Moments_Piano_Roll.ogg",
+   "era": "early",
+   "shelves": [
+    "roots"
+   ],
+   "secs": 176
+  },
+  {
+   "id": "wpa-mazurka-harmonica",
+   "file": "wpa-mazurka-harmonica.mp3",
+   "title": "Mazurka",
+   "composer": "Traditional",
+   "by": "Aaron Morgan, harmonica (1939)",
+   "license": "public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Northern_California_Folk_Music_-_Mazurka.oga",
+   "era": "early",
+   "shelves": [
+    "roots",
+    "instruments"
+   ],
+   "secs": 89
+  },
+  {
+   "id": "grieg-peer-gynt-morning",
+   "file": "grieg-peer-gynt-morning.mp3",
+   "title": "Morning Mood",
+   "composer": "Edvard Grieg",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories",
+    "quiet",
+    "animals"
+   ],
+   "secs": 229
+  },
+  {
+   "id": "grieg-peer-gynt-anitras-dance",
+   "file": "grieg-peer-gynt-anitras-dance.mp3",
+   "title": "Anitra's Dance",
+   "composer": "Edvard Grieg",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories",
+    "beat"
+   ],
+   "secs": 240
+  },
+  {
+   "id": "grieg-peer-gynt-aases-death",
+   "file": "grieg-peer-gynt-aases-death.mp3",
+   "title": "The Death of Åse",
+   "composer": "Edvard Grieg",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories",
+    "quiet"
+   ],
+   "secs": 274
+  },
+  {
+   "id": "smetana-vltava",
+   "file": "smetana-vltava.mp3",
+   "title": "The Moldau",
+   "composer": "Bedřich Smetana",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories"
+   ],
+   "secs": 771
+  },
+  {
+   "id": "mendelssohn-hebrides",
+   "file": "mendelssohn-hebrides.mp3",
+   "title": "Fingal's Cave",
+   "composer": "Felix Mendelssohn",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories",
+    "animals"
+   ],
+   "secs": 683
+  },
+  {
+   "id": "mendelssohn-italian-4-saltarello",
+   "file": "mendelssohn-italian-4-saltarello.mp3",
+   "title": "Italian Symphony: Saltarello",
+   "composer": "Felix Mendelssohn",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "beat",
+    "orchestra"
+   ],
+   "secs": 368
+  },
+  {
+   "id": "mozart-magic-flute-overture",
+   "file": "mozart-magic-flute-overture.mp3",
+   "title": "The Magic Flute: Overture",
+   "composer": "Wolfgang Amadeus Mozart",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 401
+  },
+  {
+   "id": "mozart-marriage-of-figaro-overture",
+   "file": "mozart-marriage-of-figaro-overture.mp3",
+   "title": "The Marriage of Figaro: Overture",
+   "composer": "Wolfgang Amadeus Mozart",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 241
+  },
+  {
+   "id": "mozart-symphony-40-1",
+   "file": "mozart-symphony-40-1.mp3",
+   "title": "Symphony No. 40: I",
+   "composer": "Wolfgang Amadeus Mozart",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "orchestra",
+    "beat"
+   ],
+   "secs": 359
+  },
+  {
+   "id": "haydn-lark-quartet-1",
+   "file": "haydn-lark-quartet-1.mp3",
+   "title": "The Lark Quartet: I",
+   "composer": "Joseph Haydn",
+   "by": "Musopen String Quartet",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "animals",
+    "instruments"
+   ],
+   "secs": 372
+  },
+  {
+   "id": "haydn-lark-quartet-4",
+   "file": "haydn-lark-quartet-4.mp3",
+   "title": "The Lark Quartet: Finale",
+   "composer": "Joseph Haydn",
+   "by": "Musopen String Quartet",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "instruments"
+   ],
+   "secs": 92
+  },
+  {
+   "id": "dvorak-american-quartet-1",
+   "file": "dvorak-american-quartet-1.mp3",
+   "title": "American Quartet: I",
+   "composer": "Antonín Dvořák",
+   "by": "Musopen String Quartet",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "instruments"
+   ],
+   "secs": 476
+  },
+  {
+   "id": "dvorak-american-quartet-3",
+   "file": "dvorak-american-quartet-3.mp3",
+   "title": "American Quartet: III",
+   "composer": "Antonín Dvořák",
+   "by": "Musopen String Quartet",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "animals",
+    "instruments"
+   ],
+   "secs": 250
+  },
+  {
+   "id": "borodin-steppes-of-central-asia",
+   "file": "borodin-steppes-of-central-asia.mp3",
+   "title": "In the Steppes of Central Asia",
+   "composer": "Alexander Borodin",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "stories"
+   ],
+   "secs": 458
+  },
+  {
+   "id": "rimsky-korsakov-russian-easter-overture",
+   "file": "rimsky-korsakov-russian-easter-overture.mp3",
+   "title": "Russian Easter Festival Overture",
+   "composer": "Nikolai Rimsky-Korsakov",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 936
+  },
+  {
+   "id": "brahms-symphony-3-3",
+   "file": "brahms-symphony-3-3.mp3",
+   "title": "Symphony No. 3: III",
+   "composer": "Johannes Brahms",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "quiet",
+    "beat"
+   ],
+   "secs": 370
+  },
+  {
+   "id": "brahms-symphony-4-3",
+   "file": "brahms-symphony-4-3.mp3",
+   "title": "Symphony No. 4: III",
+   "composer": "Johannes Brahms",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 379
+  },
+  {
+   "id": "beethoven-egmont-overture",
+   "file": "beethoven-egmont-overture.mp3",
+   "title": "Egmont Overture",
+   "composer": "Ludwig van Beethoven",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "orchestra",
+    "stories"
+   ],
+   "secs": 541
+  },
+  {
+   "id": "beethoven-eroica-3-scherzo",
+   "file": "beethoven-eroica-3-scherzo.mp3",
+   "title": "Eroica Symphony: Scherzo",
+   "composer": "Ludwig van Beethoven",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "classical",
+   "shelves": [
+    "orchestra"
+   ],
+   "secs": 349
+  },
+  {
+   "id": "tchaikovsky-symphony-6-2-five-four",
+   "file": "tchaikovsky-symphony-6-2-five-four.mp3",
+   "title": "Symphony No. 6: Waltz in Five",
+   "composer": "Pyotr Ilyich Tchaikovsky",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "beat"
+   ],
+   "secs": 496
+  },
+  {
+   "id": "tchaikovsky-symphony-6-3-march",
+   "file": "tchaikovsky-symphony-6-3-march.mp3",
+   "title": "Symphony No. 6: March",
+   "composer": "Pyotr Ilyich Tchaikovsky",
+   "by": "Musopen Symphony Orchestra",
+   "license": "public domain",
+   "source": "https://archive.org/details/musopen-dvd",
+   "era": "romantic",
+   "shelves": [
+    "marches",
+    "orchestra"
+   ],
+   "secs": 593
+  },
+  {
+   "id": "bach-wtc1-prelude-c-minor",
+   "file": "bach-wtc1-prelude-c-minor.mp3",
+   "title": "Prelude in C Minor",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "public domain",
+   "source": "https://archive.org/details/bach-well-tempered-clavier-book-1",
+   "era": "baroque",
+   "shelves": [
+    "instruments",
+    "beat"
+   ],
+   "secs": 107
+  },
+  {
+   "id": "bach-wtc1-fugue-c-minor",
+   "file": "bach-wtc1-fugue-c-minor.mp3",
+   "title": "Fugue in C Minor",
+   "composer": "Johann Sebastian Bach",
+   "by": "Kimiko Ishizaka, piano",
+   "license": "public domain",
+   "source": "https://archive.org/details/bach-well-tempered-clavier-book-1",
+   "era": "baroque",
+   "shelves": [
+    "instruments"
+   ],
+   "secs": 116
+  },
+  {
+   "id": "saint-saens-swan-kindler-1916",
+   "file": "saint-saens-swan-kindler-1916.mp3",
+   "title": "The Swan",
+   "composer": "Camille Saint-Saëns",
+   "by": "Hans Kindler, cello, and Rosario Bourdon, piano (1916)",
+   "license": "public domain",
+   "source": "https://archive.org/details/78_le-cygne-the-swan_hans-kindler-rosario-bourdon-saint-saens_gbia0177143a",
+   "era": "early",
+   "shelves": [
+    "animals",
+    "instruments",
+    "quiet"
+   ],
+   "secs": 174
+  },
+  {
+   "id": "dvorak-songs-my-mother-kreisler-1916",
+   "file": "dvorak-songs-my-mother-kreisler-1916.mp3",
+   "title": "Songs My Mother Taught Me",
+   "composer": "Antonín Dvořák",
+   "by": "Fritz Kreisler, violin, and Carl Lamson, piano (1916)",
+   "license": "public domain",
+   "source": "https://archive.org/details/78_songs-my-mother-taught-me_fritz-kreisler-dvorak-kreisler-carl-lamson_gbia0016601a",
+   "era": "early",
+   "shelves": [
+    "instruments",
+    "quiet"
+   ],
+   "secs": 193
+  },
+  {
+   "id": "arkansaw-traveler-gilliland-robertson-1922",
+   "file": "arkansaw-traveler-gilliland-robertson-1922.mp3",
+   "title": "Arkansaw Traveler",
+   "composer": "Traditional",
+   "by": "Henry Gilliland and Eck Robertson, fiddles (1922)",
+   "license": "public domain",
+   "source": "https://archive.org/details/Gilliland_and_Robertson-Arkansaw_Traveler",
+   "era": "early",
+   "shelves": [
+    "roots"
+   ],
+   "secs": 179
+  },
+  {
+   "id": "oliver-chattanooga-stomp-1923",
+   "file": "oliver-chattanooga-stomp-1923.mp3",
+   "title": "Chattanooga Stomp",
+   "composer": "King Oliver and Alphonse Picou",
+   "by": "King Oliver's Jazz Band, with Louis Armstrong (1923)",
+   "license": "public domain",
+   "source": "https://archive.org/details/king-olivers-jazz-band-chattanooga-stomp-shimmy-one-step-columbia-13003-d-81300-",
+   "era": "early",
+   "shelves": [
+    "roots"
+   ],
+   "secs": 179
+  },
+  {
+   "id": "wolverines-riverboat-shuffle-1924",
+   "file": "wolverines-riverboat-shuffle-1924.mp3",
+   "title": "Riverboat Shuffle",
+   "composer": "Hoagy Carmichael",
+   "by": "The Wolverines, with Bix Beiderbecke (1924)",
+   "license": "public domain",
+   "source": "https://archive.org/details/78_riverbeat-shuffle_wolverine-orchestra-carmichael_gbia0009181a",
+   "era": "early",
+   "shelves": [
+    "roots"
+   ],
+   "secs": 160
+  },
+  {
+   "id": "morton-shreveport-stomp-1924",
+   "file": "morton-shreveport-stomp-1924.mp3",
+   "title": "Shreveport Stomp",
+   "composer": "Jelly Roll Morton",
+   "by": "Jelly Roll Morton, piano (1924)",
+   "license": "public domain",
+   "source": "https://archive.org/details/shreveport-stomp-jelly-roll-morton-1924",
+   "era": "early",
+   "shelves": [
+    "roots"
+   ],
+   "secs": 171
+  }
+ ]
+}
