@@ -40,6 +40,7 @@ export const BOSSES = {
   bedtime: { name: 'The Bed Hog', icon: '🛏️', game: 'Bedtime' },
   'talent-show': { name: 'The Heckler', icon: '🍅', game: 'Talent Show' },
   'night-calls': { name: 'Big Tom', icon: '😼', game: 'Night Calls' },
+  'phone-call': { name: 'The Prank Caller', icon: '📞', game: 'Phone Call' },
 };
 
 // [id, name, price, unlock]. The first of each slot is the default look's.
@@ -68,7 +69,7 @@ const RAW = {
     ['nightcap', 'Nightcap', 0, T('bedtime')], ['beret', 'Beret', 0, S('unit-1:5')], ['laurel', 'Laurels', 0, S('unit-1:12')]],
   glasses: [['none', 'No glasses', 0], ['round', 'Round glasses', 12], ['shades', 'Shades', 20], ['hearts', 'Heart glasses', 25],
     ['mask', 'Hero mask', 30], ['stars', 'Star glasses', 30], ['monocle', 'Monocle', 35], ['visor', 'Visor', 40],
-    ['reading', 'Reading glasses', 0, S('unit-1:8')]],
+    ['reading', 'Reading glasses', 0, S('unit-1:8')], ['disguise', 'Disguise glasses', 0, T('phone-call')]],
   neck: [['none', 'Nothing', 0], ['bowtie', 'Bow tie', 15], ['collar', 'Bell collar', 15], ['scarf', 'Scarf', 20],
     ['bandana', 'Bandana', 20], ['lei', 'Flower lei', 30], ['pearls', 'Pearls', 35],
     ['pine', 'Air freshener', 0, T('litterbox')], ['ribbon', 'Blue ribbon', 0, T('talent-show')], ['medal', 'Medal', 0, S('unit-1:1')],

@@ -12,7 +12,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
 ## A run
 
 - **Lap:** three sets of 4 micro-games (3 in Mookie mode) at 92, 108 and 126 bpm, each
-  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur, The Bed Hog, The Heckler or Big Tom, by turns, from the run's games) and an intermission where the
+  followed by an 8-beat breather, then a boss (The Big Cheese, The Big Fluff, The Mane Event, The Belly, The Big Stink, Saturday Night Fur, The Bed Hog, The Heckler, Big Tom or The Prank Caller, by turns, from the run's games) and an intermission where the
   learner can stop. The next lap starts back at 92. A rung is held when the learner is
   struggling.
 - **One path (`path.js`):** there's no separate melodic mode. Every learner starts on Unit 1
@@ -23,9 +23,9 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   groove and keeps coming back to what's been learned. Each unit keeps its own progress (Unit 1
   in the save's top level, do re mi in `st.mel`), steps 1 to 8 for do re mi (`MAX_TONAL_STEP`,
   no reading on the staff yet). A do re mi game is one the game plays tonal (Bedtime, Supper
-  Time, Dancing Time, Talent Show, Night Calls); each note of a call is one beat, sung in the groove's key (do from A3 to
+  Time, Dancing Time, Talent Show, Night Calls, Phone Call); each note of a call is one beat, sung in the groove's key (do from A3 to
   G#4, `doOf`). Its tasks are Sing It (into the mic, graded by pitch) and Play It on the game's
-  tuned instrument (a harp, gong bowls, a xylophone or a toy piano): a key per note, low to high, in the
+  tuned instrument (a harp, gong bowls, a xylophone, a toy piano or a phone's keys): a key per note, low to high, in the
   note's colour (do red, re orange, mi yellow), with its syllable on it from step 2.
 - **Micro-game:** cue (4 beats) · call (4) · the learner's turn (4; Note It 8) · payoff (4;
   Writing Create 8, to play the pattern back). Every part is whole bars, and the groove loop restarts
@@ -78,7 +78,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   (`st.outfits`) keep looks; 🎲 shuffles what the learner has.
 - **Prizes:** some items are won, not bought: each boss's trophy the first time it's beaten (The
   Big Cheese gives a cheese hat, The Bed Hog a nightcap, Saturday Night Fur the disco floor, Big
-  Tom his spiked collar...,
+  Tom his spiked collar, The Prank Caller his disguise glasses...,
   `st.bosses`), and an item for mastering certain steps (Unit 1 step 5: a beret; do re mi step 8:
   a gold note) or reaching a level. A prize waits in the closet behind its badge (🧀, ★5) and says
   how to win it; once won it's announced on the next set or lap screen (🎁 New in your closet!),
@@ -133,10 +133,10 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   (`/assets/patterns/units.json`) replace the built-in set once published.
 - `games.js`: the micro-games. A game is a scene and a gesture; it never knows the step or the
   task. Each has a kit (`KITS`): the object Tap It taps and the instrument Play It plays.
-  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time, Bedtime, Talent Show and Night Calls are in their own files. A game with a `bossName` can host
+  Mouse Catcher, Supper Time, Brushing Time, Petting Time, Litterbox, Dancing Time, Bedtime, Talent Show, Night Calls and Phone Call are in their own files. A game with a `bossName` can host
   the boss; `main.js` takes turns between them by lap. `MODES` says which kinds of pattern each
   game plays (rhythm, tonal or both) and `TUNES` its tuned instrument for do re mi (Supper Time:
-  gong bowls, Dancing Time and Talent Show: xylophone, Bedtime: harp, Night Calls: toy piano). A tonal call reaches the scene as
+  gong bowls, Dancing Time and Talent Show: xylophone, Bedtime: harp, Night Calls: toy piano, Phone Call: the phone's keys). A tonal call reaches the scene as
   `onCall(i, syl, { tone, up })`, `up` from 0 (lowest note) to 1 (highest).
 - `sound.js`: the groove, calls, cue words, effects. Uses Kyle's recordings where they're on
   the site (takes on "bum" and in syllables, cue words, groove loops per layer and tempo) and
@@ -144,7 +144,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   groove on its own, everything else on `fxBus`, which `clear(from, to)` turns down. Tonal
   calls (`callTonal`) use Kyle's sung takes moved to the run's key, or a synthesized voice until
   there are some, and the tuned instruments (`TUNED`: harp, xylophone, marimba, piano, and a
-  synthesized gong bowl). `croon()` is a cat singing a note (Night Calls' alley cats), on `fxBus`.
+  synthesized gong bowl and touch-tone beep). `croon()` is a cat singing a note (Night Calls' alley cats), on `fxBus`.
 - `cues.js`: the cue words Kyle records at `/studio/record/` (Cue words).
 - `instruments.js`: the big drawn instruments Play It is played right on (bongos, a bell,
   maracas, a guiro, a drum, picked from the kit's sound or its `look`), and Speak/Sing It's big mic,
@@ -152,7 +152,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
 - `tune.js`: the tuned instruments of do re mi's Play It: one key per note of the unit, low
   on the left, in the note's colour. Looks: a harp (strings shorter as they go up), gong bowls
   (smaller), a xylophone (shorter bars) and a toy piano (a black key between whole steps, for
-  show).
+  show) and a phone's keypad (numbered push buttons in a phone's face, for Phone Call).
 - `narration.js`: the words behind every 🔊 button (the intros, the mic screen), which Kyle
   records at `/studio/record/` (Narration: free length, one take each). They publish with the
   cues as `line/<id>`; `sound.js` `narrate()` plays Kyle's take, or the device's voice until
@@ -340,8 +340,29 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   sobs, sings along in falsetto and hands over his spiked collar (or the gang chases Mookie
   off). The floors, the piano's keys and the harmony come from the unit's notes (`MTONES`), so a
   unit with more notes gets more floors and keys.
+- `scene-phone.js`: Phone Call (styles in `scene-phone.css`), do re mi only: Mookie on the phone
+  with Bindi or Rusty (they take turns), split screen, each in their own room, and the telephone
+  line over the rooftops between them, a wire per note of the unit. The friend sings the call
+  down the line and each note lands as a bird on its wire (higher notes, higher wires), so the
+  birds are the tune. Mookie sings it back into his handset, or taps it out on his phone's keys
+  for Play It (touch-tone beeps); each note runs down the line to its bird, which turns gold on
+  time, silver close, or red, with static where a note hit the wrong wire. Eras take turns
+  (`THEMES`: pastel with rotary phones, a groovy one, neon with a banana phone and a hamburger
+  phone, a snowy cabin, a space station). Combo: sparrows on the wires, string lights, a big
+  pigeon on his roof, then a party line (a goat and a hen pick up at the windows). Wins end
+  with both hanging up happy: they sing it together in harmony, "you hang up first!", a fish
+  comes down the line and out of his phone, the friend bursts through both walls for a hug, a
+  purr, a kiss. Fails end with both slamming the phone down: static x-rays them both, a goat on
+  a crossed line chews through the wires, the cords tangle them up, the friend hangs up and he
+  talks on to the dial tone, a bulldog answers (wrong number), or he's put on hold until he
+  grows a beard. The boss is The Prank Caller: Rusty in a phone booth, in a fedora and joke
+  glasses with a nose and moustache. Each hit pulls a piece off, a miss and he blows a
+  raspberry down the line; beat him and his glasses come down the line onto Mookie's face (the
+  prize), or a cream pie does (and goes back). The wires, the keys and the harmony come from
+  the unit's notes (`MTONES`). Its photos are public domain or CC0 (`props/CREDITS.txt`).
 - `cats.js`: Bindi and Rusty, rigged like Mookie (springs, moods, tiptoe steps, rubber-hose
-  reach, fur that poofs, bandit masks). Drawn from Kyle's photos of them, which aren't kept here.
+  reach, fur that poofs, bandit masks; for Phone Call the mood `mad`, `pose()` for the arms and
+  `nod()`). Drawn from Kyle's photos of them, which aren't kept here.
 - `props/`: the photo props, CC0 museum objects and photos cut out with a sticker edge
   (`props/CREDITS.txt`). New props should be CC0 or public domain, transparent PNG (WebP for
   photos, which PNG's palette spoils), about 320 to 440px on the long side.
@@ -354,7 +375,7 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   tufts from `tuft()`), `tangled` and `sleek` on the svg. For Petting Time, the mood `purr`
   and `press()` (squished by a pat), `thump()` (the tail) and `knead()` (biscuits). For Dancing
   Time, the moods `dance` and `yawn`, `pose()` (arms, sway, lean and a lifted foot, on springs),
-  `stomp()` and `rest()`.
+  `stomp()` and `rest()`. For Phone Call, the mood `mad` (angry lids, gritted teeth, ears back).
 - `critters.js`: the mouse and The Big Cheese, with props (shades, flag, crown, bandage).
   `photoMouse()` is the mouse as a real photo with the same props and API; Mouse Catcher uses it.
 - `fx/`: cartoon sound effects from Kenney's CC0 packs (`fx/CREDITS.txt`); `toon()` in
@@ -364,8 +385,10 @@ Served at `/musician-maker/`; try it with any static server from the repo root.
   spritz, static zap, purr, roar and sneeze, and for Petting Time the pat, arf, howl, vroom,
   slurp, rotor and rattling bones, for Dancing Time the tap shoe, applause, cheer, yawn,
   hoot, the record running down and an air horn, for Talent Show the boo, ooh, splat,
-  crash cymbal, drum roll, rimshot, firework, cricket, cough, slap, flop and wiper, and for
-  Night Calls a sob and a balloon blowing up).
+  crash cymbal, drum roll, rimshot, firework, cricket, cough, slap, flop and wiper, for
+  Night Calls a sob and a balloon blowing up, and for Phone Call the bell, the click and the
+  slam of a handset, a rotary dial, touch-tones, the dial tone, a crackle on the line, hold
+  music, a sparrow's chirp, a pigeon's coo, a bleat, a woof and a kiss).
 - `mookie.js`: Mookie (placeholder art from the Mookie mockups).
 - `avatar.js`: the learner's avatar (drawn SVG, one look per device): `avatarSvg()` draws a look,
   `itemSvg()` an item alone for its tile, `avatar()` a live one that idles (breathes, blinks,

@@ -120,6 +120,22 @@ async function load(st) {
   await page.waitForSelector('.to-closet');
 }
 
+/* The closet avatar's reaction lasts a moment (REACT in closet.js), and a busy machine can take
+   longer than that to look: so each mood it shows from now on is noted as it happens. */
+async function watchMoods() {
+  await page.evaluate(() => {
+    window.moods = [];
+    const note = (el) => { if (el?.classList?.contains('avatar') && el.dataset.mood) window.moods.push(el.dataset.mood); };
+    new MutationObserver((recs) => {
+      for (const r of recs) {
+        if (r.type === 'attributes') note(r.target);
+        r.addedNodes.forEach((n) => { note(n); n.querySelectorAll?.('.avatar').forEach(note); });
+      }
+    }).observe(document.querySelector('.cl-stage'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mood'] });
+  });
+}
+const moodsSince = () => page.evaluate(() => window.moods.splice(0));
+
 test('a prize just won sparkles until it\'s tried on; one still to win says how', async () => {
   await load({ tokens: 0, bosses: { 'mouse-catcher': 1 }, gifts: ['hat:cheese'], fresh: ['hat:cheese'] });
   assert.equal(await page.locator('.hero-av.has-fresh').count(), 1);
@@ -130,13 +146,14 @@ test('a prize just won sparkles until it\'s tried on; one still to win says how'
   assert.equal(await page.locator('.cl-tab.on').getAttribute('aria-label'), 'Hat');
   assert.equal(await page.locator('.cl-tab[aria-label="Hat"] .new-dot').count(), 1);
   assert.equal(await page.locator('.cl-item[aria-label="Cheese hat"] .fresh').count(), 1);
+  await watchMoods();
   await page.click('.cl-item[aria-label="Cheese hat"]');
   let st = await saved();
   assert.equal(st.look.hat, 'cheese');
   assert.deepEqual(st.fresh, []);
   assert.ok(st.owned.includes('hat:cheese'));
   // The avatar reacts.
-  assert.equal(await page.locator('.cl-stage .avatar').getAttribute('data-mood'), 'happy');
+  assert.ok((await moodsSince()).includes('happy'));
 
   // Not won yet: its badge, and the bar says how to win it (no buying).
   const chef = page.locator('.cl-item[aria-label^="Chef\'s hat"]');
@@ -146,7 +163,7 @@ test('a prize just won sparkles until it\'s tried on; one still to win says how'
   await page.waitForSelector('.cl-bar.show .cl-how');
   assert.match(await page.locator('.cl-how').innerText(), /Beat The Big Fluff/);
   assert.equal(await page.locator('.cl-buy').count(), 0);
-  assert.equal(await page.locator('.cl-stage .avatar').getAttribute('data-mood'), 'wow');
+  assert.ok((await moodsSince()).includes('wow'));
   st = await saved();
   assert.equal(st.look.hat, 'cheese');
   noErrors();

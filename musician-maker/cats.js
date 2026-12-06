@@ -5,8 +5,8 @@
    Same family as rig.js (Mookie): parts on damped springs, drawn in one SVG, front view.
      const c = rigCat('rusty');  stage.append(c.el);
      c.mood('sneak');  c.step();  c.look(1, 0);  c.reach(x, y)  (page px)  c.beat(down, spb, tier)
-     c.set('mask')  c.poof(1.3)  c.say(200)
-   Moods: idle, sneak, freeze, smug, yowl, shock, dizzy, eat, sad, happy, sleepy.
+     c.set('mask')  c.poof(1.3)  c.say(200)  c.pose({ l, r })  c.nod()
+   Moods: idle, sneak, freeze, smug, yowl, shock, dizzy, eat, sad, happy, sleepy, mad.
    Props (classes on the svg): mask (bandit), shades, bib, crumbs, stars, sweat.
    Fixed markup only: nothing a learner types goes in here. Stops itself when removed. */
 
@@ -159,6 +159,8 @@ function markup(kind, id) {
     <g class="k-mouth m-yowl"><path d="M84 ${ny + 7} Q100 ${ny + 1} 116 ${ny + 7} Q118 ${ny + 34} 100 ${ny + 36} Q82 ${ny + 34} 84 ${ny + 7} Z" fill="#5a1f2a" stroke="${c.mouth}" stroke-width="1.4"/>
       <path d="M88 ${ny + 28} Q100 ${ny + 20} 112 ${ny + 28} Q108 ${ny + 35} 100 ${ny + 35} Q92 ${ny + 35} 88 ${ny + 28} Z" fill="#e47d90"/>
       <path d="M87 ${ny + 8} L89.5 ${ny + 16} L92 ${ny + 8} Z M108 ${ny + 8} L110.5 ${ny + 16} L113 ${ny + 8} Z" fill="#fff"/></g>
+    <g class="k-mouth m-grr"><rect x="87" y="${ny + 8}" width="26" height="9" rx="3.6" fill="#f4f1ea" stroke="${c.mouth}" stroke-width="1.3"/>
+      <path d="M93.5 ${ny + 8.3} V${ny + 16.7} M100 ${ny + 8.3} V${ny + 16.7} M106.5 ${ny + 8.3} V${ny + 16.7} M87.6 ${ny + 12.5} H112.4" stroke="#a39a9c" stroke-width="1"/></g>
     <ellipse class="k-mouth m-o" cx="100" cy="${ny + 13}" rx="3.6" ry="4.6" fill="#4a2a30"/>
     <path class="k-mouth m-grin" d="M86 ${ny + 8} Q100 ${ny + 20} 114 ${ny + 5}" stroke="${c.mouth}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     <g class="k-mouth m-chew"><ellipse cx="72" cy="${ny + 6}" rx="11" ry="9" fill="${rusty ? c.light : c.fur}" stroke="${c.edge}"/><ellipse cx="128" cy="${ny + 6}" rx="11" ry="9" fill="${rusty ? c.light : c.fur}" stroke="${c.edge}"/>
@@ -200,6 +202,8 @@ const MOODS = {
   happy: { eyes: 'happy', mouth: 'open', lid: 0, crouch: 0, tail: 0.6, tailSpeed: 6, ears: 6, brow: -4, arms: 'up' },
   sad: { eyes: 'open', mouth: 'flat', lid: 0.2, crouch: 0.4, tail: 0.05, tailSpeed: 1, ears: -16, brow: -12 },
   sleepy: { eyes: 'shut', mouth: 'w', lid: 0, crouch: 0.5, tail: 0.1, tailSpeed: 1, ears: -6, brow: 0 },
+  // Phone Call: hopping mad (brows down, a squint, gritted teeth: scene-phone.css shows them).
+  mad: { eyes: 'open', mouth: 'grr', lid: 0.34, crouch: -0.2, tail: 0.6, tailSpeed: 11, ears: -18, brow: 20 },
 };
 
 export function rigCat(kind = 'bindi') {
@@ -328,10 +332,17 @@ export function rigCat(kind = 'bindi') {
     if (!el.isConnected) { raf = 0; return; }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    for (const s of Object.values(S)) {
-      const a = s.k * (s.t - s.x) - s.d * s.v;
-      s.v += a * dt;
-      s.x += s.v * dt;
+    // In steps of a 60th of a second at most: on a slow frame (an iPad at 30 frames a second,
+    // a busy machine) one big step sends the stiffest springs (the reach, the blink) flying.
+    const n = Math.max(1, Math.ceil(dt * 60 - 0.01));
+    const sub = dt / n;
+    const springs = Object.values(S);
+    for (let i = 0; i < n; i++) {
+      for (const s of springs) {
+        const a = s.k * (s.t - s.x) - s.d * s.v;
+        s.v += a * sub;
+        s.x += s.v * sub;
+      }
     }
     if (now > nextBlink) {
       blink();
@@ -443,6 +454,15 @@ export function rigCat(kind = 'bindi') {
       if (tier >= 3 && down && moodName !== 'sneak') S.bob.v -= 150;
     },
     hop(power = 1) { S.bob.v -= 260 * power; S.squash.v += 2 * power; },
+    /* Phone Call: the arms where the scene wants them (degrees from hanging down: 150 is
+       straight up, the right arm's are negative). A mood puts them back. */
+    pose({ l, r } = {}) {
+      if (l != null) S.aL.t = l;
+      if (r != null) S.aR.t = r;
+      start();
+    },
+    /* A nod: the head dips and comes back. */
+    nod(power = 1) { S.hb.v += 160 * power; S.tilt.v += 40 * power; start(); },
     /* Petting Time: a hand pressing down on him. */
     press(power = 1) { S.squash.v -= 2.4 * power; S.hb.v += 120 * power; S.earL.v -= 280 * power; S.earR.v += 280 * power; },
     stop() { cancelAnimationFrame(raf); raf = 0; },

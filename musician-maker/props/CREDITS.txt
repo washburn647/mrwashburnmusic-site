@@ -1,5 +1,5 @@
-Photo props for the scenes. Every one is CC0 (public domain dedication): free to use, no
-credit required, credited here anyway. Backgrounds were cut away (rembg) and the images shrunk.
+Photo props for the scenes. Every one is CC0 (public domain dedication) or in the public domain
+(works of the US government): free to use, no credit required, credited here anyway. Backgrounds were cut away (rembg) and the images shrunk.
 
 From the Cleveland Museum of Art Open Access collection (https://www.clevelandart.org/open-access):
   bust.png          Portrait Bust of a Man, Italy, Roman, 27 BCE-14 CE. 1928.860
@@ -97,3 +97,23 @@ From NASA (public domain; https://images.nasa.gov):
   For Night Calls:
   full-moon.webp    Full Moon, NASA's Goddard Space Flight Center / Lunar Reconnaissance Orbiter.
                     GSFC_20171208_Archive_e000868. https://images.nasa.gov/details/GSFC_20171208_Archive_e000868
+
+For Phone Call (WebP):
+From Wikimedia Commons, works of the US government (public domain):
+  banana.webp       "Banana (1).jpg", National Cancer Institute (NIH). Stood on its end (the banana phone).
+                    https://commons.wikimedia.org/wiki/File:Banana_(1).jpg
+  burger-bun.webp,  "Cheeseburger.jpg", National Cancer Institute (NIH). Cut in two: the top bun,
+  burger-base.webp  on its side, is the hamburger phone's handset, the rest is the phone.
+                    https://commons.wikimedia.org/wiki/File:Cheeseburger.jpg
+  goat.webp         "Oreo Goat (4094074370).jpg", US Department of Agriculture.
+                    https://commons.wikimedia.org/wiki/File:Oreo_Goat_(4094074370).jpg
+From Wikimedia Commons (CC0):
+  bulldog.webp      "Mini Olde English Bulldog 1.jpg". Cropped to his head and chest.
+                    https://commons.wikimedia.org/wiki/File:Mini_Olde_English_Bulldog_1.jpg
+  pigeon.webp       "A Blue bar pigeon in South Korea.jpg".
+                    https://commons.wikimedia.org/wiki/File:A_Blue_bar_pigeon_in_South_Korea.jpg
+From rawpixel (public domain, CC0; https://www.rawpixel.com/category/53/public-domain):
+  hen.webp          Hen with reddish-brown feathers, rawpixel image 3295934.
+                    https://www.rawpixel.com/image/3295934
+  tarpon.webp       Tarpon, a mounted fish, rawpixel image 6017454.
+                    https://www.rawpixel.com/image/6017454

@@ -1255,6 +1255,24 @@ body[data-screen="closet"] {
 .look-piano .tune-key.sharp::after { content: ''; position: absolute; z-index: 2; top: 0; right: 0; width: 34%; height: 56%;
   transform: translateX(calc(50% + 1.5px)); border-radius: 0 0 7px 7px; pointer-events: none;
   background: linear-gradient(90deg, #3a3a3a, #0b0b0b 30% 75%, #2a2a2a); box-shadow: inset 0 -7px 0 #3c3c3c, 0 3px 4px #0009; }
+/* The phone's keypad (Phone Call): a push-button phone's face, a numbered key per tone in its
+   colour, the syllable on a sticker. */
+.look-keypad { padding: 42px 22px 22px; margin-bottom: 8px; }
+.look-keypad .keypad-case { position: absolute; inset: 0; border-radius: 28px 28px 18px 18px; pointer-events: none;
+  background: radial-gradient(ellipse 70% 40% at 30% 0, #ffffff55, transparent 70%), linear-gradient(#f3efe6, #d6cfbf);
+  box-shadow: inset 0 0 0 3px #17171b26, 0 6px 0 #a39b8a; }
+.look-keypad .keypad-case::before { content: ''; position: absolute; left: 50%; top: 13px; width: 44%; height: 16px; translate: -50% 0; border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #8fa98a 0 6px, #9fb99a 6px 12px); box-shadow: inset 0 2px 0 #0003, 0 1px 0 #fff8; }
+.look-keypad .tune-keys { gap: 10px; height: 112px; align-items: center; }
+.look-keypad .tune-key { max-width: 96px; justify-content: center; }
+.look-keypad .tk-body { width: 100%; height: 100px; border-radius: 20px; background: linear-gradient(#ffffff4d, transparent 45%), var(--c);
+  box-shadow: inset 0 -7px 0 #00000030, 0 4px 0 #00000059; }
+.look-keypad .tk-digit { position: absolute; left: 50%; top: 12px; translate: -50% 0; font-size: 34px; line-height: 1; color: #17171b; opacity: .72; pointer-events: none; }
+.look-keypad .tk-label { position: absolute; left: 50%; bottom: 12px; margin: 0; transform: translateX(-50%); padding: 2px 9px;
+  border-radius: 999px; background: #fff8e6; color: #2a1408; font-size: 18px; line-height: 1.1; box-shadow: 0 2px 0 #0003; pointer-events: none; }
+.look-keypad .tk-label:empty { display: none; }
+.look-keypad .tune-key.hit .tk-body { animation: tk-push .25s ease-out; }
+@keyframes tk-push { 20% { transform: translateY(4px) scale(.97); filter: brightness(1.2); box-shadow: inset 0 -2px 0 #00000030, 0 1px 0 #00000059; } }
 .win-tile.fx-got { animation: fx-got .45s ease-out; }
 .to-goal { display: flex; justify-content: center; }
 .to-goal:empty { display: none; }
