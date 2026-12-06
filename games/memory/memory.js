@@ -8,7 +8,7 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, instrument, note, now, fx, confetti, soundButton, shuffle, stars as starRow, endPanel } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, shuffle, stars as starRow, endPanel, loadSound as load, playSound as play, hush } from '../common.js';
 import * as board from '../board.js';
 import { DECKS, SIZES, INSTRUMENTS, WORDS, draw, length, stars as starsFor } from './decks.js';
 import { symbol } from './symbols.js';
@@ -26,31 +26,6 @@ const TURNS = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" wid
 
 const trophy = el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆');
 bar.append(trophy, soundButton());
-
-/* ---- Sound ---- */
-
-/** The instruments a sound needs, loaded. */
-function load(sound) {
-  return Promise.all(sound.map((p) => {
-    const ms = p.n.map((x) => x[1]).filter((m) => m > 0);
-    return instrument(p.i, ms.length ? { lo: Math.min(...ms), hi: Math.max(...ms) } : undefined);
-  }));
-}
-
-let hush = () => {};
-/** Plays a card's sound, stopping the one before. */
-async function play(sound) {
-  hush();
-  let off = false;
-  const stops = [];
-  hush = () => { off = true; for (const s of stops) s?.(); };
-  const insts = await load(sound);
-  if (off) return;
-  const t0 = now() + 0.02;
-  sound.forEach((p, k) => {
-    for (const [t, m, dur, vol, rate] of p.n) stops.push(note(insts[k], m, { t: t0 + t, dur: dur ?? 4, vol, rate }));
-  });
-}
 
 /* ---- Cards ---- */
 

@@ -17,12 +17,12 @@ const LEVEL = { easy: 1, medium: 2, hard: 3 };
 
 /* ---- Sounds ---- */
 
-const arp = (i, notes, step = 0.14, { dur = 0.35, last = 0.9, vol = 0.3 } = {}) =>
+export const arp = (i, notes, step = 0.14, { dur = 0.35, last = 0.9, vol = 0.3 } = {}) =>
   ({ i, n: notes.map((m, k) => [k * step, m, k === notes.length - 1 ? last : dur, vol]) });
-const strum = (i, notes, at = [0], { gap = 0.03, dur = 1, vol = 0.24 } = {}) =>
+export const strum = (i, notes, at = [0], { gap = 0.03, dur = 1, vol = 0.24 } = {}) =>
   ({ i, n: at.flatMap((t) => notes.map((m, k) => [t + k * gap, m, dur, vol])) });
-const hits = (i, at, vol = 0.6, rate = 1) => ({ i, n: at.map((t) => [t, 0, null, vol, rate]) });
-const notes = (i, list, vol = 0.3) => ({ i, n: list.map(([t, m, dur]) => [t, m, dur, vol]) });
+export const hits = (i, at, vol = 0.6, rate = 1) => ({ i, n: at.map((t) => [t, 0, null, vol, rate]) });
+export const notes = (i, list, vol = 0.3) => ({ i, n: list.map(([t, m, dur]) => [t, m, dur, vol]) });
 
 /* ---- Instruments (and the Listen deck) ---- */
 

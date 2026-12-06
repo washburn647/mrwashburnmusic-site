@@ -91,6 +91,36 @@ export function note(inst, midi, { t = now(), dur = 0.6, vol = 0.3, rate } = {})
   return inst.note ? inst.note(midi, t, dur, { vol }) : inst.hit(t, { vol, rate });
 }
 
+/* A sound is a list of parts, { i: instrument, n: [[seconds, midi, length, vol, rate]] } (a hit
+   takes no midi): memory/decks.js and words.js. */
+
+/** The instruments a sound needs, loaded. */
+export function loadSound(sound) {
+  return Promise.all(sound.map((p) => {
+    const ms = p.n.map((x) => x[1]).filter((m) => m > 0);
+    return instrument(p.i, ms.length ? { lo: Math.min(...ms), hi: Math.max(...ms) } : undefined);
+  }));
+}
+
+let stopSound = () => {};
+/** Stops the sound playSound started. */
+export const hush = () => stopSound();
+/** Plays a sound, stopping the one before; resolves when it has started. */
+export async function playSound(sound) {
+  stopSound();
+  let off = false;
+  const stops = [];
+  stopSound = () => { off = true; for (const s of stops) s?.(); };
+  const insts = await loadSound(sound);
+  if (off) return;
+  const t0 = now() + 0.02;
+  sound.forEach((p, k) => {
+    for (const [t, m, dur, vol, rate] of p.n) stops.push(note(insts[k], m, { t: t0 + t, dur: dur ?? 4, vol, rate }));
+  });
+}
+/** How long a sound lasts, in seconds. */
+export const soundLength = (sound) => Math.max(0, ...sound.flatMap((p) => p.n.map(([t, , dur]) => t + (dur ?? 0.5))));
+
 /* The little sounds every game makes. */
 const FX = {
   good: async () => { const g = await instrument('glockenspiel', { lo: 84, hi: 96 }); const t = now(); [84, 88, 91, 96].forEach((m, i) => note(g, m, { t: t + i * 0.07, dur: 0.5, vol: 0.18 })); },

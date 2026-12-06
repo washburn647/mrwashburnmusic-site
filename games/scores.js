@@ -2,8 +2,9 @@
    them with board.js). A score carries three initials and an icon, nothing else: no names, no
    device or address. Initials are letters only, and never one of the rude words below.
 
-   BOARDS: every board, its game, which way is better (high: Copy Cat's longest pattern; low:
-   Music Memory's fewest turns) and the scores it takes (anything else is turned away).
+   BOARDS: every board, its game, which way is better (high: Copy Cat's longest pattern, Guess
+   the Word's words in a row; low: Music Memory's fewest turns, Word Search's fewest seconds)
+   and the scores it takes (anything else is turned away).
    Each board keeps TOP scores for today (Kyle's time zone, DAY_ZONE) and TOP of all time. */
 
 export const TOP = 10;
@@ -25,6 +26,17 @@ for (const deck of MEMORY_DECKS) {
   }
 }
 
+const KIND_NAMES = { instrument: 'Instruments', term: 'Music Words', song: 'Songs' };
+const SIZE_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+for (const [kind, kindName] of Object.entries(KIND_NAMES)) {
+  for (const [size, sizeName] of Object.entries(SIZE_NAMES)) {
+    BOARDS[`word-search-${kind}-${size}`] = { game: 'Word Search', name: `${kindName}, ${sizeName}`, order: 'low', min: 3, max: 3600, time: true };
+  }
+}
+for (const [level, name] of Object.entries(SIZE_NAMES)) {
+  BOARDS[`guess-${level}`] = { game: 'Guess the Word', name, order: 'high', min: 1, max: 500 };
+}
+
 /* The icons a player can pick for their score. */
 export const ICONS = {
   cat: '🐱', dog: '🐶', fox: '🦊', frog: '🐸', panda: '🐼', lion: '🦁', unicorn: '🦄', dino: '🦖',
@@ -39,6 +51,24 @@ const NOPE = new Set(('BST BTT BAA CDI CVN DOU DPD DPL DSQ DVN DVO EBN EJD EJF E
   + 'GLO GLV GSU GVD GVL GVR GVY HBZ IFM IPF KFX KJA LJM LLL LNT LOU LPL LVN LZL LZT OBA OHB OHH OHS OJH QFF QJT QPP '
   + 'QQQ QSO QTT QTZ QVT TFY TIU TMU TPC TQD TQL TVL TVY TYZ UJU USE UXU WBH XIS XOL XUG YYY').split(' '));
 const shift = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 65 + 1) % 26) + 65));
+/* Longer ones, written the same way, that a word search's letters must never spell by chance. */
+const NOPE_LONG = new Set(('BOVT BSTF CJUDI CPPC CPPAF CVUU DIJOL DPDL DSBQ DVOU EBNO EJDL EJMEP EPQF EPVDIF ESVH EVNC '
+  + 'EZLF GBHH GBHHPU GBSU GVDL HPPL IFMM IPNP IPPLFS IPSOZ JEJPU KFSL LJLF LJMM NFUI NPSPO OBLFE OBAJ OJHH OJHHB '
+  + 'OJHHFS OVEF QBLJ QFOJT QJTT QPPQ QPSO QSJDL SBQF SFUBSE TFYZ TIJU TLBOL TMVU TQJD TUVQJE UJUT UJUUZ USBNQ UVSE '
+  + 'UXBU WBHJO XBOL XFFE XIPS XIPSF').split(' '));
+
+/** Where a run of capitals spells a word from either list: [[start, length], …]. */
+export function blocked(s) {
+  const out = [];
+  const t = shift(s);
+  for (let i = 0; i < t.length; i++) {
+    for (let n = 3; n <= 6 && i + n <= t.length; n++) {
+      const w = t.slice(i, i + n);
+      if (n === 3 ? NOPE.has(w) : NOPE_LONG.has(w)) out.push([i, n]);
+    }
+  }
+  return out;
+}
 
 /** Three initials, as they'll show (capitals), or null when they can't be used. */
 export function initials(v) {
@@ -59,6 +89,9 @@ export function cleanScore(board, body) {
   if (!Number.isInteger(s) || s < b.min || s > b.max) return 'score';
   return { i, icon, s };
 }
+
+/** A score as a board shows it: Word Search's seconds as minutes and seconds (1:05). */
+export const scoreText = (board, s) => (BOARDS[board]?.time ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s));
 
 /** Whether a is a better score than b on this board (a tie goes to the one there first). */
 export const better = (board, a, b) => (BOARDS[board].order === 'low' ? a < b : a > b);
