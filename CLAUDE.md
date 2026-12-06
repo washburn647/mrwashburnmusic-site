@@ -126,3 +126,17 @@ and the studio hub shows a bubble of new ones on each section.
   hash, used only to block spam (`feedbackPost`, `feedbackStudio` and Live's `fb*` methods in
   `worker/index.js`, in the LIVE namespace's object named `feedback`).
 - Tests: `tests/feedback.test.mjs`. A new public page goes in its `PAGES` list.
+
+## Games (`games/`)
+
+Kyle's music games for kids (K–2 first): the games page, Copy Cat and Music Memory. Read
+`games/README.md` first.
+
+- Leaderboards ask for three initials (letters, never one of `games/scores.js`'s rude words) and
+  an icon, nothing else. The Worker keeps no IP: a sender is a keyed hash, used only to slow a
+  flood (`scoresApi` and Live's `lb*` methods in `worker/index.js`, in the LIVE namespace's
+  object named `scores`). Kyle removes scores or turns the boards off at `/studio/scores/`.
+- Best scores and stars stay on the device (localStorage) and are never sent.
+- Mookie is `musician-maker/rig.js`'s; the instrument drawings are the museum's (`museum/art.js`).
+- Tests: `tests/games.test.mjs`. A new game page goes in the feedback test's `PAGES` and the apps
+  test's `PARTS`.

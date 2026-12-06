@@ -2021,7 +2021,7 @@ export async function feedbackStudio(request, env, path) {
 
    Kept in the LIVE namespace's object named "scores" (Live's lb* methods), so the Worker needs no
    new Durable Object namespace. */
-export const LB_MAX = 40;
+export const LB_MAX = 120;
 export const LB_WINDOW = 10 * 60e3;
 const LB_ID = /^[0-9a-z]{8,40}$/;
 

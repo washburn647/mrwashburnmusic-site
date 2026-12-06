@@ -12,8 +12,9 @@
 .lb-head .grow { flex: 1; }
 .lb-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
 .lb-list h4 { margin: 0 0 4px; font-size: 14px; color: #8A968C; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.lb-list ol { margin: 0; padding-left: 22px; display: grid; gap: 2px; }
-.lb-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lb-list ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; counter-reset: rank; }
+.lb-list li { display: flex; align-items: center; gap: 6px; counter-increment: rank; }
+.lb-list li::before { content: counter(rank); min-width: 18px; color: #8A968C; font-size: 13px; text-align: right; }
 .lb-list li strong { letter-spacing: .08em; }
 .lb-list li small { color: #8A968C; font-size: 13px; }
 .lb-list li button { margin-left: auto; padding: 2px 8px; font-size: 14px; }

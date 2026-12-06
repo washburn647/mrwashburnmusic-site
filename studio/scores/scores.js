@@ -40,15 +40,16 @@ async function act(path, init) {
   render();
 }
 
-const when = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/* When a score came in: the time today, the day all time. */
+const when = (t, today) => new Date(t).toLocaleString(undefined, today ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
 
-function list(board, name, entries) {
+function list(board, name, entries, today = false) {
   return h('div', { class: 'lb-list' }, h('h4', {}, name),
     entries.length ? h('ol', {}, entries.map((e) => h('li', {},
       h('span', { class: 'lb-icon', 'aria-hidden': 'true' }, ICONS[e.icon] || ''),
       h('strong', {}, e.i),
       h('span', { class: 'lb-s' }, String(e.s)),
-      h('small', {}, when(e.at)),
+      h('small', {}, when(e.at, today)),
       confirmButton('Remove', 'Sure?', () => act(`${board}/${e.id}`, { method: 'DELETE' })))))
       : h('p', { class: 'lb-none' }, 'None yet'));
 }
@@ -62,7 +63,7 @@ function render() {
       data ? h('button', { onclick: () => act('off', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ off: !off }) }) },
         off ? 'Turn on' : 'Turn off') : null),
     problem ? h('p', { class: 'lb-problem' }, problem) : '',
-    !data ? h('p', { class: 'lb-none' }, problem ? '' : 'Loading…')
+    ...(!data ? [h('p', { class: 'lb-none' }, problem ? '' : 'Loading…')]
       : games.map((game) => h('section', { class: 'lb-game' }, h('h2', {}, game),
         h('div', { class: 'lb-boards' }, Object.entries(BOARDS).filter(([, b]) => b.game === game).map(([id, b]) => {
           const d = data.boards[id] || { today: [], all: [] };
@@ -70,8 +71,8 @@ function render() {
           return h('article', { class: `lb-board${any ? '' : ' empty'}` },
             h('div', { class: 'lb-head' }, h('h3', {}, b.name), h('span', { class: 'grow' }),
               any ? confirmButton('Clear', 'Sure? Clears both', () => act(id, { method: 'DELETE' })) : null),
-            any ? h('div', { class: 'lb-lists' }, list(id, 'Today', d.today), list(id, 'All time', d.all)) : h('p', { class: 'lb-none' }, 'No scores yet'));
-        })))));
+            any ? h('div', { class: 'lb-lists' }, list(id, 'Today', d.today, true), list(id, 'All time', d.all)) : h('p', { class: 'lb-none' }, 'No scores yet'));
+        }))))));
 }
 
 render();
