@@ -21,3 +21,12 @@ h1 { font-weight: 600; font-size: 34px; margin: 0; }
 .sec a.app img { flex: none; width: 36px; height: 36px; border-radius: 10px; }
 .sec a.app .glyph { background: #fff; }
 .sec .go { color: var(--tint); font-weight: 600; }
+
+/* New page feedback for a section (hub.js). */
+.sec h2 { display: flex; align-items: center; gap: 10px; }
+.sec .fb-bubble { display: inline-block; min-height: 0; min-width: 26px; height: 26px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
+  background: #C8582E; color: #fff; font-size: 15px; font-weight: 600; line-height: 26px; text-align: center; text-decoration: none;
+  font-variant-numeric: tabular-nums; box-shadow: 0 2px 0 rgba(0,0,0,.12); animation: fb-pop .35s cubic-bezier(.3,1.6,.5,1); }
+.sec .fb-bubble:hover, .sec .fb-bubble:focus-visible { background: #A8461F; box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+@keyframes fb-pop { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .sec .fb-bubble { animation: none; } }
