@@ -9,20 +9,16 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now, shuffle } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now } from '../common.js';
 import * as board from '../board.js';
-import { KINDS, WORDS, blankTitle } from '../words.js';
+import { KINDS, blankTitle } from '../words.js';
+import { LEVELS, queue } from './levels.js';
 import { symbol } from '../memory/symbols.js';
 import { JOIN, grooves, instrumentsOf, beatNotes, check } from '../groove.js';
 
 const app = document.getElementById('app');
 const bar = document.getElementById('bar');
 const store = keep('guess', { level: 'easy', best: {} });
-const LEVELS = {
-  easy: { id: 'easy', name: 'Easy', n: 1, sample: 'D_U_' },
-  medium: { id: 'medium', name: 'Medium', n: 2, sample: 'P_A_O' },
-  hard: { id: 'hard', name: 'Hard', n: 3, sample: 'X_L_P_O_E' },
-};
 const MISSES = 6;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 /* Where each layer's seat is on the stage, in JOIN's order: drums at the back, then out to the sides. */
@@ -43,15 +39,6 @@ function pic(markup, cls) {
 function show(...kids) {
   app.replaceChildren(...kids);
   scrollTo(0, 0);
-}
-
-/** The words for a level, in the order they'll come: that level's first, then the one below. */
-export function queue(level, random = Math.random) {
-  const n = LEVELS[level].n;
-  const mine = WORDS.filter((x) => x.level === n && (n > 1 || x.w.length <= 6));
-  const below = n > 1 ? WORDS.filter((x) => x.level === n - 1) : [];
-  const seen = new Set();
-  return [...shuffle(mine), ...shuffle(below)].filter((x) => !seen.has(x.w) && seen.add(x.w));
 }
 
 /* ---- The start ---- */

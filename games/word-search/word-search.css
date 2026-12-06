@@ -183,6 +183,11 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .ws-cat-box { display: none; }
+  .ws-main { justify-content: center; }
+  .ws-area { flex: 0 1 calc(100dvh - 72px); }
+  .ws-side { flex: 1; width: auto; max-width: 500px; }
+  .ws-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; }
+  .ws-word.found .ws-title { display: none; }
   .ws-word button { min-height: 46px; padding-block: 3px; }
   .ws-pic { width: 36px; height: 36px; }
   .ws-emoji { font-size: 28px; }
