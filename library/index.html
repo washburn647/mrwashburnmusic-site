@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Music Library · Mr. Washburn Music</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#2F4A3A">
+  <link rel="stylesheet" href="library.css">
+  <script type="module" src="library.js"></script>
+  <link rel="manifest" href="/library/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Music Library">
+  <script src="/assets/app/app.js" defer></script>
+  <script src="/assets/feedback.js" data-at="top-right" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/home/" aria-label="Mr. Washburn Music"><img src="/assets/logo/option-f-notes-badge-icon.svg" alt="" width="44" height="44"></a>
+    <a class="title" href="#">Music Library</a>
+  </header>
+  <nav class="chips" id="chips" aria-label="Shelves"></nav>
+  <main id="main"></main>
+  <section class="player" id="player" aria-label="Now playing" hidden>
+    <div class="controls">
+      <button class="round small" id="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L8.5 12z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+      <button class="round" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15L19.5 12z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg></button>
+      <button class="round small" id="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5.5v13L15.5 12z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="now">
+      <p class="now-title" id="now-title"></p>
+      <p class="now-composer" id="now-composer"></p>
+      <div class="seek">
+        <span id="at">0:00</span>
+        <input id="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Seek">
+        <span id="len">0:00</span>
+      </div>
+      <p class="credit" id="credit"></p>
+    </div>
+  </section>
+  <audio id="audio" preload="none"></audio>
+</body>
+</html>

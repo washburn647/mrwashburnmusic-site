@@ -16,6 +16,7 @@
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
+   - /library/audio/: the Music Library's recordings, the same way.
    - /api/bulletin/signup and /studio/api/bulletin/: the email bulletin, kept at Buttondown
      (see bulletinSignup and bulletinStudio).
    - /api/feedback and /studio/api/feedback/: what visitors say about a page, and Kyle's inbox of
@@ -474,7 +475,8 @@ async function listAll(bucket, prefix, meta = true) {
    answers a Range request with just those bytes, and the static files are always sent whole,
    so wrangler.jsonc sends these through here. One range (bytes=a-b, a-, -n); anything else
    gets the whole file. The part is streamed, not held in memory. */
-const CLIPS = /^\/videos\/[\w-]+\/clips\/[\w-]+\.mp4$/;
+// A video player's clips, and the Music Library's recordings (long: seeking needs ranges too).
+const CLIPS = /^\/(videos\/[\w-]+\/clips\/[\w-]+\.mp4|library\/audio\/[\w-]+\.mp3)$/;
 export async function clipRange(request, res) {
   const head = new Headers(res.headers);
   head.set('Accept-Ranges', 'bytes');
