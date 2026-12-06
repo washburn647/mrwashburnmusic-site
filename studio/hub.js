@@ -1,5 +1,7 @@
-/* The studio's hub: each section (sections.js) with its apps and tools. */
-import { SECTIONS, toolHref } from './sections.js';
+/* The studio's hub: each section (sections.js) with its apps and tools. A section with new page
+   feedback (/studio/feedback/) shows how many in a bubble by its name, and the Feedback section
+   shows them all. */
+import { SECTIONS, toolHref, FEEDBACK_PARTS } from './sections.js';
 import { h } from './dom.js';
 
 const list = document.getElementById('sections');
@@ -22,3 +24,20 @@ if (location.hash) {
   const to = SECTIONS.find((s) => s.id === id || (s.was || []).includes(id))?.id || id;
   document.getElementById(to)?.scrollIntoView({ block: 'start' });
 }
+
+/* New page feedback, per section. */
+fetch('/studio/api/feedback/counts').then((r) => (r.ok ? r.json() : null)).then((j) => {
+  const counts = j?.counts || {};
+  const bubble = (id, n, to) => {
+    const name = document.getElementById(`${id}-name`);
+    if (!name || !n) return;
+    name.append(h('a', { class: 'fb-bubble', href: to, title: `${n} new feedback`, 'aria-label': `${n} new feedback` }, String(n)));
+  };
+  let all = 0;
+  for (const p of FEEDBACK_PARTS) {
+    const n = counts[p] || 0;
+    all += n;
+    if (p !== 'other') bubble(p, n, `/studio/feedback/#${p}`);
+  }
+  bubble('feedback', all, '/studio/feedback/');
+}).catch(() => {});

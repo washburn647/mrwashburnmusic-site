@@ -65,7 +65,16 @@ export const SECTIONS = [
     id: 'email', name: 'Email', tint: '#A15C7A',
     tools: [{ id: 'bulletin', name: 'Email bulletin', icon: '✉️' }],
   },
+  {
+    id: 'feedback', name: 'Feedback', tint: '#6B7F3A',
+    tools: [{ id: 'feedback', name: 'Feedback inbox', icon: '💬' }],
+  },
 ];
+
+/* Page feedback comes from these parts of the site (feedbackPage in worker/index.js): a
+   section's id, or 'other'. */
+export const FEEDBACK_PARTS = ['homepage', 'musician-maker', 'song-videos', 'radio', 'museum', 'songburner', 'teaching', 'other'];
+export const partName = (id) => SECTIONS.find((s) => s.id === id)?.name || 'Other pages';
 
 export const toolHref = (t) => `/studio/${t.id}/`;
 export const LOGO = '/assets/logo/option-f-notes-badge-icon.svg';

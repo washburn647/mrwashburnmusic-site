@@ -114,3 +114,15 @@ Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends i
 - Ask only for an email and, optionally, a name. Buttondown sends the confirming link (double
   opt-in) and the unsubscribe link; no open or click tracking.
 - Tests: `tests/bulletin.test.mjs`.
+
+## Page feedback (`assets/feedback.js`, `studio/feedback/`)
+
+A small button in a corner of the public pages; Kyle reads what comes in at `/studio/feedback/`,
+and the studio hub shows a bubble of new ones on each section.
+
+- A public page loads `<script src="/assets/feedback.js" defer></script>` (`data-at` moves it
+  off the page's own buttons). Not on the studio, Class, the sub view or lesson pages.
+- Ask only for a message and, optionally, a name. The Worker keeps no IP: a sender is a keyed
+  hash, used only to block spam (`feedbackPost`, `feedbackStudio` and Live's `fb*` methods in
+  `worker/index.js`, in the LIVE namespace's object named `feedback`).
+- Tests: `tests/feedback.test.mjs`. A new public page goes in its `PAGES` list.

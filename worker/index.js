@@ -18,6 +18,8 @@
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
    - /api/bulletin/signup and /studio/api/bulletin/: the email bulletin, kept at Buttondown
      (see bulletinSignup and bulletinStudio).
+   - /api/feedback and /studio/api/feedback/: what visitors say about a page, and Kyle's inbox of
+     it (see feedbackPost and feedbackStudio).
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
 
@@ -106,6 +108,22 @@ export default {
       if (!who) return reply({ error: 'sign in' }, 401);
       try {
         return await bulletinStudio(request, env, url.pathname.slice('/studio/api/bulletin/'.length), who.email);
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/feedback') {
+      try {
+        return await feedbackPost(request, env);
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname.startsWith('/studio/api/feedback/')) {
+      if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return reply({ error: 'not set up' }, 503);
+      if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
+      try {
+        return await feedbackStudio(request, env, url.pathname.slice('/studio/api/feedback/'.length));
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
@@ -1284,6 +1302,90 @@ export class Live extends DurableObject {
     }
     return reply({ ok: true, takes: used.size, deleted: gone.length });
   }
+
+  /* Page feedback (feedbackPost, feedbackStudio), in the object named "feedback":
+     fb:<id> → { id, at, path, part, message, name, who, read }; ids sort by time.
+     fbwho:<who> → { times: [recent sends], until: blocked until (Infinity: for good) }
+     fbkey → the key the senders' IPs are hashed with. */
+  async fbWho(ip) {
+    let key = await this.ctx.storage.get('fbkey');
+    if (!key) {
+      key = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      await this.ctx.storage.put('fbkey', key);
+    }
+    return (await sha256(key + '|' + ip)).slice(0, 24);
+  }
+
+  async fbAdd(ip, { path, part, message, name }, now = Date.now()) {
+    const who = await this.fbWho(ip);
+    const seen = (await this.ctx.storage.get(`fbwho:${who}`)) || { times: [], until: 0 };
+    if (seen.until > now) return false;
+    seen.times = seen.times.filter((t) => now - t < FB_WINDOW);
+    seen.times.push(now);
+    if (seen.times.length > FB_MAX) {
+      seen.until = now + FB_BLOCK;
+      seen.times = [];
+      await this.ctx.storage.put(`fbwho:${who}`, seen);
+      return false;
+    }
+    // Ids sort in the order messages came, even two in one millisecond.
+    const t = this.fbLast = Math.max(now, (this.fbLast || 0) + 1);
+    const id = t.toString(36).padStart(9, '0') + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(36)).join('').slice(0, 6).padEnd(6, '0');
+    await this.ctx.storage.put({ [`fbwho:${who}`]: seen, [`fb:${id}`]: { id, at: now, path, part, message, name, who, read: false } });
+    const all = await this.ctx.storage.list({ prefix: 'fb:' });
+    if (all.size > FB_KEEP) await this.fbDrop([...all.keys()].slice(0, all.size - FB_KEEP));
+    return true;
+  }
+
+  async fbItems() {
+    return [...(await this.ctx.storage.list({ prefix: 'fb:' })).values()];
+  }
+
+  /* Who sent a message stays in here: the studio sees messages without it. */
+  async fbAll(now = Date.now()) {
+    const items = (await this.fbItems()).reverse().map(({ who, ...item }) => item);
+    const senders = await this.ctx.storage.list({ prefix: 'fbwho:' });
+    const blocked = [...senders.values()].filter((s) => s.until > now).length;
+    // A sender who is neither blocked nor sending lately needn't be remembered.
+    await this.fbDrop([...senders].filter(([, s]) => s.until <= now && !s.times.some((t) => now - t < FB_WINDOW)).map(([k]) => k));
+    return { items, blocked };
+  }
+
+  async fbDrop(keys) {
+    for (let i = 0; i < keys.length; i += 100) await this.ctx.storage.delete(keys.slice(i, i + 100));
+  }
+
+  async fbCounts() {
+    const counts = {};
+    for (const f of await this.fbItems()) if (!f.read) counts[f.part] = (counts[f.part] || 0) + 1;
+    return counts;
+  }
+
+  async fbRead(ids) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const got = await this.ctx.storage.get(ids.slice(i, i + 100).map((id) => `fb:${id}`));
+      const put = {};
+      for (const [k, f] of got) if (!f.read) put[k] = { ...f, read: true };
+      if (Object.keys(put).length) await this.ctx.storage.put(put);
+    }
+  }
+
+  async fbDelete(id) {
+    await this.ctx.storage.delete(`fb:${id}`);
+  }
+
+  async fbBlock(id) {
+    const f = await this.ctx.storage.get(`fb:${id}`);
+    if (!f) return 0;
+    await this.ctx.storage.put(`fbwho:${f.who}`, { times: [], until: Infinity });
+    const gone = (await this.fbItems()).filter((x) => x.who === f.who).map((x) => `fb:${x.id}`);
+    await this.fbDrop(gone);
+    return gone.length;
+  }
+
+  async fbUnblockAll() {
+    await this.fbDrop([...(await this.ctx.storage.list({ prefix: 'fbwho:' })).keys()]);
+  }
 }
 
 async function sha256(text) {
@@ -1701,6 +1803,106 @@ export async function bulletinStudio(request, env, path, me) {
     }
     const r = await bd(env, '/emails', { method: 'POST', body: JSON.stringify({ ...email, status: 'about_to_send' }) });
     if (!r.ok) return reply({ error: bdError(r) }, 502);
+    return reply({ ok: true });
+  }
+  return reply({ error: 'not found' }, 404);
+}
+
+// ---- Page feedback -------------------------------------------------------------
+
+/* PAGE FEEDBACK. The button in a corner of the site's pages (/assets/feedback.js) sends a message
+   and, if they like, a name. Nothing else is asked or kept: no email, and never the sender's IP.
+   Each sender is known only by a keyed hash of their IP (the key is made once, inside the
+   Durable Object, and never leaves it), so the studio can block a spammer without anyone seeing
+   where they are. The site part is worked out here from the page, not taken from the sender.
+
+   Too many from one sender (FB_MAX in FB_WINDOW) blocks them for FB_BLOCK. A whole class on
+   one school network shares one IP, so the limit is generous. Kyle can block a sender for good
+   from a message, and unblock everyone.
+
+   POST   /api/feedback                        { page, message, name? }   anyone
+   GET    /studio/api/feedback/all             every message, newest first, and how many are blocked
+   GET    /studio/api/feedback/counts          new (unread) messages per site part
+   POST   /studio/api/feedback/read            { ids } mark read
+   DELETE /studio/api/feedback/item/:id        delete one
+   POST   /studio/api/feedback/block/:id       block its sender for good, and delete their messages
+   DELETE /studio/api/feedback/blocked         unblock everyone
+
+   It is kept in the LIVE namespace's object named "feedback" (Live's fb* methods), so the
+   Worker needs no new Durable Object namespace. */
+export const FB_MAX = 10;
+export const FB_WINDOW = 10 * 60e3;
+export const FB_BLOCK = 24 * 3600e3;
+const FB_KEEP = 3000;
+const MAX_FB = 2000;
+const FB_ID = /^[0-9a-z]{8,40}$/;
+
+/* The site part a page belongs to: the studio's section ids (studio/sections.js). */
+const FB_PARTS = [
+  [/^\/(home\/)?(index\.html)?$/, 'homepage'],
+  [/^\/musician-maker\//, 'musician-maker'],
+  [/^\/videos\//, 'song-videos'],
+  [/^\/radio\//, 'radio'],
+  [/^\/museum\//, 'museum'],
+  [/^\/songburner\//, 'songburner'],
+  [/^\/(class|sub|lesson)\//, 'teaching'],
+];
+
+export function feedbackPage(raw) {
+  let path = '';
+  try { path = new URL(String(raw || ''), 'https://x').pathname; } catch { return null; }
+  if (path.length > 200 || !/^\/[\w\-./]*$/.test(path) || path.includes('..')) return null;
+  return { path, part: (FB_PARTS.find(([re]) => re.test(path)) || [, 'other'])[1] };
+}
+
+const fbText = (v, max) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+
+export async function feedbackPost(request, env) {
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  if (!env.LIVE) return reply({ error: 'not set up' }, 503);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return reply({ error: 'forbidden' }, 403);
+  if (Number(request.headers.get('Content-Length')) > 8192) return reply({ error: 'too big' }, 413);
+  const text = await request.text();
+  if (text.length > 8192) return reply({ error: 'too big' }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return reply({ error: 'bad request' }, 400); }
+  // A box people can't see: only a robot fills it in. It is told all went well.
+  if (body?.website) return reply({ ok: true });
+  const message = fbText(body?.message, MAX_FB);
+  const name = fbText(body?.name, MAX_NAME).replace(/[\n\r\t<>]/g, ' ');
+  const page = feedbackPage(body?.page);
+  if (!message || !page) return reply({ error: 'bad request' }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (env.FEEDBACK_LIMIT && !(await env.FEEDBACK_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  const box = env.LIVE.get(env.LIVE.idFromName('feedback'));
+  const ok = await box.fbAdd(ip, { ...page, message, name });
+  return ok ? reply({ ok: true }) : reply({ error: 'busy' }, 429);
+}
+
+export async function feedbackStudio(request, env, path) {
+  if (!env.LIVE) return reply({ error: 'not set up' }, 503);
+  const box = env.LIVE.get(env.LIVE.idFromName('feedback'));
+  const method = request.method;
+  let m;
+  if (path === 'all' && method === 'GET') return reply(await box.fbAll());
+  if (path === 'counts' && method === 'GET') return reply({ counts: await box.fbCounts() });
+  if (path === 'read' && method === 'POST') {
+    let body;
+    try { body = JSON.parse(await request.text()); } catch { return reply({ error: 'bad request' }, 400); }
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id) => FB_ID.test(id)).slice(0, FB_KEEP) : [];
+    await box.fbRead(ids);
+    return reply({ ok: true });
+  }
+  if ((m = /^item\/([^/]+)$/.exec(path)) && method === 'DELETE' && FB_ID.test(m[1])) {
+    await box.fbDelete(m[1]);
+    return reply({ ok: true });
+  }
+  if ((m = /^block\/([^/]+)$/.exec(path)) && method === 'POST' && FB_ID.test(m[1])) {
+    return reply({ ok: true, deleted: await box.fbBlock(m[1]) });
+  }
+  if (path === 'blocked' && method === 'DELETE') {
+    await box.fbUnblockAll();
     return reply({ ok: true });
   }
   return reply({ error: 'not found' }, 404);

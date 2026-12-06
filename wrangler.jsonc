@@ -46,10 +46,13 @@
     { "name": "SUB_LIMIT", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } },
     // Email bulletin sign-ups: a few a minute per address (see bulletinSignup). The list itself
     // is at Buttondown; BUTTONDOWN_API_KEY is a secret in the Worker's settings, not in this repo.
-    { "name": "BULLETIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+    { "name": "BULLETIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    // Page feedback: a first check per address before the inbox's own limit (see feedbackPost).
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
   ],
   // Lesson students' locked boxes: one Durable Object each, holding only encrypted data.
-  // LIVE: what Kyle publishes from the studio (grooves, game options, voice takes), one Durable Object.
+  // LIVE: what Kyle publishes from the studio (grooves, game options, voice takes), one Durable Object,
+  // and a second one, "feedback", for the page feedback inbox.
   "durable_objects": {
     "bindings": [
       { "name": "BOXES", "class_name": "Box" },
