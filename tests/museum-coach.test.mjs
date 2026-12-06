@@ -184,6 +184,13 @@ async function middleC() {
   }
 }
 
+/* Keys pressed together, as a hand does: one by one, each waits for the page to answer before the
+   next goes down, and on a busy machine the three land further apart than a chord's 0.18 s. */
+async function chord(keys) {
+  await Promise.all([...keys].map((k) => page.keyboard.down(k)));
+  await Promise.all([...keys].map((k) => page.keyboard.up(k)));
+}
+
 test('Try this checks what is played, and remembers each task passed', async () => {
   await page.evaluate(() => localStorage.removeItem('museum-tried'));
   await open('piano');
@@ -207,8 +214,7 @@ test('Try this checks what is played, and remembers each task passed', async () 
   await page.waitForFunction(() => !window.__coach.state().show, null, { timeout: 8000 });
   assert.equal((await strip()).kind, 'task');
   await middleC();
-  for (const k of 'adg') await page.keyboard.down(k);
-  for (const k of 'adg') await page.keyboard.up(k);
+  await chord('adg');
   assert.equal((await strip()).kind, 'done');
   // Two of three: the button goes on to the one left; all three are a full set.
   assert.equal(await page.getByRole('button', { name: 'Try hard' }).isVisible(), true);
@@ -219,8 +225,7 @@ test('Try this checks what is played, and remembers each task passed', async () 
   await page.getByRole('button', { name: 'Show me' }).click();
   await page.waitForFunction(() => !window.__coach.state().show, null, { timeout: 8000 });
   await middleC();
-  for (const k of 'adg') await page.keyboard.down(k);
-  for (const k of 'adg') await page.keyboard.up(k);
+  await chord('adg');
   assert.equal((await strip()).text, 'You did all three!');
   assert.equal(await page.locator('#coach .btns button').count(), 1, 'only Close');
   await page.click('#try');
