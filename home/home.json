@@ -9,75 +9,87 @@
    "name": "Song Burner",
    "icon": "🔥",
    "about": "Memorize lyrics, one line at a time.",
-   "href": "/songburner/"
+   "href": "/songburner/",
+   "tag": "alpha"
   },
   {
    "id": "radio",
    "name": "Radio",
    "icon": "📻",
    "about": "Turn the dial and find a station.",
-   "href": "/radio/"
+   "href": "/radio/",
+   "tag": "alpha"
   },
   {
    "id": "kidradio",
    "name": "Radio",
    "icon": "📻",
    "about": "Turn the dial and find a station.",
-   "href": "/radio/kids/"
+   "href": "/radio/kids/",
+   "tag": "alpha"
   },
   {
    "id": "maker",
    "name": "Musician Maker",
    "icon": "🎵",
-   "about": "Rhythm and melody games, one after another."
+   "about": "Rhythm and melody games, one after another.",
+   "tag": "alpha"
   },
   {
    "id": "videos",
    "name": "Song Videos",
    "icon": "📺",
-   "about": "Sing and move along with Mr. Washburn."
+   "about": "Sing and move along with Mr. Washburn.",
+   "tag": "alpha"
   },
   {
    "id": "games",
    "name": "Games",
    "icon": "🎮",
-   "about": "Quick games for ears, eyes and voices."
+   "about": "Quick games for ears, eyes and voices.",
+   "tag": "alpha"
   },
   {
    "id": "museum",
    "name": "Instrument Museum",
    "icon": "🎻",
-   "about": "Play every instrument in the hall."
+   "about": "Play every instrument in the hall.",
+   "tag": "alpha"
   },
   {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",
-   "about": "Old time tunes to play along with, one part at a time or all together."
+   "about": "Old time tunes to play along with, one part at a time or all together.",
+   "tag": "alpha"
   },
   {
    "id": "family",
    "name": "Parent & Child Corner",
    "icon": "🧸",
-   "about": "Music to make at home with babies and young kids."
+   "about": "Music to make at home with babies and young kids.",
+   "tag": "alpha"
   },
   {
    "id": "fame",
    "name": "Hall of Fame",
    "icon": "🏆",
-   "about": "Each year’s honored composers, people and more."
+   "about": "Each year’s honored composers, people and more.",
+   "tag": "alpha"
   },
   {
    "id": "library",
    "name": "Music Library",
    "icon": "🎧",
-   "about": "Recordings to listen to."
+   "about": "Recordings to listen to.",
+   "tag": "alpha"
   },
   {
    "id": "courses",
    "name": "Instrument Courses",
    "icon": "🎹",
-   "about": "First steps on an instrument."
+   "about": "First steps on an instrument.",
+   "tag": "alpha"
   },
   {
    "id": "mylesson",

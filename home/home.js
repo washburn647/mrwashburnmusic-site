@@ -275,6 +275,7 @@ function grid(list) {
     const name = el('span', { class: 'place-name' }, p.name);
     const main = open ? el('a', { class: 'place-link', href: p.href }, name) : name;
     return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
+      ...(open && p.tag ? [el('span', { class: `place-tag ${p.tag}` }, p.tag === 'beta' ? 'Beta' : 'Alpha')] : []),
       ...(p.icon ? [el('span', { class: 'place-icon', 'aria-hidden': 'true' }, p.icon)] : []),
       main,
       ...(p.about ? [el('span', { class: 'place-about' }, p.about)] : []),
