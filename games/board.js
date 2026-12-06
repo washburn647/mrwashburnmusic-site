@@ -5,7 +5,7 @@
    With the boards turned off in the studio, or no connection, nothing shows. */
 
 import { el, fx, confetti } from './common.js';
-import { ICONS, TOP, initials as okInitials, placeOf } from './scores.js';
+import { ICONS, TOP, initials as okInitials, placeOf, scoreText } from './scores.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -33,8 +33,8 @@ async function send(board, entry, score) {
   }
 }
 
-/** The board's two lists, Today and All time, the score `lit` lit up. */
-export function view(data, { lit = null, tab = 'today' } = {}) {
+/** A board's two lists, Today and All time, the score `lit` lit up. */
+export function view(board, data, { lit = null, tab = 'today' } = {}) {
   const box = el('div', { class: 'g-board' });
   const tabs = el('div', { class: 'g-board-tabs', role: 'tablist' });
   const body = el('div', { class: 'g-board-body' });
@@ -46,7 +46,7 @@ export function view(data, { lit = null, tab = 'today' } = {}) {
         el('span', { class: 'g-rank' }, String(k + 1)),
         el('span', { class: 'g-icon', 'aria-hidden': 'true' }, ICONS[e.icon] || ''),
         el('span', { class: 'g-initials' }, e.i),
-        el('span', { class: 'g-score' }, String(e.s)))))
+        el('span', { class: 'g-score' }, scoreText(board, e.s)))))
       : el('p', { class: 'g-board-empty', 'aria-label': 'No scores yet' }, '🏆'));
   };
   for (const [id, name] of [['today', 'Today'], ['all', 'All time']]) {
@@ -122,21 +122,21 @@ export async function finish(host, board, score) {
   const data = await load(board);
   if (!data) return;
   if (!qualifies(board, data, score)) {
-    host.append(view(data));
+    host.append(view(board, data));
     return;
   }
   const entry = await ask(host);
   if (!entry) {
-    host.append(view(data));
+    host.append(view(board, data));
     return;
   }
   const out = await send(board, entry, score);
   if (!out || !out.today) {
-    host.append(view(data));
+    host.append(view(board, data));
     return;
   }
   if (out.placed?.today === 1 || out.placed?.all === 1) { fx('tada'); confetti(60); }
-  host.append(view(out, { lit: out.id, tab: out.placed?.today ? 'today' : 'all' }));
+  host.append(view(board, out, { lit: out.id, tab: out.placed?.today ? 'today' : 'all' }));
 }
 
 /** Leaderboards over the page: a title, and a switch when there are several boards ([{ id, name }]). */
@@ -155,7 +155,7 @@ export function overlay(title, boards, at = 0) {
     at = k;
     if (tabs) [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', String(j === k)));
     const data = await load(boards[k].id);
-    if (at === k) spot.replaceChildren(data ? view(data) : el('p', { class: 'g-board-empty' }, '🏆'));
+    if (at === k) spot.replaceChildren(data ? view(boards[k].id, data) : el('p', { class: 'g-board-empty' }, '🏆'));
   }
   document.body.append(box);
   addEventListener('keydown', esc);

@@ -1,7 +1,9 @@
 /* The games (/games/): the leaderboards in Node (games/scores.js, the Worker's scoresApi and Live's
-   lb* methods), Copy Cat's songs and Music Memory's decks, and in Chromium with the site's
-   headers the games page, a Copy Cat Marathon, a Music Memory game of each deck and the
-   studio's Leaderboards tool. */
+   lb* methods), Copy Cat's songs, Music Memory's decks, the word games' words, Word Search's grids,
+   Guess the Word's words and band, and Trivia's questions; and in Chromium with the site's headers
+   the games page, a Copy Cat Marathon, a Music Memory game of each deck, a game of Word Search,
+   Guess the Word and Trivia, the word games on a phone and a tablet, and the studio's Leaderboards
+   tool. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,6 +18,11 @@ const { SONGS, songsFor } = await import('../games/copy-cat/songs.js');
 const D = await import('../games/memory/decks.js');
 const { SYMBOLS, symbol } = await import('../games/memory/symbols.js');
 const { art } = await import('../museum/art.js');
+const WD = await import('../games/words.js');
+const WS = await import('../games/word-search/grid.js');
+const GV = await import('../games/groove.js');
+const GL = await import('../games/guess/levels.js');
+const TV = await import('../games/trivia/questions.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../', import.meta.url);
@@ -57,6 +64,8 @@ const get = (env, board) => W.default.fetch(new Request(`https://mrwashburnmusic
 const studio = async (env, path, method = 'GET', body) => (await W.scoresApi(new Request('https://x/', { method,
   ...(body ? { body: JSON.stringify(body) } : {}) }), env, true, path));
 const DAY = 24 * 3600e3;
+/** The same numbers each run, so a failure can be run again. */
+const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 /* ---- The rules (games/scores.js) ---- */
 
@@ -92,6 +101,27 @@ test('Copy Cat puts the longest first, Music Memory the fewest turns, and a tie 
   const full = list(...Array.from({ length: S.TOP }, (_, k) => 20 - k));
   assert.equal(S.placeOf('copy-cat-easy', full, 11), -1);
   assert.equal(S.placeOf('copy-cat-easy', full, 12), S.TOP - 1);
+});
+
+test('Word Search puts the fastest first and shows the time; Guess the Word puts the most words first', () => {
+  for (const kind of Object.keys(WD.KINDS)) {
+    for (const size of Object.keys(WS.SIZES)) {
+      const b = S.BOARDS[`word-search-${kind}-${size}`];
+      assert.ok(b && b.game === 'Word Search' && b.order === 'low' && b.time, `${kind} ${size}`);
+    }
+  }
+  for (const level of Object.keys(GL.LEVELS)) assert.equal(S.BOARDS[`guess-${level}`]?.order, 'high', level);
+  assert.equal(S.scoreText('word-search-song-easy', 75), '1:15');
+  assert.equal(S.scoreText('word-search-song-easy', 9), '0:09');
+  assert.equal(S.scoreText('guess-easy', 12), '12');
+  assert.equal(S.scoreText('copy-cat-easy', 75), '75');
+  for (const score of [2, 3601]) assert.equal(S.cleanScore('word-search-term-hard', { initials: 'KAY', icon: 'owl', score }), 'score', String(score));
+  assert.deepEqual(S.cleanScore('word-search-term-hard', { initials: 'KAY', icon: 'owl', score: 95 }), { i: 'KAY', icon: 'owl', s: 95 });
+  assert.equal(S.placeOf('word-search-song-easy', [{ s: 40 }, { s: 90 }], 60), 1);
+  assert.equal(S.placeOf('guess-hard', [{ s: 9 }, { s: 4 }], 5), 1);
+  // A blocked word, wherever it is in a run of letters.
+  assert.deepEqual(S.blocked('HARPO'), []);
+  assert.deepEqual(S.blocked('XXPOOXX'), [[2, 3]]);
 });
 
 /* ---- The Worker ---- */
@@ -250,6 +280,163 @@ test('Music Memory: each game’s pairs look and sound different, and every card
   assert.deepEqual([[3, 3], [5, 3], [6, 2], [8, 2], [9, 1]].map(([t]) => D.stars('easy', t)), [3, 3, 2, 2, 1]);
 });
 
+test('the word games’ words: capitals, once each in their kind, with their pictures and sounds, a song’s word in its title', () => {
+  const seen = {};
+  for (const x of WD.WORDS) {
+    assert.match(x.w, /^[A-Z]{3,12}$/, x.w);
+    assert.ok(WD.KINDS[x.kind] && [1, 2, 3].includes(x.level), x.w);
+    assert.ok(!(seen[x.kind] ||= new Set()).has(x.w), `${x.w} twice`);
+    seen[x.kind].add(x.w);
+    if (x.kind === 'instrument') assert.ok(art(x.art) && (x.family === null || WD.FAMILIES[x.family].includes(x.id)), x.w);
+    if (x.kind === 'term') assert.ok(x.clue && (x.symbol ? SYMBOLS.includes(x.symbol) : x.pic), x.w);
+    if (x.kind === 'song') {
+      assert.ok(x.pic && WD.blankTitle(x), `${x.w}: ${x.song}`);
+      assert.ok(!x.tune || SONGS.some((song) => song.id === x.tune), x.w);
+    }
+    for (const part of x.sound || []) assert.ok(SOUNDS[part.i], `${x.w}: ${part.i}`);
+  }
+  for (const id of Object.values(WD.FAMILIES).flat()) assert.ok(art(id), id);
+  assert.deepEqual(WD.blankTitle(WD.WORDS.find((x) => x.w === 'BUNS')), ['Hot Cross ', '']);
+  // A game's words never look alike.
+  const random = seeded(3);
+  for (let k = 0; k < 60; k++) {
+    const got = WD.pickWords(WD.WORDS, 12, random);
+    assert.equal(new Set(got.map((x) => x.w)).size, 12);
+    assert.equal(new Set(got.map((x) => x.art || x.symbol || x.pic)).size, 12);
+  }
+});
+
+test('Word Search: each grid holds its words just once, along its lines, and spells nothing blocked by chance', () => {
+  const random = seeded(11);
+  const rev = (w) => [...w].reverse().join('');
+  for (const kind of Object.keys(WD.KINDS)) {
+    for (const [size, z] of Object.entries(WS.SIZES)) {
+      for (let k = 0; k < 20; k++) {
+        const words = WS.wordsFor(kind, size, random);
+        assert.equal(words.length, z.words, `${kind} ${size}`);
+        for (const x of words) {
+          assert.ok(x.kind === kind && x.w.length <= z.n, x.w);
+          assert.ok(size === 'easy' ? x.level === 1 : size === 'medium' ? x.level <= 2 : x.level >= 2, `${size}: ${x.w}`);
+          for (const y of words) if (y !== x) assert.ok(WS.apart(x.w, y.w), `${x.w} ${y.w}`);
+        }
+        const { grid, placed } = WS.makeGrid(words.map((x) => x.w), size, random);
+        assert.ok(grid.length === z.n && grid.every((row) => row.length === z.n && row.every((L) => /^[A-Z]$/.test(L))));
+        const owner = new Map();
+        for (const p of placed) {
+          assert.ok(z.diagonal || !p.dr || !p.dc, `${p.w} on a diagonal in ${size}`);
+          for (let j = 0; j < p.w.length; j++) {
+            assert.equal(grid[p.r + p.dr * j][p.c + p.dc * j], p.w[j], p.w);
+            const at = `${p.r + p.dr * j},${p.c + p.dc * j}`;
+            owner.set(at, [...(owner.get(at) || []), p.w]);
+          }
+        }
+        const runs = WS.lines(z.n).flatMap((cells) => [cells, [...cells].reverse()]).map((cells) => [cells, cells.map(([r, c]) => grid[r][c]).join('')]);
+        for (const p of placed) {
+          let times = 0;
+          for (const [, text] of runs) for (let i = text.indexOf(p.w); i >= 0; i = text.indexOf(p.w, i + 1)) times++;
+          assert.equal(times, p.w === rev(p.w) ? 2 : 1, p.w);
+        }
+        for (const [cells, text] of runs) {
+          for (const [at, len] of S.blocked(text)) {
+            const by = cells.slice(at, at + len).map(([r, c]) => owner.get(`${r},${c}`) || []);
+            assert.ok(by[0].some((w) => by.every((o) => o.includes(w))), `${text.slice(at, at + len)} by chance in ${size}`);
+          }
+        }
+      }
+    }
+  }
+  // A drag snaps to a line inside the grid; two taps make a line, or none.
+  assert.deepEqual(WS.snap({ r: 0, c: 0 }, { r: 1, c: 4 }, 6, false), { r: 0, c: 4 });
+  assert.deepEqual(WS.snap({ r: 2, c: 2 }, { r: 2, c: 9 }, 6, false), { r: 2, c: 5 });
+  assert.deepEqual(WS.snap({ r: 0, c: 0 }, { r: 3, c: 4 }, 10, true), { r: 4, c: 4 });
+  assert.equal(WS.between({ r: 0, c: 0 }, { r: 1, c: 2 }), null);
+  assert.equal(WS.between({ r: 5, c: 0 }, { r: 2, c: 3 }).length, 4);
+});
+
+test('Guess the Word: a level’s own words first, then the level below’s, none twice; every groove brings its band in part by part', () => {
+  const random = seeded(5);
+  for (const [level, L] of Object.entries(GL.LEVELS)) {
+    const q = GL.queue(level, random);
+    assert.equal(new Set(q.map((x) => x.w)).size, q.length, level);
+    const split = q.findIndex((x) => x.level !== L.n);
+    assert.ok(split === -1 ? L.n === 1 : split >= 20, level);
+    assert.ok(q.slice(split === -1 ? q.length : split).every((x) => x.level === L.n - 1), level);
+    if (level === 'easy') assert.ok(q.every((x) => x.level === 1 && x.w.length <= 6));
+  }
+  const list = GV.check(JSON.parse(fs.readFileSync(new URL('musician-maker/grooves.json', ROOT), 'utf8')).grooves);
+  assert.ok(list.length >= 3);
+  for (const g of list) {
+    assert.deepEqual(Object.keys(g.seats).sort(), [...GV.LAYERS].sort(), g.name);
+    assert.equal(new Set(Object.values(g.seats)).size, 5, `${g.name}: each seat drawn differently`);
+    for (const a of Object.values(g.seats)) assert.ok(art(a), `${g.name}: ${a}`);
+    for (const inst of Object.keys(GV.instrumentsOf(g))) assert.ok(SOUNDS[inst], `${g.name}: ${inst}`);
+    let before = 0;
+    for (let on = 1; on <= 5; on++) {
+      const n = Array.from({ length: g.beats }, (_, k) => GV.beatNotes(g, k, on, 0.5).length).reduce((a, b) => a + b);
+      assert.ok(n > before, `${g.name}: part ${on} adds notes`);
+      before = n;
+    }
+  }
+  assert.deepEqual(GV.check([{ ...list[0], hidden: true }]), []);
+  assert.deepEqual(GV.check(null), []);
+});
+
+test('Trivia: each round asks its level’s questions, the right answer always among the choices, with its sounds and pictures', () => {
+  const random = seeded(9);
+  const titles = new Set(WD.WORDS.filter((x) => x.kind === 'song').map((x) => x.song));
+  const MEASURE = {
+    faster: (n) => n[0][0] - n[1][0], slower: (n) => n[1][0] - n[0][0],
+    louder: (n) => n[0][3], softer: (n) => -n[0][3],
+    higher: (n) => n[0][1], lower: (n) => -n[0][1],
+    longer: (n) => n[0][2], shorter: (n) => -n[0][2],
+  };
+  for (const [level, L] of Object.entries(TV.LEVELS)) {
+    const types = new Set();
+    for (let k = 0; k < 300; k++) {
+      const qs = TV.round(level, random);
+      assert.equal(qs.length, L.count, level);
+      assert.equal(new Set(qs.map((q) => q.ask + q.answer)).size, qs.length, `${level}: a question twice`);
+      qs.forEach((q, j) => {
+        types.add(q.type);
+        assert.ok(j === 0 || q.type !== qs[j - 1].type, `${level}: two ${q.type} in a row`);
+        const ids = q.choices.map((c) => c.id);
+        assert.ok(ids.length >= 2 && ids.length <= 4 && new Set(ids).size === ids.length && ids.includes(q.answer), q.ask);
+        for (const part of [q.sound, ...q.choices.map((c) => c.sound)].filter(Boolean).flat()) assert.ok(SOUNDS[part.i], `${q.ask} ${part.i}`);
+        if (q.play === 'auto') assert.ok(q.sound?.length, q.ask);
+        if (q.layout === 'pics') assert.ok(q.choices.every((c) => art(c.art) && c.label), q.ask);
+        if (q.layout === 'symbols') assert.ok(q.choices.every((c) => SYMBOLS.includes(c.symbol)), q.ask);
+        if (q.type === 'ear') assert.deepEqual(q.sound, WD.WORDS.find((x) => x.kind === 'instrument' && x.id === q.answer).sound);
+        if (q.type === 'compare') {
+          assert.ok(q.play === 'pair' && q.choices.every((c) => c.sound), q.ask);
+          const [a, b] = q.choices.map((c) => MEASURE[q.ask.match(/^Which is (\w+)\?$/)[1]](c.sound[0].n));
+          assert.ok(a !== b && (a > b ? '1' : '2') === q.answer, q.ask);
+        }
+        if (q.type === 'count') assert.equal(q.sound[0].n.length, Number(q.answer));
+        if (q.type === 'rhythm') {
+          assert.ok(q.choices.every((c) => c.beats.length === 4 && c.beats.some((x) => x !== 'rest')), q.ask);
+          assert.deepEqual(q.sound, TV.rhythmSound(q.answer.split(' ')));
+        }
+        if (q.type === 'song') {
+          for (const c of q.choices) {
+            assert.ok(titles.has(c.label), c.label);
+            assert.equal(new RegExp(`\\b${q.answer}\\b`).test(c.label.toUpperCase()), c.id === q.answer, `${q.ask} ${c.label}`);
+          }
+        }
+        if (q.type === 'family') {
+          const F = WD.FAMILIES;
+          const yes = /strings/.test(q.ask) ? F.strings : /blow/.test(q.ask) ? [...F.woodwinds, ...F.brass] : F.hit;
+          for (const c of q.choices) assert.equal(yes.includes(c.id), c.id === q.answer, `${q.ask} ${c.id}`);
+        }
+      });
+    }
+    assert.ok(['ear', 'compare', 'count', 'song', 'family'].every((t) => types.has(t)), level);
+    if (level !== 'easy') assert.ok(types.has('rhythm') && types.has('symbol'), level);
+  }
+  assert.deepEqual([[6, 6], [5, 6], [4, 6], [3, 6]].map(([right, all]) => TV.stars(right, all)), [3, 2, 2, 1]);
+  assert.equal(TV.thing({ w: 'OWL' }), 'an owl');
+  assert.equal(TV.thing({ w: 'BUNS' }), 'buns');
+});
+
 /* ---- In the browser ---- */
 
 let browser, mock;
@@ -283,8 +470,11 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   const { ctx, page } = await open('/games/');
   await page.waitForSelector('.hub-pic svg');
   assert.deepEqual(await page.locator('.hub-link').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')])),
-    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/']]);
+    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Trivia', 'trivia/']]);
   assert.equal(await page.locator('[data-game="memory"] .hub-cards svg').count(), 2);
+  assert.equal(await page.locator('[data-game="word-search"] .hub-grid text.on').count(), 4);
+  assert.equal(await page.locator('[data-game="guess"] .hub-band svg').count(), 3);
+  assert.equal(await page.locator('[data-game="trivia"] .hub-ask-cat').count(), 1);
   await ctx.close();
   assert.deepEqual(errors, []);
 });
@@ -460,6 +650,182 @@ test('Music Memory: every card’s picture fits its card, on a phone and a table
   assert.deepEqual(errors, []);
 });
 
+/* Puts initials and an icon on the board an end panel asks for. */
+async function sign(page, initials, icon) {
+  await page.waitForSelector('.g-ask');
+  for (const L of initials) await page.click(`.g-letters button:text-is("${L}")`);
+  await page.click(`.g-icons [data-icon="${icon}"]`);
+  await page.click('.g-go');
+  await page.waitForSelector('.g-board-list li.lit');
+}
+
+test('Word Search: words found by dragging, backwards and by tapping their ends, the time kept and on the board', async () => {
+  const { ctx, page, env } = await open('/games/word-search/');
+  await page.waitForSelector('.ws-pick');
+  await page.click('.ws-kind[data-kind="song"]');
+  assert.equal(await page.locator('.ws-kind[aria-checked="true"]').getAttribute('data-kind'), 'song');
+  await page.click('.ws-size[data-size="easy"]');
+  await page.waitForSelector('.ws-cell');
+  const { n, rows, words } = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('.ws-cell')];
+    const n = Math.round(Math.sqrt(cells.length));
+    return { n, rows: Array.from({ length: n }, (_, r) => cells.slice(r * n, r * n + n).map((c) => c.textContent).join('')),
+      words: [...document.querySelectorAll('.ws-word button')].map((b) => b.getAttribute('aria-label')) };
+  });
+  assert.equal(n, 6);
+  assert.equal(words.length, 4);
+  assert.ok(words.every((w) => WD.WORDS.some((x) => x.kind === 'song' && x.level === 1 && x.w === w)), words.join());
+  // Easy's words go across or down.
+  const where = (w) => {
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (rows[r].startsWith(w, c)) return [{ r, c }, { r, c: c + w.length - 1 }];
+        if (Array.from(w, (_, k) => rows[r + k]?.[c]).join('') === w) return [{ r, c }, { r: r + w.length - 1, c }];
+      }
+    }
+    return null;
+  };
+  await page.waitForTimeout(500);
+  const box = await page.locator('.ws-board').boundingBox();
+  const xy = ({ r, c }) => ({ x: box.x + ((c + 0.5) * box.width) / n, y: box.y + ((r + 0.5) * box.height) / n });
+  const drag = async (a, b) => {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 3, b.y - 2, { steps: 6 });
+    await page.mouse.up();
+  };
+  // Two letters are no word.
+  await drag(xy({ r: 0, c: 0 }), xy({ r: 0, c: 1 }));
+  assert.equal(await page.locator('.ws-word.found').count(), 0);
+  for (const [k, w] of words.entries()) {
+    const [a, b] = where(w);
+    if (k === 1) {
+      await page.mouse.click(xy(a).x, xy(a).y);
+      await page.mouse.click(xy(b).x, xy(b).y);
+    } else if (k === 2) await drag(xy(b), xy(a));
+    else await drag(xy(a), xy(b));
+    await page.waitForFunction((n) => document.querySelectorAll('.ws-word.found').length === n, k + 1);
+    assert.deepEqual(await page.locator('.ws-board').boundingBox(), box, 'the letters never move');
+  }
+  await page.waitForSelector('.g-end .g-ask');
+  const secs = Number((await page.getAttribute('.g-final-n', 'aria-label')).split(' ')[0]);
+  assert.equal(await page.textContent('.g-final-n'), S.scoreText('word-search-song-easy', secs));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('word-search')).best['song-easy']), secs);
+  await sign(page, 'KAY', 'owl');
+  assert.deepEqual((await env.LIVE.get().lbRead('word-search-song-easy')).all.map(({ i, icon, s }) => [i, icon, s]), [['KAY', 'owl', Math.max(3, secs)]]);
+  assert.match(await page.textContent('.g-board-list li.lit'), new RegExp(S.scoreText('word-search-song-easy', Math.max(3, secs))));
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Guess the Word: a right letter brings in one more of the band, a wrong one knocks one out, and six stop the music', async () => {
+  const { ctx, page, env } = await open('/games/guess/');
+  await page.waitForSelector('.gw-pick');
+  await page.click('.gw-level[data-level="easy"]');
+  await page.waitForSelector('.gw-slot');
+  const word = () => page.locator('.gw-slot').evaluateAll((ss) => ss.map((x) => x.dataset.letter).join(''));
+  const easy = new Set(GL.queue('easy').map((x) => x.w));
+  let w = await word();
+  assert.ok(easy.has(w), w);
+  assert.equal(await page.locator('.gw-seat').count(), 5);
+  assert.equal(await page.locator('.gw-seat.on').count(), 0);
+  const letters = [...new Set(w)];
+  const wrong = [...'QZXJVKWYFGBHPM'].filter((L) => !w.includes(L));
+  await page.click(`.gw-key[data-key="${letters[0]}"]`);
+  assert.equal(await page.locator('.gw-seat.on').count(), 1);
+  assert.equal(await page.locator('.gw-slot.on').count(), [...w].filter((L) => L === letters[0]).length);
+  await page.click(`.gw-key[data-key="${wrong[0]}"]`);
+  assert.equal(await page.locator('.gw-seat.on').count(), 0);
+  assert.equal(await page.locator('.gw-lives i.gone').count(), 1);
+  assert.equal(await page.locator(`.gw-key[data-key="${wrong[0]}"]`).isDisabled(), true);
+  for (const L of letters.slice(1)) await page.keyboard.press(L);
+  await page.waitForFunction(() => document.querySelector('.gw-score-n').textContent === '1');
+  assert.equal(await page.locator('.gw-seat.on').count(), 5, 'solved, the whole band plays');
+  await page.click('.gw-next');
+  await page.waitForFunction((w) => [...document.querySelectorAll('.gw-slot')].map((x) => x.dataset.letter).join('') !== w, w);
+  w = await word();
+  assert.ok(easy.has(w), w);
+  for (const L of [...'QZXJVKWYFGBHPM'].filter((L) => !w.includes(L)).slice(0, 6)) await page.keyboard.press(L);
+  await page.waitForSelector('.gw-slot.missed');
+  assert.equal(await page.locator('.gw-seat.on').count(), 0, 'six wrong, the music stops');
+  await page.waitForSelector('.g-end .g-ask');
+  assert.equal(await page.textContent('.g-final-n'), '1');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('guess')).best.easy), 1);
+  await sign(page, 'MAX', 'dino');
+  assert.deepEqual((await env.LIVE.get().lbRead('guess-easy')).all.map(({ i, icon, s }) => [i, icon, s]), [['MAX', 'dino', 1]]);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Trivia: a round to the end, each missed question back until it’s right, and the stars kept', async () => {
+  const { ctx, page } = await open('/games/trivia/');
+  await page.waitForSelector('.tv-pick');
+  assert.deepEqual(await page.locator('.tv-level-name').allTextContents(), ['Easy', 'Medium', 'Hard']);
+  await page.click('.tv-level[data-level="easy"]');
+  await page.waitForSelector('.tv-play');
+  assert.equal(await page.locator('.tv-dots i').count(), 6);
+  const right = new Map();
+  const asked = [];
+  const missed = new Set();
+  for (let k = 0; k < 30; k++) {
+    // Wait for a question to answer (its sound played), or the end.
+    const state = await (await page.waitForFunction(() => (document.querySelector('.g-end') ? 'end'
+      : document.querySelector('.tv-choices:not(.wait) .tv-choice') && !document.querySelector('.tv-choice.right, .tv-choice.wrong') ? 'ask' : null))).jsonValue();
+    if (state === 'end') break;
+    const q = await page.evaluate(() => ({ ask: document.querySelector('.tv-q').textContent,
+      labels: [...document.querySelectorAll('.tv-choice')].map((b) => b.getAttribute('aria-label')) }));
+    const key = `${q.ask} ${q.labels.join(' / ')}`;
+    asked.push(key);
+    await page.locator('.tv-choice').nth(Math.max(0, q.labels.indexOf(right.get(key)))).click();
+    await page.waitForSelector('.tv-choice.right, .tv-choice.wrong');
+    if (await page.locator('.tv-choice.wrong').count()) {
+      assert.ok(!missed.has(key), 'the right one was shown');
+      missed.add(key);
+      right.set(key, await page.locator('.tv-choice.show').getAttribute('aria-label'));
+    }
+  }
+  await page.waitForSelector('.g-end');
+  assert.equal(asked.length, 6 + missed.size);
+  for (const key of missed) assert.ok(asked.indexOf(key) < 6 && asked.lastIndexOf(key) >= 6, `${key} came back at the end`);
+  const got = 6 - missed.size;
+  assert.equal(await page.getAttribute('.tv-final', 'aria-label'), `${got} of 6 right the first time`);
+  assert.equal(await page.locator('.tv-dots i.on').count(), got);
+  assert.equal(await page.locator('.tv-dots i.late').count(), missed.size);
+  assert.equal(await page.locator('.g-end .g-stars.big i.on').count(), TV.stars(got, 6));
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('trivia')).stars.easy), TV.stars(got, 6));
+  await page.click('.g-end-buttons button:has-text("Menu")');
+  await page.waitForSelector('.tv-pick');
+  assert.equal(await page.locator('.tv-level[data-level="easy"] .g-stars i.on').count(), TV.stars(got, 6));
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the word games fit a phone, a tablet and a phone on its side', async () => {
+  const GAMES = [
+    ['/games/word-search/', '.ws-pick', '.ws-size[data-size="hard"]', '.ws-cell', '.ws-board, .ws-word'],
+    ['/games/guess/', '.gw-pick', '.gw-level[data-level="hard"]', '.gw-slot', '.gw-key, .gw-seat, .gw-slot, .gw-clue'],
+    ['/games/trivia/', '.tv-pick', '.tv-level[data-level="hard"]', '.tv-choice', '.tv-choice, .tv-bubble, .tv-cat-box'],
+  ];
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1180, height: 820 }, { width: 844, height: 390 }]) {
+    for (const [path, pick, go, ready, parts] of GAMES) {
+      const at = `${path} ${viewport.width}×${viewport.height}`;
+      const { ctx, page } = await open(path, { viewport });
+      await page.waitForSelector(pick);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${at}: the start is no wider than the screen`);
+      await page.click(go);
+      await page.waitForSelector(ready);
+      await page.waitForTimeout(800);
+      const out = await page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+      }).map((x) => x.className), parts);
+      assert.deepEqual(out, [], at);
+      await ctx.close();
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('the studio’s Leaderboards tool lists the boards, removes a score and turns them off', async () => {
   const { env, live, storage } = makeEnv();
   await live.lbAdd('1.1.1.1', 'copy-cat-easy', { i: 'KAY', icon: 'rocket', s: 9 });
@@ -475,7 +841,7 @@ test('the studio’s Leaderboards tool lists the boards, removes a score and tur
   });
   await page.goto(mock.base + '/studio/scores/');
   await page.waitForSelector('.lb-game');
-  assert.deepEqual(await page.locator('.lb-game h2').allTextContents(), ['Copy Cat', 'Music Memory']);
+  assert.deepEqual(await page.locator('.lb-game h2').allTextContents(), ['Copy Cat', 'Music Memory', 'Word Search', 'Guess the Word']);
   const easy = page.locator('.lb-board', { has: page.locator('h3', { hasText: /^Easy$/ }) });
   assert.deepEqual(await easy.locator('.lb-list').first().locator('li strong').allTextContents(), ['KAY', 'MAX']);
   const remove = easy.locator('.lb-list').first().locator('li', { hasText: 'KAY' }).locator('button');

@@ -46,15 +46,72 @@ turns taken (two cards a turn).
 - Stars: three for close to perfect (pairs × 1.6 turns), two up to pairs × 2.5, otherwise one.
 - For the tests, a card carries its pair (`data-pair`) only while it is face up.
 
+## The word games' words (`words.js`)
+
+Word Search, Guess the Word and Trivia share one list of words, in three kinds: Instruments,
+Music Words and Songs. A word's `level` (1, 2 or 3) is the first level it comes up in; 1 is for
+K–2.
+
+- An instrument has the museum's drawing, Music Memory's sound and its family (strings,
+  woodwinds, brass, or hit; piano and organ are in none, as they're both).
+- A music word has a picture (an emoji, or one of Music Memory's symbols), a clue, and some a
+  sound (fast, slow, loud, an echo).
+- A song word is a whole word from the title of a song on Kyle's planner, with an emoji; a few
+  of Copy Cat's songs also give it a tune (`tune`).
+- `pickWords` never puts two words that look alike (word or picture) in one game.
+
+## Word Search (`word-search/`)
+
+Find every word in the letters: drag along it (either way), or tap its first and last letter.
+A word found plays its sound, and its chip is crossed off.
+
+- `grid.js`: Easy is 6×6 with 4 K–2 words, Medium 8×8 with 6, both across and down; Hard 10×10
+  with 8, diagonals too. No word is inside another, each is in the grid just once, and the
+  letters around them never spell one of `scores.js`'s blocked words by chance (one inside a
+  real word, like BASS, is fine).
+- The clock counts while the page shows. Stars by seconds a word (15 or less three, 30 or less
+  two); the best time and stars stay on the device, and a time can go on its board.
+
+## Guess the Word (`guess/`)
+
+A word's letters are hidden and its clue says what kind it is (a song shows its title with the
+word left out; a music word, its clue). Each right letter brings one more of the band into a
+groove, each wrong one knocks one out, and six wrong letters stop the music. A word solved
+plays the whole groove, and the next word comes. The score is the words solved in a row.
+
+- `levels.js`: Easy is the K–2 words of six letters or fewer, with a picture; Medium and Hard
+  ask their own level's words first, then the level below's, and Hard plays an instrument
+  without showing it.
+- `groove.js`: Kyle's Groove Lab grooves (what he last published, else `grooves.json`), each
+  layer a seat in the band drawn as its instrument, joining drums first. A groove plays its 2/4
+  version (else its 6/8), only if every layer plays something and it isn't hidden.
+- The computer's keys type letters; Enter or Space goes on to the next word.
+- For the tests, each letter's slot carries its letter (`data-letter`).
+
+## Trivia (`trivia/`)
+
+Mookie asks a round of questions: Easy six, Medium seven, Hard eight. A question missed shows
+the right answer and comes back at the end until it's right. Stars for the ones right the first
+time (all three, all but one or two two), the best kept on the device. No leaderboard.
+
+- `questions.js` makes each round fresh from the word list, never the same kind twice in a row:
+  which instrument is this (by ear; on Easy the others sound nothing like it), which of two is
+  faster, louder, higher or longer, how many beats, which rhythm (du, du de, and rests past
+  Easy, drawn by `symbols.js`'s `beats`), which song has a rooster in it, which one has strings
+  (do you blow, do you hit), which symbol means loud, which word means very fast.
+
 ## Leaderboards
 
-A board for each Copy Cat keyboard (longest pattern) and each Music Memory deck and size
-(fewest turns), each with Today (Kyle's time zone) and All time, ten each. At the end of a game
-a score good enough for either list asks for three initials and an icon; nothing else is asked.
+A board for each Copy Cat keyboard (longest pattern), each Music Memory deck and size (fewest
+turns), each Word Search kind and size (fastest, shown as m:ss by `scoreText`) and each Guess
+the Word level (most words), each with Today (Kyle's time zone) and All time, ten each. At the
+end of a game a score good enough for either list asks for three initials and an icon; nothing
+else is asked.
 
 - `scores.js` (shared with the Worker) has the boards, the icons and the rules: initials are
-  three letters and never one of its rude words (kept moved one letter on, so the list doesn't
-  read as the words). The Worker checks every score again.
+  three letters and never one of its rude words. Its words (three letters for initials, longer
+  ones for Word Search's letters too, `blocked`) are kept moved one letter on, so the list
+  doesn't read as the words. The Worker checks every score again.
 - The Worker (`scoresApi`, Live's `lb*` methods in `worker/index.js`) keeps the boards in the
   LIVE namespace's object named `scores`, so they need no new Durable Object namespace. It keeps
   no IP: a sender is Live's keyed hash, only to slow a flood (120 scores in 10 minutes, generous
@@ -64,7 +121,9 @@ a score good enough for either list asks for three initials and an icon; nothing
 
 ## Tests
 
-`tests/games.test.mjs`: the rules and the Worker in Node, the songs and decks, and in Chromium a
-Copy Cat Marathon, a Music Memory game of each deck, that every card's picture fits its card,
-and the studio tool. A new game page also goes in the feedback test's `PAGES` and the apps
-test's `PARTS`.
+`tests/games.test.mjs`: the rules and the Worker in Node, the songs and decks, the word list,
+Word Search's grids, Guess the Word's words and band, and Trivia's questions; and in Chromium a
+Copy Cat Marathon, a Music Memory game of each deck, that every card's picture fits its card, a
+game of Word Search, Guess the Word and Trivia, that the word games fit a phone, a tablet and
+a phone on its side, and the studio tool. A new game page also goes in the feedback test's
+`PAGES`, the apps test's `PARTS` and the prelaunch test's `SHUT`.

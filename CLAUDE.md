@@ -129,7 +129,8 @@ and the studio hub shows a bubble of new ones on each section.
 
 ## Games (`games/`)
 
-Kyle's music games for kids (K–2 first): the games page, Copy Cat and Music Memory. Read
+Kyle's music games for kids (K–2 first): the games page, Copy Cat, Music Memory, and the word
+games (Word Search, Guess the Word, Trivia), which share `games/words.js`. Read
 `games/README.md` first.
 
 - Leaderboards ask for three initials (letters, never one of `games/scores.js`'s rude words) and
@@ -138,5 +139,7 @@ Kyle's music games for kids (K–2 first): the games page, Copy Cat and Music Me
   object named `scores`). Kyle removes scores or turns the boards off at `/studio/scores/`.
 - Best scores and stars stay on the device (localStorage) and are never sent.
 - Mookie is `musician-maker/rig.js`'s; the instrument drawings are the museum's (`museum/art.js`).
-- Tests: `tests/games.test.mjs`. A new game page goes in the feedback test's `PAGES` and the apps
-  test's `PARTS`.
+  Guess the Word plays Kyle's Groove Lab grooves (`games/groove.js`, live first).
+- Word Search's letters never spell a blocked word by chance (`blocked` in `games/scores.js`).
+- Tests: `tests/games.test.mjs`. A new game page goes in the feedback test's `PAGES`, the apps
+  test's `PARTS` and the prelaunch test's `SHUT`.

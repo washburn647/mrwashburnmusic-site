@@ -5,7 +5,7 @@
    - Turn off hides every board in the games and takes no new scores; Turn on brings them back. */
 
 import { h, confirmButton } from '../dom.js';
-import { BOARDS, ICONS } from '/games/scores.js';
+import { BOARDS, ICONS, scoreText } from '/games/scores.js';
 
 const app = document.getElementById('app');
 let data = null;
@@ -48,7 +48,7 @@ function list(board, name, entries, today = false) {
     entries.length ? h('ol', {}, entries.map((e) => h('li', {},
       h('span', { class: 'lb-icon', 'aria-hidden': 'true' }, ICONS[e.icon] || ''),
       h('strong', {}, e.i),
-      h('span', { class: 'lb-s' }, String(e.s)),
+      h('span', { class: 'lb-s' }, scoreText(board, e.s)),
       h('small', {}, when(e.at, today)),
       confirmButton('Remove', 'Sure?', () => act(`${board}/${e.id}`, { method: 'DELETE' })))))
       : h('p', { class: 'lb-none' }, 'None yet'));
