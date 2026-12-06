@@ -14,6 +14,7 @@
    Dancing Time adds dance and yawn, m.pose({ l, r, sway, lean, footL, footR }) (both arms, a
    sway about his feet, a lean and a lifted foot, all on springs, so one pose flows into the
    next) and m.stomp(side) (a foot up and down, with a squash as it lands).
+   Phone Call adds mad (angry lids and gritted teeth: scene-phone.css shows them).
    Fixed markup only: nothing a learner types goes in here. Stops itself when removed. */
 
 import { fur } from './cats.js';
@@ -77,6 +78,11 @@ const MARKUP = `
     <g class="r-eyes-star" fill="#f2c94c">
       <path d="M82 63 L85 72 L94 72 L87 78 L90 87 L82 81 L74 87 L77 78 L70 72 L79 72 Z"/>
       <path d="M118 63 L121 72 L130 72 L123 78 L126 87 L118 81 L110 87 L113 78 L106 72 L115 72 Z"/></g>
+    <g class="r-eyes-mad">
+      <ellipse cx="82" cy="75" rx="11.5" ry="12.5" fill="${EYE}"/><ellipse cx="118" cy="75" rx="11.5" ry="12.5" fill="${EYE}"/>
+      <ellipse cx="84" cy="79" rx="2.4" ry="6.2" fill="#0b0b0d"/><ellipse cx="116" cy="79" rx="2.4" ry="6.2" fill="#0b0b0d"/>
+      <path d="M68 58 H98 V79 L68 64 Z M132 58 H102 V79 L132 64 Z" fill="${CAT}"/>
+      <path d="M70 64.5 L96 76.5 M130 64.5 L104 76.5" stroke="#55555f" stroke-width="2.6" stroke-linecap="round"/></g>
     <g class="r-shades"><path d="M66 68 H96 Q96 86 82 86 Q68 86 66 68 Z M104 68 H134 Q132 86 118 86 Q104 86 104 68 Z" fill="#111"/>
       <path d="M62 68 H138" stroke="#111" stroke-width="4"/><path d="M71 72 L77 72 M109 72 L115 72" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/></g>
     <g class="r-blush" fill="#e58a9a" opacity=".55"><ellipse cx="68" cy="92" rx="7" ry="4"/><ellipse cx="132" cy="92" rx="7" ry="4"/></g>
@@ -87,6 +93,8 @@ const MARKUP = `
     <path class="r-mouth m-grin" d="M86 98 Q100 110 114 96" stroke="#6a6a72" stroke-width="2.2" fill="none" stroke-linecap="round"/>
     <g class="r-mouth m-chew"><ellipse cx="66" cy="96" rx="12" ry="10" fill="${CAT}" stroke="${EDGE}" stroke-width="1.2"/><ellipse cx="134" cy="96" rx="12" ry="10" fill="${CAT}" stroke="${EDGE}" stroke-width="1.2"/>
       <path d="M93 101 Q100 105 107 101" stroke="#6a6a72" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+    <g class="r-mouth m-grr"><rect x="88" y="98.5" width="24" height="8.5" rx="3.4" fill="#f4f1ea" stroke="#4a3438" stroke-width="1.3"/>
+      <path d="M94 98.8 V106.7 M100 98.8 V106.7 M106 98.8 V106.7 M88.6 102.8 H111.4" stroke="#a39a9c" stroke-width="1"/></g>
     <path class="r-mouth m-wavy" d="M89 103 Q92 99 95 103 T101 103 T107 103 T113 103" stroke="#6a6a72" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     <g class="r-whiskers" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"><path d="M84 95 L52 89"/><path d="M84 99 L51 101"/><path d="M116 95 L148 89"/><path d="M116 99 L149 101"/></g>
     <g class="r-snot"><circle cx="111" cy="97" r="8" fill="#d8f0fb" fill-opacity=".55" stroke="#8fc8e6" stroke-width="1.3"/><circle cx="108" cy="94" r="2.2" fill="#fff" opacity=".8"/></g>
@@ -120,6 +128,8 @@ const MOODS = {
   // Dancing Time: in the groove, and a yawn as big as his head.
   dance: { eyes: 'happy', mouth: 'open', dil: 1, crouch: 0, tail: 0.8, tailSpeed: 8, ears: 5, blush: true },
   yawn: { eyes: 'sleep', mouth: 'o', dil: 1, crouch: -0.3, tail: 0.1, tailSpeed: 1, ears: -10, arms: 'up' },
+  // Phone Call: hopping mad (angry lids, gritted teeth, ears back, tail lashing).
+  mad: { eyes: 'mad', mouth: 'grr', dil: 0.6, crouch: -0.2, tail: 0.65, tailSpeed: 11, ears: -18 },
 };
 
 export function rigMookie() {

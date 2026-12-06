@@ -1,0 +1,448 @@
+/* Phone Call (scene-phone.js). Shares the comic lettering, bubbles, dust and sticker photos of
+   Mouse Catcher (scenes.css, the ms- classes), Mookie's rig and Bindi and Rusty's (cats.js,
+   scene-supper.css). Photos are in props/ (CREDITS.txt). One unit (--u) is a hundredth of the
+   stage's height, or a little less than a hundredth of its width on a narrow one; heights are
+   in units from the bottom, x in percent of the width. The rooms are below 62, the line above. */
+
+.scene-pc { container-type: size; overflow: hidden; isolation: isolate; background: var(--sky2);
+  --u: min(1cqh, .9cqw); --gap: calc(1.6 * var(--u));
+  /* The 1950s: mint and pink, a checkered floor, pastel phones. */
+  --sky1: #9fd8ff; --sky2: #e4f5ff; --view: linear-gradient(180deg, #9fd8ff, #e4f5ff);
+  --wallL: #bfe8d6; --wallR: #f7c9d4; --pat: rgba(255, 255, 255, .28); --trim: #e85a71; --trim2: #b8394f;
+  --floor: repeating-conic-gradient(#fbf7ef 0 25%, #2b2b33 0 50%) 0 0 / calc(5 * var(--u)) calc(5 * var(--u));
+  --rug: transparent; --frame: #fffaf0; --curtain: #f9e79f; --table: #e85a71; --table2: #c0c4c8;
+  --phL: #f49ac1; --phL2: #c96f98; --phR: #7fd1c2; --phR2: #4fa898; --ph3: #fffaf0;
+  --cordL: #f49ac1; --cordR: #7fd1c2; --pole: #7a5432; --pole2: #9c7046; }
+/* The 1970s: wood panelling, orange circles, avocado and harvest gold. */
+.scene-pc[data-theme="groovy"] { --sky1: #ff9f45; --sky2: #ffe08a; --view: linear-gradient(180deg, #ff9f45, #ffe08a);
+  --wallL: #8a5a2b; --wallR: #d9782d; --pat: rgba(255, 220, 150, .3); --trim: #5a3d24; --trim2: #3f2a18;
+  --floor: radial-gradient(circle at 30% 40%, rgba(0, 0, 0, .14) 0 22%, transparent 24%) 0 0 / calc(1.4 * var(--u)) calc(1.4 * var(--u)), #7b5a2e;
+  --rug: #e07b39; --frame: #d9a066; --curtain: #c0562f; --table: #7a4e24; --table2: #5a3a1b;
+  --phL: #8f9e3b; --phL2: #66731f; --phR: #e3a51c; --phR2: #b07f12; --ph3: #f3ead2;
+  --cordL: #8f9e3b; --cordR: #e3a51c; }
+/* The 1980s: neon, a grid floor; a banana phone and a hamburger phone. */
+.scene-pc[data-theme="neon"] { --sky1: #1a0b3d; --sky2: #ff4fa3; --view: linear-gradient(180deg, #1a0b3d, #7a2a8c 60%, #ff4fa3);
+  --wallL: #1b1b2f; --wallR: #2b1640; --pat: rgba(94, 242, 255, .32); --trim: #5ef2ff; --trim2: #ff4fd8;
+  --floor: linear-gradient(#ff4fd8 1px, transparent 1px) 0 0 / 100% calc(3 * var(--u)), linear-gradient(90deg, #ff4fd8 1px, transparent 1px) 0 0 / calc(6 * var(--u)) 100%, #2a0f45;
+  --rug: transparent; --frame: #5ef2ff; --curtain: #ff4fd8; --table: #111; --table2: #ff4fd8;
+  --phL: #f2d13b; --phL2: #c9a520; --phR: #d93a2b; --phR2: #9c2418; --ph3: #fff6c8;
+  --cordL: #f2d13b; --cordR: #d93a2b; }
+/* A snowy log cabin: red and green phones, a fire. */
+.scene-pc[data-theme="snowy"] { --sky1: #8ea6bd; --sky2: #e3ecf3; --view: linear-gradient(180deg, #a9bccd, #eef3f8);
+  --wallL: #8b5a33; --wallR: #7d4f2c; --pat: rgba(0, 0, 0, .22); --trim: #fafcff; --trim2: #d7e3ee;
+  --floor: repeating-linear-gradient(90deg, #a0703f 0 calc(8 * var(--u)), #7d5530 0 calc(8.4 * var(--u)));
+  --rug: repeating-linear-gradient(0deg, transparent 0 6px, rgba(0, 0, 0, .25) 6px 9px), repeating-linear-gradient(90deg, #b22222 0 6px, #8b1a1a 6px 12px);
+  --frame: #6e4526; --curtain: #2e6b3a; --table: #6e4526; --table2: #4f311a;
+  --phL: #c8102e; --phL2: #8f0b20; --phR: #2e7d43; --phR2: #1f5a2e; --ph3: #fff8e8;
+  --cordL: #c8102e; --cordR: #2e7d43; }
+/* A space station: metal panels, portholes, white space phones. */
+.scene-pc[data-theme="space"] { --sky1: #03040c; --sky2: #161c44; --view: radial-gradient(circle at 70% 30%, #2a3170, #05060f 70%);
+  --wallL: #9aa6b8; --wallR: #b3bdcc; --pat: rgba(0, 0, 0, .2); --trim: #5d6678; --trim2: #3b4252;
+  --floor: repeating-linear-gradient(45deg, #2e3542 0 3px, #454e5f 3px 7px);
+  --rug: transparent; --frame: #5d6678; --curtain: transparent; --table: #c9d1dd; --table2: #7b8597;
+  --phL: #f4f6fa; --phL2: #c9d1dd; --phR: #e6eeff; --phR2: #b8c6e6; --ph3: #0b1a2a;
+  --cordL: #f4f6fa; --cordR: #e6eeff; }
+/* The Prank Caller rings at night, from a phone booth across the street. */
+.scene-pc.boss { --sky1: #070b26; --sky2: #2e2a66; }
+
+.pc-cam { position: absolute; inset: 0; }
+.pc-cam > * { pointer-events: none; }
+
+/* ---------- the sky ---------- */
+.pc-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--sky1), var(--sky2)); }
+/* A mast on each house for the line. */
+.pc-sky::before, .pc-sky::after { content: ''; position: absolute; bottom: calc(60 * var(--u)); height: calc(35 * var(--u)); width: calc(1.4 * var(--u));
+  background: linear-gradient(90deg, var(--pole), var(--pole2)); border-radius: 2px; }
+.pc-sky::before { left: calc(.4 * var(--u)); } .pc-sky::after { right: calc(.4 * var(--u)); }
+.scene-pc[data-theme="neon"] .pc-sky { background: linear-gradient(180deg, var(--sky1), #6a2a8c 55%, var(--sky2) 80%, #ffb36b); }
+.scene-pc[data-theme="neon"] .pc-sky::before, .scene-pc[data-theme="neon"] .pc-sky::after { background: #5ef2ff; box-shadow: 0 0 calc(1 * var(--u)) #5ef2ff; }
+.pc-extras { position: absolute; inset: 0; }
+.pc-extras i { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * var(--u)); display: block; }
+/* Clouds, daisies, neon sparkles, snow, stars. */
+.scene-pc[data-theme="pastel"]:not(.boss) .pc-extras i { width: calc(14 * var(--u) * var(--s)); height: calc(4.6 * var(--u) * var(--s)); border-radius: 99px; background: #fff; opacity: .9;
+  box-shadow: calc(3 * var(--u)) calc(-2 * var(--u)) 0 calc(.6 * var(--u)) #fff; animation: pc-drift 18s linear infinite; animation-delay: calc(var(--d) * 3); }
+.scene-pc[data-theme="pastel"]:not(.boss) .pc-extras i:nth-child(n+5) { display: none; }
+.scene-pc[data-theme="groovy"]:not(.boss) .pc-extras i { width: calc(4.4 * var(--u) * var(--s)); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #ffcf3a 0 26%, transparent 28%), conic-gradient(from 0deg, #fff 0 20deg, transparent 20deg 36deg, #fff 36deg 56deg, transparent 56deg 72deg, #fff 72deg 92deg, transparent 92deg 108deg, #fff 108deg 128deg, transparent 128deg 144deg, #fff 144deg 164deg, transparent 164deg 180deg, #fff 180deg 200deg, transparent 200deg 216deg, #fff 216deg 236deg, transparent 236deg 252deg, #fff 252deg 272deg, transparent 272deg 288deg, #fff 288deg 308deg, transparent 308deg 324deg, #fff 324deg 344deg, transparent 344deg);
+  -webkit-mask: radial-gradient(circle, #000 66%, transparent 68%); mask: radial-gradient(circle, #000 66%, transparent 68%); animation: pc-spinslow 7s linear infinite; animation-delay: var(--d); opacity: .85; }
+.scene-pc[data-theme="groovy"]:not(.boss) .pc-extras i:nth-child(n+8) { display: none; }
+.scene-pc:is([data-theme="neon"], [data-theme="space"], .boss) .pc-extras i { width: calc(.8 * var(--u) * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 calc(1 * var(--u)) rgba(255, 255, 255, .8); animation: pc-twinkle 1.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+.scene-pc[data-theme="neon"]:not(.boss) .pc-extras i:nth-child(3n) { background: #5ef2ff; box-shadow: 0 0 calc(1.2 * var(--u)) #5ef2ff; }
+.scene-pc[data-theme="neon"]:not(.boss) .pc-extras i:nth-child(3n+1) { background: #ff4fd8; box-shadow: 0 0 calc(1.2 * var(--u)) #ff4fd8; }
+.scene-pc[data-theme="snowy"]:not(.boss) .pc-extras i { width: calc(1.1 * var(--u) * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: .9;
+  animation: pc-snow 6s linear infinite; animation-delay: var(--d); }
+@keyframes pc-drift { from { translate: -20cqw 0; } to { translate: 30cqw 0; } }
+@keyframes pc-spinslow { to { rotate: 360deg; } }
+@keyframes pc-twinkle { from { opacity: .25; scale: .6; } to { opacity: 1; scale: 1; } }
+@keyframes pc-snow { from { translate: 0 calc(-40 * var(--u)); opacity: 0; } 15% { opacity: .95; } to { translate: calc(4 * var(--u)) calc(30 * var(--u)); opacity: .2; } }
+
+/* ---------- the rooms ---------- */
+.pc-room { position: absolute; bottom: 0; height: calc(62 * var(--u)); width: calc(50% - var(--gap)); overflow: hidden; }
+.pc-room.pc-l { left: 0; --wall: var(--wallL); }
+.pc-room.pc-r { right: 0; --wall: var(--wallR); }
+.pc-wall { position: absolute; inset: 0; background: var(--wall); }
+.pc-wall::after { content: ''; position: absolute; inset: 0; opacity: 1;
+  background: repeating-linear-gradient(45deg, var(--pat) 0 2px, transparent 2px calc(5 * var(--u))), repeating-linear-gradient(-45deg, var(--pat) 0 2px, transparent 2px calc(5 * var(--u))); }
+.scene-pc[data-theme="groovy"] .pc-l .pc-wall::after { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .22) 0 2px, transparent 2px calc(5.5 * var(--u))),
+  repeating-linear-gradient(90deg, transparent 0 calc(1.6 * var(--u)), rgba(255, 220, 160, .08) 0 calc(2.2 * var(--u))); }
+.scene-pc[data-theme="groovy"] .pc-r .pc-wall::after { background: radial-gradient(circle, #f6b25a 0 28%, #8a4a1c 29% 33%, transparent 34%) 0 0 / calc(9 * var(--u)) calc(9 * var(--u)); }
+.scene-pc[data-theme="neon"] .pc-wall::after { background: repeating-linear-gradient(60deg, transparent 0 calc(3 * var(--u)), rgba(94, 242, 255, .3) 0 calc(3.4 * var(--u)), transparent 0 calc(7 * var(--u))),
+  radial-gradient(circle, rgba(255, 79, 216, .45) 0 18%, transparent 20%) 0 0 / calc(6 * var(--u)) calc(6 * var(--u)); }
+.scene-pc[data-theme="snowy"] .pc-wall::after { background: repeating-linear-gradient(180deg, rgba(255, 220, 170, .14) 0 calc(.6 * var(--u)), transparent 0 calc(4.6 * var(--u)), var(--pat) 0 calc(5.2 * var(--u))); }
+.scene-pc[data-theme="space"] .pc-wall::after { background: radial-gradient(circle, rgba(0, 0, 0, .35) 0 6%, transparent 8%) calc(-5.2 * var(--u)) calc(-5.2 * var(--u)) / calc(12 * var(--u)) calc(12 * var(--u)),
+  linear-gradient(90deg, var(--pat) 0 2px, transparent 2px) 0 0 / calc(12 * var(--u)) 100%, linear-gradient(var(--pat) 0 2px, transparent 2px) 0 0 / 100% calc(12 * var(--u)); }
+/* The roof edge, and a cornice. */
+.pc-room::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(2.4 * var(--u)); z-index: 2; background: var(--trim); border-bottom: calc(.6 * var(--u)) solid var(--trim2); }
+.scene-pc[data-theme="snowy"] .pc-room::before { height: calc(3 * var(--u)); border-radius: 0 0 40% 40% / 0 0 100% 100%; box-shadow: 0 calc(.6 * var(--u)) 0 rgba(0, 0, 0, .08); }
+.scene-pc[data-theme="neon"] .pc-room::before { box-shadow: 0 0 calc(1.4 * var(--u)) var(--trim); }
+.pc-floor { position: absolute; left: 0; right: 0; bottom: 0; height: calc(11 * var(--u)); background: var(--floor); border-top: calc(.7 * var(--u)) solid var(--trim2); }
+.pc-rug { position: absolute; left: 50%; bottom: calc(1 * var(--u)); width: calc(34 * var(--u)); height: calc(6 * var(--u)); translate: -50% 0; border-radius: 50%; background: var(--rug); }
+.scene-pc[data-theme="groovy"] .pc-rug { background: radial-gradient(ellipse, #e07b39 0 55%, #c25e22 56% 60%, #e07b39 61%); box-shadow: 0 0 0 calc(.5 * var(--u)) #c25e22; }
+.pc-room.pc-l .pc-rug { left: 50%; } .pc-room.pc-r .pc-rug { left: 50%; }
+
+.pc-window { position: absolute; bottom: calc(25 * var(--u)); width: calc(17 * var(--u)); height: calc(21 * var(--u)); overflow: hidden; background: var(--view);
+  border: calc(1.1 * var(--u)) solid var(--frame); box-shadow: inset 0 0 0 calc(.3 * var(--u)) rgba(0, 0, 0, .25); }
+.pc-l .pc-window { left: calc(3 * var(--u)); } .pc-r .pc-window { right: calc(3 * var(--u)); }
+.pc-pane { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, transparent calc(50% - .5 * var(--u)), var(--frame) 0 calc(50% + .5 * var(--u)), transparent 0),
+  linear-gradient(transparent calc(50% - .5 * var(--u)), var(--frame) 0 calc(50% + .5 * var(--u)), transparent 0),
+  linear-gradient(125deg, transparent 20%, rgba(255, 255, 255, .35) 22% 30%, transparent 32% 52%, rgba(255, 255, 255, .25) 54% 58%, transparent 60%); }
+.pc-curtain { position: absolute; top: 0; bottom: 0; width: 24%; z-index: 3; background: repeating-linear-gradient(90deg, var(--curtain) 0 calc(1.2 * var(--u)), color-mix(in srgb, var(--curtain), #000 18%) 0 calc(2 * var(--u))); }
+.pc-curtain.l { left: 0; border-radius: 0 0 60% 0; } .pc-curtain.r { right: 0; border-radius: 0 0 0 60%; }
+.scene-pc[data-theme="space"] .pc-window { border-radius: 50%; width: calc(17 * var(--u)); height: calc(17 * var(--u)); border-width: calc(1.6 * var(--u)); box-shadow: 0 0 0 calc(.5 * var(--u)) #5d6678; }
+.scene-pc[data-theme="space"] .pc-pane { background: linear-gradient(125deg, transparent 20%, rgba(255, 255, 255, .2) 22% 30%, transparent 32%); }
+.scene-pc[data-theme="space"] .pc-window::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 30% 40%, #fff 0 1px, transparent 2px) 0 0 / calc(5 * var(--u)) calc(4 * var(--u)); }
+.scene-pc[data-theme="snowy"] .pc-pane { box-shadow: inset 0 calc(-3 * var(--u)) calc(2 * var(--u)) rgba(255, 255, 255, .75), inset 0 0 calc(2 * var(--u)) rgba(255, 255, 255, .6); }
+.scene-pc[data-theme="neon"] .pc-window { box-shadow: 0 0 calc(1.4 * var(--u)) var(--frame); }
+.scene-pc[data-theme="neon"] .pc-curtain { background: repeating-linear-gradient(180deg, #ff4fd8 0 calc(.8 * var(--u)), #8a1f78 0 calc(1.6 * var(--u))); width: 100%; height: 30%; bottom: auto; border-radius: 0; }
+.scene-pc[data-theme="neon"] .pc-curtain.r { display: none; }
+
+.pc-pic { position: absolute; bottom: calc(34 * var(--u)); width: calc(11 * var(--u)); rotate: -3deg; }
+.pc-l .pc-pic { right: calc(3 * var(--u)); } .pc-r .pc-pic { left: calc(3 * var(--u)); rotate: 3deg; }
+.pc-pic svg, .pc-deco svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pc-frame { fill: var(--frame); }
+.pc-deco { position: absolute; bottom: calc(9.5 * var(--u)); width: calc(6 * var(--u)); }
+.pc-l .pc-deco { right: calc(3 * var(--u)); } .pc-r .pc-deco { left: calc(3 * var(--u)); }
+.scene-pc[data-theme="pastel"] .pc-deco { bottom: calc(46 * var(--u)); width: calc(8 * var(--u)); }
+.scene-pc[data-theme="pastel"] .pc-l .pc-deco { right: calc(16 * var(--u)); } .scene-pc[data-theme="pastel"] .pc-r .pc-deco { left: calc(16 * var(--u)); }
+.scene-pc[data-theme="neon"] .pc-deco { width: calc(11 * var(--u)); }
+.scene-pc[data-theme="snowy"] .pc-deco { width: calc(14 * var(--u)); bottom: calc(10 * var(--u)); }
+.scene-pc[data-theme="space"] .pc-deco { bottom: calc(46 * var(--u)); width: calc(8 * var(--u)); }
+.scene-pc[data-theme="space"] .pc-l .pc-deco { right: calc(16 * var(--u)); } .scene-pc[data-theme="space"] .pc-r .pc-deco { left: calc(16 * var(--u)); }
+.pc-lava { animation: pc-lava 4s ease-in-out infinite alternate; }
+@keyframes pc-lava { to { translate: 0 -12px; } }
+.pc-spk { transform-box: fill-box; transform-origin: center; }
+.scene-pc[data-beat="a"] .pc-spk { scale: 1.12; }
+.pc-fire { transform-box: fill-box; transform-origin: 50% 100%; animation: pc-fire .3s ease-in-out infinite alternate; }
+@keyframes pc-fire { to { scale: 1.08 .88; } }
+.pc-planet { transform-box: view-box; transform-origin: 25px 25px; animation: pc-orbit 10s linear infinite; }
+@keyframes pc-orbit { from { translate: -14px 6px; } to { translate: 14px -6px; } }
+/* At the top of the combo the rooms pulse with the beat. */
+.scene-pc[data-tier="4"][data-beat="a"] .pc-wall { filter: brightness(1.12) saturate(1.25); }
+
+/* The street at night, and the booth (the boss). */
+.pc-street .pc-wall { background: linear-gradient(transparent calc(100% - 2px), rgba(0, 0, 0, .25) 0) 0 0 / calc(8 * var(--u)) calc(3 * var(--u)),
+  linear-gradient(90deg, transparent calc(100% - 2px), rgba(0, 0, 0, .25) 0) 0 0 / calc(8 * var(--u)) calc(6 * var(--u)), linear-gradient(180deg, #3b2230, #2a1a26); }
+.pc-street .pc-wall::after { display: none; }
+.pc-street .pc-window, .pc-street .pc-pic, .pc-street .pc-deco, .pc-street .pc-rug { display: none; }
+.pc-street .pc-floor { background: #4a4f5c; border-top-color: #8a8f9c; height: calc(6 * var(--u)); }
+.pc-street::before { background: #1f1420; border-bottom-color: #120c14; }
+.pc-lamp { position: absolute; left: calc(4 * var(--u)); bottom: calc(5 * var(--u)); width: calc(1.2 * var(--u)); height: calc(48 * var(--u)); background: #22252c; }
+.pc-lamp::before { content: ''; position: absolute; left: 50%; top: 0; width: calc(6 * var(--u)); height: calc(3 * var(--u)); translate: -20% -50%; border-radius: 50% 50% 10% 10%; background: #2c3038; }
+.pc-lamp::after { content: ''; position: absolute; left: 50%; top: calc(1 * var(--u)); width: calc(30 * var(--u)); height: calc(50 * var(--u)); translate: -40% 0;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 220, 140, .45), transparent 70%); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+.pc-booth { position: absolute; left: 14%; right: 4%; bottom: calc(5 * var(--u)); height: calc(52 * var(--u));
+  border: calc(1.4 * var(--u)) solid #c1272d; border-top-width: calc(5 * var(--u)); border-radius: calc(2 * var(--u)) calc(2 * var(--u)) 0 0;
+  background: linear-gradient(180deg, rgba(255, 245, 200, .22), rgba(255, 245, 200, .08)); box-shadow: inset 0 0 calc(4 * var(--u)) rgba(255, 240, 180, .35); }
+.pc-booth-sign { position: absolute; left: 50%; top: calc(-4.2 * var(--u)); translate: -50% 0; width: 70%; height: calc(3.2 * var(--u)); border-radius: 4px; background: #fff7d6;
+  box-shadow: 0 0 calc(1.4 * var(--u)) #ffe9a0; }
+.pc-booth-sign::after { content: 'PHONE'; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; letter-spacing: .25em; color: #17171b; font-size: calc(2.2 * var(--u)); }
+.pc-booth-back { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10 * var(--u)), rgba(193, 39, 45, .5) 0 calc(10.8 * var(--u))),
+  repeating-linear-gradient(180deg, transparent 0 calc(12 * var(--u)), rgba(193, 39, 45, .5) 0 calc(12.8 * var(--u))); }
+
+/* ---------- the pole and the line ---------- */
+.pc-pole { position: absolute; left: 50%; bottom: 0; width: calc(2.4 * var(--u)); height: calc(97 * var(--u)); margin-left: calc(-1.2 * var(--u));
+  background: linear-gradient(90deg, var(--pole), var(--pole2) 45%, var(--pole)); border-radius: calc(.6 * var(--u)) calc(.6 * var(--u)) 0 0; }
+.pc-pole::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 calc(6 * var(--u)), rgba(0, 0, 0, .18) 0 calc(6.3 * var(--u))); }
+.pc-arm { position: absolute; left: 50%; bottom: calc(var(--y) * var(--u) - 1.9 * var(--u)); width: calc(12 * var(--u)); height: calc(1.2 * var(--u)); translate: -50% 0; background: var(--pole); border-radius: 2px; }
+.pc-arm::before, .pc-arm::after { content: ''; position: absolute; bottom: 100%; width: calc(1.1 * var(--u)); height: calc(.9 * var(--u)); border-radius: 40% 40% 20% 20%; background: #7fc8a9; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.pc-arm::before { left: calc(.6 * var(--u)); } .pc-arm::after { right: calc(.6 * var(--u)); }
+.scene-pc[data-theme="space"] .pc-pole, .scene-pc[data-theme="space"] .pc-arm, .scene-pc[data-theme="space"] .pc-sky::before, .scene-pc[data-theme="space"] .pc-sky::after { background: linear-gradient(90deg, #5d6678, #9aa6b8 45%, #5d6678); }
+.scene-pc[data-theme="neon"] .pc-pole, .scene-pc[data-theme="neon"] .pc-arm { background: #2a0f45; box-shadow: 0 0 0 1px #5ef2ff, 0 0 calc(1 * var(--u)) #5ef2ff; }
+.pc-wires { position: absolute; left: 0; right: 0; bottom: calc(60 * var(--u)); height: calc(40 * var(--u)); }
+.pc-wires svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.pc-wire path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.pc-w0 { stroke: #17171b; stroke-width: calc(1.15 * var(--u)); }
+.pc-w1 { stroke-width: calc(.65 * var(--u)); }
+.pc-w2 { stroke: #fff; stroke-opacity: .5; stroke-width: calc(.18 * var(--u)); }
+.pc-wires.pc-hum svg { animation: pc-hum .06s steps(2) infinite; }
+@keyframes pc-hum { to { translate: 0 1px; } }
+/* Snapped at the pole: each half swings down from its house. */
+.pc-wires.pc-snapped > svg:first-child { visibility: hidden; }
+.pc-wires .pc-half-l { clip-path: inset(-50% 50% -50% -10%); transform-origin: 0 55%; animation: pc-droop-l .7s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.pc-wires .pc-half-r { clip-path: inset(-50% -10% -50% 50%); transform-origin: 100% 55%; animation: pc-droop-r .7s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+@keyframes pc-droop-l { to { rotate: 28deg; } }
+@keyframes pc-droop-r { to { rotate: -28deg; } }
+
+/* String lights on the wires (tier 2 and up). */
+.pc-lights { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; }
+.scene-pc:is([data-tier="2"], [data-tier="3"], [data-tier="4"]) .pc-lights { opacity: 1; }
+.pc-lights.pc-gone { opacity: 0 !important; }
+.pc-lights i { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * var(--u)); width: calc(1.1 * var(--u)); height: calc(1.7 * var(--u)); translate: -50% 100%;
+  border-radius: 50% 50% 45% 45% / 40% 40% 60% 60%; background: var(--c); box-shadow: 0 0 calc(1.2 * var(--u)) var(--c); border-top: calc(.4 * var(--u)) solid #333; }
+.scene-pc[data-beat="a"] .pc-lights i:nth-child(odd), .scene-pc[data-beat="b"] .pc-lights i:nth-child(even) { filter: brightness(1.5); box-shadow: 0 0 calc(2.2 * var(--u)) var(--c); }
+
+/* ---------- birds on the wires ---------- */
+.pc-birds { position: absolute; inset: 0; }
+.pc-bird { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * var(--u) - .1 * var(--bs) * var(--u)); width: calc(var(--bs) * var(--u)); aspect-ratio: 1; margin-left: calc(var(--bs) * var(--u) * -.5); }
+.pc-bird svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 97%; }
+.pc-c1 { fill: var(--c); } .pc-c2 { fill: var(--c2); }
+.pc-bird .pc-frz, .pc-bird .pc-xeyes, .pc-bird .pc-beak-open, .pc-bird .pc-soot { display: none; }
+.pc-bird.pc-sing .pc-beak { display: none; } .pc-bird.pc-sing .pc-beak-open { display: inline; }
+.pc-bird.pc-sing svg { animation: pc-tweet .25s ease-out; }
+@keyframes pc-tweet { 40% { transform: translateY(-14%) scale(1.06, .96); } }
+.pc-bird.s-call svg { animation: pc-perch .34s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes pc-perch { from { transform: translateY(-80%) scale(.5) rotate(-20deg); opacity: 0; } }
+.pc-bird::after { content: ''; position: absolute; left: 50%; top: 55%; width: 150%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: calc(.5 * var(--u)) solid var(--rc, transparent); opacity: 0; pointer-events: none; }
+.pc-bird.s-on { --rc: #ffd84a; } .pc-bird.s-close { --rc: #e6ecf5; } .pc-bird.s-off { --rc: #ff4a3a; }
+.pc-bird.pc-react::after { animation: pc-ring .5s ease-out; }
+@keyframes pc-ring { from { scale: .4; opacity: 1; } to { scale: 1.5; opacity: 0; } }
+.pc-bird.s-on svg { filter: drop-shadow(0 0 calc(.7 * var(--u)) #ffd84a) drop-shadow(0 0 1px #fff); }
+.pc-bird.s-close svg { filter: drop-shadow(0 0 calc(.6 * var(--u)) #e6ecf5); }
+.pc-bird.s-off svg { filter: drop-shadow(0 0 calc(.5 * var(--u)) #ff4a3a); }
+.pc-bird.s-off .pc-frz { display: inline; }
+.pc-bird.s-off .pc-pup { transform-box: fill-box; transform-origin: center; scale: .6; }
+.pc-bird.pc-react svg { animation: pc-hop .3s ease-out; }
+.pc-bird.s-off.pc-react svg { animation: pc-ruffle .35s ease-out; }
+@keyframes pc-hop { 35% { transform: translateY(-22%) scale(.94, 1.08); } 70% { transform: translateY(0) scale(1.06, .94); } }
+@keyframes pc-ruffle { 20% { transform: rotate(-14deg) scale(1.12); } 45% { transform: rotate(12deg) scale(1.1); } 70% { transform: rotate(-6deg); } }
+.pc-bird.pc-blink .pc-eyes { transform-box: fill-box; transform-origin: center; animation: pc-blink .18s ease-in-out; }
+@keyframes pc-blink { 50% { scale: 1 .1; } }
+.pc-bird.pc-duck svg { animation: pc-duck .4s ease-out; }
+@keyframes pc-duck { 40% { transform: translateY(-70%) scale(.9, 1.1); } }
+.pc-bird.pc-ruffle svg { animation: pc-ruffle .45s ease-out; }
+.pc-bird.pc-bob svg { animation: pc-bob .3s ease-out; } .pc-bird.pc-bob2 svg { animation: pc-bob2 .3s ease-out; }
+@keyframes pc-bob { 40% { transform: translateY(-10%) rotate(-6deg); } }
+@keyframes pc-bob2 { 40% { transform: translateY(-10%) rotate(6deg); } }
+.pc-bird.pc-flyoff { animation: pc-flyoff .5s ease-in forwards; }
+@keyframes pc-flyoff { 20% { transform: translateY(-20%) scale(1.1); } to { transform: translate(calc(var(--bs) * var(--u) * 3), calc(var(--bs) * var(--u) * -4)) rotate(30deg) scale(.6); opacity: 0; } }
+.pc-bird.pc-frazzled .pc-frz, .pc-bird.pc-frazzled .pc-xeyes, .pc-bird.pc-frazzled .pc-soot { display: inline; }
+.pc-bird.pc-frazzled .pc-eyes { display: none; }
+.pc-bird.pc-frazzled svg { filter: none; animation: pc-buzz .07s steps(2) 6; }
+.pc-bird.pc-fall { animation: pc-fall .7s ease-in forwards; }
+@keyframes pc-fall { 20% { transform: translateY(-10%) rotate(10deg); } to { transform: translateY(calc(60 * var(--u))) rotate(200deg); opacity: 0; } }
+.pc-bird.pc-melt svg { transition: transform .5s ease-out; transform: scale(1.18, .8); }
+.pc-bird.pc-melt .pc-pup { display: none; }
+.pc-bird.pc-swoon svg { transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); transform: translateY(96%) rotate(180deg); }
+.pc-bird.pc-swoon .pc-pup { display: none; }
+/* The crowd: sparrows, a little smaller. */
+.pc-crowd { z-index: 0; }
+/* A note on the wrong wire: a crackle of static there. */
+.pc-zap { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * var(--u)); width: calc(4.6 * var(--u)); aspect-ratio: 1; translate: -50% 50%;
+  background: #ff4a3a; clip-path: polygon(50% 0, 58% 34%, 92% 12%, 68% 44%, 100% 56%, 64% 62%, 80% 96%, 50% 70%, 22% 98%, 34% 62%, 0 52%, 32% 42%, 10% 10%, 42% 32%);
+  animation: pc-crackle .12s steps(2) infinite; filter: drop-shadow(0 0 3px #ffd84a); }
+@keyframes pc-crackle { to { rotate: 25deg; scale: 1.2; } }
+/* A note running along the line. */
+.pc-zip { position: absolute; width: calc(2.6 * var(--u)); aspect-ratio: 1; translate: -50% 50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 28%, var(--c) 45%, transparent 70%); box-shadow: 0 0 calc(1.6 * var(--u)) var(--c); }
+.pc-zip.pc-razz { width: calc(4 * var(--u)); background: radial-gradient(circle, #fff 0 20%, #ff5ab0 40%, transparent 70%); animation: pc-razz .08s steps(2) infinite; }
+@keyframes pc-razz { to { scale: 1.4 .7; } }
+.pc-zip.pc-purrwave { width: calc(6 * var(--u)); background: radial-gradient(circle, transparent 0 38%, #ffb3c8 46%, transparent 62%); box-shadow: none; }
+/* Things sent down the line ride a wire. */
+.pc-ride { position: absolute; translate: -50% 50%; z-index: 2; }
+.pc-ride svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pc-birds .pc-prize { width: calc(11 * var(--u)); }
+.pc-birds .pc-pie { width: calc(10 * var(--u)); }
+.pc-birds .pc-lips { width: calc(8 * var(--u)); animation: pc-pucker .2s ease-in-out infinite alternate; }
+@keyframes pc-pucker { to { scale: 1.15 .85; } }
+.pc-birds .pc-fishzip { width: calc(17 * var(--u)); }
+.pc-birds .pc-cream { width: calc(4 * var(--u)); height: calc(3 * var(--u)); border-radius: 50%; background: #fffaf0; box-shadow: 0 0 0 2px #d9cfbd; display: block; }
+.pc-bolt { position: absolute; left: 0; right: 0; bottom: calc(var(--y) * var(--u)); height: calc(5 * var(--u)); translate: 0 50%; animation: pc-flicker .08s steps(2) infinite; }
+.pc-bolt svg { width: 100%; height: 100%; display: block; }
+@keyframes pc-flicker { to { opacity: .35; translate: 0 calc(50% + 2px); } }
+.pc-holdsign { position: absolute; left: 36%; bottom: calc(var(--y) * var(--u)); translate: -50% 0; transform-origin: 50% 0; padding: calc(.8 * var(--u)) calc(1.6 * var(--u)); margin-bottom: calc(-9 * var(--u));
+  background: #ffd84a; color: #17171b; border: calc(.5 * var(--u)) solid #17171b; border-radius: calc(1 * var(--u)); font-weight: 700; font-size: calc(3 * var(--u)); letter-spacing: .08em; white-space: nowrap;
+  animation: pc-sign .7s cubic-bezier(.3, 1.6, .5, 1) both, pc-swing 1.2s .7s ease-in-out infinite alternate; }
+.pc-holdsign::before { content: ''; position: absolute; left: 20%; right: 20%; bottom: 100%; height: calc(4 * var(--u)); border: 2px solid #17171b; border-bottom: 0; }
+@keyframes pc-sign { from { translate: -50% calc(-30 * var(--u)); } }
+@keyframes pc-swing { from { rotate: -5deg; } to { rotate: 5deg; } }
+
+/* ---------- the photos ---------- */
+.pc-pigeon { position: absolute; left: calc(5 * var(--u)); bottom: calc(61.4 * var(--u)); width: calc(15 * var(--u)); z-index: 1; }
+.pc-pigeon img { transform-origin: 30% 100%; }
+.pc-pigeon.pc-peck img { animation: pc-peck .28s ease-out; } .pc-pigeon.pc-peck2 img { animation: pc-peck2 .28s ease-out; }
+@keyframes pc-peck { 45% { transform: translateX(9%) skewX(-8deg); } }
+@keyframes pc-peck2 { 45% { transform: translateX(4%) scaleY(.94); } }
+.pc-pigeon.pc-flee { animation: pc-flee .6s ease-in forwards; }
+@keyframes pc-flee { to { transform: translate(-40%, -200%) rotate(-30deg); opacity: 0; } }
+.pc-guest { position: absolute; left: 50%; bottom: -12%; width: 92%; translate: -50% 0; z-index: 1; animation: pc-peekup .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes pc-peekup { from { transform: translateY(100%); } }
+.pc-guest .ms-photo { width: 100%; }
+.pc-mini { position: absolute; width: 22%; }
+.pc-mini svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pc-mini .pc-hs1 { fill: #ffffff; } .pc-mini .pc-hs2 { fill: #c9ced8; }
+.pc-g-goat .pc-mini { left: 2%; top: 10%; rotate: -20deg; }
+.pc-g-hen .pc-mini { right: 4%; top: 6%; rotate: 20deg; scale: -1 1; }
+.pc-guest.pc-bob img, .pc-guest.pc-bob .pc-mini { animation: pc-bob .3s ease-out; }
+.pc-guest.pc-bob2 img, .pc-guest.pc-bob2 .pc-mini { animation: pc-bob2 .3s ease-out; }
+.pc-guest.pc-chime { animation: pc-chime .3s ease-out; }
+@keyframes pc-chime { 40% { transform: translateY(-8%) scale(1.06); } }
+.pc-guest.pc-gone { animation: pc-sink .4s ease-in forwards; }
+@keyframes pc-sink { to { transform: translateY(110%); } }
+.pc-booth .pc-guest { left: 78%; bottom: 100%; width: calc(13 * var(--u)); }
+/* The goat that climbs the pole and chews the line. */
+.pc-climber { position: absolute; left: 50%; bottom: calc(var(--y) * var(--u) - 2 * var(--u)); width: calc(20 * var(--u)); translate: -50% 0; z-index: 3;
+  animation: pc-climb .45s cubic-bezier(.3, 1.3, .5, 1) both; }
+@keyframes pc-climb { from { transform: translateY(calc(70 * var(--u))) rotate(-20deg); } }
+.pc-climber .pc-mini { left: 4%; top: 6%; rotate: -24deg; width: 24%; }
+.pc-climber.pc-chew img { animation: pc-chew .16s ease-in-out 4; }
+@keyframes pc-chew { 50% { transform: rotate(-6deg) translateY(4%); } }
+/* Wrong number: the bulldog's side of the screen. */
+.pc-panel { position: absolute; left: calc(50% + var(--gap)); right: 0; bottom: 0; height: calc(62 * var(--u)); z-index: 8; overflow: hidden;
+  border-left: calc(.8 * var(--u)) solid #17171b; animation: pc-slidein .32s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes pc-slidein { from { transform: translateX(105%); } }
+.pc-panel-wall { position: absolute; inset: 0; display: block;
+  background: radial-gradient(circle, rgba(255, 255, 255, .18) 0 18%, transparent 20%) 0 0 / calc(7 * var(--u)) calc(7 * var(--u)), linear-gradient(180deg, #4f8fd1 0 82%, #7b5a2e 82%); }
+.pc-panel .ms-photo { position: absolute; left: 50%; bottom: calc(1 * var(--u)); width: auto; height: 80%; translate: -50% 0; }
+.pc-panel .pc-mini { right: 22%; top: 18%; width: calc(9 * var(--u)); rotate: 24deg; scale: -1 1; }
+.pc-panel.pc-growl .ms-photo { animation: pc-growl .08s steps(2) 6; }
+@keyframes pc-growl { to { translate: calc(-50% + 3px) -2px; } }
+.pc-panel.pc-out { animation: pc-slideout .35s ease-in forwards; }
+@keyframes pc-slideout { to { transform: translateX(105%); } }
+
+/* ---------- the cats and their phones ---------- */
+.pc-mookie, .pc-pal { bottom: calc(2 * var(--u)); width: calc(41.4 * var(--u)); z-index: 2; }
+.pc-mookie { left: calc(25% - 20.7 * var(--u)); }
+.pc-pal { left: calc(75% - 20.7 * var(--u)); }
+.scene-pc.boss .pc-pal { left: calc(73% - 20.7 * var(--u)); bottom: calc(5.5 * var(--u)); }
+.rig svg[data-eyes="mad"] .r-eyes-mad, .rig svg[data-mouth="grr"] .m-grr, .kat svg[data-mouth="grr"] .m-grr { display: inline; }
+.pc-hs-m, .pc-act, .pc-cord-m { --ph1: var(--phL); --ph2: var(--phL2); --cord: var(--cordL); }
+.pc-hs-f, .pc-fbase, .pc-cord-f { --ph1: var(--phR); --ph2: var(--phR2); --cord: var(--cordR); }
+.scene-pc.boss .pc-hs-f, .scene-pc.boss .pc-fbase, .scene-pc.boss .pc-cord-f { --ph1: #2b2f36; --ph2: #15171b; --cord: #c9ced8; }
+.pc-hs1, .pc-b1 { fill: var(--ph1); } .pc-hs2, .pc-b2 { fill: var(--ph2); } .pc-b3 { fill: var(--ph3); }
+.pc-screen { fill: #0b1a2a; }
+.pc-glow { stroke: #5ef2ff; } rect.pc-glow, circle.pc-glow { fill: #5ef2ff; }
+.pc-hs.pc-off, .pc-act.pc-off .pc-cradle, .pc-fbase.pc-lifted .pc-cradle { display: none; }
+.pc-key { transform-box: fill-box; transform-origin: 50% 100%; }
+.pc-key.pc-press { animation: pc-press .18s ease-out; }
+@keyframes pc-press { 30% { translate: 0 2.5px; scale: 1 .9; filter: brightness(1.3); } }
+.pc-dial { transform-box: fill-box; transform-origin: center; }
+.pc-dial.pc-spin { animation: pc-dialspin .9s cubic-bezier(.3, .8, .5, 1); }
+@keyframes pc-dialspin { 40% { rotate: 160deg; } }
+.pc-act.pc-ringing, .pc-fbase.pc-ringing svg { transform-box: fill-box; transform-origin: 50% 100%; animation: pc-ring .12s ease-in-out 6; }
+@keyframes pc-ring { 25% { rotate: -6deg; translate: 0 -2px; } 75% { rotate: 6deg; translate: 0 -2px; } }
+.pc-act.pc-slammed, .pc-fbase.pc-slammed svg { transform-box: fill-box; transform-origin: 50% 100%; animation: pc-slam .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pc-slam { 15% { scale: 1.12 .78; } 45% { scale: .94 1.08; } }
+.pc-act.pc-set, .pc-fbase.pc-set svg { transform-box: fill-box; transform-origin: 50% 100%; animation: pc-set .3s ease-out; }
+@keyframes pc-set { 30% { scale: 1.04 .95; } }
+.pc-fbase.pc-press svg { animation: pc-set .2s ease-out 2; }
+.pc-hs-m.pc-buzz { animation: pc-buzz .06s steps(2) 10; }
+@keyframes pc-buzz { to { translate: 1.5px -1px; } }
+.pc-table { position: absolute; right: 2%; bottom: calc(3 * var(--u)); width: calc(17 * var(--u)); height: calc(14 * var(--u)); z-index: 1; }
+.pc-table-top { position: absolute; left: 0; right: 0; top: 0; height: calc(2.2 * var(--u)); background: var(--table); border-radius: calc(.8 * var(--u)); box-shadow: 0 calc(.5 * var(--u)) 0 rgba(0, 0, 0, .25); display: block; }
+.pc-table-legs { position: absolute; left: 14%; right: 14%; top: calc(2.2 * var(--u)); bottom: 0; border-left: calc(1.2 * var(--u)) solid var(--table2); border-right: calc(1.2 * var(--u)) solid var(--table2); display: block; }
+.pc-fbase { position: absolute; right: calc(2% + 1.5 * var(--u)); bottom: calc(16.6 * var(--u)); width: calc(14 * var(--u)); aspect-ratio: 100 / 64; z-index: 1; }
+.pc-fbase svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.scene-pc[data-theme="neon"]:not(.boss) .pc-fbase { width: calc(18 * var(--u)); right: 2%; }
+.scene-pc.boss .pc-fbase { right: calc(4% + 3 * var(--u)); bottom: calc(22 * var(--u)); width: calc(10 * var(--u)); aspect-ratio: 60 / 90; }
+.pc-cords { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 3; }
+.pc-cord path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pc-cord .pc-c0 { stroke: #17171b; stroke-width: calc(.8 * var(--u)); }
+.pc-cord .pc-c1 { stroke: var(--cord); stroke-width: calc(.42 * var(--u)); }
+.pc-cord .pc-wrap { stroke: var(--cord); stroke-width: calc(.9 * var(--u)); filter: drop-shadow(0 1px 0 #17171b) drop-shadow(0 -1px 0 #17171b); }
+.pc-armoured .pc-c0 { stroke-width: calc(1.1 * var(--u)); }
+.pc-armoured .pc-c1 { stroke-width: calc(.7 * var(--u)); stroke-dasharray: 2 2; }
+/* The Prank Caller's disguise, piece by piece; red cheeks when he's caught. */
+.pc-pal .pc-dg.pc-gone, .pc-pal .pc-cheeks { display: none; }
+.pc-pal.pc-caught .pc-cheeks { display: inline; }
+.pc-flypiece { position: absolute; overflow: visible; pointer-events: none; z-index: 6; }
+/* Worn, splatted, kissed, bearded. */
+.pc-beard { transform-box: fill-box; transform-origin: 50% 0; scale: 1 0; transition: scale 1.3s ease-out; }
+.pc-bearded .pc-beard { scale: 1 1; }
+.pc-splat, .pc-kissmark { animation: pc-stick .25s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes pc-stick { from { scale: 1.6; opacity: 0; } }
+.pc-peek { animation: pc-peek .45s ease-out both; transform-box: fill-box; transform-origin: center; }
+@keyframes pc-peek { 0% { scale: 1 0; } 55% { scale: 1 1.2; } 100% { scale: 1 1; } }
+.pc-worn { animation: pc-stick .3s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center; }
+/* The cats' moves. */
+.pc-mookie.pc-wobble { animation: pc-wobble .3s ease-out; }
+@keyframes pc-wobble { 30% { transform: rotate(-3deg); } 65% { transform: rotate(2deg); } }
+.pc-huff { animation: pc-huff .5s ease-out; }
+@keyframes pc-huff { 30% { transform: translateY(-3%) scale(1.04, .97); } 60% { transform: translateY(0) scale(.98, 1.02); } }
+.pc-giggle { animation: pc-giggle .25s ease-out; }
+@keyframes pc-giggle { 50% { transform: translateY(-2%) rotate(-2deg); } }
+.pc-laugh { animation: pc-laugh .14s ease-in-out 6; }
+@keyframes pc-laugh { 50% { transform: translateY(-2.5%) scale(1.02, .98); } }
+.pc-cackle { animation: pc-cackle .12s ease-in-out 6; }
+@keyframes pc-cackle { 50% { transform: rotate(-3deg) translateY(-1.5%); } }
+.pc-snicker { animation: pc-giggle .2s ease-out; }
+.pc-warble { animation: pc-warble .2s ease-in-out; }
+@keyframes pc-warble { 50% { transform: skewX(-3deg) scale(1.02, .98); } }
+.pc-crouch { animation: pc-crouch .5s ease-in-out both; }
+@keyframes pc-crouch { 60%, 100% { transform: translateY(4%) scale(1.08, .88); } }
+.pc-vibe { animation: pc-buzz .05s steps(2) 16; }
+.pc-swoony { animation: pc-swoony .9s ease-in-out; transform-origin: 50% 100%; }
+@keyframes pc-swoony { 30% { transform: rotate(-8deg); } 60% { transform: rotate(5deg); } }
+.pc-zapped { animation: pc-zapped .08s steps(2) 7; }
+@keyframes pc-zapped { to { transform: translate(2px, -1px); } }
+.rig .pc-xray, .kat .pc-xray { display: none; position: absolute; left: 0; top: 0; pointer-events: none; fill: #f6fbff; filter: drop-shadow(0 0 calc(.45 * var(--u)) #7fe8ff); }
+.pc-xraying > svg.pc-xray { display: block; }
+.pc-xraying > svg:not(.pc-xray) { filter: brightness(0) drop-shadow(0 0 calc(.5 * var(--u)) #7fe8ff); }
+.pc-xray .x-stick, .pc-xray .x-ribs, .pc-xray .x-tail { fill: none; stroke: #f6fbff; stroke-linecap: round; }
+.pc-xray .x-stick { stroke-width: 5.5; }
+.pc-xray .x-ribs { stroke-width: 4.2; }
+.pc-xray .x-tail { stroke-width: 6; stroke-dasharray: 7 3.5; stroke-linecap: butt; }
+.pc-xray .x-hole { fill: #000; }
+.pc-xray .x-teeth { fill: none; stroke: #000; stroke-width: 1.5; }
+.pc-twirl { animation: pc-twirl .4s ease-in-out; }
+@keyframes pc-twirl { 50% { transform: scaleX(-1); } }
+.pc-squeeze { animation: pc-squeeze .5s ease-in-out both; }
+@keyframes pc-squeeze { 50%, 100% { transform: scale(.88, 1.06); } }
+.pc-crowd, .pc-bird { pointer-events: none; }
+
+/* A hole in each wall, cat-shaped: the friend's way through. */
+.pc-hole { position: absolute; bottom: calc(3 * var(--u)); width: calc(30 * var(--u)); aspect-ratio: 40 / 60; z-index: 1; animation: pc-stick .2s ease-out both; }
+.pc-hole svg { width: 100%; height: 100%; display: block; }
+.pc-hole-in { fill: var(--sky2); }
+.pc-hole-l { right: calc(-15 * var(--u)); } .pc-hole-r { left: calc(-15 * var(--u)); }
+
+/* ---------- effects (stage px) ---------- */
+.pc-fx { z-index: 6; }
+.pc-note { position: absolute; translate: -50% -50%; color: var(--c); font-size: clamp(16px, 6cqh, 32px); font-weight: 700; line-height: 1; pointer-events: none;
+  text-shadow: 0 0 6px var(--c), 0 2px 0 #000; animation: pc-note 1s ease-out forwards; }
+.pc-note.s-on { text-shadow: 0 0 2px #fff, 0 0 10px #ffd84a, 0 2px 0 #000; }
+.pc-note.s-off { filter: saturate(.4); animation-name: pc-note-bad; }
+@keyframes pc-note { from { transform: scale(.5); opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--dx), var(--rise)) scale(1.25) rotate(14deg); opacity: 0; } }
+@keyframes pc-note-bad { from { transform: scale(.5); opacity: 1; } 30% { transform: translate(-6px, -10px) rotate(-30deg); } 60% { transform: translate(6px, -16px) rotate(30deg); opacity: 1; }
+  to { transform: translate(var(--dx), calc(var(--rise) * .4)) rotate(120deg) scale(.8); opacity: 0; } }
+.pc-spark-fx { position: absolute; width: 3cqh; aspect-ratio: 1; margin: -1.5cqh; background: #fff; pointer-events: none;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: pc-spark .6s ease-out forwards; }
+.pc-spark-fx.gold { background: #ffd84a; }
+@keyframes pc-spark { from { transform: scale(calc(var(--s) * .3)); } 40% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(90deg); opacity: 0; } }
+.pc-heart { position: absolute; translate: -50% -50%; color: #ff4f7a; font-size: clamp(14px, 5cqh, 28px); line-height: 1; pointer-events: none; text-shadow: 0 0 2px #fff, 0 2px 0 #7a1030;
+  animation: pc-heart 1.2s ease-out forwards; }
+@keyframes pc-heart { from { transform: scale(calc(var(--s) * .3)); opacity: 1; } 75% { opacity: 1; } to { transform: translate(var(--dx), -11cqh) scale(var(--s)); opacity: 0; } }
+.ms-dust.pc-dust { background: #e9e2d6; }
+.pc-steam { position: absolute; width: 4cqh; aspect-ratio: 1; margin: -2cqh; border-radius: 50%; background: #fff; opacity: .9; pointer-events: none; animation: pc-steam .9s ease-out forwards; }
+@keyframes pc-steam { from { transform: scale(.3); } to { transform: translate(var(--dx), -9cqh) scale(1.6); opacity: 0; } }
+.ms-bubble.pc-sly { background: #2b2420; color: #fff3c4; font-style: italic; border-color: #fff3c4; }
+.ms-bubble.pc-sly::after { border-top-color: #fff3c4; }
+.ms-speed.pc-flash { background: #fff; }
+.pc-fx .pc-prize { position: absolute; }
+.pc-fx .pc-prize svg, .pc-fx .pc-pie svg, .pc-fx .pc-lips svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pc-fx .pc-pie { position: absolute; width: calc(14 * var(--u)); }
+.pc-fx .pc-lips { position: absolute; width: calc(8 * var(--u)); }
+.pc-fx .ms-photo.pc-fish { position: absolute; width: calc(21 * var(--u)); }
+.pc-fish.pc-got.pc-bite { animation: pc-bite .3s ease-out; }
+@keyframes pc-bite { 40% { scale: .8 1.1; } }
+.pc-fish.pc-got.pc-eaten { transition: scale .3s ease-in, opacity .3s; scale: .2; opacity: 0; }
+.pc-clock { position: absolute; width: calc(10 * var(--u)); translate: -50% -50%; animation: pc-stick .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+.pc-clock svg, .pc-web svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pc-hand-h, .pc-hand-m { transform-box: view-box; transform-origin: 20px 20px; animation: pc-spinslow .9s linear infinite; }
+.pc-hand-m { animation-duration: .15s; }
+.pc-web { position: absolute; width: calc(13 * var(--u)); translate: -30% -30%; transform-origin: 0 0; animation: pc-web 1s ease-out both; }
+@keyframes pc-web { from { scale: 0; opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-extras i, .pc-lava, .pc-fire, .pc-planet, .pc-hand-h, .pc-hand-m, .pc-holdsign, .pc-zap, .pc-bolt, .pc-zip.pc-razz, .pc-wires.pc-hum svg, .pc-birds .pc-lips { animation: none !important; }
+}

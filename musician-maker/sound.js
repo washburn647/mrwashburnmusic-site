@@ -21,8 +21,9 @@ let G = null; // the groove playing
 export const HITS = ['claves', 'log-drum-low', 'log-drum-high', 'bass-drum', 'snare', 'shaker', 'tambourine',
   'cymbal', 'triangle', 'cowbell', 'agogo', 'guiro', 'bongo-high', 'bongo-low', 'conga', 'finger-cymbals', 'sleigh-bells'];
 const PITCHED = { bass: [36, 52], horn: [60, 74], marimba: [60, 88], trombone: [40, 55], harp: [52, 84], xylophone: [60, 89], piano: [52, 81] };
-/* The tuned instruments do re mi is played on (Play It, task 'tune'). 'bowl' is synthesized. */
-export const TUNED = ['harp', 'xylophone', 'marimba', 'piano', 'bowl'];
+/* The tuned instruments do re mi is played on (Play It, task 'tune'). 'bowl' and 'beep' (a
+   phone's keys) are synthesized. */
+export const TUNED = ['harp', 'xylophone', 'marimba', 'piano', 'bowl', 'beep'];
 
 export function ac() {
   if (!ctx) {
@@ -821,6 +822,163 @@ export function toon(name, t, opts = {}) {
       synth(t + 0.05, 1300 * rate, 0.35, 0.05 * vol, fxBus, 'sine', 1.35);
       synth(t + 0.1, 1700 * rate, 0.25, 0.03 * vol, fxBus, 'square', 0.85);
       break;
+    /* Phone Call (scene-phone.js) */
+    case 'ring':
+      // An old phone's bell: a clapper between two bells, very fast, in two bursts.
+      for (let k = 0; k < 2; k++) {
+        for (let i = 0; i < 12; i++) {
+          const f = (i % 2 ? 1320 : 1170) * rate;
+          const tt = t + k * 0.6 + i * 0.032;
+          synth(tt, f, 0.12, 0.06 * vol, fxBus, 'sine');
+          synth(tt, f * 2.76, 0.06, 0.03 * vol, fxBus, 'sine');
+        }
+      }
+      break;
+    case 'clack':
+      // The handset set down on its cradle: a plastic click and a knock.
+      noise(t, 0.04, 0.4 * vol, 'bandpass', 2400 * rate, 1600 * rate, 2);
+      synth(t, 220 * rate, 0.08, 0.25 * vol, fxBus, 'square', 0.6);
+      synth(t + 0.05, 160 * rate, 0.06, 0.12 * vol, fxBus, 'sine', 0.7);
+      break;
+    case 'slam':
+      // Slammed down: a crack, a thump, and the bell inside goes ding.
+      noise(t, 0.12, 0.6 * vol, 'lowpass', 3000 * rate, 300 * rate, 1);
+      synth(t, 120 * rate, 0.2, 0.4 * vol, fxBus, 'sine', 0.5);
+      synth(t + 0.02, 1180 * rate, 0.5, 0.06 * vol, fxBus, 'sine');
+      synth(t + 0.02, 3256 * rate, 0.25, 0.025 * vol, fxBus, 'sine');
+      break;
+    case 'dialtone':
+      // Hung up on: 350 and 440 together, flat and endless (a second and a half).
+      [350, 440].forEach((fq) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = fq;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.1 * vol, t + 0.02);
+        g.gain.setValueAtTime(0.1 * vol, t + 1.4);
+        g.gain.linearRampToValueAtTime(0, t + 1.5);
+        o.connect(g).connect(fxBus);
+        o.start(t);
+        o.stop(t + 1.55);
+      });
+      break;
+    case 'crackle':
+      // Static on the line: a fizz with pops in it.
+      noise(t, 0.5, 0.18 * vol, 'highpass', 3000, 5000, 0.7);
+      for (let i = 0; i < 9; i++) noise(t + Math.random() * 0.5, 0.015, 0.4 * vol, 'bandpass', 1500 + Math.random() * 3000, 1200, 1.5);
+      break;
+    case 'dial':
+      // A rotary dial: the whirr as it's wound round, then the clicks as it runs back.
+      noise(t, 0.3, 0.12 * vol, 'bandpass', 1800, 2600, 3);
+      for (let i = 0; i < 7; i++) noise(t + 0.35 + i * 0.07, 0.012, 0.35 * vol, 'bandpass', 3200, 2400, 4);
+      break;
+    case 'touchtone': {
+      // Punching in a number: touch-tone pairs, beep-beep-beep.
+      const rows = [697, 770, 852, 941];
+      const cols = [1209, 1336, 1477];
+      for (let i = 0; i < 6; i++) {
+        const tt = t + i * 0.13;
+        [rows[Math.floor(Math.random() * 4)], cols[Math.floor(Math.random() * 3)]].forEach((fq) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.value = fq;
+          g.gain.setValueAtTime(0, tt);
+          g.gain.linearRampToValueAtTime(0.06 * vol, tt + 0.005);
+          g.gain.setValueAtTime(0.06 * vol, tt + 0.08);
+          g.gain.linearRampToValueAtTime(0, tt + 0.09);
+          o.connect(g).connect(fxBus);
+          o.start(tt);
+          o.stop(tt + 0.1);
+        });
+      }
+      break;
+    }
+    case 'holdmusic': {
+      // Hold music: the start of Für Elise (Beethoven), tinny, down a phone line.
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1400;
+      bp.Q.value = 0.7;
+      bp.connect(fxBus);
+      const tune = [76, 75, 76, 75, 76, 71, 74, 72, 69];
+      tune.forEach((m, i) => synth(t + i * 0.17, 440 * 2 ** ((m - 69) / 12), i === tune.length - 1 ? 0.6 : 0.15, 0.1 * vol, bp, 'square'));
+      noise(t, 1.9, 0.02 * vol, 'highpass', 4000, 6000, 0.5);
+      break;
+    }
+    case 'chirp':
+      // Birds on the wire: three quick cheeps.
+      [0, 0.09, 0.2].forEach((d, i) => synth(t + d, (2800 + i * 300) * rate, 0.06, 0.07 * vol, fxBus, 'sine', 1.5));
+      break;
+    case 'coo': {
+      // A pigeon: a low throaty "coo-rr-oo", warbling.
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lg = ctx.createGain();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(330 * rate, t);
+      o.frequency.linearRampToValueAtTime(390 * rate, t + 0.15);
+      o.frequency.linearRampToValueAtTime(300 * rate, t + 0.55);
+      lfo.frequency.value = 22;
+      lg.gain.value = 18 * rate;
+      lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.2 * vol, t + 0.06);
+      g.gain.setValueAtTime(0.2 * vol, t + 0.4);
+      g.gain.linearRampToValueAtTime(0, t + 0.6);
+      o.connect(g).connect(fxBus);
+      o.start(t);
+      lfo.start(t);
+      o.stop(t + 0.65);
+      lfo.stop(t + 0.65);
+      break;
+    }
+    case 'bleat': {
+      // A goat: "MEHHH-eh-eh", a nasal buzz that wobbles in pitch and loudness.
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lg = ctx.createGain();
+      const bp = ctx.createBiquadFilter();
+      const trem = ctx.createGain();
+      const tl = ctx.createGain();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(420 * rate, t);
+      o.frequency.linearRampToValueAtTime(380 * rate, t + 0.7);
+      lfo.frequency.value = 13;
+      lg.gain.value = 30 * rate;
+      lfo.connect(lg).connect(o.frequency);
+      trem.gain.value = 0.6;
+      tl.gain.value = 0.4;
+      lfo.connect(tl).connect(trem.gain);
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100;
+      bp.Q.value = 2;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.3 * vol, t + 0.04);
+      g.gain.setValueAtTime(0.3 * vol, t + 0.55);
+      g.gain.linearRampToValueAtTime(0, t + 0.75);
+      o.connect(bp).connect(trem).connect(g).connect(fxBus);
+      o.start(t);
+      lfo.start(t);
+      o.stop(t + 0.8);
+      lfo.stop(t + 0.8);
+      break;
+    }
+    case 'woof':
+      // A bulldog: one big "WOOF", low and rough.
+      synth(t, 210 * rate, 0.22, 0.3 * vol, fxBus, 'sawtooth', 0.55);
+      synth(t, 105 * rate, 0.25, 0.25 * vol, fxBus, 'square', 0.6);
+      noise(t, 0.18, 0.35 * vol, 'bandpass', 900 * rate, 300 * rate, 1.5);
+      break;
+    case 'mwah':
+      // A big kiss: "mmm", then a wet smack.
+      synth(t, 220 * rate, 0.25, 0.08 * vol, fxBus, 'triangle', 1.25);
+      noise(t + 0.24, 0.05, 0.5 * vol, 'bandpass', 2600 * rate, 900 * rate, 2);
+      synth(t + 0.24, 900 * rate, 0.05, 0.2 * vol, fxBus, 'sine', 0.4);
+      break;
     default: break;
   }
 }
@@ -866,6 +1024,7 @@ export function note(name, midi, t, dur, vol = 0.25, dest = fxBus) {
   t = Math.max(t, ctx.currentTime);
   dest = route || dest;
   if (name === 'bowl') { bowl(midi, t, vol, dest); return; }
+  if (name === 'beep') { beep(midi, t, dur, vol, dest); return; }
   if (inst[name]?.note) return inst[name].note(midi, t, dur, { vol, dest });
   synth(t, 440 * 2 ** ((midi - 69) / 12), Math.max(dur, 0.1), vol * 0.5, dest);
 }
@@ -893,6 +1052,26 @@ export function call(p, kind, t, spb, inst = 'conga') {
     if (kind === 'neutral') hit('log-drum-low', t + o.b * spb, 1, master);
     else hit('log-drum-high', t + o.b * spb, 0.9, master);
   }
+}
+
+/* A phone's key (Phone Call's keypad): a touch-tone beep an octave up, a sine with a quiet
+   second partial, short and flat. */
+function beep(midi, t, dur, vol, dest) {
+  const f = 440 * 2 ** ((midi + 12 - 69) / 12);
+  const len = Math.min(0.3, Math.max(0.12, dur * 0.6));
+  [[1, 1], [2, 0.18]].forEach(([k, v]) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = f * k;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol * v * 0.9, t + 0.005);
+    g.gain.setValueAtTime(vol * v * 0.9, t + len - 0.02);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g).connect(dest || master);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  });
 }
 
 /* A gong bowl, struck: a few inharmonic partials that ring on and beat a little. */

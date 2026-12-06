@@ -88,6 +88,15 @@ export const GLASSES = {
   monocle: '<circle cx="117" cy="87" r="14" stroke="#c9a23a" stroke-width="3.2" fill="#fff" fill-opacity=".18"/><path d="M128 96 Q140 120 128 140" stroke="#c9a23a" stroke-width="1.6" fill="none"/>',
   mask: '<path fill-rule="evenodd" d="M56 82 Q62 70 83 73 Q100 77 117 73 Q138 70 144 82 Q144 100 122 100 Q108 100 100 92 Q92 100 78 100 Q56 100 56 82 Z M74 86 a9 7 0 1 0 18 0 a9 7 0 1 0 -18 0 Z M108 86 a9 7 0 1 0 18 0 a9 7 0 1 0 -18 0 Z" fill="#d9534f" stroke="#9e2f2b" stroke-width="2"/><path d="M144 82 L156 76 M144 84 L154 92" stroke="#d9534f" stroke-width="4" stroke-linecap="round"/>',
   visor: '<rect x="60" y="75" width="80" height="22" rx="11" fill="#5ad1e6" fill-opacity=".72" stroke="#2a8aa0" stroke-width="2.6"/><path d="M68 81 H96" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>' + dots([[112, 90, 1.6], [118, 90, 1.6], [124, 90, 1.6]], '#fff', 'opacity=".8"'),
+  // A boss trophy: the Prank Caller's disguise (Phone Call): round black frames, bushy brows, a
+  // big pink nose and a black mustache.
+  disguise: '<g stroke="#f6efe2" fill="none" stroke-linecap="round"><path d="M66 70 Q82 62 97 70 M103 70 Q118 62 134 70" stroke-width="9"/>'
+    + '<circle cx="83" cy="87" r="13" stroke-width="7"/><circle cx="117" cy="87" r="13" stroke-width="7"/><path d="M96 86 Q100 82 104 86" stroke-width="6.4"/></g>'
+    + '<path d="M66 70 Q82 62 97 70 M103 70 Q118 62 134 70" stroke="#141416" stroke-width="5.5" fill="none" stroke-linecap="round"/>'
+    + '<g stroke="#141416" stroke-width="3.4" fill="#fff" fill-opacity=".15"><circle cx="83" cy="87" r="13"/><circle cx="117" cy="87" r="13"/></g>'
+    + '<path d="M96 86 Q100 82 104 86" stroke="#141416" stroke-width="3" fill="none"/>'
+    + '<ellipse cx="100" cy="102" rx="9" ry="10.5" fill="#f2a38f" stroke="#a65a48" stroke-width="1.4"/><ellipse cx="97" cy="98" rx="3" ry="3.6" fill="#fff" opacity=".5"/>'
+    + '<path d="M100 111 Q91 107 82 110 Q75 113 72 110 Q74 119 84 118 Q94 117 100 114 Q106 117 116 118 Q126 119 128 110 Q125 113 118 110 Q109 107 100 111 Z" fill="#141416" stroke="#f6efe2" stroke-width="4" paint-order="stroke"/>',
   // A mastery prize: half-moon reading glasses, low on the nose.
   reading: '<g stroke="#b88d1c" stroke-width="2.8" fill="#fff" fill-opacity=".2"><path d="M70 90 H96 Q96 102 83 102 Q70 102 70 90 Z"/><path d="M104 90 H130 Q130 102 117 102 Q104 102 104 90 Z"/></g><path d="M96 92 Q100 89 104 92" stroke="#b88d1c" stroke-width="2.6" fill="none"/><path d="M70 90 L56 84 M130 90 L144 84" stroke="#b88d1c" stroke-width="2.2"/>',
 };
