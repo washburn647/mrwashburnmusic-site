@@ -51,3 +51,16 @@ export function symbol(id) {
   const [vb, body] = DRAW[id];
   return `<svg viewBox="${vb}" fill="currentColor" aria-hidden="true">${body}</svg>`;
 }
+
+/** Beats in a row (Trivia's rhythms): 'du' (a quarter note), 'dude' (two eighths) or 'rest',
+    each beat the same width, all drawn to one size. */
+export function beats(list) {
+  const W = 1500;
+  const body = list.map((b, k) => {
+    const x = k * W;
+    if (b === 'du') return note(x + 517);
+    if (b === 'dude') return `${note(x + 70)}${note(x + 970)}${rect(x + 495 - STEM, -1260, 900 + STEM, 180)}`;
+    return `<g transform="translate(${x + 535} -520)">${glyph('restQuarter')}</g>`;
+  }).join('');
+  return `<svg viewBox="0 -1320 ${list.length * W} 1560" fill="currentColor" aria-hidden="true">${body}</svg>`;
+}
