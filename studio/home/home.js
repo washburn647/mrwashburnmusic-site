@@ -2,7 +2,8 @@
    - Kids and Grown-ups: each side's headline, line under it, the button to the other side, and
      which places its grid shows, in order.
    - Places: every section of the site the grids can show. A place with a link is open; without
-     one it says "Coming soon". Links stay on this site's public pages (clean.js checks).
+     one it says "Coming soon". Links stay on this site's public pages (clean.js checks). An open
+     place may wear an Alpha or Beta tag.
    - Tunes: the songs the tune maker offers, written on its own staff.
    - Secret codes: notes that, written or played on the homepage's staff, set off words, notes
      flying, a tune or another page (/home/codes.js), on both sides or one.
@@ -18,7 +19,7 @@
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanHome, pageLink, codeProblem, tourProblem, WHO, CODE_STEPS, TOUR_STOPS, TOUR_PICS, LIVE_PIC } from '/home/clean.js';
+import { cleanHome, pageLink, codeProblem, tourProblem, WHO, TAGS, CODE_STEPS, TOUR_STOPS, TOUR_PICS, LIVE_PIC } from '/home/clean.js';
 import { TuneMaker } from '/home/tune.js';
 import { heard } from '/home/codes.js';
 import { uploadPicture } from '../pics.js';
@@ -111,6 +112,10 @@ async function start() {
   // A draft from before the tune maker has no tunes or icons: it keeps the site's.
   if (mine && Array.isArray(mine.places) && !Array.isArray(mine.tunes)) fill(draft, site);
   if (!draft.tour) draft.tour = clone(site.tour);
+  // A draft from before the tags takes the site's.
+  if (mine && Array.isArray(mine.places) && !mine.places.some((p) => p && 'tag' in p)) {
+    for (const p of draft.places) p.tag = site.places.find((x) => x.id === p.id)?.tag || '';
+  }
   // On 3 December 2026 the homepage went out from such a draft, without them. Until it is
   // published again, the repo's come back as a draft.
   if (at && at < Date.UTC(2027, 0, 1) && !site.tunes.length) {
@@ -134,7 +139,7 @@ function normal(c) {
   });
   return {
     question: c.question || '', kidButton: c.kidButton || '', grownButton: c.grownButton || '', sign: c.sign || '',
-    places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', icon: p.icon || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '' })),
+    places: (c.places || []).map((p) => ({ id: p.id, name: p.name || '', icon: p.icon || '', about: p.about || '', href: p.href || '', extraLabel: p.extraLabel || '', extraHref: p.extraHref || '', tag: TAGS.includes(p.tag) ? p.tag : '' })),
     kids: side(c.kids), grownups: side(c.grownups),
     tunes: (c.tunes || []).map((t) => ({ id: t.id, name: t.name || '', notes: (t.notes || []).map((x) => ({ n: Number(x.n) || 0, beats: Number(x.beats) || 1 })) })),
     codes: (c.codes || []).map((x) => ({
@@ -251,7 +256,7 @@ function placesTab() {
   return [
     h('p', { class: 'hint' }, 'A place with a link is open. Without one it says “Coming soon”.'),
     h('table', { class: 'stations places' },
-      h('thead', {}, h('tr', {}, ['Icon', 'Name', 'Words under it', 'Link', 'Second button', 'Its link', 'On', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Icon', 'Name', 'Words under it', 'Link', 'Tag', 'Second button', 'Its link', 'On', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, draft.places.map((p) => {
         const bad = placeProblem(p);
         return h('tr', { class: bad ? 'bad' : '' },
@@ -259,6 +264,8 @@ function placesTab() {
           h('td', { 'data-label': 'Name' }, cellInput(p, 'name', `Name, ${p.name || 'new place'}`, { placeholder: 'Name' }), bad ? h('small', { class: 'why' }, bad) : null),
           h('td', { 'data-label': 'Words under it' }, cellInput(p, 'about', `Words under it, ${p.name}`)),
           h('td', { 'data-label': 'Link' }, cellInput(p, 'href', `Link, ${p.name}`, { placeholder: 'Coming soon', link: true })),
+          h('td', { 'data-label': 'Tag' }, h('select', { 'aria-label': `Tag, ${p.name}`, onchange: (e) => { p.tag = e.target.value; changed(); } },
+            [['', 'None'], ['alpha', 'Alpha'], ['beta', 'Beta']].map(([v, t]) => h('option', { value: v, selected: p.tag === v }, t)))),
           h('td', { 'data-label': 'Second button' }, cellInput(p, 'extraLabel', `Second button, ${p.name}`, { placeholder: '(none)' })),
           h('td', { 'data-label': 'Its link' }, cellInput(p, 'extraHref', `Second button's link, ${p.name}`, { link: true })),
           h('td', { class: 'used', 'data-label': 'On' }, used(p.id) || '—'),
@@ -268,7 +275,7 @@ function placesTab() {
             changed();
           })));
       }))),
-    h('button', { class: 'add', onclick: () => { draft.places.push({ id: newId('p'), name: '', icon: '', about: '', href: '', extraLabel: '', extraHref: '' }); changed(); } }, '+ Place')
+    h('button', { class: 'add', onclick: () => { draft.places.push({ id: newId('p'), name: '', icon: '', about: '', href: '', extraLabel: '', extraHref: '', tag: 'alpha' }); changed(); } }, '+ Place')
   ];
 }
 

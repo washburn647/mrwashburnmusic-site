@@ -47,6 +47,10 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.equal(c.extra, undefined);
   assert.equal(c.places[0].secret, undefined);
   assert.equal(c.places[1].extraLabel, undefined);
+  d.places[0].tag = 'gamma';
+  d.places[1].tag = 'beta';
+  assert.equal(cleanHome(d).places[0].tag, undefined);
+  assert.equal(cleanHome(d).places[1].tag, 'beta');
   assert.equal(c.posts, undefined);
   assert.equal(c.newsTitle, undefined);
 
@@ -399,6 +403,11 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   assert.deepEqual(await p.locator('.place-link').evaluateAll((els) => els.map((a) => a.getAttribute('href'))), opened.map((x) => x.href));
   assert.equal(await p.locator('.place.soon .place-soon').count(), REPO.grownups.places.length - opened.length);
   assert.deepEqual(await p.locator('.place-extra').evaluateAll((els) => els.map((a) => a.getAttribute('href'))), ['/lesson/']);
+  // An open place shows its tag; one coming soon doesn't yet.
+  const tagged = opened.filter((x) => x.tag);
+  assert.ok(tagged.length);
+  assert.deepEqual(await p.locator('.place-tag').allTextContents(), tagged.map((x) => (x.tag === 'beta' ? 'Beta' : 'Alpha')));
+  assert.equal(await p.locator('.place.soon .place-tag').count(), 0);
   await p.click('#switch');
   assert.deepEqual(await p.locator('.place-name').allInnerTexts(), REPO.kids.places.map((id) => byId[id].name));
   assert.deepEqual(errors, []);
@@ -552,6 +561,25 @@ test('the studio’s homepage editor: write a tune, see the draft, publish what 
   assert.equal(sent.tunes.at(-1).name, 'Mine');
   assert.equal(sent.tunes.at(-1).notes.length, 2);
   assert.equal(sent.posts, undefined);
+  assert.deepEqual(cleanHome(sent), sent);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the studio’s homepage editor: a place’s tag, Alpha, Beta or none, goes out with the publish', async () => {
+  const { p, ctx, errors } = await open('/studio/home/', { home: null, width: 1300, height: 800 });
+  let sent = null;
+  await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.waitForSelector('.tabs');
+  await p.click('.tabs button:text-is("Places")');
+  await p.selectOption('[aria-label="Tag, Song Burner"]', 'beta');
+  await p.selectOption('[aria-label="Tag, Instrument Museum"]', '');
+  await p.click('button.primary');
+  await p.waitForSelector('.status:text-is("Published")');
+  const tag = (id) => sent.places.find((x) => x.id === id).tag;
+  assert.equal(tag('burner'), 'beta');
+  assert.equal(tag('museum'), undefined);
+  assert.equal(tag('radio'), 'alpha');
   assert.deepEqual(cleanHome(sent), sent);
   assert.deepEqual(errors, []);
   await ctx.close();
