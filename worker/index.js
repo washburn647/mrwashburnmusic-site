@@ -21,6 +21,8 @@
      (see bulletinSignup and bulletinStudio).
    - /api/feedback and /studio/api/feedback/: what visitors say about a page, and Kyle's inbox of
      it (see feedbackPost and feedbackStudio).
+   - /api/scores/ and /studio/api/scores/: the games' leaderboards (three initials and an icon per
+     score), and Kyle's view of them to remove a score (see scoresApi).
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
 
@@ -32,6 +34,7 @@ import { EmailMessage } from 'cloudflare:email';
 import { cleanVideos } from '../videos/links.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
+import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -125,6 +128,19 @@ export default {
       if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
       try {
         return await feedbackStudio(request, env, url.pathname.slice('/studio/api/feedback/'.length));
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    const scores = /^\/(studio\/)?api\/scores\/(.*)$/.exec(url.pathname);
+    if (scores) {
+      if (!env.LIVE) return reply({ error: 'not set up' }, 503);
+      if (scores[1]) {
+        if (!env.ACCESS_TEAM || !env.ACCESS_AUD) return reply({ error: 'not set up' }, 503);
+        if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
+      }
+      try {
+        return await scoresApi(request, env, !!scores[1], scores[2]);
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
@@ -1388,6 +1404,81 @@ export class Live extends DurableObject {
   async fbUnblockAll() {
     await this.fbDrop([...(await this.ctx.storage.list({ prefix: 'fbwho:' })).keys()]);
   }
+
+  /* Leaderboards (scoresApi), in the object named "scores":
+     lb:<board> → { day, today: [entries], all: [entries] }, best first, TOP of each; an entry is
+       { id, i (initials), icon, s (score), at, who }. Today's list starts again each day (today()).
+     lbwho:<who> → recent sends, to slow a flood (LB_MAX in LB_WINDOW); lboff → Kyle turned them off.
+     A sender is known only by the keyed hash fbWho makes (its key is this object's own), never
+     shown, not even to the studio. */
+  async lbBoard(board, now = Date.now()) {
+    const day = today(now);
+    const b = (await this.ctx.storage.get(`lb:${board}`)) || { day, today: [], all: [] };
+    if (b.day !== day) { b.day = day; b.today = []; }
+    return b;
+  }
+
+  async lbRead(board, now = Date.now()) {
+    if (await this.ctx.storage.get('lboff')) return { off: true };
+    const b = await this.lbBoard(board, now);
+    const shown = (list) => list.map(({ id, i, icon, s }) => ({ id, i, icon, s }));
+    return { today: shown(b.today), all: shown(b.all) };
+  }
+
+  async lbAdd(ip, board, { i, icon, s }, now = Date.now()) {
+    if (await this.ctx.storage.get('lboff')) return { off: true };
+    const who = await this.fbWho(ip);
+    const times = ((await this.ctx.storage.get(`lbwho:${who}`)) || []).filter((t) => now - t < LB_WINDOW);
+    if (times.length >= LB_MAX) return { busy: true };
+    times.push(now);
+    const b = await this.lbBoard(board, now);
+    const id = now.toString(36) + [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(36)).join('').slice(0, 6).padEnd(6, '0');
+    const entry = { id, i, icon, s, at: now, who };
+    const add = (list) => {
+      const at = placeOf(board, list, s);
+      if (at < 0) return 0;
+      list.splice(at, 0, entry);
+      list.length = Math.min(list.length, TOP);
+      return at + 1;
+    };
+    const placed = { today: add(b.today), all: add(b.all) };
+    const put = { [`lbwho:${who}`]: times };
+    if (placed.today || placed.all) put[`lb:${board}`] = b;
+    await this.ctx.storage.put(put);
+    return { placed, id: placed.today || placed.all ? id : null, ...(await this.lbRead(board, now)) };
+  }
+
+  /* Every board as the studio sees it (no senders), and whether they're off. */
+  async lbAll(now = Date.now()) {
+    const boards = {};
+    for (const board of Object.keys(BOARDS)) {
+      const b = await this.lbBoard(board, now);
+      const shown = (list) => list.map(({ who, ...e }) => e);
+      boards[board] = { day: b.day, today: shown(b.today), all: shown(b.all) };
+    }
+    // A sender with nothing sent lately needn't be remembered.
+    const senders = await this.ctx.storage.list({ prefix: 'lbwho:' });
+    await this.fbDrop([...senders].filter(([, t]) => !t.some((x) => now - x < LB_WINDOW)).map(([k]) => k));
+    return { off: !!(await this.ctx.storage.get('lboff')), boards };
+  }
+
+  async lbDelete(board, id, now = Date.now()) {
+    const b = await this.lbBoard(board, now);
+    const n = b.today.length + b.all.length;
+    b.today = b.today.filter((e) => e.id !== id);
+    b.all = b.all.filter((e) => e.id !== id);
+    if (b.today.length + b.all.length !== n) await this.ctx.storage.put(`lb:${board}`, b);
+    return n - b.today.length - b.all.length;
+  }
+
+  async lbClear(board) {
+    await this.ctx.storage.delete(`lb:${board}`);
+  }
+
+  async lbSetOff(off) {
+    if (off) await this.ctx.storage.put('lboff', true);
+    else await this.ctx.storage.delete('lboff');
+  }
 }
 
 async function sha256(text) {
@@ -1848,6 +1939,7 @@ const FB_PARTS = [
   [/^\/museum\//, 'museum'],
   [/^\/songburner\//, 'songburner'],
   [/^\/(class|sub|lesson)\//, 'teaching'],
+  [/^\/games\//, 'site-games'],
 ];
 
 export function feedbackPage(raw) {
@@ -1908,6 +2000,69 @@ export async function feedbackStudio(request, env, path) {
     return reply({ ok: true });
   }
   return reply({ error: 'not found' }, 404);
+}
+
+// ---- Leaderboards ---------------------------------------------------------------
+
+/* LEADERBOARDS. A game that ends with a score good enough for a board (games/board.js asks first)
+   sends three initials, an icon and the score; games/scores.js says which boards there are and
+   checks all three (initials: letters only, none of its rude words). Nothing else is asked or
+   kept: never the sender's IP, only fbWho's keyed hash of it, to slow anyone sending lots
+   (LB_MAX in LB_WINDOW; a whole class on one school network shares one IP, so it is generous).
+   Kyle removes a score, clears a board or turns them all off in the studio (/studio/scores/).
+
+   GET    /api/scores/:board              { today, all } (best first, TOP each), or { off: true }
+   POST   /api/scores/:board              { initials, icon, score } → { placed: { today, all } (1 is
+                                          the top, 0 not on it), id, today, all }
+   GET    /studio/api/scores/all          { off, boards: { board: { day, today, all } } }
+   DELETE /studio/api/scores/:board/:id   remove one score (from both lists)
+   DELETE /studio/api/scores/:board       clear a board
+   PUT    /studio/api/scores/off          { off } turn them all off, or back on
+
+   Kept in the LIVE namespace's object named "scores" (Live's lb* methods), so the Worker needs no
+   new Durable Object namespace. */
+export const LB_MAX = 120;
+export const LB_WINDOW = 10 * 60e3;
+const LB_ID = /^[0-9a-z]{8,40}$/;
+
+export async function scoresApi(request, env, studio, path) {
+  const box = env.LIVE.get(env.LIVE.idFromName('scores'));
+  const method = request.method;
+  let m;
+  if (studio) {
+    if (path === 'all' && method === 'GET') return reply(await box.lbAll());
+    if (path === 'off' && method === 'PUT') {
+      let body;
+      try { body = JSON.parse(await request.text()); } catch { return reply({ error: 'bad request' }, 400); }
+      await box.lbSetOff(!!body?.off);
+      return reply({ ok: true, off: !!body?.off });
+    }
+    if ((m = /^([\w-]+)\/([^/]+)$/.exec(path)) && method === 'DELETE' && BOARDS[m[1]] && LB_ID.test(m[2])) {
+      return reply({ ok: true, removed: await box.lbDelete(m[1], m[2]) });
+    }
+    if (BOARDS[path] && method === 'DELETE') {
+      await box.lbClear(path);
+      return reply({ ok: true });
+    }
+    return reply({ error: 'not found' }, 404);
+  }
+  if (!BOARDS[path]) return reply({ error: 'not found' }, 404);
+  if (method === 'GET') return reply(await box.lbRead(path));
+  if (method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return reply({ error: 'forbidden' }, 403);
+  if (Number(request.headers.get('Content-Length')) > 1024) return reply({ error: 'too big' }, 413);
+  const text = await request.text();
+  if (text.length > 1024) return reply({ error: 'too big' }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return reply({ error: 'bad request' }, 400); }
+  const score = cleanScore(path, body);
+  if (typeof score === 'string') return reply({ error: score }, 400);
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (env.SCORES_LIMIT && !(await env.SCORES_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  const out = await box.lbAdd(ip, path, score);
+  if (out.busy) return reply({ error: 'busy' }, 429);
+  return reply(out);
 }
 
 const MAX_DASH = 512 * 1024;

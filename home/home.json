@@ -47,6 +47,7 @@
    "name": "Games",
    "icon": "🎮",
    "about": "Quick games for ears, eyes and voices.",
+   "href": "/games/",
    "tag": "alpha"
   },
   {
