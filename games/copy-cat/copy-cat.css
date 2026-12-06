@@ -1,0 +1,195 @@
+/* Copy Cat (copy-cat.js): the start, the songs, Mookie's stage and the player's keyboard. */
+body.cc { display: flex; flex-direction: column; min-height: 100dvh; }
+body.cc #app { flex: 1; display: flex; flex-direction: column; }
+
+/* ---- Mookie's stage ---- */
+.cc-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(to bottom, transparent 78%, #b97c4d 78%, #a96d40 100%),
+    repeating-linear-gradient(90deg, transparent 0 46px, rgba(255, 255, 255, .16) 46px 48px),
+    linear-gradient(#f6dfbd, #efcd9e);
+}
+.cc-spot {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: min(80%, 520px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 249, 230, .95), rgba(255, 249, 230, 0));
+}
+.cc-cat { left: 50%; bottom: 0; height: 94%; max-width: 96%; transform: translateX(-50%); }
+.cc-floats { position: absolute; inset: 0; pointer-events: none; }
+.cc-note {
+  position: absolute;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .18);
+  transform: translate(-50%, -50%);
+  animation: cc-note 1.2s ease-out forwards;
+}
+@keyframes cc-note {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); }
+  15% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -260%) scale(1); }
+}
+
+/* Only the parts of rig.js's Mookie this game uses. */
+.cc-cat .r-snot { display: none; }
+
+/* His keys: a key goes down and lights in its colour. */
+.cc-mk { transform-box: fill-box; transform-origin: 50% 0; transition: transform .08s; }
+.cc-mk .cc-face { transition: fill .08s; }
+.cc-mk.press { transform: translateY(1.6px); }
+.cc-mk.press .cc-face { fill: var(--c); filter: brightness(1.25); }
+
+/* ---- The start ---- */
+.cc-pick { width: min(940px, 100%); margin: 0 auto; padding: 0 14px 40px; display: grid; gap: 18px; }
+.cc-stage.small { height: clamp(190px, 32dvh, 320px); border-radius: 24px; }
+.cc-boards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.cc-board {
+  --c: #c9bfa6;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 8px 12px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s;
+}
+.cc-board svg { width: 100%; height: auto; max-height: 90px; }
+.cc-board[aria-checked="true"] { --c: var(--gold); transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.cc-board-name { font-size: 22px; font-weight: 600; }
+.cc-board-best { min-height: 22px; font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cc-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); justify-content: center; gap: 14px; }
+.cc-go { font-size: 26px; min-height: 66px; padding: 10px 16px; }
+.cc-trophy { position: absolute; top: 12px; right: 12px; z-index: 2; width: 56px; height: 56px; font-size: 28px; }
+
+/* ---- Songs ---- */
+.cc-songs { width: min(940px, 100%); margin: 0 auto; padding: 0 14px 40px; }
+.cc-songs-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.cc-songs-top h2 { margin: 0; font-size: 26px; }
+.cc-song-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.cc-song {
+  --c: var(--teal);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 16px 12px 14px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s;
+}
+.cc-song:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.cc-song-pic { font-size: 64px; line-height: 1.1; }
+.cc-song-name { font-size: 20px; font-weight: 600; text-align: center; line-height: 1.2; text-wrap: balance; }
+
+/* ---- Playing ---- */
+.cc-play { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.cc-play .cc-stage { flex: 1; min-height: 150px; }
+.cc-hud {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  background: #f6dfbd;
+}
+.cc-hud .grow { flex: 1; }
+.cc-quit { font-size: 20px; }
+.cc-count {
+  min-width: 64px;
+  padding: 2px 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(47, 74, 58, .2);
+  font-size: 34px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cc-count.pop { animation: cc-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes cc-pop { 40% { transform: scale(1.35); background: #FFE9A8; } }
+.cc-song-title { display: inline-flex; align-items: center; gap: 8px; font-size: clamp(18px, 3vw, 24px); font-weight: 600; }
+.cc-song-title span { font-size: 30px; }
+.cc-lives { display: inline-flex; gap: 4px; font-size: 30px; }
+.cc-lives i { font-style: normal; transition: opacity .4s, filter .4s; }
+.cc-lives i.gone { animation: cc-fish .7s ease-in forwards; }
+@keyframes cc-fish { 30% { transform: translateY(-14px) rotate(-30deg); } 100% { transform: translateY(10px) rotate(180deg); opacity: .25; filter: grayscale(1); } }
+.cc-dots { display: inline-flex; gap: 6px; }
+.cc-dots i { width: 16px; height: 16px; border-radius: 50%; background: rgba(47, 74, 58, .16); }
+.cc-dots i.now { background: var(--gold); animation: g-blink 1s steps(2) infinite; }
+.cc-dots i.done { background: var(--green); }
+
+/* ---- The player's keyboard ---- */
+.cc-keys {
+  position: relative;
+  flex: none;
+  height: clamp(150px, 38dvh, 340px);
+  padding: 14px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  transition: box-shadow .3s;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cc-bed { position: relative; height: 100%; }
+.cc-key { position: absolute; top: 0; bottom: 0; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; }
+.cc-key.black { bottom: auto; height: 60%; z-index: 2; }
+.cc-cap { position: absolute; inset: 0 3px; display: block; border-radius: 0 0 12px 12px; transition: transform .07s, background .07s, filter .07s, box-shadow .2s; }
+.cc-key.black .cc-cap { inset: 0 1px; border-radius: 0 0 7px 7px; background: linear-gradient(#26262c, #0e0e11); box-shadow: inset 0 -6px 0 rgba(255, 255, 255, .08), 0 3px 0 rgba(0, 0, 0, .35); }
+.cc-key.down .cc-cap { transform: translateY(5px); }
+.cc-key.black.down .cc-cap { background: var(--c); }
+.cc-key.hint .cc-cap { filter: brightness(1.25); box-shadow: 0 0 0 4px #fff, 0 0 26px 8px var(--c); }
+.cc-key.right .cc-cap { animation: cc-right .45s ease-in-out 3; }
+@keyframes cc-right { 50% { box-shadow: 0 0 0 6px #fff, 0 0 30px 10px var(--c); transform: translateY(-4px); } }
+.cc-keys.wait .cc-key { cursor: default; }
+.cc-keys.go { animation: cc-go 1.2s ease-in-out infinite; }
+@keyframes cc-go { 50% { box-shadow: inset 0 0 0 5px rgba(255, 228, 120, .85); } }
+
+/* Easy: a toy piano, keys in their colours. */
+.cc-keys.look-toy { background: linear-gradient(#d9454d, #b8262f); border-top: 6px solid #8a151d; }
+.look-toy .cc-key.white .cc-cap {
+  background: var(--c);
+  border-radius: 0 0 22px 22px;
+  box-shadow: inset 0 -14px 0 rgba(0, 0, 0, .16), inset 0 6px 0 rgba(255, 255, 255, .28), 0 4px 0 rgba(0, 0, 0, .25);
+}
+.look-toy .cc-key.white.down .cc-cap { filter: brightness(1.2); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .16), 0 0 0 4px #fff; }
+
+/* Medium: a keyboard, white keys with a band of colour. */
+.cc-keys.look-keys { background: linear-gradient(#34353d, #1f2026); border-top: 8px solid #4a4b55; }
+.look-keys .cc-key.white .cc-cap {
+  background: linear-gradient(to top, var(--c) 0 16%, #fbfaf5 16% 100%);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12), 0 3px 0 rgba(0, 0, 0, .4);
+}
+.look-keys .cc-key.white.down .cc-cap { background: var(--c); }
+
+/* Hard: a grand piano, black and white, and a key lights in its colour when it's played. */
+.cc-keys.look-grand { background: linear-gradient(#1d1d22, #070709); border-top: 8px solid #f7f3ea; box-shadow: inset 0 3px 0 #c9a43a; }
+.look-grand .cc-key.white .cc-cap { inset: 0 1.5px; border-radius: 0 0 6px 6px; background: linear-gradient(#fffdf6, #efe9da); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .1), 0 2px 0 rgba(0, 0, 0, .5); }
+.look-grand .cc-key.white.down .cc-cap { background: var(--c); }
+
+/* ---- The end of a song ---- */
+.cc-final-pic { font-size: 90px; line-height: 1; }
+.cc-final-name { margin: 0; font-size: 26px; font-weight: 600; text-align: center; }
+
+@media (max-width: 560px) {
+  .cc-boards { gap: 8px; }
+  .cc-board-name { font-size: 18px; }
+  .cc-go { font-size: 22px; gap: 6px; }
+  .cc-go .g-emoji { font-size: 24px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .cc-stage.small { height: 150px; }
+  .cc-keys { height: clamp(130px, 42dvh, 340px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-note, .cc-keys.go, .cc-count.pop, .cc-lives i.gone, .cc-key.right .cc-cap { animation: none; }
+}

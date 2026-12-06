@@ -1,0 +1,215 @@
+/* Music Memory (memory.js): the start, the table of cards, and Mookie watching. */
+body.mm { display: flex; flex-direction: column; min-height: 100dvh; }
+body.mm #app { flex: 1; display: flex; flex-direction: column; }
+
+/* ---- The start ---- */
+.mm-pick { width: min(940px, 100%); margin: 0 auto; padding: 6px 14px 40px; display: grid; gap: 26px; }
+.mm-decks, .mm-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.mm-deck, .mm-size {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 8px 12px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s;
+}
+.mm-deck { --c: #c9bfa6; }
+.mm-deck[aria-checked="true"] { --c: var(--d); transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.mm-deck-name, .mm-size-name { font-size: 22px; font-weight: 600; line-height: 1.15; text-align: center; }
+.mm-size:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.mm-size:active { transform: translateY(2px); box-shadow: 0 3px 0 var(--c); }
+
+/* Two little cards on each deck. */
+.mm-preview { position: relative; width: min(100%, 180px); aspect-ratio: 16 / 11; }
+.mm-mini-card {
+  position: absolute;
+  top: 6%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--d) 55%, #fff), 0 3px 0 rgba(47, 74, 58, .18);
+  color: var(--forest);
+  container-type: inline-size;
+}
+.mm-mini-card:nth-child(1) { left: 0; transform: rotate(-9deg); }
+.mm-mini-card:nth-child(2) { right: 0; transform: rotate(8deg); }
+.mm-mini-card.word { background: color-mix(in srgb, var(--d) 14%, #fff); }
+.mm-mini-card .mm-pic { width: 76%; height: 76%; }
+.mm-mini-card .mm-ear { width: 64%; height: 64%; color: var(--d); }
+.mm-mini-card .mm-word { font-size: calc(var(--fs) * 100cqi); }
+
+/* Each size: its cards, its name, the stars got on this device. */
+.mm-dots { display: grid; grid-template-columns: repeat(3, 12px); gap: 4px; min-height: 76px; align-content: center; }
+.mm-dots.n6 { grid-template-columns: repeat(4, 12px); }
+.mm-dots.n10 { grid-template-columns: repeat(5, 12px); }
+.mm-dots i { height: 16px; border-radius: 3px; background: var(--c); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 60%, #000); }
+
+/* ---- Playing ---- */
+.mm-play { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: color-mix(in srgb, var(--c) 10%, var(--cream)); }
+.mm-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+}
+.mm-hud .grow { flex: 1; }
+.mm-turns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 16px 2px 10px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(47, 74, 58, .2);
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mm-turns.pop { animation: mm-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes mm-pop { 40% { transform: scale(1.25); } }
+.mm-turns-icon, .mm-final-icon { display: grid; color: var(--c); }
+.mm-turns-icon svg { width: 30px; height: 30px; }
+.mm-final-icon svg { width: 64px; height: 64px; }
+.mm-pairs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 50vw; }
+.mm-pairs i {
+  width: 18px;
+  height: 24px;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--c) 45%, #fff);
+  transition: background .3s, box-shadow .3s;
+}
+.mm-pairs i.on { background: var(--gold); box-shadow: inset 0 0 0 2.5px #c99600; animation: mm-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+
+.mm-main { flex: 1; min-height: 0; display: flex; }
+.mm-cat-box { position: relative; flex: none; }
+.mm-cat-box::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 64%;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(47, 74, 58, .14);
+}
+.mm-cat { left: 50%; bottom: 8px; transform: translateX(-50%); }
+.mm-host { position: relative; height: clamp(150px, 26dvh, 230px); }
+.mm-host .mm-cat { height: 92%; }
+.mm-host::before { content: ""; position: absolute; left: 50%; bottom: 4px; width: min(40%, 190px); height: 16px; transform: translateX(-50%); border-radius: 50%; background: rgba(47, 74, 58, .12); }
+.mm-cat .r-snot { display: none; }
+.mm-table { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; }
+@media (orientation: landscape) {
+  .mm-cat-box { width: clamp(110px, 19vw, 250px); }
+  .mm-cat { width: 86%; }
+}
+@media (orientation: portrait) {
+  .mm-main { flex-direction: column; }
+  .mm-cat-box { height: clamp(90px, 15dvh, 180px); }
+  .mm-cat { height: 90%; }
+}
+
+/* ---- The cards ---- */
+.mm-grid {
+  --w: 100px;
+  --h: 100px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), var(--w));
+  grid-auto-rows: var(--h);
+  gap: var(--gap, 10px);
+}
+.mm-card {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--w) * .15);
+  background: none;
+  perspective: 900px;
+  container-type: inline-size;
+  animation: mm-deal .45s cubic-bezier(.3, 1.4, .5, 1) backwards;
+  animation-delay: calc(var(--k) * 45ms);
+}
+@keyframes mm-deal { from { transform: translateY(-40px) scale(.5) rotate(-12deg); opacity: 0; } }
+.mm-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .38s cubic-bezier(.4, 1.5, .5, 1); }
+.mm-card.up .mm-flip, .mm-card.found .mm-flip { transform: rotateY(180deg); }
+.mm-back, .mm-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  border-radius: calc(var(--w) * .15);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.mm-back {
+  background: repeating-linear-gradient(45deg, var(--c) 0 9cqi, color-mix(in srgb, var(--c) 72%, #fff) 9cqi 18cqi);
+  box-shadow: inset 0 0 0 4cqi #fff, 0 4px 0 color-mix(in srgb, var(--c) 60%, #000);
+}
+.mm-back::after { content: "♪"; color: #fff; font-size: 44cqi; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
+.mm-card:not(.up):not(.found):hover .mm-flip { transform: translateY(-3px); }
+.mm-face {
+  transform: rotateY(180deg);
+  background: #fff;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--c) 55%, #fff), 0 4px 0 rgba(47, 74, 58, .2);
+  color: var(--forest);
+}
+.mm-face.word { background: color-mix(in srgb, var(--c) 14%, #fff); }
+.mm-pic { display: grid; place-items: center; width: 80%; height: 80%; }
+.mm-pic svg, .mm-ear svg { width: 100%; height: 100%; }
+.mm-ear { display: grid; width: 60%; height: 60%; color: var(--c); }
+.mm-word {
+  padding: 0 7%;
+  font-size: calc(var(--fs) * 100cqi);
+  font-weight: 600;
+  line-height: 1.05;
+  text-align: center;
+}
+
+/* Found: a gold edge, and the picture joins a word (and replaces the speaker). */
+.mm-card.found .mm-face { box-shadow: inset 0 0 0 4px var(--gold), 0 4px 0 #c99600; }
+.mm-card.found { animation: mm-found .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes mm-found { 40% { transform: scale(1.12); } }
+.mm-reveal { display: none; }
+.mm-card.found .mm-reveal { display: grid; }
+.mm-card.found .mm-ear { display: none; }
+.mm-card.found .mm-face.word { grid-template-rows: minmax(0, 1fr) auto; align-content: center; padding: 8% 0 10%; }
+.mm-card.found .mm-face.word .mm-reveal { width: 70%; height: 100%; min-height: 0; }
+.mm-card.found .mm-face.word .mm-word { font-size: calc(var(--fs) * 72cqi); }
+
+/* A card playing its sound. */
+.mm-card.sing .mm-face > * { animation: mm-sing .5s ease-in-out infinite alternate; }
+@keyframes mm-sing { from { transform: rotate(-4deg) scale(1.02); } to { transform: rotate(4deg) scale(1.06); } }
+.mm-card.sing .mm-ear .w1 { animation: mm-wave .4s ease-in-out infinite alternate; }
+.mm-card.sing .mm-ear .w2 { animation: mm-wave .4s .2s ease-in-out infinite alternate; }
+@keyframes mm-wave { from { opacity: .25; } }
+
+/* All found: the cards cheer, one after another. */
+.mm-grid.cheer .mm-card { animation: mm-cheer .7s ease-in-out 2 both; animation-delay: calc(var(--k) * 50ms); }
+@keyframes mm-cheer { 30% { transform: translateY(-14%) rotate(-5deg); } 60% { transform: translateY(0) rotate(4deg); } }
+
+@media (max-width: 560px) {
+  .mm-decks, .mm-sizes { gap: 8px; }
+  .mm-deck-name, .mm-size-name { font-size: 17px; }
+  .mm-dots { grid-template-columns: repeat(3, 9px); gap: 3px; min-height: 60px; }
+  .mm-dots.n6 { grid-template-columns: repeat(4, 9px); }
+  .mm-dots.n10 { grid-template-columns: repeat(5, 9px); }
+  .mm-dots i { height: 12px; }
+  .mm-size .g-stars { font-size: 17px; }
+  .mm-turns { font-size: 26px; padding-right: 12px; }
+  .mm-pairs { gap: 3px; max-width: 120px; }
+  .mm-pairs i { width: 13px; height: 17px; border-radius: 4px; }
+  .mm-pairs.n10 { max-width: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-card, .mm-card.found, .mm-grid.cheer .mm-card, .mm-card.sing .mm-face > *, .mm-turns.pop, .mm-pairs i.on { animation: none; }
+  .mm-flip { transition: none; }
+}

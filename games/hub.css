@@ -1,0 +1,48 @@
+/* The games' front page (/games/): a big card for each game. */
+.hub { max-width: 980px; margin: 0 auto; padding: 8px 16px 64px; }
+.hub-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.hub-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 14px 18px;
+  transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .18s;
+}
+.hub-game:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.hub-game:has(.hub-link:focus-visible) { outline: 3px solid var(--forest); outline-offset: 3px; }
+.hub-pic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--c) 14%, #fff);
+  overflow: hidden;
+}
+.hub-pic svg { display: block; }
+.hub-link { font-size: 28px; font-weight: 600; text-decoration: none; }
+.hub-link::after { content: ""; position: absolute; inset: 0; border-radius: 21px; }
+.hub-link:focus-visible { outline: none; }
+
+/* Copy Cat: Mookie at his toy piano. */
+.hub-cat { width: 62%; height: auto; margin-top: 8%; }
+/* Music Memory: three cards, one face down. */
+.hub-cards { position: relative; width: 78%; aspect-ratio: 16 / 10; }
+.hub-cards > span {
+  position: absolute;
+  top: 6%;
+  width: 40%;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(47, 74, 58, .18), 0 0 0 3px color-mix(in srgb, var(--c) 50%, #fff);
+  display: grid;
+  place-items: center;
+}
+.hub-cards > span:nth-child(1) { left: 2%; transform: rotate(-12deg); }
+.hub-cards > span:nth-child(2) { left: 30%; top: 0; z-index: 1; }
+.hub-cards > span:nth-child(3) { left: 58%; transform: rotate(12deg); }
+.hub-cards svg { width: 84%; height: auto; }
+.hub-cards .back { background: repeating-linear-gradient(45deg, var(--c) 0 10px, color-mix(in srgb, var(--c) 70%, #fff) 10px 20px); }
+.hub-cards .back::after { content: "♪"; color: #fff; font-size: 44px; text-shadow: 0 2px 0 rgba(0, 0, 0, .2); }

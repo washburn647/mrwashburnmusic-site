@@ -31,6 +31,7 @@ const OPEN = ['/', '/index.html', '/favicon.svg', '/robots.txt', '/assets/fonts/
   '/songburner/', '/songburner/gate/', '/api/songburner/me', '/studio/', '/studio/api/live/home',
   '/api/class/state', '/api/live/units.json', '/api/live/voice/kyle.json'];
 const SHUT = ['/home/', '/videos/', '/videos/charlie/clips/a.mp4', '/museum/', '/musician-maker/', '/radio/',
+  '/games/', '/games/copy-cat/', '/games/memory/', '/api/scores/copy-cat-easy',
   '/api/live/home.json', '/api/live/news.json', '/api/live/videos.json', '/subway/', '/lessons/'];
 
 test('before launch, the coming soon page and the code-locked pages stay open', async () => {
