@@ -211,13 +211,23 @@ function term(n, random) {
 }
 
 const MAKE = { ear, compare, count, rhythm, song, family, symbol: symbolQ, term };
+export const TYPES = Object.keys(MAKE);
 
-/** A round of questions for a level: its kinds shuffled, never the same kind twice in a row. */
-export function round(level, random = Math.random) {
+/** A round of questions for a level: its kinds shuffled, never the same kind twice in a row (where
+    there's another). Kyle's options can leave some kinds out (types: the ones in) and make it
+    longer or shorter (count): a longer round has more of the level's kinds; a level with none of
+    its own kinds in has the others that are. */
+export function round(level, random = Math.random, { types = null, count = null } = {}) {
   const L = LEVELS[level];
+  const n = count || L.count;
+  const allowed = (t) => !types?.length || types.includes(t);
+  let pool = ROUNDS[level].filter(allowed);
+  if (!pool.length) pool = TYPES.filter(allowed);
+  const want = shuffled(pool, random).slice(0, n);
+  while (want.length < n) want.push(pick(pool, random));
   let kinds;
   for (let k = 0; k < 50; k++) {
-    kinds = shuffled(ROUNDS[level], random);
+    kinds = shuffled(want, random);
     if (kinds.every((t, j) => j === 0 || t !== kinds[j - 1])) break;
   }
   const seen = new Set();

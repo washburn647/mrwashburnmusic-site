@@ -1,7 +1,15 @@
-/* The games' front page: draws each game's picture on its card. */
+/* The games' front page: draws each game's picture on its card, and shows the games Kyle has on
+   (options.js) once it knows which they are. */
 import { mookie } from '/musician-maker/mookie.js';
 import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
+import { loadAll } from './options.js';
+
+const list = document.querySelector('.hub-games');
+loadAll().then((opts) => {
+  for (const li of list.querySelectorAll('[data-game]')) li.hidden = opts[li.dataset.game]?.on === false;
+  list.classList.add('ready');
+});
 
 const pic = (game) => document.querySelector(`[data-game="${game}"] .hub-pic`);
 

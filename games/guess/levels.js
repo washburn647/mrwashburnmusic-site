@@ -19,11 +19,13 @@ function shuffled(list, random) {
   return a;
 }
 
-/** The words for a level, in the order they'll come: that level's first, then the one below, none twice. */
-export function queue(level, random = Math.random) {
+/** The words for a level, in the order they'll come: that level's first, then the one below, none
+    twice; just the kinds given (Kyle's options), if any are. */
+export function queue(level, random = Math.random, kinds = null) {
   const n = LEVELS[level].n;
-  const mine = WORDS.filter((x) => x.level === n && (n > 1 || x.w.length <= 6));
-  const below = n > 1 ? WORDS.filter((x) => x.level === n - 1) : [];
+  const words = kinds?.length ? WORDS.filter((x) => kinds.includes(x.kind)) : WORDS;
+  const mine = words.filter((x) => x.level === n && (n > 1 || x.w.length <= 6));
+  const below = n > 1 ? words.filter((x) => x.level === n - 1) : [];
   const seen = new Set();
   return [...shuffled(mine, random), ...shuffled(below, random)].filter((x) => !seen.has(x.w) && seen.add(x.w));
 }

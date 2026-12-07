@@ -9,6 +9,7 @@ Kyle's music games, served at `/games/`, K–2 first. The homepage's Games tile 
   limiter so a loud chord never crackles, and one Sound button that every game remembers) and
   what a game keeps on the device (`keep`: best scores and stars in localStorage, never sent).
 - `scores.js`, `board.js`: the leaderboards (below).
+- `options.js`, `options.json`: Kyle's game options (below).
 - Mookie is Musician Maker's (`/musician-maker/rig.js`, styled by `scenes.css`); the instrument
   drawings are the museum's (`/museum/art.js`).
 
@@ -117,13 +118,39 @@ else is asked.
   no IP: a sender is Live's keyed hash, only to slow a flood (120 scores in 10 minutes, generous
   for a school on one network), plus the `SCORES_LIMIT` rate limit in `wrangler.jsonc` (60 a minute).
 - Kyle removes a score, clears a board or turns them all off at `/studio/scores/`. Turned off,
-  the games show no boards and ask for nothing.
+  the games show no boards and ask for nothing. A game's own boards go off with Game options
+  (below): the Worker keeps that game's list (`lbgames`) and shows and takes none of its scores.
+
+## Game options
+
+Kyle turns each game on or off and tunes it at `/studio/game-options/`, in the studio's Games
+section. "Publish to site" puts the options on `/api/live/game-options.json` (`liveApi` in
+`worker/index.js`, checked there by `clean`); until then, and if the site can't be reached, the
+games use `options.json`, the repo's copy (`tools/pull_live.py` brings it up to date).
+
+- `options.js` (shared with the Worker and the studio) says what each game has, in `GAMES`:
+  - Copy Cat: its keyboards, Marathon and Songs, which songs, fish (1 to 5), Mookie's speed,
+    which keyboards light up the player's keys, leaderboards.
+  - Music Memory: its decks and sizes, leaderboards.
+  - Word Search: its kinds of word and sizes, which sizes have words on the diagonals, leaderboards.
+  - Guess the Word: its levels and kinds of word, tries (3 to 10), leaderboards.
+  - Trivia: its levels and kinds of question, and questions in a round for each level (3 to 12).
+
+  `complete` fills in anything missing or not right with the default (the games as they were
+  before options), and a choice always keeps at least one thing on. A new game goes in `GAMES`,
+  and `options.json` is written again from `complete()` (the tests check it).
+- A game reads its own with `options(id)` (`common.js`) before it starts: off, its page goes back
+  to the games page. The games page shows its list once it knows which games are on.
+- Try, by each game in the studio, opens the game with `?try` and the options on the studio's
+  page (kept in localStorage, `TRY`), the game on even if it's off on the site. A game tried
+  sends no scores.
 
 ## Tests
 
 `tests/games.test.mjs`: the rules and the Worker in Node, the songs and decks, the word list,
-Word Search's grids, Guess the Word's words and band, and Trivia's questions; and in Chromium a
-Copy Cat Marathon, a Music Memory game of each deck, that every card's picture fits its card, a
-game of Word Search, Guess the Word and Trivia, that the word games fit a phone, a tablet and
-a phone on its side, and the studio tool. A new game page also goes in the feedback test's
+Word Search's grids, Guess the Word's words and band, Trivia's questions, and the game options
+(published through the Worker with a sign-in); and in Chromium a Copy Cat Marathon, a Music
+Memory game of each deck, that every card's picture fits its card, a game of Word Search, Guess
+the Word and Trivia, that the word games fit a phone, a tablet and a phone on its side, the games
+playing by the options, and the studio's Game options and Leaderboards tools. A new game page also goes in the feedback test's
 `PAGES`, the apps test's `PARTS` and the prelaunch test's `SHUT`.

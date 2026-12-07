@@ -3,12 +3,13 @@
    and its word). Every card plays its sound as it turns over. Easy, Medium and Hard have 3, 6
    and 10 pairs. The score is the turns taken (two cards a turn): stars for few, the best kept
    on this device, and a good one can go on that deck and size's leaderboard (board.js).
-   Mookie watches each card and cheers each pair.
+   Mookie watches each card and cheers each pair. Kyle's options (options.js) say which decks and
+   sizes there are, and whether there are leaderboards.
    Nothing about the player is kept or sent, except the initials and icon they give a leaderboard. */
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, shuffle, stars as starRow, endPanel, loadSound as load, playSound as play, hush } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, shuffle, stars as starRow, endPanel, loadSound as load, playSound as play, hush, options } from '../common.js';
 import * as board from '../board.js';
 import { DECKS, SIZES, INSTRUMENTS, WORDS, draw, length, stars as starsFor } from './decks.js';
 import { symbol } from './symbols.js';
@@ -24,8 +25,13 @@ let game = null;           // the game being played
 const SPEAKER = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 25h11l15-12v38L19 39H8z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path class="w1" d="M42 24a11 11 0 0 1 0 16"/><path class="w2" d="M49 16a22 22 0 0 1 0 32"/></g></svg>';
 const TURNS = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="15" height="20" rx="3" transform="rotate(-12 10 17)" fill="currentColor" opacity=".45"/><rect x="13" y="5" width="15" height="20" rx="3" transform="rotate(10 20 15)" fill="currentColor"/></svg>';
 
-const trophy = el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆');
-bar.append(trophy, soundButton());
+const opt = await options('memory');
+const DECKS_ON = Object.values(DECKS).filter((d) => opt.decks[d.id]);
+const SIZES_ON = Object.keys(SIZES).filter((id) => opt.sizes[id]);
+const deckNow = () => DECKS_ON.find((d) => d.id === store.get().deck) || DECKS_ON[0];
+
+if (opt.board) bar.append(el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆'));
+bar.append(soundButton());
 
 /* ---- Cards ---- */
 
@@ -82,15 +88,15 @@ function pick() {
   hush();
   bar.hidden = false;
   document.body.dataset.screen = 'pick';
-  let deck = DECKS[store.get().deck] || DECKS.instruments;
-  const decks = Object.values(DECKS).map((d) => el('button', { class: 'g-card mm-deck', type: 'button', role: 'radio', dataset: { deck: d.id },
+  let deck = deckNow();
+  const decks = DECKS_ON.map((d) => el('button', { class: 'g-card mm-deck', type: 'button', role: 'radio', dataset: { deck: d.id },
     style: `--d: ${d.color}`, 'aria-checked': String(d === deck), onclick: () => choose(d) },
   preview(d), el('span', { class: 'mm-deck-name' }, d.name)));
-  const sizes = Object.entries(SIZES).map(([id, s]) => el('button', { class: 'g-card mm-size', type: 'button', dataset: { size: id }, onclick: () => start(deck.id, id) },
-    el('span', { class: `mm-dots n${s.pairs}`, 'aria-hidden': 'true' }, Array.from({ length: s.pairs * 2 }, () => el('i'))),
-    el('span', { class: 'mm-size-name' }, s.name),
+  const sizes = SIZES_ON.map((id) => el('button', { class: 'g-card mm-size', type: 'button', dataset: { size: id }, onclick: () => start(deck.id, id) },
+    el('span', { class: `mm-dots n${SIZES[id].pairs}`, 'aria-hidden': 'true' }, Array.from({ length: SIZES[id].pairs * 2 }, () => el('i'))),
+    el('span', { class: 'mm-size-name' }, SIZES[id].name),
     el('span', { class: 'mm-size-stars' })));
-  const row = el('div', { class: 'mm-sizes' }, sizes);
+  const row = el('div', { class: 'mm-sizes', style: `--n: ${sizes.length}` }, sizes);
   const cat = rigMookie();
   cat.el.classList.add('mm-cat');
   const paint = () => {
@@ -116,17 +122,16 @@ function pick() {
   }
   paint();
   show(el('div', { class: 'mm-pick' },
-    el('div', { class: 'mm-decks', role: 'radiogroup', 'aria-label': 'Deck' }, decks),
+    el('div', { class: 'mm-decks', role: 'radiogroup', 'aria-label': 'Deck', style: `--n: ${decks.length}` }, decks),
     row,
     el('div', { class: 'mm-host' }, cat.el)));
 }
 
 /** The leaderboards for the deck picked, one for each size. */
 function leaderboard() {
-  const { deck, size } = store.get();
-  const d = DECKS[deck] || DECKS.instruments;
-  const ids = Object.keys(SIZES);
-  board.overlay(d.name, ids.map((id) => ({ id: `memory-${d.id}-${id}`, name: SIZES[id].name })), Math.max(0, ids.indexOf(size)));
+  const d = deckNow();
+  const ids = SIZES_ON;
+  board.overlay(d.name, ids.map((id) => ({ id: `memory-${d.id}-${id}`, name: SIZES[id].name })), Math.max(0, ids.indexOf(store.get().size)));
 }
 
 /* ---- Playing ---- */
@@ -336,6 +341,7 @@ function end(g) {
     ['🃏', 'Menu', g.deck.color, pick],
   ]);
   panel.style.setProperty('--c', g.deck.color);
+  if (!opt.board || opt.try) return;
   const spot = el('div', { class: 'g-end-board' });
   panel.insertBefore(spot, panel.querySelector('.g-end-buttons'));
   board.finish(spot, `memory-${g.deck.id}-${g.size}`, g.turns);

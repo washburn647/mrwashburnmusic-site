@@ -2,7 +2,7 @@
    them with board.js). A score carries three initials and an icon, nothing else: no names, no
    device or address. Initials are letters only, and never one of the rude words below.
 
-   BOARDS: every board, its game, which way is better (high: Copy Cat's longest pattern, Guess
+   BOARDS: every board, its game (and the game's id, as in options.js), which way is better (high: Copy Cat's longest pattern, Guess
    the Word's words in a row; low: Music Memory's fewest turns, Word Search's fewest seconds)
    and the scores it takes (anything else is turned away).
    Each board keeps TOP scores for today (Kyle's time zone, DAY_ZONE) and TOP of all time. */
@@ -14,14 +14,14 @@ const MEMORY_DECKS = ['instruments', 'listen', 'words'];
 const MEMORY_SIZES = { easy: 3, medium: 6, hard: 10 };   // pairs
 
 export const BOARDS = {
-  'copy-cat-easy': { game: 'Copy Cat', name: 'Easy', order: 'high', min: 1, max: 500 },
-  'copy-cat-medium': { game: 'Copy Cat', name: 'Medium', order: 'high', min: 1, max: 500 },
-  'copy-cat-hard': { game: 'Copy Cat', name: 'Hard', order: 'high', min: 1, max: 500 },
+  'copy-cat-easy': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Easy', order: 'high', min: 1, max: 500 },
+  'copy-cat-medium': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Medium', order: 'high', min: 1, max: 500 },
+  'copy-cat-hard': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Hard', order: 'high', min: 1, max: 500 },
 };
 const DECK_NAMES = { instruments: 'Instruments', listen: 'Listen', words: 'Music Words' };
 for (const deck of MEMORY_DECKS) {
   for (const [size, pairs] of Object.entries(MEMORY_SIZES)) {
-    BOARDS[`memory-${deck}-${size}`] = { game: 'Music Memory', name: `${DECK_NAMES[deck]}, ${size[0].toUpperCase()}${size.slice(1)}`,
+    BOARDS[`memory-${deck}-${size}`] = { game: 'Music Memory', gameId: 'memory', name: `${DECK_NAMES[deck]}, ${size[0].toUpperCase()}${size.slice(1)}`,
       order: 'low', min: pairs, max: 999 };
   }
 }
@@ -30,11 +30,11 @@ const KIND_NAMES = { instrument: 'Instruments', term: 'Music Words', song: 'Song
 const SIZE_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 for (const [kind, kindName] of Object.entries(KIND_NAMES)) {
   for (const [size, sizeName] of Object.entries(SIZE_NAMES)) {
-    BOARDS[`word-search-${kind}-${size}`] = { game: 'Word Search', name: `${kindName}, ${sizeName}`, order: 'low', min: 3, max: 3600, time: true };
+    BOARDS[`word-search-${kind}-${size}`] = { game: 'Word Search', gameId: 'word-search', name: `${kindName}, ${sizeName}`, order: 'low', min: 3, max: 3600, time: true };
   }
 }
 for (const [level, name] of Object.entries(SIZE_NAMES)) {
-  BOARDS[`guess-${level}`] = { game: 'Guess the Word', name, order: 'high', min: 1, max: 500 };
+  BOARDS[`guess-${level}`] = { game: 'Guess the Word', gameId: 'guess', name, order: 'high', min: 1, max: 500 };
 }
 
 /* The icons a player can pick for their score. */

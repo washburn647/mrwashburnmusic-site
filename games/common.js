@@ -1,8 +1,19 @@
 /* What the games share: a small DOM builder, what a game keeps on this device (best scores,
-   stars; never anything about the player), the sounds every game makes, and confetti.
+   stars; never anything about the player), Kyle's options for a game, the sounds every game
+   makes, and confetti.
    Text always goes in as text, never as HTML. */
 
 import * as samples from '/assets/sounds/samples.js';
+import { load } from './options.js';
+
+/** A game's options (options.js). One Kyle has turned off goes back to the games page, and the
+    game never starts. */
+export async function options(id) {
+  const o = await load(id);
+  if (o.on) return o;
+  location.replace('/games/');
+  return new Promise(() => {});
+}
 
 export function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);

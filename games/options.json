@@ -1,0 +1,101 @@
+{
+ "copy-cat": {
+  "on": true,
+  "keyboards": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "modes": {
+   "marathon": true,
+   "songs": true
+  },
+  "songs": {
+   "hot-cross-buns": true,
+   "mary": true,
+   "ode-to-joy": true,
+   "twinkle": true,
+   "row-your-boat": true,
+   "eensy-weensy-spider": true
+  },
+  "fish": 3,
+  "speed": "normal",
+  "glow": {
+   "easy": true,
+   "medium": false,
+   "hard": false
+  },
+  "board": true
+ },
+ "memory": {
+  "on": true,
+  "decks": {
+   "instruments": true,
+   "listen": true,
+   "words": true
+  },
+  "sizes": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "board": true
+ },
+ "word-search": {
+  "on": true,
+  "kinds": {
+   "instrument": true,
+   "term": true,
+   "song": true
+  },
+  "sizes": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "diagonal": {
+   "easy": false,
+   "medium": false,
+   "hard": true
+  },
+  "board": true
+ },
+ "guess": {
+  "on": true,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "kinds": {
+   "instrument": true,
+   "term": true,
+   "song": true
+  },
+  "tries": 6,
+  "board": true
+ },
+ "trivia": {
+  "on": true,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "types": {
+   "ear": true,
+   "compare": true,
+   "count": true,
+   "rhythm": true,
+   "song": true,
+   "family": true,
+   "symbol": true,
+   "term": true
+  },
+  "count": {
+   "easy": 6,
+   "medium": 7,
+   "hard": 8
+  }
+ }
+}

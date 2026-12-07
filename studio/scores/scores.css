@@ -3,7 +3,8 @@
 .lb-state.on { background: #E5F4E4; color: #2F6B2A; }
 .lb-state.off { background: #FBEDE8; color: #A33B2B; }
 .lb-problem { padding: 10px 14px; border-radius: 12px; background: #FBEDE8; color: #A33B2B; }
-.lb-game h2 { margin: 26px 0 10px; font-size: 22px; }
+.lb-game h2 { margin: 26px 0 10px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+.lb-game h2 .lb-state { text-decoration: none; }
 .lb-boards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
 .lb-board { background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .lb-board.empty { background: transparent; box-shadow: inset 0 0 0 2px #E6DFCC; }
