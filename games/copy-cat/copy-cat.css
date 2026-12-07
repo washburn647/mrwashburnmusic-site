@@ -50,7 +50,7 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 /* ---- The start ---- */
 .cc-pick { width: min(940px, 100%); margin: 0 auto; padding: 0 14px 40px; display: grid; gap: 18px; }
 .cc-stage.small { height: clamp(190px, 32dvh, 320px); border-radius: 24px; }
-.cc-boards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.cc-boards { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 12px; width: calc(var(--n, 3) / 3 * 100%); justify-self: center; }
 .cc-board {
   --c: #c9bfa6;
   display: grid;
@@ -66,7 +66,7 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 .cc-board[aria-checked="true"] { --c: var(--gold); transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
 .cc-board-name { font-size: 22px; font-weight: 600; }
 .cc-board-best { min-height: 22px; font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cc-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); justify-content: center; gap: 14px; }
+.cc-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 260px); justify-content: center; gap: 14px; }
 .cc-go { font-size: 26px; min-height: 66px; padding: 10px 16px; }
 .cc-trophy { position: absolute; top: 12px; right: 12px; z-index: 2; width: 56px; height: 56px; font-size: 28px; }
 
@@ -120,7 +120,8 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 @keyframes cc-pop { 40% { transform: scale(1.35); background: #FFE9A8; } }
 .cc-song-title { display: inline-flex; align-items: center; gap: 8px; font-size: clamp(18px, 3vw, 24px); font-weight: 600; }
 .cc-song-title span { font-size: 30px; }
-.cc-lives { display: inline-flex; gap: 4px; font-size: 30px; }
+/* More fish than fit go on a second row. */
+.cc-lives { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; min-width: 0; font-size: 30px; line-height: 1.15; }
 .cc-lives i { font-style: normal; transition: opacity .4s, filter .4s; }
 .cc-lives i.gone { animation: cc-fish .7s ease-in forwards; }
 @keyframes cc-fish { 30% { transform: translateY(-14px) rotate(-30deg); } 100% { transform: translateY(10px) rotate(180deg); opacity: .25; filter: grayscale(1); } }
@@ -185,6 +186,9 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
   .cc-board-name { font-size: 18px; }
   .cc-go { font-size: 22px; gap: 6px; }
   .cc-go .g-emoji { font-size: 24px; }
+  .cc-hud { gap: 6px; }
+  .cc-count { min-width: 52px; padding: 2px 12px; font-size: 30px; }
+  .cc-lives { font-size: 24px; gap: 0 1px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .cc-stage.small { height: 150px; }

@@ -4,7 +4,7 @@ body.tv #app { flex: 1; display: flex; flex-direction: column; }
 
 /* ---- The start ---- */
 .tv-pick { width: min(940px, 100%); margin: 0 auto; padding: 6px 14px 40px; display: grid; gap: 26px; }
-.tv-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tv-levels { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 14px; width: calc(var(--n, 3) / 3 * 100%); justify-self: center; }
 .tv-level {
   display: grid;
   justify-items: center;
@@ -47,7 +47,8 @@ body.tv #app { flex: 1; display: flex; flex-direction: column; }
   padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
 }
 .tv-hud .grow { flex: 1; }
-.tv-dots { display: flex; gap: 6px; }
+/* More questions than fit go on a second row. */
+.tv-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-width: 0; }
 .tv-dots i { width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--c) 45%, #fff); transition: background .3s; }
 .tv-dots i.miss { background: #f3c9c3; box-shadow: inset 0 0 0 2.5px #e59a90; }
 .tv-dots i.on, .tv-dots i.late { animation: tv-pop .5s cubic-bezier(.3, 1.6, .5, 1); }

@@ -5,11 +5,14 @@
    The score is the words solved in a row: the best kept on this device, and a good one can go on
    that level's leaderboard (board.js). Easy's words are the K–2 ones, with a picture; Medium's
    and Hard's are longer, and Hard gives less away (an instrument only by its sound).
+   Kyle's options (options.js) say which levels and kinds of word there are, how many wrong
+   letters stop the music (six, to begin with), and whether there are leaderboards.
    Nothing about the player is kept or sent, except the initials and icon they give a leaderboard. */
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now, options } from '../common.js';
+import { onIds } from '../options.js';
 import * as board from '../board.js';
 import { KINDS, blankTitle } from '../words.js';
 import { LEVELS, queue } from './levels.js';
@@ -19,7 +22,6 @@ import { JOIN, grooves, instrumentsOf, beatNotes, check } from '../groove.js';
 const app = document.getElementById('app');
 const bar = document.getElementById('bar');
 const store = keep('guess', { level: 'easy', best: {} });
-const MISSES = 6;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 /* Where each layer's seat is on the stage, in JOIN's order: drums at the back, then out to the sides. */
 const SPOT = { drums: 2, bass: 1, horns: 3, band: 0, pulse: 4 };
@@ -28,8 +30,12 @@ const WORD_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="2"
 
 let game = null;
 
-const trophy = el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆');
-bar.append(trophy, soundButton());
+const opt = await options('guess');
+const MISSES = opt.tries;
+const LEVELS_ON = Object.values(LEVELS).filter((L) => opt.levels[L.id]);
+
+if (opt.board) bar.append(el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆'));
+bar.append(soundButton());
 
 function pic(markup, cls) {
   const s = el('span', { class: cls });
@@ -51,7 +57,7 @@ function pick() {
   const cat = rigMookie();
   cat.el.classList.add('gw-cat');
   show(el('div', { class: 'gw-pick' },
-    el('div', { class: 'gw-levels' }, Object.values(LEVELS).map((L) => el('button', { class: 'g-card gw-level', type: 'button', dataset: { level: L.id }, onclick: () => start(L.id) },
+    el('div', { class: 'gw-levels', style: `--n: ${LEVELS_ON.length}` }, LEVELS_ON.map((L) => el('button', { class: 'g-card gw-level', type: 'button', dataset: { level: L.id }, onclick: () => start(L.id) },
       el('span', { class: 'gw-sample', 'aria-hidden': 'true' }, [...L.sample].map((ch) => el('i', { class: ch === '_' ? 'blank' : '' }, ch === '_' ? '' : ch))),
       el('span', { class: 'gw-level-name' }, L.name),
       el('span', { class: 'gw-level-best' }, best[L.id] ? [el('span', { 'aria-hidden': 'true' }, '👑 '), String(best[L.id])] : '')))),
@@ -61,7 +67,7 @@ function pick() {
 }
 
 function leaderboard() {
-  const ids = Object.keys(LEVELS);
+  const ids = LEVELS_ON.map((L) => L.id);
   board.overlay('Guess the Word', ids.map((id) => ({ id: `guess-${id}`, name: LEVELS[id].name })), Math.max(0, ids.indexOf(store.get().level)));
 }
 
@@ -123,7 +129,7 @@ async function start(level) {
   bar.hidden = true;
   document.body.dataset.screen = 'play';
   store.set((v) => { v.level = level; });
-  const g = { level, words: queue(level), score: 0, over: false };
+  const g = { level, words: queue(level, Math.random, onIds(opt.kinds)), score: 0, over: false };
   game = g;
   g.grooves = await grooves().catch(() => []);
   if (game !== g) return;
@@ -301,7 +307,7 @@ const span = (x) => {
   return [a.length, a.length + x.w.length];
 };
 
-/* Six wrong letters: the music stops, and the word shows. */
+/* Too many wrong letters: the music stops, and the word shows. */
 async function stopped(g) {
   g.over = true;
   g.band.stop();
@@ -348,7 +354,7 @@ function end(g) {
     ['🔁', 'Again', 'var(--green)', () => start(g.level)],
     ['🔤', 'Menu', 'var(--purple)', pick],
   ]);
-  if (g.score > 0) {
+  if (g.score > 0 && opt.board && !opt.try) {
     const spot = el('div', { class: 'g-end-board' });
     panel.insertBefore(spot, panel.querySelector('.g-end-buttons'));
     board.finish(spot, `guess-${g.level}`, g.score);

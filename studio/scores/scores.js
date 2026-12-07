@@ -2,7 +2,8 @@
    best of all time, read through /studio/api/scores/ (scoresApi in worker/index.js).
    - Remove takes a score off both lists (initials you don't want on the site, say).
    - Clear empties a board.
-   - Turn off hides every board in the games and takes no new scores; Turn on brings them back. */
+   - Turn off hides every board in the games and takes no new scores; Turn on brings them back.
+   A game whose boards are off in Game options (/studio/game-options/) says so by its name. */
 
 import { h, confirmButton } from '../dom.js';
 import { BOARDS, ICONS, scoreText } from '/games/scores.js';
@@ -64,7 +65,9 @@ function render() {
         off ? 'Turn on' : 'Turn off') : null),
     problem ? h('p', { class: 'lb-problem' }, problem) : '',
     ...(!data ? [h('p', { class: 'lb-none' }, problem ? '' : 'Loading…')]
-      : games.map((game) => h('section', { class: 'lb-game' }, h('h2', {}, game),
+      : games.map((game) => h('section', { class: 'lb-game' }, h('h2', {}, game,
+        (data.games || []).includes(Object.values(BOARDS).find((b) => b.game === game).gameId)
+          ? h('a', { class: 'lb-state off', href: '/studio/game-options/' }, 'Off') : null),
         h('div', { class: 'lb-boards' }, Object.entries(BOARDS).filter(([, b]) => b.game === game).map(([id, b]) => {
           const d = data.boards[id] || { today: [], all: [] };
           const any = d.today.length || d.all.length;

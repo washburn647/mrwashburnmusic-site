@@ -64,7 +64,7 @@ export const SECTIONS = [
   {
     id: 'site-games', name: 'Games', tint: '#6B4FA8',
     apps: [{ name: 'Games', href: '/games/', icon: '🎮' }],
-    tools: [{ id: 'scores', name: 'Leaderboards', icon: '🏆' }],
+    tools: [{ id: 'game-options', name: 'Game options', icon: '🎛️' }, { id: 'scores', name: 'Leaderboards', icon: '🏆' }],
   },
   {
     id: 'email', name: 'Email', tint: '#A15C7A',

@@ -35,6 +35,7 @@ import { cleanVideos } from '../videos/links.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
+import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -699,6 +700,8 @@ async function boxApi(request, env, [, studio, id, results]) {
 
    GET  /api/live/grooves.json              Groove Lab's grooves (musician-maker/grooves.json's shape)
    GET  /api/live/games.json                the game workshop's options (musician-maker/games.json's shape)
+   GET  /api/live/game-options.json         the games page's options: each game on or off, and how it
+                                            plays (games/options.json's shape)
    GET  /api/live/units.json                the voice recorder's units (assets/patterns/units.json's shape)
    GET  /api/live/songburner.json           Song Burner's default settings (only what differs from
                                             the built-in values; see siteDefaults in Code.gs)
@@ -716,6 +719,8 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/voice/:voice/:take.mp3    one take
    PUT  /studio/api/live/grooves            publish the grooves                       (Kyle)
    PUT  /studio/api/live/games              publish the game options                  (Kyle)
+   PUT  /studio/api/live/game-options       publish the games page's options (checked by clean in
+                                            games/options.js); a game's leaderboards follow them  (Kyle)
    PUT  /studio/api/live/songburner         publish Song Burner's default settings    (Kyle)
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage (checked by cleanHome in home/clean.js)  (Kyle)
@@ -772,6 +777,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'grooves.json') return live.text('grooves');
     if (path === 'units.json') return live.text('units');
     if (path === 'games.json') return live.text('games');
+    if (path === 'game-options.json') return live.text('game-options');
     if (path === 'songburner.json') return live.text('songburner');
     if (path === 'home.json') return live.text('home');
     if (path === 'shop.json') return live.text('shop');
@@ -809,6 +815,18 @@ async function liveApi(request, env, studio, path) {
     const games = data && data.games;
     if (!games || typeof games !== 'object' || Array.isArray(games) || !Object.keys(games).length) return reply({ error: 'no games' }, 400);
     return live.putText('games', text);
+  }
+  if (path === 'game-options' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 64 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanGameOptions(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    const out = await live.putText('game-options', JSON.stringify(clean));
+    // The leaderboards of a game that's off, or has them off, take and show no scores.
+    await env.LIVE.get(env.LIVE.idFromName('scores')).lbSetGames(boardsOff(clean));
+    return out;
   }
   if (path === 'songburner' && method === 'PUT') {
     const text = await request.text();
@@ -1408,7 +1426,8 @@ export class Live extends DurableObject {
   /* Leaderboards (scoresApi), in the object named "scores":
      lb:<board> → { day, today: [entries], all: [entries] }, best first, TOP of each; an entry is
        { id, i (initials), icon, s (score), at, who }. Today's list starts again each day (today()).
-     lbwho:<who> → recent sends, to slow a flood (LB_MAX in LB_WINDOW); lboff → Kyle turned them off.
+     lbwho:<who> → recent sends, to slow a flood (LB_MAX in LB_WINDOW); lboff → Kyle turned them off;
+     lbgames → the games whose boards are off in Game options (games/options.js's boardsOff).
      A sender is known only by the keyed hash fbWho makes (its key is this object's own), never
      shown, not even to the studio. */
   async lbBoard(board, now = Date.now()) {
@@ -1418,15 +1437,21 @@ export class Live extends DurableObject {
     return b;
   }
 
+  /* Whether a board is off: all of them are, or its game's are. */
+  async lbOff(board) {
+    const got = await this.ctx.storage.get(['lboff', 'lbgames']);
+    return !!got.get('lboff') || (got.get('lbgames') || []).includes(BOARDS[board]?.gameId);
+  }
+
   async lbRead(board, now = Date.now()) {
-    if (await this.ctx.storage.get('lboff')) return { off: true };
+    if (await this.lbOff(board)) return { off: true };
     const b = await this.lbBoard(board, now);
     const shown = (list) => list.map(({ id, i, icon, s }) => ({ id, i, icon, s }));
     return { today: shown(b.today), all: shown(b.all) };
   }
 
   async lbAdd(ip, board, { i, icon, s }, now = Date.now()) {
-    if (await this.ctx.storage.get('lboff')) return { off: true };
+    if (await this.lbOff(board)) return { off: true };
     const who = await this.fbWho(ip);
     const times = ((await this.ctx.storage.get(`lbwho:${who}`)) || []).filter((t) => now - t < LB_WINDOW);
     if (times.length >= LB_MAX) return { busy: true };
@@ -1448,7 +1473,7 @@ export class Live extends DurableObject {
     return { placed, id: placed.today || placed.all ? id : null, ...(await this.lbRead(board, now)) };
   }
 
-  /* Every board as the studio sees it (no senders), and whether they're off. */
+  /* Every board as the studio sees it (no senders), whether they're off, and the games whose are. */
   async lbAll(now = Date.now()) {
     const boards = {};
     for (const board of Object.keys(BOARDS)) {
@@ -1459,7 +1484,7 @@ export class Live extends DurableObject {
     // A sender with nothing sent lately needn't be remembered.
     const senders = await this.ctx.storage.list({ prefix: 'lbwho:' });
     await this.fbDrop([...senders].filter(([, t]) => !t.some((x) => now - x < LB_WINDOW)).map(([k]) => k));
-    return { off: !!(await this.ctx.storage.get('lboff')), boards };
+    return { off: !!(await this.ctx.storage.get('lboff')), games: (await this.ctx.storage.get('lbgames')) || [], boards };
   }
 
   async lbDelete(board, id, now = Date.now()) {
@@ -1478,6 +1503,12 @@ export class Live extends DurableObject {
   async lbSetOff(off) {
     if (off) await this.ctx.storage.put('lboff', true);
     else await this.ctx.storage.delete('lboff');
+  }
+
+  async lbSetGames(ids) {
+    const list = [...new Set(ids)].filter((id) => Object.values(BOARDS).some((b) => b.gameId === id));
+    if (list.length) await this.ctx.storage.put('lbgames', list);
+    else await this.ctx.storage.delete('lbgames');
   }
 }
 
@@ -2009,12 +2040,13 @@ export async function feedbackStudio(request, env, path) {
    checks all three (initials: letters only, none of its rude words). Nothing else is asked or
    kept: never the sender's IP, only fbWho's keyed hash of it, to slow anyone sending lots
    (LB_MAX in LB_WINDOW; a whole class on one school network shares one IP, so it is generous).
-   Kyle removes a score, clears a board or turns them all off in the studio (/studio/scores/).
+   Kyle removes a score, clears a board or turns them all off in the studio (/studio/scores/), and
+   turns a game's off in Game options (/studio/game-options/, see liveApi).
 
    GET    /api/scores/:board              { today, all } (best first, TOP each), or { off: true }
    POST   /api/scores/:board              { initials, icon, score } → { placed: { today, all } (1 is
                                           the top, 0 not on it), id, today, all }
-   GET    /studio/api/scores/all          { off, boards: { board: { day, today, all } } }
+   GET    /studio/api/scores/all          { off, games (whose boards are off), boards: { board: { day, today, all } } }
    DELETE /studio/api/scores/:board/:id   remove one score (from both lists)
    DELETE /studio/api/scores/:board       clear a board
    PUT    /studio/api/scores/off          { off } turn them all off, or back on

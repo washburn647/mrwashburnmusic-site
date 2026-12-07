@@ -3,12 +3,13 @@
    8 by 8 with six, both across and down; Hard is 10 by 10 with eight, the diagonals too. Each
    word found plays its sound (an instrument, what a music word means, a song's first notes).
    The score is the time taken: stars for quick, the best kept on this device, and a good one can
-   go on that kind and size's leaderboard (board.js).
+   go on that kind and size's leaderboard (board.js). Kyle's options (options.js) say which kinds
+   and sizes there are, which sizes have words on the diagonals, and whether there are leaderboards.
    Nothing about the player is kept or sent, except the initials and icon they give a leaderboard. */
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush, options } from '../common.js';
 import * as board from '../board.js';
 import { KINDS, wordsOf } from '../words.js';
 import { symbol } from '../memory/symbols.js';
@@ -24,8 +25,13 @@ const CLOCK = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="1
 
 let game = null;
 
-const trophy = el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆');
-bar.append(trophy, soundButton());
+const opt = await options('word-search');
+const KINDS_ON = Object.values(KINDS).filter((k) => opt.kinds[k.id]);
+const SIZES_ON = Object.values(SIZES).filter((s) => opt.sizes[s.id]);
+const kindNow = () => KINDS_ON.find((k) => k.id === store.get().kind) || KINDS_ON[0];
+
+if (opt.board) bar.append(el('button', { class: 'g-round', type: 'button', 'aria-label': 'Leaderboard', onclick: () => leaderboard() }, '🏆'));
+bar.append(soundButton());
 
 /** Fixed markup (a drawing) in a span. */
 function pic(markup, cls) {
@@ -79,15 +85,15 @@ function pick() {
   hush();
   bar.hidden = false;
   document.body.dataset.screen = 'pick';
-  let kind = KINDS[store.get().kind] || KINDS.instrument;
-  const kinds = Object.values(KINDS).map((k) => el('button', { class: 'g-card ws-kind', type: 'button', role: 'radio', dataset: { kind: k.id },
+  let kind = kindNow();
+  const kinds = KINDS_ON.map((k) => el('button', { class: 'g-card ws-kind', type: 'button', role: 'radio', dataset: { kind: k.id },
     style: `--d: ${k.color}`, 'aria-checked': String(k === kind), onclick: () => choose(k) },
   preview(k.id), el('span', { class: 'ws-kind-name' }, k.name)));
-  const sizes = Object.values(SIZES).map((s) => el('button', { class: 'g-card ws-size', type: 'button', dataset: { size: s.id }, onclick: () => start(kind.id, s.id) },
+  const sizes = SIZES_ON.map((s) => el('button', { class: 'g-card ws-size', type: 'button', dataset: { size: s.id }, onclick: () => start(kind.id, s.id) },
     gridIcon(s.n),
     el('span', { class: 'ws-size-name' }, s.name),
     el('span', { class: 'ws-size-stars' })));
-  const row = el('div', { class: 'ws-sizes' }, sizes);
+  const row = el('div', { class: 'ws-sizes', style: `--n: ${sizes.length}` }, sizes);
   const cat = rigMookie();
   cat.el.classList.add('ws-cat');
   const paint = () => {
@@ -113,16 +119,15 @@ function pick() {
   }
   paint();
   show(el('div', { class: 'ws-pick' },
-    el('div', { class: 'ws-kinds', role: 'radiogroup', 'aria-label': 'Words' }, kinds),
+    el('div', { class: 'ws-kinds', role: 'radiogroup', 'aria-label': 'Words', style: `--n: ${kinds.length}` }, kinds),
     row,
     el('div', { class: 'ws-host' }, cat.el)));
 }
 
 function leaderboard() {
-  const { kind, size } = store.get();
-  const k = KINDS[kind] || KINDS.instrument;
-  const ids = Object.keys(SIZES);
-  board.overlay(`${k.name}`, ids.map((id) => ({ id: `word-search-${k.id}-${id}`, name: SIZES[id].name })), Math.max(0, ids.indexOf(size)));
+  const k = kindNow();
+  const ids = SIZES_ON.map((s) => s.id);
+  board.overlay(`${k.name}`, ids.map((id) => ({ id: `word-search-${k.id}-${id}`, name: SIZES[id].name })), Math.max(0, ids.indexOf(store.get().size)));
 }
 
 /* ---- Playing ---- */
@@ -134,12 +139,12 @@ function start(kindId, size) {
   document.body.dataset.screen = 'play';
   store.set((v) => { v.size = size; v.kind = kindId; });
   const kind = KINDS[kindId];
-  const S = SIZES[size];
+  const S = { ...SIZES[size], diagonal: !!opt.diagonal[size] };
   let words;
   let made;
   do {
     words = wordsFor(kindId, size).map((x) => ({ ...x }));
-    made = makeGrid(words.map((x) => x.w), size);
+    made = makeGrid(words.map((x) => x.w), size, Math.random, S.diagonal);
   } while (!made);
   const g = { kind, size, S, words, grid: made.grid, found: 0, over: false, secs: 0, from: null, at: null, pending: null };
   game = g;
@@ -381,6 +386,7 @@ function end(g) {
     ['🔍', 'Menu', g.kind.color, pick],
   ]);
   panel.style.setProperty('--c', g.kind.color);
+  if (!opt.board || opt.try) return;
   const spot = el('div', { class: 'g-end-board' });
   panel.insertBefore(spot, panel.querySelector('.g-end-buttons'));
   board.finish(spot, `word-search-${g.kind.id}-${g.size}`, Math.max(3, g.secs));

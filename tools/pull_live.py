@@ -3,12 +3,12 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's, the Song Videos editor's and the Museum tool's "Publish to site" put grooves, game options,
-the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos and the museum's words on the live site
+the homepage editor's, the news posts tool's, the Song Videos editor's, the Museum tool's and Game options' "Publish to site" put grooves, the workshop's options,
+the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words and the games page's options on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
-  - game options → musician-maker/games.json (checked by tools/add_games.py)
+  - the game workshop's options → musician-maker/games.json (checked by tools/add_games.py)
   - the avatar shop → musician-maker/shop.json (checked by tools/add_shop.py)
   - each voice's takes → assets/sounds/voice/<voice>/<take id>.mp3, listed in index.json
   - units → assets/patterns/units.json
@@ -17,6 +17,7 @@ is live and the repo stays a full copy:
   - its news → home/news.json, each post's picture → home/pics/<id>.jpg
   - Song Videos → videos/videos.json
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
+  - the games page's options → games/options.json
 Anything not published is left as it is.
 """
 
@@ -71,6 +72,15 @@ def main():
         print('radio: radio/stations.json')
     else:
         print('radio: none published')
+
+    options = get(base, '/api/live/game-options.json')
+    if options:
+        with open(os.path.join(ROOT, 'games', 'options.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(json.loads(options), f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('game options: games/options.json')
+    else:
+        print('game options: none published')
 
     videos = get(base, '/api/live/videos.json')
     if videos:

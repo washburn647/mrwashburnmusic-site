@@ -97,9 +97,10 @@ function once(grid, words) {
   });
 }
 
-/** A grid for these words (capitals): { grid: rows of letters, placed: [{ w, r, c, dr, dc }] }, or null. */
-export function makeGrid(words, size, random = Math.random) {
-  const { n, diagonal } = SIZES[size];
+/** A grid for these words (capitals): { grid: rows of letters, placed: [{ w, r, c, dr, dc }] }, or null.
+    diagonal: some on the diagonals too (Kyle's options; just Hard's, to begin with). */
+export function makeGrid(words, size, random = Math.random, diagonal = SIZES[size].diagonal) {
+  const { n } = SIZES[size];
   const dirs = diagonal ? [...STRAIGHT, ...DIAGONAL] : STRAIGHT;
   const order = [...words].sort((a, b) => b.length - a.length);
   for (let tries = 0; tries < 80; tries++) {

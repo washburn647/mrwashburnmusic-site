@@ -1,6 +1,7 @@
 /* The games' front page (/games/): a big card for each game. */
 .hub { max-width: 980px; margin: 0 auto; padding: 8px 16px 64px; }
 .hub-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.hub-games:not(.ready) { visibility: hidden; }
 .hub-game {
   display: flex;
   flex-direction: column;
