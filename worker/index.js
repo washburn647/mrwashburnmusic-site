@@ -40,6 +40,7 @@ import { reached, yearOf, songIcons } from '../videos/reached.js';
 import { normName } from '../class/plans.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
+import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
@@ -805,6 +806,8 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/museum.json               Kyle's changes to the Instrument Museum (museum/museum.json's shape)
    GET  /api/live/pic/:id.jpg               a picture in a news post or on a museum placard
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
+   GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
+   GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
    GET  /api/live/voice/:voice.json         a voice's takes (index.json "voices" entry's shape)
@@ -826,6 +829,9 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             museum placard (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
+   PUT  /studio/api/live/library/:id.mp3    upload a recording for the Music Library  (Kyle)
+   PUT  /studio/api/live/library            publish the Music Library (checked by cleanLibrary in library/clean.js);
+                                            every upload it plays must be there      (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
    PUT  /studio/api/live/voice/:voice/:take.mp3   upload a take                       (Kyle)
    PUT  /studio/api/live/voice/:voice       publish the take list and units; takes it
@@ -840,6 +846,9 @@ const MAX_TEXT = 4 * 1024 * 1024;
 const MAX_TAKE = 1.5 * 1024 * 1024;   // one stored value; takes are a few seconds of 24 kHz mono
 const MAX_PIC = 1.5 * 1024 * 1024;    // one stored value; the studio sends pictures at most 1600 px across
 const PIC = /^pic\/([0-9a-f]{16,32})\.jpg$/;
+const LIB_AUDIO = /^library\/([0-9a-f]{16,32})\.mp3$/;
+// One recording; a Durable Object call carries at most 32 MiB. MP3s around 128 kbps: over half an hour.
+const MAX_LIB_AUDIO = 30 * 1024 * 1024;
 const WEEK = 7 * 24 * 3600 * 1000;
 
 /* A JPEG with nothing before the picture but what describes it: no APP1 segment, where cameras
@@ -855,6 +864,11 @@ export function plainJpeg(b) {
     i += 2 + ((b[i + 2] << 8) | b[i + 3]);
   }
   return false;
+}
+
+/* Starts like an MP3: an ID3 tag or a frame. */
+function isMp3(b) {
+  return b.length === 3 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0));
 }
 
 function liveHeaders(type, cache = 'no-cache') {
@@ -879,6 +893,8 @@ async function liveApi(request, env, studio, path) {
     if (path === 'videos.json') return live.text('videos');
     if (path === 'news.json') return live.text('news');
     if (path === 'museum.json') return live.text('museum');
+    if (path === 'library.json') return live.text('library');
+    if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
       // Kyle's desktop dashboard reads the station list too, so any page may fetch it (it's public).
@@ -1003,6 +1019,21 @@ async function liveApi(request, env, studio, path) {
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putText('videos', JSON.stringify(clean));
   }
+  if (path === 'library' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 1024 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanLibrary(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putLibrary(JSON.stringify(clean), clean.tracks.map((t) => uploadOf(t.file)).filter(Boolean));
+  }
+  if ((m = LIB_AUDIO.exec(path)) && method === 'PUT') {
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_LIB_AUDIO) return reply({ error: 'too big' }, 413);
+    if (!isMp3(new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength)))) return reply({ error: 'not an mp3' }, 400);
+    return live.putLibAudio(m[1], bytes);
+  }
   if ((m = /^voice\/([^/]+)$/.exec(path)) && VOICE.test(m[1])) {
     if (method === 'GET') return live.takeIds(m[1]);
     if (method === 'PUT') {
@@ -1014,9 +1045,7 @@ async function liveApi(request, env, studio, path) {
   if ((m = /^voice\/([^/]+)\/([^/]+)\.mp3$/.exec(path)) && VOICE.test(m[1]) && TAKE.test(m[2]) && method === 'PUT') {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > MAX_TAKE) return reply({ error: 'too big' }, 413);
-    const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
-    const mp3 = b.length === 3 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0));
-    if (!mp3) return reply({ error: 'not an mp3' }, 400);
+    if (!isMp3(new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength)))) return reply({ error: 'not an mp3' }, 400);
     return live.putTake(m[1], m[2], bytes);
   }
   return reply({ error: 'not found' }, 404);
@@ -1319,6 +1348,7 @@ export class Live extends DurableObject {
   // text:<name> → { chunks, at }, text:<name>:<i> → a piece of it (names: grooves, games, units, songburner, radio, home, news, shop, videos, voice:<voice>)
   // takes:<voice> → [take ids], take:<voice>:<id> → the mp3's bytes
   // pics → { id: when uploaded }, pic:<id> → a picture's bytes (a JPEG), for the news or the homepage's photos
+  // libaudio → { id: { at, size, chunks } }, libaudio:<id>:<i> → a piece of a Music Library recording
   async text(name) {
     const meta = await this.ctx.storage.get(`text:${name}`);
     if (!meta) return reply({ error: 'not published' }, 404);
@@ -1379,6 +1409,71 @@ export class Live extends DurableObject {
       for (const id of gone) delete pics[id];
       await this.ctx.storage.put('pics', pics);
       await this.ctx.storage.delete(gone.map((id) => `pic:${id}`));
+    }
+    return res;
+  }
+
+  /* A Music Library recording, or the bytes a Range asks for (one range: a-b, a-, -n). An
+     upload's id names one file, never changed after. */
+  async libAudio(id, range = '', head = false) {
+    const meta = ((await this.ctx.storage.get('libaudio')) || {})[id];
+    if (!meta) return reply({ error: 'not found' }, 404);
+    const size = meta.size;
+    const hdr = { ...liveHeaders('audio/mpeg', 'public, max-age=31536000, immutable'), 'Accept-Ranges': 'bytes' };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    let start = 0, end = size - 1, status = 200;
+    if (m && (m[1] || m[2]) && !(m[1] && m[2] && Number(m[2]) < Number(m[1]))) {
+      start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+      if (start >= size) return new Response(null, { status: 416, headers: { ...hdr, 'Content-Range': `bytes */${size}` } });
+      status = 206;
+      hdr['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    }
+    hdr['Content-Length'] = String(end - start + 1);
+    if (head) return new Response(null, { status, headers: hdr });
+    const first = Math.floor(start / CHUNK), last = Math.floor(end / CHUNK);
+    const keys = [];
+    for (let i = first; i <= last; i++) keys.push(`libaudio:${id}:${i}`);
+    const parts = await this.ctx.storage.get(keys);
+    const out = new Uint8Array(end - start + 1);
+    let at = 0;
+    for (let i = first; i <= last; i++) {
+      const c = new Uint8Array(parts.get(`libaudio:${id}:${i}`) || new ArrayBuffer(0));
+      const from = i === first ? start - i * CHUNK : 0;
+      const to = i === last ? end - i * CHUNK + 1 : c.byteLength;
+      out.set(c.subarray(from, to), at);
+      at += to - from;
+    }
+    return new Response(out, { status, headers: hdr });
+  }
+
+  async putLibAudio(id, bytes) {
+    const all = (await this.ctx.storage.get('libaudio')) || {};
+    const old = all[id];
+    const u8 = new Uint8Array(bytes);
+    const chunks = Math.ceil(u8.byteLength / CHUNK) || 1;
+    const put = {};
+    for (let i = 0; i < chunks; i++) put[`libaudio:${id}:${i}`] = u8.slice(i * CHUNK, (i + 1) * CHUNK).buffer;
+    all[id] = { at: Date.now(), size: u8.byteLength, chunks };
+    put.libaudio = all;
+    await this.ctx.storage.put(put);
+    if (old && old.chunks > chunks) await this.ctx.storage.delete([...Array(old.chunks - chunks).keys()].map((i) => `libaudio:${id}:${chunks + i}`));
+    return reply({ ok: true, file: `/api/live/library/${id}.mp3` });
+  }
+
+  /* The Music Library, once every upload it plays (used) is here. An upload it doesn't play
+     goes a week after it was uploaded (it may be about to be added back). */
+  async putLibrary(text, used) {
+    const all = (await this.ctx.storage.get('libaudio')) || {};
+    if (used.some((id) => !all[id])) return reply({ error: 'a recording is not uploaded' }, 409);
+    const res = await this.putText('library', text);
+    const keep = new Set(used);
+    const gone = Object.keys(all).filter((id) => !keep.has(id) && Date.now() - all[id].at > WEEK);
+    if (gone.length) {
+      const keys = gone.flatMap((id) => [...Array(all[id].chunks).keys()].map((i) => `libaudio:${id}:${i}`));
+      for (const id of gone) delete all[id];
+      await this.ctx.storage.put('libaudio', all);
+      for (let i = 0; i < keys.length; i += 100) await this.ctx.storage.delete(keys.slice(i, i + 100));
     }
     return res;
   }

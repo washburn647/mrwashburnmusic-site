@@ -1,0 +1,55 @@
+/* The Music Library in the studio. */
+.bar .back[target] { font-size: 15px; }
+.status { color: #5B6B5F; margin: -6px 0 16px; min-height: 1.2em; }
+.status.draft { color: #A8743A; }
+.status.bad { color: #A33B2B; }
+button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+
+.seg { display: flex; flex-wrap: wrap; background: #EFE8D6; border-radius: 12px; padding: 3px; gap: 3px; margin-bottom: 12px; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; background: transparent; box-shadow: none; padding: 6px 12px; border-radius: 9px; font-size: 16px; }
+.seg button.on { background: #fff; box-shadow: 0 1px 0 rgba(47,74,58,.12); font-weight: 600; }
+.seg .n { color: #8A968C; font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.seg .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.seg .add-shelf { font-size: 18px; padding: 4px 12px; color: #5B6B5F; }
+
+.shelf-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.shelf-bar input[type=color] { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.shelf-bar input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.shelf-bar input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.shelf-name { flex: 1; min-width: 180px; font-size: 22px; font-weight: 600; border: 0; background: #fff; padding: 6px 10px; border-radius: 10px; }
+.shelf-name:focus { outline: 2px solid #2F4A3A; }
+.shelf-bar .icon { font-size: 18px; }
+
+.tracks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.track { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: start; background: #fff; border-radius: 14px; padding: 8px; }
+.track.bad { background: #FBEDE8; }
+.track .move { display: grid; }
+.track .move .icon { padding: 2px 8px; font-size: 16px; }
+.play { width: 38px; height: 38px; margin-top: 2px; padding: 0; border-radius: 50%; background: #E3EBD8; box-shadow: none; font-size: 13px; }
+.play.on { background: #2F4A3A; color: #F6F1E4; }
+.fields { display: grid; gap: 2px; min-width: 0; }
+.line { display: flex; gap: 4px; flex-wrap: wrap; }
+.fields input, .fields select { box-sizing: border-box; min-width: 0; border: 0; background: transparent; padding: 5px 6px; border-radius: 8px; }
+.fields input:focus, .fields select:focus { background: #F6F1E4; outline: none; }
+.fields .title { flex: 2 1 220px; font-weight: 600; font-size: 17px; }
+.fields .composer { flex: 1 1 160px; }
+.fields .by { flex: 2 1 200px; color: #5B6B5F; }
+.fields .license { flex: 0 0 auto; color: #5B6B5F; cursor: pointer; }
+.fields .source { flex: 2 1 200px; color: #5B6B5F; font-size: 14px; }
+.on-shelves { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 6px 2px; }
+.pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; background: #F3EEE1; box-shadow: none; color: #8A968C; }
+.pill.on { background: var(--c); color: #1E3327; }
+.why { padding: 0 6px 2px; font-size: 13px; color: #A33B2B; }
+.end { display: grid; justify-items: end; gap: 4px; }
+.len { color: #8A968C; font-variant-numeric: tabular-nums; padding: 6px 4px 0; }
+.track.gone { grid-template-columns: auto 1fr auto; align-items: center; }
+.gone-title { margin: 0; font-weight: 600; }
+.gone-by { margin: 0; color: #8A968C; font-size: 14px; }
+
+@media (max-width: 640px) {
+  .track { grid-template-columns: auto 1fr auto; }
+  .track .move { grid-row: 1 / 3; }
+  .track .fields { grid-column: 2 / -1; grid-row: 2; }
+  .track .play { grid-column: 2; grid-row: 1; }
+  .track .end { grid-column: 3; grid-row: 1; display: flex; align-items: center; }
+}

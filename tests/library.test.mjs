@@ -3,7 +3,10 @@
      no non-commercial or no-derivatives license ever gets in.
    - The recordings come by byte range through the Worker (long pieces, iPads).
    - The page: shelves, a shelf chip shows only that shelf, a track plays with its credit,
-     and Next goes on through the same shelf. */
+     and Next goes on through the same shelf. It plays what Kyle published first.
+   - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
+     track on a shelf, and every uploaded recording there; uploads come by byte range.
+   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,6 +15,7 @@ import { startMock } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const W = await import('../worker/index.js');
+const { cleanLibrary, LICENSE } = await import('../library/clean.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../library/', import.meta.url);
@@ -28,11 +32,12 @@ test('every track is complete, free to use, and on a shelf', () => {
     assert.match(t.file, /^[\w-]+\.mp3$/);
     assert.ok(files.has(t.file), `${t.file} missing`);
     assert.match(t.license, /^(public domain|CC0|CC BY(-SA)? [\d.]+)$/, `${t.id}: ${t.license}`);
-    assert.match(t.source, /^https:\/\/(commons\.wikimedia\.org|archive\.org)\//);
+    assert.match(t.source, /^https:\/\//);
     assert.ok(t.shelves.length && t.shelves.every((s) => shelves.has(s)), t.id);
     assert.ok(t.secs > 0);
   }
   for (const s of shelves) assert.ok(lib.tracks.some((t) => t.shelves.includes(s)), `${s} empty`);
+  assert.deepEqual(cleanLibrary(lib), lib, 'the repo\'s file passes the Worker\'s check as it is');
   for (const f of files) assert.ok(lib.tracks.some((t) => t.file === f), `${f} not in library.json`);
 });
 
@@ -75,6 +80,141 @@ test('shelves, a credited track, and on through the shelf', async () => {
   assert.equal(await page.textContent('#now-title'), roots[1].title);
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('audio').paused);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+/* ---------- Publishing ---------- */
+
+const T = (o = {}) => ({ id: 'a', file: 'a.mp3', title: 'A', composer: 'C', by: 'B', license: 'CC0', source: 'https://archive.org/x', shelves: ['s'], secs: 60, ...o });
+const one = (o) => cleanLibrary({ shelves: [{ id: 's', name: 'S' }], tracks: [T(o)] });
+
+test('only free licenses, a shelf, a source and a recording', () => {
+  for (const l of ['public domain', 'CC0', 'CC BY 4.0', 'CC BY-SA 2.0']) assert.equal(typeof one({ license: l }), 'object', l);
+  for (const l of ['CC BY-NC 4.0', 'CC BY-ND 4.0', 'all rights reserved', '']) assert.match(one({ license: l }), /license/, l);
+  assert.match(one({ shelves: ['nope'] }), /shelf/);
+  assert.match(one({ source: 'http://archive.org/x' }), /source/);
+  assert.match(one({ file: '../x.mp3' }), /recording/);
+  assert.match(one({ file: '/api/live/library/zz.mp3' }), /recording/);
+  assert.equal(one({ file: '/api/live/library/0123456789abcdef.mp3' }).tracks[0].file, '/api/live/library/0123456789abcdef.mp3');
+  assert.match(one({ composer: ' ' }), /composer/);
+  assert.match(one({ secs: 0 }), /length/);
+  assert.deepEqual(Object.keys(one({ extra: 1 }).tracks[0]), ['id', 'file', 'title', 'composer', 'by', 'license', 'source', 'shelves', 'secs']);
+});
+
+test('the Worker: uploads by range, publishing needs every upload, only the studio changes it', async () => {
+  const store = new Map();
+  const storage = {
+    async get(k) { return Array.isArray(k) ? new Map(k.filter((x) => store.has(x)).map((x) => [x, store.get(x)])) : store.get(k); },
+    async put(k, v) { if (typeof k === 'object') for (const [a, b] of Object.entries(k)) store.set(a, b); else store.set(k, v); },
+    async delete(k) { for (const x of [].concat(k)) store.delete(x); }
+  };
+  const live = new W.Live({ storage }, {});
+  const env = { LIVE: { idFromName: (n) => n, get: () => live }, ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' };
+  const go = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, { waitUntil() {} });
+  const up = '0123456789abcdef';
+  assert.equal((await go('/studio/api/live/library', { method: 'PUT', body: JSON.stringify(lib) })).status, 401);
+  assert.equal((await go(`/studio/api/live/library/${up}.mp3`, { method: 'PUT', body: new Uint8Array([0x49, 0x44, 0x33]) })).status, 401);
+  assert.equal((await go('/api/live/library.json')).status, 404);
+
+  // Straight to the object, past the sign-in: 2.5 MB, so it spans three pieces.
+  const bytes = new Uint8Array(2.5 * 1024 * 1024).map((_, i) => i % 251);
+  bytes.set([0x49, 0x44, 0x33]);
+  await live.putLibAudio(up, bytes.buffer);
+  const whole = await go(`/api/live/library/${up}.mp3`);
+  assert.equal(whole.status, 200);
+  assert.deepEqual(new Uint8Array(await whole.arrayBuffer()), bytes);
+  const part = await go(`/api/live/library/${up}.mp3`, { headers: { Range: `bytes=${1024 * 1024 - 2}-${1024 * 1024 + 1}` } });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get('Content-Range'), `bytes ${1024 * 1024 - 2}-${1024 * 1024 + 1}/${bytes.length}`);
+  assert.deepEqual(new Uint8Array(await part.arrayBuffer()), bytes.subarray(1024 * 1024 - 2, 1024 * 1024 + 2));
+  const tail = await go(`/api/live/library/${up}.mp3`, { headers: { Range: 'bytes=-3' } });
+  assert.deepEqual(new Uint8Array(await tail.arrayBuffer()), bytes.subarray(-3));
+  assert.equal((await go(`/api/live/library/${up}.mp3`, { headers: { Range: `bytes=${bytes.length}-` } })).status, 416);
+
+  const withUp = { ...lib, tracks: [...lib.tracks, T({ id: 'new-one', file: `/api/live/library/${up}.mp3`, shelves: [lib.shelves[0].id] })] };
+  const missing = { ...lib, tracks: [...lib.tracks, T({ id: 'other', file: '/api/live/library/fedcba9876543210.mp3', shelves: [lib.shelves[0].id] })] };
+  assert.equal((await live.putLibrary(JSON.stringify(missing), ['fedcba9876543210'])).status, 409);
+  assert.equal((await live.putLibrary(JSON.stringify(withUp), [up])).status, 200);
+  assert.equal((await (await go('/api/live/library.json')).json()).tracks.at(-1).id, 'new-one');
+
+  // An upload nothing plays goes a week after it came.
+  store.get('libaudio')[up].at = Date.now() - 8 * 24 * 3600 * 1000;
+  await live.putLibrary(JSON.stringify(withUp), [up]);
+  assert.ok(store.has(`libaudio:${up}:0`), 'still played: kept');
+  await live.putLibrary(JSON.stringify(lib), []);
+  assert.ok(!store.has(`libaudio:${up}:0`) && !store.has(`libaudio:${up}:2`));
+  assert.equal((await go(`/api/live/library/${up}.mp3`)).status, 404);
+});
+
+/* ---------- The studio ---------- */
+
+test('the studio: reorder, a new shelf, take away and put back, upload, publish', async () => {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  let sent = null, uploaded = null;
+  await page.route('**/studio/api/live/library', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.route(/\/studio\/api\/live\/library\/[0-9a-f]+\.mp3$/, (r) => { uploaded = r.request().url(); r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.goto(mock.base + '/studio/library/');
+  await page.waitForSelector('.track');
+  const publish = page.getByRole('button', { name: 'Publish to site' });
+  assert.ok(await publish.isDisabled(), 'nothing to publish yet');
+
+  // Move the roots shelf's second track up.
+  const roots = lib.tracks.filter((t) => t.shelves.includes('roots'));
+  await page.locator('.seg button', { hasText: 'Ragtime, Jazz and Fiddle' }).click();
+  await page.getByRole('button', { name: `Move up, ${roots[1].title}` }).click();
+  assert.deepEqual(await page.locator('.track .title').evaluateAll((l) => l.slice(0, 2).map((i) => i.value)), [roots[1].title, roots[0].title]);
+
+  // Take one away; it waits under Removed.
+  const gone = roots[2];
+  await page.locator('.track', { has: page.getByLabel(`Title, ${gone.title}`) }).getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('button', { name: 'Remove it?' }).click();
+  await page.locator('.seg button', { hasText: 'Removed' }).click();
+  assert.deepEqual(await page.locator('.gone-title').allInnerTexts(), [gone.title]);
+
+  // A new shelf, with a new recording on it.
+  await page.getByRole('button', { name: 'New shelf' }).click();
+  await page.getByLabel('Shelf name').fill('Lullabies');
+  await page.getByLabel('Shelf name').press('Enter');
+  await page.getByLabel('Shelf name').blur();
+  const mp3 = fs.readFileSync(new URL('audio/' + lib.tracks[0].file, ROOT));
+  await page.locator('input[type=file]').setInputFiles({ name: 'Brahms_Lullaby.mp3', mimeType: 'audio/mpeg', buffer: mp3 });
+  await page.getByLabel('Title, Brahms Lullaby').waitFor();
+  assert.match(uploaded, /\/studio\/api\/live\/library\/[0-9a-f]{16}\.mp3$/);
+  assert.ok(await publish.isDisabled(), 'it needs its credit first');
+  const row = page.locator('.track', { has: page.getByLabel('Title, Brahms Lullaby') });
+  const offered = await row.locator('select option').evaluateAll((l) => l.map((o) => o.value).filter(Boolean));
+  assert.ok(offered.length && offered.every((l) => LICENSE.test(l)), 'the license menu offers only what the Worker takes');
+  // Each change redraws the list, as leaving a field does.
+  const type = async (label, text) => { const f = page.getByLabel(`${label}, Brahms Lullaby`); await f.fill(text); await f.blur(); };
+  await type('Composer', 'Johannes Brahms');
+  await type('Played by', 'Someone, piano');
+  await page.getByLabel('License, Brahms Lullaby').selectOption('CC0');
+  await type('Source link', 'https://archive.org/details/lullaby');
+  await page.waitForFunction(() => !document.querySelector('.track.bad'));
+
+  // Move the new shelf to the front, and publish.
+  for (let i = 0; i < lib.shelves.length; i++) await page.getByRole('button', { name: 'Move shelf left' }).click();
+  await publish.click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  assert.equal(sent.shelves[0].name, 'Lullabies');
+  assert.deepEqual(cleanLibrary(sent), sent, 'what the studio sends passes the Worker\'s check');
+  const added = sent.tracks.find((t) => t.title === 'Brahms Lullaby');
+  assert.deepEqual(added.shelves, [sent.shelves[0].id]);
+  assert.match(added.file, /^\/api\/live\/library\/[0-9a-f]{16}\.mp3$/);
+  assert.equal(added.secs, lib.tracks[0].secs);
+  assert.ok(!sent.tracks.some((t) => t.id === gone.id));
+  const sentRoots = sent.tracks.filter((t) => t.shelves.includes('roots')).map((t) => t.id);
+  assert.deepEqual(sentRoots.slice(0, 2), [roots[1].id, roots[0].id]);
+
+  // Put it back.
+  await page.locator('.seg button', { hasText: 'Removed' }).click();
+  await page.getByRole('button', { name: 'Put back' }).click();
+  assert.equal(await page.locator('.seg button', { hasText: 'Removed' }).count(), 0);
+  assert.ok(await publish.isEnabled());
   assert.deepEqual(errors, []);
   await page.close();
 });
