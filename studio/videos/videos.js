@@ -4,6 +4,9 @@
      if wanted, a picture on this site for its card. Without one the card shows the category's
      icon.
    - Categories: names, icons, colours and order (Music Class goes through them in this order).
+   - Planner song: the song's name on the Class app's planner, when the title says it another
+     way. Song Videos locks a video for a grade that hasn't had its song yet this year
+     (/videos/progress.js); a video whose song isn't on the planner is always open, and says so here.
    Kept on this device as a draft ("Preview draft" shows it on /videos/, in this browser only);
    "Publish to site" puts it on the site right away (/api/live/videos.json, checked by
    cleanVideos in /videos/links.js, as the Worker does), and "Download" saves videos.json, the
@@ -11,6 +14,7 @@
 
 import { h, confirmButton } from '../dom.js';
 import { readLink, readPic, readSkip, cleanVideos } from '/videos/links.js';
+import { plannerKeys } from '/videos/progress.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-videos-draft';   // /videos/?preview reads this too
@@ -18,6 +22,7 @@ const TAB_KEY = 'studio-videos-tab';
 const KIND = { yt: 'YouTube', file: 'Video file', page: 'Page' };
 
 let site = null;
+let planner = null;   // /api/videos/progress, when this year's plan has a calendar
 let draft = null;
 let status = '';
 let tab = load(TAB_KEY) || '';
@@ -34,7 +39,7 @@ function normal(c) {
   return {
     categories: (c.categories || []).map((x) => ({
       id: x.id, name: x.name || '', icon: x.icon || '', color: x.color || '#5E7D4F',
-      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', link: it.link || '', pic: it.pic || '', skip: it.skip || '' }))
+      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', song: it.song || '', link: it.link || '', pic: it.pic || '', skip: it.skip || '' }))
     }))
   };
 }
@@ -59,6 +64,11 @@ async function start() {
     } catch (e) {}
   }
   site = normal(c || { categories: [] });
+  try {
+    const r = await fetch('/api/videos/progress', { cache: 'no-store' });
+    const p = r.ok ? await r.json() : null;
+    if (p && Array.isArray(p.planned)) planner = p;
+  } catch (e) {}
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
   draft = mine && Array.isArray(mine.categories) ? normal(mine) : clone(site);
@@ -126,6 +136,8 @@ function itemsTab(cat) {
         h('button', { class: 'icon', 'aria-label': `Move ${it.title || 'video'} later`, disabled: i === cat.items.length - 1, onclick: () => move(cat.items, i, 1) }, '▼')),
       h('td', { class: 'thumb', style: `--c:${cat.color}` }, pic ? h('img', { src: pic, alt: '' }) : h('span', {}, cat.icon)),
       h('td', { class: 'title', 'data-label': 'Title' }, input(it, 'title', `Title ${i + 1}`, { placeholder: 'Title' }), bad ? h('small', { class: 'why' }, bad) : null),
+      h('td', { class: 'song', 'data-label': 'Planner song' }, input(it, 'song', `Planner song, ${it.title || i + 1}`, { placeholder: it.title || 'Planner song' }),
+        planner && it.title.trim() && !plannerKeys(planner, cat.name, it).length ? h('small', { class: 'kind off' }, 'Not on the planner') : null),
       h('td', { class: 'link', 'data-label': 'Link' }, input(it, 'link', `Link, ${it.title || i + 1}`, { placeholder: 'https://youtu.be/…  or  /videos/…', plain: true }),
         link ? h('small', { class: 'kind' }, KIND[link.kind]) : null),
       h('td', { class: 'pic', 'data-label': 'Picture' }, input(it, 'pic', `Picture, ${it.title || i + 1}`, { placeholder: '(the icon)', plain: true })),
@@ -143,9 +155,9 @@ function itemsTab(cat) {
   });
   return [
     cat.items.length ? h('table', { class: 'items stations' },
-      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Link', 'Picture', 'Song starts', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Planner song', 'Link', 'Picture', 'Song starts', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, rows)) : null,
-    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', link: '', pic: '', skip: '' }); changed(); } }, '+ Video')
+    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', song: '', link: '', pic: '', skip: '' }); changed(); } }, '+ Video')
   ];
 }
 

@@ -75,6 +75,9 @@ Class (one from each category, in class order). Read `videos/README.md` first.
 - Kyle adds videos in the studio (`/studio/videos/`), not in the repo. Student privacy: nothing
   on these pages is sent anywhere or tracked; YouTube plays only through the no-cookie player.
 - A player page under `/videos/` loads `/videos/back.js` (the way back, and on through Music Class).
+- Students pick their grade there, and videos whose songs that grade hasn't had yet this year on
+  the Class planner are locked (README's "Locks"). The Worker sends the page only song names from
+  the plan (`/api/videos/progress`); keep it that narrow.
 
 ## Echo videos (`videos/echo/`)
 

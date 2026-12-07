@@ -15,6 +15,8 @@
    - /studio/api/songburner/: the studio's view of the Song Burner testers (see songBurnerStudio).
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
+   - /api/videos/progress: which songs each grade has reached this year on the Class app's
+     planner, for Song Videos' locks: song names only (see videosProgress).
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
    - /library/audio/: the Music Library's recordings, the same way.
    - /api/bulletin/signup and /studio/api/bulletin/: the email bulletin, kept at Buttondown
@@ -32,6 +34,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { EmailMessage } from 'cloudflare:email';
 import { cleanVideos } from '../videos/links.js';
+import { reached, yearOf } from '../videos/reached.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
@@ -89,6 +92,13 @@ export default {
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
+    }
+    if (url.pathname === '/api/videos/progress' && request.method === 'GET') {
+      const body = await videosProgress(env).catch(() => null);
+      if (!body) return reply({ error: 'unavailable' }, 502);
+      const res = reply(body);
+      res.headers.set('Cache-Control', 'public, max-age=600');
+      return res;
     }
     if (url.pathname === '/api/radio/find' && request.method === 'GET') {
       const found = await radioFind(url.searchParams.get('u') || '').catch(() => null);
@@ -563,6 +573,22 @@ function headers(extra) {
 
 function reply(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: headers({ 'Content-Type': 'application/json' }) });
+}
+
+// ---- Song Videos' locks --------------------------------------------------------
+
+/* This school year's plan (plans/<year> in the Class app's bucket, as sync.js keeps it), cut down
+   to the song names each grade has reached by today in New York (reached.js). Nothing else of the
+   plan leaves the bucket. */
+export async function videosProgress(env, now = Date.now()) {
+  const iso = today(now);
+  const year = yearOf(iso);
+  if (!env.CLASS_FILES) return { year };
+  const o = await env.CLASS_FILES.get('plans/' + year);
+  if (!o || (o.customMetadata || {}).gone === '1') return { year };
+  let rec = null;
+  try { rec = JSON.parse(await o.text()); } catch { return { year }; }
+  return reached(rec, iso);
 }
 
 // ---- Cloudflare Access ------------------------------------------------------
