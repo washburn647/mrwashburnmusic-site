@@ -33,14 +33,16 @@
    "name": "Musician Maker",
    "icon": "🎵",
    "about": "Rhythm and melody games, one after another.",
-   "tag": "alpha"
+   "tag": "soon",
+   "href": "/musician-maker/"
   },
   {
    "id": "videos",
    "name": "Song Videos",
    "icon": "📺",
    "about": "Sing and move along with Mr. Washburn.",
-   "tag": "alpha"
+   "tag": "soon",
+   "href": "/videos/"
   },
   {
    "id": "games",
@@ -55,7 +57,8 @@
    "name": "Instrument Museum",
    "icon": "🎻",
    "about": "Play every instrument in the hall.",
-   "tag": "alpha"
+   "tag": "soon",
+   "href": "/museum/"
   },
   {
    "id": "oldtime",
@@ -83,7 +86,8 @@
    "name": "Music Library",
    "icon": "🎧",
    "about": "Recordings to listen to.",
-   "tag": "alpha"
+   "tag": "soon",
+   "href": "/library/"
   },
   {
    "id": "courses",
