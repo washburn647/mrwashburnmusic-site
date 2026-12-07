@@ -425,6 +425,28 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   await ctx.close();
 });
 
+test('Kyle, signed in to the studio, gets a way there and opens places coming soon; visitors neither', async () => {
+  const visitor = await open('/home/#grownups');
+  await visitor.p.waitForSelector('.place');
+  await visitor.p.waitForLoadState('networkidle');
+  assert.equal(await visitor.p.locator('.studio-link').count(), 0);
+  assert.equal(await visitor.p.locator('.place.soon .place-link').count(), 0);
+  await visitor.ctx.close();
+
+  const { p, ctx, errors } = await open('/home/#grownups');
+  await p.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: '{"kyle":true}' }));
+  await p.reload();
+  await p.waitForSelector('.studio-link');
+  assert.equal(await p.getAttribute('.studio-link', 'href'), '/studio/');
+  assert.equal(await p.getAttribute('.place[data-place="museum"] .place-link', 'href'), '/museum/');
+  assert.equal(await p.locator('.place[data-place="museum"] .place-soon').count(), 1);
+  assert.equal(await p.locator('.place[data-place="oldtime"] .place-link').count(), 0);
+  await p.click('#switch');
+  assert.equal(await p.getAttribute('.place[data-place="videos"] .place-link', 'href'), '/videos/');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('tour stops: a publish keeps only what the page reads, and says what is wrong', () => {
   const bad = (change) => { const x = clone(REPO); change(x); return cleanHome(x); };
   assert.match(bad((x) => { x.tour[0].title = ' '; }), /Needs a title/);

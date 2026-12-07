@@ -72,3 +72,15 @@ test('with PRELAUNCH empty, the worker lets every page through', async () => {
     { ...env, ASSETS }, { waitUntil() {} });
   assert.equal(shut.status, 302);
 });
+
+test('/api/me says only whether this is Kyle, signed in to the studio', async () => {
+  const me = async (cookie) => W.default.fetch(new Request('https://mrwashburnmusic.com/api/me',
+    { headers: cookie ? { Cookie: 'CF_Authorization=' + cookie } : {} }), { ...env, PRELAUNCH: '' }, { waitUntil() {} });
+  const tok = await jwt({ aud: ['studio-aud'], iss: 'https://' + TEAM, exp: now() + 600, email: 'k@example.org' });
+  const old = await jwt({ aud: ['studio-aud'], iss: 'https://' + TEAM, exp: now() - 10 });
+  assert.deepEqual(await (await me()).json(), { kyle: false });
+  assert.deepEqual(await (await me('junk')).json(), { kyle: false });
+  assert.deepEqual(await (await me(old)).json(), { kyle: false });
+  assert.equal(await W.kyleCookie(new Request('https://x/', { headers: { Cookie: 'CF_Authorization=' + tok } }), env, keys), true);
+  assert.equal((await me()).headers.get('Cache-Control'), 'no-store');
+});

@@ -266,6 +266,23 @@ function news() {
 }
 $('older').addEventListener('click', () => { showAll = true; news(); });
 
+/* ---------- Kyle ---------- */
+
+/* Signed in to the studio (/api/me asks the Worker), Kyle gets a way there, and the places
+   coming soon open for him where their page is already on the site. Visitors see neither. */
+let kyle = false;
+const UNDERWAY = { maker: '/musician-maker/', videos: '/videos/', museum: '/museum/', library: '/library/' };
+
+async function askKyle() {
+  try {
+    const r = await fetch('/api/me', { cache: 'no-store' });
+    kyle = r.ok && (await r.json()).kyle === true;
+  } catch { kyle = false; }
+  if (!kyle) return;
+  document.querySelector('footer').append(el('a', { class: 'studio-link', href: '/studio/' }, 'Studio'));
+  if (who) show(who);
+}
+
 /* ---------- The places ---------- */
 
 function grid(list) {
@@ -273,7 +290,8 @@ function grid(list) {
     const open = !!p.href;
     const c = COLORS[(i * 3 + 5) % COLORS.length];
     const name = el('span', { class: 'place-name' }, p.name);
-    const main = open ? el('a', { class: 'place-link', href: p.href }, name) : name;
+    const href = p.href || (kyle && UNDERWAY[p.id]) || '';
+    const main = href ? el('a', { class: 'place-link', href }, name) : name;
     return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
       ...(open && p.tag ? [el('span', { class: `place-tag ${p.tag}` }, p.tag === 'beta' ? 'Beta' : 'Alpha')] : []),
       ...(p.icon ? [el('span', { class: 'place-icon', 'aria-hidden': 'true' }, p.icon)] : []),
@@ -344,3 +362,4 @@ if (C) {
 }
 const asked = location.hash.slice(1);
 show(SIDES.includes(asked) ? asked : asked === 'choose' ? '' : recall('mwm-home-who') || '');
+askKyle();
