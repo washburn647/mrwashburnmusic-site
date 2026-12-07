@@ -8,6 +8,8 @@
    - Kept on this device as a draft; "Publish to site" puts it on the radio right away
      (/api/live/radio.json, see worker/index.js), and "Download" saves stations.json, the same
      file tools/pull_live.py writes to radio/stations.json.
+   - "Use my radio's spots" copies where this browser's radio (/radio/, then /radio/kids/) has
+     each library station into its Dial, so spots moved on the radio itself can be published.
    The studio's own page can't play outside streams (its Content-Security-Policy), so Listen
    opens the stream in a new tab. */
 
@@ -68,6 +70,30 @@ function clash(s) {
   if (s.freq === '' || s.freq == null) return null;
   return draft.stations.find((o) => o !== s && o.freq !== '' && o.freq != null &&
     draft.picks.includes(o.id) && draft.picks.includes(s.id) && Math.abs(Number(o.freq) - Number(s.freq)) < 0.15) || null;
+}
+
+/* Where this browser's own radios have each library station: { id: MHz }. The grown-ups'
+   dial first; the kids' dial for stations not on it. Same site, so the same localStorage. */
+function dialSpots() {
+  const spots = {};
+  for (const k of ['mwm-radio', 'mwm-radio-kids']) {
+    let st = null;
+    try { st = JSON.parse(load(k) || 'null'); } catch (e) {}
+    for (const d of (st && Array.isArray(st.stations) ? st.stations : [])) {
+      const f = Math.round(Number(d.freq) * 10) / 10;
+      if (d.cat && !(d.cat in spots) && f >= LO && f <= HI) spots[d.cat] = f;
+    }
+  }
+  return spots;
+}
+function moved() {
+  const spots = dialSpots();
+  return draft.stations.filter((s) => s.id in spots && Number(s.freq) !== spots[s.id]);
+}
+function useSpots() {
+  const spots = dialSpots();
+  for (const s of moved()) s.freq = spots[s.id];
+  changed();
 }
 
 async function start() {
@@ -203,6 +229,7 @@ function render() {
     h('div', { class: 'bar' },
       h('button', { class: 'primary', disabled: !pending || bad > 0, onclick: publish }, 'Publish to site'),
       pending ? h('button', { onclick: () => { draft = clone(site); changed(); } }, 'Discard changes') : null,
+      moved().length ? h('button', { onclick: useSpots }, 'Use my radio’s spots') : null,
       h('button', { onclick: download }, 'Download')),
     h('p', { class: 'status' + (pending ? ' draft' : '') + (bad ? ' bad' : '') },
       status || (bad ? `${bad} ${bad === 1 ? 'station needs' : 'stations need'} fixing` : pending ? 'Not published yet' : '')),

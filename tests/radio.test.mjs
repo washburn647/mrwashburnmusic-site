@@ -58,6 +58,50 @@ test('Reset to Kyle’s picks', async () => {
   await ctx.close();
 });
 
+test('Reset to Kyle’s picks takes the spots published since the dial was opened', async () => {
+  let live = lib;
+  const { ctx, page, errors } = await open('/radio/');
+  await page.route('**/api/live/radio.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(live) }));
+  await page.reload();
+  await page.click('#open');
+  await page.waitForSelector('#reset:not([hidden])');
+  const id = lib.picks[0];
+  live = { ...lib, stations: lib.stations.map((s) => s.id === id ? { ...s, freq: 107.1 } : s) };
+  await page.click('#reset');
+  await page.click('#reset');
+  await page.waitForFunction((id) => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || []).find((d) => d.cat === id)?.freq === 107.1, id);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the studio publishes the spots Kyle moved on his radio', async () => {
+  const { ctx, page, errors } = await open('/radio/');
+  await page.click('#open');
+  await page.waitForSelector('#reset:not([hidden])');
+  const [a, b] = lib.picks;
+  await page.waitForFunction(() => localStorage.getItem('mwm-radio'));
+  await page.evaluate(([a, b]) => {
+    const st = JSON.parse(localStorage.getItem('mwm-radio'));
+    for (const d of st.stations) { if (d.cat === a) d.freq = 100.1; if (d.cat === b) d.freq = 101.3; }
+    localStorage.setItem('mwm-radio', JSON.stringify(st));
+  }, [a, b]);
+  let sent = null;
+  await page.route('**/studio/api/live/radio', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+  await page.goto(mock.base + '/studio/radio/');
+  const use = page.getByRole('button', { name: 'Use my radio’s spots' });
+  await use.click();
+  await use.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Publish to site' }).click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  const freq = (id) => sent.stations.find((s) => s.id === id).freq;
+  assert.equal(freq(a), 100.1);
+  assert.equal(freq(b), 101.3);
+  const other = lib.stations.find((s) => s.id === lib.picks[2]);
+  assert.equal(freq(other.id), other.freq, 'the rest stay where they were');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('Add your own link: a station’s website finds its stream', async () => {
   const { ctx, page } = await open('/radio/');
   await page.click('#open');
