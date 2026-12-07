@@ -679,6 +679,8 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     const from = Math.max(0, first.t - st.lead);
     return [from, Math.max(from + 1e-3, lastM.t + lastM.len - st.trim)];
   };
+  // Only a loop the teacher draws with the loop button repeats; a section, or the whole piece, plays once.
+  const repeats = () => !!st.loop && st.section < 0;
 
   const sp = () => st.speed / 100;
   const whenOf = (a, t) => a.ctx + (secAt(tl, t) - secAt(tl, a.t0)) / sp();
@@ -736,7 +738,7 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
       const nextT = Math.min(nextNote ? nextNote.t : Infinity, nextClick ? nextClick.t : Infinity);
       if (nextT >= stopAt - 1e-9 || nextT === Infinity) {
         const endWhen = whenOf(a, stopAt);
-        if (!range || endWhen > horizon) return;
+        if (!range || !repeats() || endWhen > horizon) return;
         // Wrap the loop: the next lap starts where this one ends.
         anchors.push({ from: endWhen, ctx: endWhen, t0: range[0] });
         if (anchors.length > 4) anchors.shift();
@@ -765,10 +767,10 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     if (!playing) return;
     const t = posNow();
     const range = loopRange();
-    if (!range && t >= tl.end - 1e-6) {
+    if (!repeats() && t >= (range ? range[1] : tl.end) - 1e-6) {
       pause();
-      seekT(0);
-      if (onFinish) onFinish();
+      seekT(range ? range[0] : 0);
+      if (!range && onFinish) onFinish();
       return;
     }
     pos = t;
