@@ -146,7 +146,7 @@ test('the studio counts new ones per part, marks read, deletes, blocks and unblo
 
 /* The public pages that carry the button: every page with the installed-app script, except the
    private lesson students' page. Never the studio, Class, the sub view or the lesson page. */
-const PAGES = ['home/', 'games/', 'games/copy-cat/', 'games/memory/', 'games/word-search/', 'games/guess/', 'games/trivia/', 'library/', 'museum/', 'musician-maker/', 'radio/', 'radio/kids/', 'videos/', 'videos/aiken-drum/', 'videos/buggy/',
+const PAGES = ['home/', 'games/', 'games/copy-cat/', 'games/memory/', 'games/word-search/', 'games/guess/', 'games/trivia/', 'games/name-that-tune/', 'library/', 'museum/', 'musician-maker/', 'radio/', 'radio/kids/', 'videos/', 'videos/aiken-drum/', 'videos/buggy/',
   'videos/charlie/', 'videos/closet-key/', 'videos/jenny-jenkins/', 'videos/rooster/', 'videos/telephone-poles/'];
 
 test('the public pages load the button, and private ones don’t', () => {

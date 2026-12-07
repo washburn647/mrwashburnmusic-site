@@ -3,6 +3,7 @@
 import { mookie } from '/musician-maker/mookie.js';
 import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
+import { SPEAKER } from './name-that-tune/speaker.js';
 import { loadAll } from './options.js';
 
 const list = document.querySelector('.hub-games');
@@ -58,7 +59,7 @@ pic('trivia').append(ask);
 /* Name That Tune: a song playing, and three to choose from. */
 const tune = document.createElement('span');
 tune.className = 'hub-tune';
-tune.innerHTML = `<span class="hub-tune-top"><svg class="hub-speaker" viewBox="0 0 120 150"><rect x="8" y="6" width="104" height="138" rx="18"/><circle class="cone" cx="60" cy="46" r="20"/><circle class="dust" cx="60" cy="46" r="8"/><circle class="cone" cx="60" cy="102" r="32"/><circle class="dust" cx="60" cy="102" r="13"/></svg><span class="hub-waves"><i>♪</i><i>♫</i><i>♪</i></span></span><span class="hub-picks">${['🐑', '⭐', '🚣'].map((p, k) => `<span${k === 1 ? ' class="on"' : ''}>${p}</span>`).join('')}</span>`; // fixed markup
+tune.innerHTML = `<span class="hub-tune-top">${SPEAKER}<span class="hub-waves"><i>♪</i><i>♫</i><i>♪</i></span></span><span class="hub-picks">${['🐑', '⭐', '🚣'].map((p, k) => `<span${k === 1 ? ' class="on"' : ''}>${p}</span>`).join('')}</span>`; // fixed markup
 pic('name-that-tune').append(tune);
 
 /* Conductor: Mookie with his baton up. */

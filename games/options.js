@@ -59,6 +59,7 @@ export const GAMES = [
   ] },
   { id: 'name-that-tune', name: 'Name That Tune', soon: true, fields: [
     { key: 'levels', type: 'set', name: 'Levels', items: LEVELS },
+    { key: 'count', type: 'numbers', name: 'Songs in a round', items: LEVELS, min: 3, max: 12, value: { easy: 5, medium: 6, hard: 6 } },
   ] },
   { id: 'conductor', name: 'Conductor', ready: false, fields: [] },
 ];

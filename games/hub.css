@@ -121,10 +121,10 @@
 /* Name That Tune: a speaker playing, and three songs to choose from. */
 .hub-tune { display: grid; justify-items: center; gap: 8%; width: 84%; }
 .hub-tune-top { display: flex; align-items: center; justify-content: center; gap: 6%; width: 100%; }
-.hub-speaker { width: 34%; height: auto; }
-.hub-speaker rect { fill: var(--forest); }
-.hub-speaker .cone { fill: #557062; }
-.hub-speaker .dust { fill: #1f3328; }
+.hub-tune .nt-speaker { width: 34%; height: auto; }
+.nt-speaker .box { fill: var(--forest); }
+.nt-speaker .ring { fill: #557062; }
+.nt-speaker .dust { fill: #1f3328; }
 .hub-waves { display: flex; align-items: center; gap: 10%; width: 46%; color: var(--c); font-size: clamp(30px, 5vw, 46px); font-weight: 600; line-height: 1; }
 .hub-waves i { font-style: normal; }
 .hub-waves i:nth-child(2) { transform: translateY(-40%); }

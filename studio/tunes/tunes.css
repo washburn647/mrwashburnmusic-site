@@ -1,0 +1,37 @@
+/* Name That Tune's songs (tunes.js). */
+.status { color: #5B6B5F; margin: -8px 0 16px; }
+.status.draft { color: #A8743A; }
+a.button { display: inline-block; text-decoration: none; color: inherit; border-radius: 12px; padding: 8px 14px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+.tn-add { margin-bottom: 16px; }
+.tn-list { display: grid; gap: 10px; max-width: 760px; }
+.card { background: #fff; border-radius: 18px; padding: 10px 14px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.tn-head { display: flex; align-items: center; gap: 10px; }
+.tn-pic { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 12px; background: #F6F1E4; font-size: 30px; line-height: 1; box-shadow: none; }
+button.tn-pic[aria-expanded="true"] { box-shadow: 0 0 0 2px #2F4A3A; }
+.tn-name { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; }
+input.tn-name { border: 0; border-radius: 8px; padding: 6px 8px; margin-left: -8px; background: transparent; }
+input.tn-name:hover { background: #F6F1E4; }
+input.tn-name:focus { background: #F6F1E4; outline: 2px solid #2F4A3A; }
+.tn-play { font-size: 18px; width: 40px; }
+.tn-tune.off .tn-pic, .tn-tune.off .tn-name { opacity: .45; }
+.tn-more { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 8px 0 2px 58px; }
+.tn-set { display: inline-flex; align-items: center; gap: 8px; color: #5B6B5F; }
+.tn-pics { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 0 4px 58px; }
+.tn-pick { width: 42px; height: 42px; padding: 0; font-size: 24px; background: transparent; box-shadow: none; }
+.tn-pick.on { background: #F6F1E4; box-shadow: 0 0 0 2px #2F4A3A; }
+.tn-emoji { width: 90px; border: 0; border-radius: 10px; padding: 6px 10px; background: #F6F1E4; font-size: 18px; }
+
+.switch { position: relative; width: 48px; height: 28px; border-radius: 14px; padding: 0; background: #DCD4C0; box-shadow: none; flex: none; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch[aria-checked="true"] { background: #5E7D4F; }
+.switch[aria-checked="true"]::after { transform: translateX(20px); }
+.stepper { display: inline-flex; align-items: center; background: #F6F1E4; border-radius: 12px; }
+.stepper button { background: transparent; box-shadow: none; padding: 4px 12px; font-size: 20px; line-height: 1.2; }
+.stepper button:disabled { opacity: .3; cursor: default; }
+.stepper output { min-width: 3ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: #2F4A3A; }
+
+@media (max-width: 560px) {
+  .tn-head { flex-wrap: wrap; }
+  .tn-more, .tn-pics { padding-left: 0; }
+}

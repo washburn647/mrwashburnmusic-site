@@ -1,0 +1,185 @@
+/* Name That Tune (name-that-tune.js): the start, Mookie by his speaker, the songs to pick from. */
+body.nt { display: flex; flex-direction: column; min-height: 100dvh; }
+body.nt #app { flex: 1; display: flex; flex-direction: column; }
+
+/* ---- Mookie by his speaker ---- */
+.nt-stage { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: center; gap: 3%; height: clamp(150px, 30dvh, 270px); padding-bottom: 8px; }
+.nt-floor { position: absolute; left: 50%; bottom: 4px; width: min(70%, 380px); height: 16px; transform: translateX(-50%); border-radius: 50%; background: rgba(47, 74, 58, .12); }
+.nt-cat-box { position: relative; height: 100%; aspect-ratio: 200 / 222; }
+.nt-cat { left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); }
+.nt-cat .r-snot { display: none; }
+.nt-box { position: relative; flex: none; height: 64%; aspect-ratio: 120 / 150; margin-bottom: 2px; padding: 0; border: 0; background: none; }
+button.nt-box { cursor: pointer; transition: transform .15s cubic-bezier(.3, 1.6, .5, 1); }
+button.nt-box:hover { transform: translateY(-3px); }
+button.nt-box:active { transform: translateY(2px); }
+.nt-box svg { display: block; width: 100%; height: 100%; }
+.nt-ear {
+  position: absolute;
+  top: -14px;
+  right: -16px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--c);
+  box-shadow: 0 3px 0 rgba(47, 74, 58, .2);
+}
+.nt-ear svg { width: 30px; height: 30px; }
+.nt-stage.playing .nt-ear { box-shadow: 0 0 0 4px var(--gold), 0 3px 0 4px #c99600; }
+.nt-speaker .box { fill: var(--forest); }
+.nt-speaker .ring { fill: #557062; }
+.nt-speaker .dust { fill: #1f3328; }
+.nt-speaker .cone { transform-box: fill-box; transform-origin: center; }
+.nt-box.thump .cone { animation: nt-thump .22s ease-out; }
+@keyframes nt-thump { 35% { transform: scale(1.12); } }
+.nt-floats { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.nt-note {
+  position: absolute;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .15);
+  transform: translate(-50%, -50%);
+  animation: nt-note 1.2s ease-out forwards;
+}
+@keyframes nt-note {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); }
+  15% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -300%) scale(1); }
+}
+
+/* ---- The start ---- */
+.nt-pick { width: min(940px, 100%); margin: 0 auto; padding: 6px 14px 40px; display: grid; gap: 26px; }
+.nt-levels { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 14px; width: calc(var(--n, 3) / 3 * 100%); justify-self: center; }
+.nt-level {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding: 20px 8px 14px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s;
+}
+.nt-level:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.nt-level:active { transform: translateY(2px); box-shadow: 0 3px 0 var(--c); }
+.nt-level-name { font-size: 24px; font-weight: 600; }
+.nt-qs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 150px; min-height: 52px; align-content: center; }
+.nt-qs i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 600;
+}
+.nt-pick .nt-stage { height: clamp(150px, 28dvh, 240px); }
+
+/* ---- Playing ---- */
+.nt-play { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: color-mix(in srgb, var(--c) 9%, var(--cream)); }
+.nt-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+}
+.nt-hud .grow { flex: 1; }
+/* More songs than fit go on a second row. */
+.nt-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-width: 0; }
+.nt-dots i { width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--c) 45%, #fff); transition: background .3s; }
+.nt-dots i.now { box-shadow: inset 0 0 0 3px var(--c); }
+.nt-dots i.miss { background: #f3c9c3; box-shadow: inset 0 0 0 2.5px #e59a90; }
+.nt-dots i.on, .nt-dots i.late { animation: nt-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.nt-dots i.on { background: var(--gold); box-shadow: inset 0 0 0 2.5px #c99600; }
+.nt-dots i.late { background: color-mix(in srgb, var(--gold) 45%, #fff); box-shadow: inset 0 0 0 2.5px #e0c46a; }
+@keyframes nt-pop { 40% { transform: scale(1.4); } }
+
+.nt-main {
+  flex: 1;
+  min-height: 0;
+  width: min(940px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 12px;
+  padding: 0 max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.nt-main .nt-stage { height: clamp(140px, min(32dvh, 60vw), 300px); }
+
+/* The songs to pick from. */
+.nt-choices { display: grid; gap: 14px; justify-content: center; grid-template-columns: repeat(var(--cols, 3), minmax(0, 210px)); }
+.nt-choices.n4 { --cols: 4; }
+.nt-choices.n2 { --cols: 2; }
+.nt-choice {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: clamp(120px, 22dvh, 190px);
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, #fff), 0 5px 0 3px color-mix(in srgb, var(--c) 35%, #fff);
+  font: inherit;
+  color: inherit;
+  animation: nt-deal .4s cubic-bezier(.3, 1.6, .5, 1) calc(var(--k) * 70ms) both;
+  transition: transform .12s, opacity .3s;
+}
+@keyframes nt-deal { from { transform: translateY(24px) scale(.9); opacity: 0; } }
+.nt-choice:active { transform: translateY(3px); }
+.nt-pic { font-size: clamp(48px, 9dvh, 76px); line-height: 1.1; }
+.nt-name { font-size: clamp(17px, 2.4dvh, 21px); font-weight: 600; line-height: 1.15; text-align: center; text-wrap: balance; }
+.nt-choice.right { background: #E5F3D9; box-shadow: 0 0 0 4px var(--green), 0 5px 0 4px #3f6e1d; animation: nt-yes .5s cubic-bezier(.3, 1.6, .5, 1); }
+.nt-choice.right::after {
+  content: "✓";
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+}
+.nt-choice.wrong { background: #FBE3E0; box-shadow: 0 0 0 4px var(--red), 0 5px 0 4px #9c2a22; animation: nt-no .4s; }
+.nt-choice.wrong:disabled { opacity: .5; }
+.nt-choice:disabled { cursor: default; }
+@keyframes nt-yes { 40% { transform: scale(1.1); } }
+@keyframes nt-no { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.nt-final small { font-size: .45em; opacity: .55; }
+
+@media (orientation: portrait) {
+  .nt-choices.n4 { --cols: 2; }
+}
+@media (max-width: 440px) {
+  .nt-choices { gap: 10px; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+  .nt-choice { padding: 10px 6px; }
+  .nt-name { font-size: 15px; }
+  .nt-ear { width: 44px; height: 44px; right: -12px; }
+  .nt-ear svg { width: 26px; height: 26px; }
+  .nt-qs { gap: 3px; }
+  .nt-qs i { width: 21px; height: 21px; font-size: 13px; }
+  .nt-level-name { font-size: 21px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .nt-main .nt-stage { height: 30dvh; }
+  .nt-choice { min-height: 30dvh; }
+  .nt-pic { font-size: 13dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-note, .nt-choice, .nt-choice.right, .nt-choice.wrong, .nt-dots i.on, .nt-dots i.late, .nt-box.thump .cone { animation: none; }
+}

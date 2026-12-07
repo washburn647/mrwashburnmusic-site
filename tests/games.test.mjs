@@ -1,10 +1,11 @@
 /* The games (/games/): the leaderboards in Node (games/scores.js, the Worker's scoresApi and Live's
-   lb* methods), Copy Cat's songs, Music Memory's decks, the word games' words, Word Search's grids,
-   Guess the Word's words and band, Trivia's questions, and Kyle's game options (games/options.js,
-   published through the Worker); and in Chromium with the site's headers the games page, a Copy
-   Cat Marathon, a Music Memory game of each deck, a game of Word Search, Guess the Word and Trivia,
-   the word games on a phone and a tablet, the games playing by the options, and the studio's Game
-   options and Leaderboards tools. */
+   lb* methods), Copy Cat's songs and drum rhythms, Music Memory's decks, the word games' words,
+   Word Search's grids, Guess the Word's words and band, Trivia's questions, Name That Tune's songs
+   and rounds, and what Kyle publishes (game options, Name That Tune's songs) through the Worker;
+   and in Chromium with the site's headers the games page, a Copy Cat Marathon and a game of Drums,
+   a Music Memory game of each deck, a game of Word Search, Guess the Word, Trivia and Name That
+   Tune, the word games on a phone and a tablet, the games playing by the options, coming soon, and
+   the studio's Game options, Leaderboards and Name That Tune tools. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -26,6 +27,7 @@ const GV = await import('../games/groove.js');
 const GL = await import('../games/guess/levels.js');
 const TV = await import('../games/trivia/questions.js');
 const O = await import('../games/options.js');
+const NT = await import('../games/name-that-tune/tunes.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../', import.meta.url);
@@ -491,6 +493,91 @@ test('Trivia: each round asks its level’s questions, the right answer always a
 
 /* ---- Game options (games/options.js) ---- */
 
+/* A song as Kyle might add it (London Bridge, traditional), and the MusicXML it comes from: a
+   chord, a second voice, a grace note, a rest and a tie, which the tune leaves out or joins. */
+const LONDON = { id: 'london-bridge', name: 'London Bridge', pic: '🎵', on: true, bpm: 108, open: 7,
+  notes: [[67, 1.5], [69, 0.5], [67, 1], [65, 1], [64, 1], [65, 1], [67, 2], [62, 1], [64, 1], [65, 1], [0, 1], [64, 1], [65, 1], [67, 2]] };
+const n = (step, dur, more = '') => `<note>${more.includes('<rest/>') ? '' : `<pitch><step>${step}</step><octave>4</octave></pitch>`}${more}<duration>${dur}</duration><voice>1</voice></note>`;
+const LONDON_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><work><work-title>London Bridge</work-title></work>
+<part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>2</divisions></attributes><direction><sound tempo="108"/></direction>
+${n('G', 3)}<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>3</duration><voice>1</voice></note>${n('A', 1)}${n('G', 2)}${n('F', 2)}
+<backup><duration>8</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>2</voice></note></measure>
+<measure number="2">${n('E', 2)}${n('F', 2)}<note><grace/><pitch><step>A</step><octave>4</octave></pitch><voice>1</voice></note>${n('G', 4)}</measure>
+<measure number="3">${n('D', 2)}${n('E', 2)}${n('F', 2)}${n('', 2, '<rest/>')}</measure>
+<measure number="4">${n('E', 2)}${n('F', 2)}${n('G', 2, '<tie type="start"/>')}${n('G', 2, '<tie type="stop"/>')}</measure>
+</part></score-partwise>`;
+
+test('Name That Tune’s songs: Copy Cat’s, and Kyle’s made right; a round asks each once with others to choose from, and more of it after a miss', () => {
+  // Copy Cat's songs, each opening with its first phrase.
+  assert.deepEqual(NT.BUILT_IN.map((t) => [t.id, t.name, t.pic, t.open, t.notes.length]),
+    SONGS.map((x) => [x.id, x.name, x.pic, x.phrases[0].length, x.phrases.flat().length]));
+  // What the studio publishes, made right, or turned away.
+  assert.deepEqual(NT.clean({}), { off: [], tunes: [] });
+  assert.deepEqual(NT.clean({ off: ['mary', 'nope', 'mary'], tunes: [LONDON] }), { off: ['mary'], tunes: [LONDON] });
+  for (const bad of [null, [], 'x', { tunes: {} }]) assert.equal(NT.clean(bad), 'not tunes', JSON.stringify(bad));
+  const broken = [{ ...LONDON, id: 'Mary!' }, { ...LONDON, id: 'mary' }, { ...LONDON, name: '  ' }, { ...LONDON, notes: [[60, 1], [62, 1]] },
+    { ...LONDON, notes: [...LONDON.notes, [130, 1]] }, { ...LONDON, notes: [...LONDON.notes, [60, 0]] }, { ...LONDON, notes: [...LONDON.notes, ['C', 1]] }];
+  for (const t of broken) assert.equal(NT.clean({ tunes: [t] }), 'tune 1 isn’t right'.replace('’', "'"), JSON.stringify(t).slice(0, 80));
+  assert.equal(NT.clean({ tunes: [LONDON, LONDON] }), 'two tunes with one id');
+  assert.equal(NT.clean({ tunes: Array.from({ length: 61 }, (_, k) => ({ ...LONDON, id: `t${k}` })) }), 'too many tunes');
+  const fixed = NT.clean({ tunes: [{ ...LONDON, name: ' London   Bridge ', pic: '<b>', on: 'yes', bpm: 999, open: 999, notes: [...LONDON.notes, ...Array(500).fill([60, 0.33333])] }] }).tunes[0];
+  assert.deepEqual([fixed.name, fixed.pic, fixed.on, fixed.bpm, fixed.open, fixed.notes.length, fixed.notes.at(-1)], ['London Bridge', '🎵', true, 220, 400, 400, [60, 0.333]]);
+  assert.equal(NT.cleanPic('🌉'), '🌉');
+  assert.equal(NT.cleanPic('A'), '🎵');
+  // Every song, Copy Cat's first; the ones on.
+  const pub = NT.clean({ off: ['mary'], tunes: [LONDON, { ...LONDON, id: 'quiet', on: false }] });
+  assert.deepEqual(NT.all(pub).map((t) => t.id), [...SONGS.map((x) => x.id), 'london-bridge', 'quiet']);
+  assert.deepEqual(NT.playing(pub).map((t) => t.id), [...SONGS.map((x) => x.id).filter((id) => id !== 'mary'), 'london-bridge']);
+  assert.deepEqual(NT.playing(null).map((t) => t.id), SONGS.map((x) => x.id));
+  assert.equal(NT.slug('Frère Jacques!'), 'frere-jacques');
+  // A round: each song once, the right one always among the choices, as many choices as the level has.
+  const random = seeded(5);
+  const tunes = NT.playing(pub);
+  for (const [level, L] of Object.entries(NT.LEVELS)) {
+    for (let k = 0; k < 20; k++) {
+      const r = NT.round(level, tunes, 5, random);
+      assert.equal(r.length, 5);
+      assert.equal(new Set(r.map((q) => q.tune.id)).size, 5);
+      for (const q of r) {
+        assert.equal(q.choices.length, L.choices);
+        assert.equal(new Set(q.choices.map((t) => t.id)).size, L.choices);
+        assert.ok(q.choices.includes(q.tune));
+      }
+    }
+  }
+  assert.equal(NT.round('easy', tunes.slice(0, 2), 6, random).length, 2);
+  assert.equal(NT.round('medium', tunes.slice(0, 2), 6, random)[0].choices.length, 2);
+  // How much Mookie plays: the opening (Hard: four notes of it), and another opening's worth after each miss.
+  assert.deepEqual([0, 1, 2, 5].map((m) => NT.heard(LONDON, 'easy', m)), [7, 14, 14, 14]);
+  assert.deepEqual([0, 1].map((m) => NT.heard(LONDON, 'hard', m)), [4, 11]);
+  assert.equal(NT.heard(NT.BUILT_IN[0], 'hard'), 3);
+  assert.deepEqual([NT.stars(5, 5), NT.stars(3, 5), NT.stars(2, 5)], [3, 2, 1]);
+});
+
+test('the studio publishes Name That Tune’s songs (signed in only), and the site gives them out', async () => {
+  const { env } = makeEnv();
+  const site = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, {});
+  const put = (body, headers = {}) => site('/studio/api/live/tunes', { method: 'PUT', headers, body });
+  assert.equal((await site('/api/live/tunes.json')).status, 404);
+  const mine = { off: ['twinkle'], tunes: [LONDON] };
+  assert.equal((await put(JSON.stringify(mine))).status, 401);
+  const kyle = await signIn();
+  try {
+    for (const bad of ['nope', '[]', JSON.stringify({ tunes: [{ ...LONDON, notes: [] }] }), 'x'.repeat(600 * 1024)]) {
+      assert.ok([400, 413].includes((await put(bad, kyle.headers)).status), bad.slice(0, 20));
+    }
+    assert.equal((await put(JSON.stringify(mine), kyle.headers)).status, 200);
+    const r = await site('/api/live/tunes.json');
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), mine);
+  } finally {
+    kyle.done();
+  }
+});
+
 test('game options: every game, all it has, the defaults in the repo, and nothing wrong kept', () => {
   const ids = (o) => Object.keys(o);
   const f = (game, key) => O.GAMES.find((g) => g.id === game).fields.find((x) => x.key === key);
@@ -509,6 +596,8 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.deepEqual(ids(f('guess', 'kinds').items), Object.keys(WD.KINDS));
   assert.deepEqual(ids(f('trivia', 'levels').items), Object.keys(TV.LEVELS));
   assert.deepEqual(ids(f('trivia', 'types').items), TV.TYPES);
+  assert.deepEqual(ids(f('name-that-tune', 'levels').items), Object.keys(NT.LEVELS));
+  assert.deepEqual(ids(f('name-that-tune', 'count').items), Object.keys(NT.LEVELS));
   // The defaults are the games as they were.
   const d = O.complete();
   assert.deepEqual(d.trivia.count, Object.fromEntries(Object.values(TV.LEVELS).map((L) => [L.id, L.count])));
@@ -646,8 +735,8 @@ async function worker(route, env, path = new URL(route.request().url()).pathname
   await route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() });
 }
 
-/* A page with the leaderboards and Kyle's game options answered by the real Worker, in memory.
-   init: a script for the page to run first (and its argument). */
+/* A page with the leaderboards, Kyle's game options and his Name That Tune songs answered by the
+   real Worker, in memory. init: a script for the page to run first (and its argument). */
 async function open(path, { env = makeEnv().env, viewport = { width: 1024, height: 768 }, init } = {}) {
   const ctx = await browser.newContext({ viewport });
   if (init) await ctx.addInitScript(...init);
@@ -655,6 +744,7 @@ async function open(path, { env = makeEnv().env, viewport = { width: 1024, heigh
   page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
   await page.route('**/api/live/game-options.json', (route) => worker(route, env));
+  await page.route('**/api/live/tunes.json', (route) => worker(route, env));
   await page.route('**/api/scores/**', async (route) => {
     const r = route.request();
     const res = await W.default.fetch(new Request('https://mrwashburnmusic.com' + new URL(r.url()).pathname, { method: r.method(),
@@ -1254,6 +1344,135 @@ test('Copy Cat with only its drums on starts at the drums, just those on, the rh
   await page.waitForSelector('.cc-play .cc-pad');
   assert.equal(await page.locator('.cc-rhythm').count(), 0);
   await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+/* Listens to Mookie playing a song: the notes he played (midi), handed over when he stops. */
+async function watchTune(page) {
+  await page.evaluate(() => {
+    const st = document.querySelector('.nt-main .nt-stage');
+    window.notes = [];
+    window.heardAll = null;
+    new MutationObserver(() => window.notes.push(Number(st.dataset.played))).observe(st, { attributes: true, attributeFilter: ['data-n'] });
+    new MutationObserver(() => {
+      if (!st.classList.contains('playing') && window.notes.length) { window.heardAll = window.notes; window.notes = []; }
+    }).observe(st, { attributes: true, attributeFilter: ['class'] });
+  });
+  return async () => {
+    await page.waitForFunction(() => window.heardAll);
+    return page.evaluate(() => { const t = window.heardAll; window.heardAll = null; return t; });
+  };
+}
+
+test('Name That Tune: coming soon, its page goes back to the games page; switched on, a round with Kyle’s songs, more of one after a wrong pick, and the stars kept', async () => {
+  const made = makeEnv();
+  let { ctx, page } = await open('/games/name-that-tune/', { env: made.env });
+  await page.waitForURL(/\/games\/$/);
+  await page.waitForSelector('.hub-games.ready');
+  await ctx.close();
+
+  // On, four songs a round on Easy: Kyle's London Bridge, and Copy Cat's but three.
+  await made.live.putText('game-options', JSON.stringify(O.complete({ 'name-that-tune': { soon: false, count: { easy: 4 } } })));
+  const pub = NT.clean({ off: ['ode-to-joy', 'hot-cross-buns', 'eensy-weensy-spider'], tunes: [{ ...LONDON, pic: '👑' }] });
+  await made.live.putText('tunes', JSON.stringify(pub));
+  const tunes = NT.playing(pub);
+  ({ ctx, page } = await open('/games/', { env: made.env }));
+  await page.waitForSelector('.hub-games.ready');
+  assert.equal(await page.locator('[data-game="name-that-tune"].soon').count(), 0);
+  await page.click('[data-game="name-that-tune"] .hub-link');
+  await page.waitForSelector('.nt-pick');
+  assert.deepEqual(await page.locator('.nt-level').evaluateAll((b) => b.map((x) => [x.dataset.level, x.querySelectorAll('.nt-qs i').length])),
+    [['easy', 4], ['medium', 4], ['hard', 4]]);
+  await page.click('.nt-level[data-level="easy"]');
+  await page.waitForSelector('.nt-choice');
+  const heard = await watchTune(page);
+  const sounds = (t, misses) => t.notes.slice(0, NT.heard(t, 'easy', misses)).map(([m]) => m).filter(Boolean);
+  const asked = [];
+  for (let q = 0; q < 4; q++) {
+    const notes = await heard();
+    const ids = await page.locator('.nt-choice').evaluateAll((b) => b.map((x) => x.dataset.tune));
+    assert.equal(ids.length, 3);
+    assert.ok(ids.every((id) => tunes.some((t) => t.id === id)), ids.join());
+    // The song is the one whose opening he played.
+    const right = ids.find((id) => JSON.stringify(sounds(tunes.find((t) => t.id === id), 0)) === JSON.stringify(notes));
+    assert.ok(right, JSON.stringify(notes));
+    asked.push(right);
+    if (q === 0) {
+      const wrong = ids.find((id) => id !== right);
+      await page.click(`.nt-choice[data-tune="${wrong}"]`);
+      assert.deepEqual(await heard(), sounds(tunes.find((t) => t.id === right), 1));
+      assert.equal(await page.locator(`.nt-choice[data-tune="${wrong}"]`).isDisabled(), true);
+    }
+    await page.click(`.nt-choice[data-tune="${right}"]`);
+  }
+  assert.deepEqual(asked.sort(), tunes.map((t) => t.id).sort());
+  await page.waitForSelector('.g-end');
+  assert.equal(await page.locator('.g-end .g-stars i.on').count(), 2);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('name-that-tune')).stars.easy), 2);
+  await page.click('.g-end-buttons button:has-text("Menu")');
+  await page.waitForSelector('.nt-pick');
+  assert.equal(await page.locator('.nt-level[data-level="easy"] .g-stars i.on').count(), 2);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the studio’s Name That Tune tool adds a song from MusicXML, sets it up, turns one of Copy Cat’s off, keeps a draft, tries it and publishes', async () => {
+  const { env, live } = makeEnv();
+  const kyle = await signIn();
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 1000 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`tunes: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`tunes: ${m.text()}`); });
+  await ctx.route('**/api/live/game-options.json', (route) => worker(route, env));
+  await ctx.route('**/api/live/tunes.json', (route) => worker(route, env));
+  await page.route('**/studio/api/live/tunes', (route) => worker(route, env, '/studio/api/live/tunes', kyle.headers));
+  const mine = { off: ['ode-to-joy'], tunes: [{ ...LONDON, name: 'London Bridge Is Falling Down', pic: '👑', open: 8 }] };
+  try {
+    await page.goto(mock.base + '/studio/tunes/');
+    await page.waitForSelector('.tn-tune');
+    assert.equal(await page.textContent('.status'), 'Songs match the site.');
+    assert.deepEqual(await page.locator('.tn-tune').evaluateAll((x) => x.map((t) => t.dataset.tune)), SONGS.map((x) => x.id));
+    // London Bridge from its MusicXML: the tune of its first voice, its speed and its first two bars.
+    await page.setInputFiles('.tn-add input[type="file"]', { name: 'london-bridge.musicxml', mimeType: 'application/xml', buffer: Buffer.from(LONDON_XML) });
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]');
+    assert.equal(await page.textContent('.status'), 'Added London Bridge.');
+    const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunes-draft')));
+    assert.deepEqual((await draft()).tunes, [LONDON]);
+    // Not a score: said so.
+    await page.setInputFiles('.tn-add input[type="file"]', { name: 'notes.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
+    await page.waitForFunction(() => document.querySelector('.status').textContent.startsWith('Couldn\'t read notes.xml'));
+    // A picture, a longer opening and a longer name; Ode to Joy off.
+    const card = page.locator('.tn-tune[data-tune="london-bridge"]');
+    await card.locator('button.tn-pic').click();
+    await card.locator('.tn-pick:text-is("👑")').click();
+    await card.locator('.tn-set', { hasText: 'Opening' }).locator('button[aria-label="More"]').click();
+    await card.locator('input.tn-name').fill('London Bridge Is Falling Down');
+    await page.locator('.tn-tune[data-tune="ode-to-joy"] .switch').click();
+    // Kept on this device.
+    await page.reload();
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]');
+    assert.match(await page.textContent('.status'), /only on this device/);
+    assert.deepEqual(await draft(), mine);
+    assert.equal(await page.locator('.tn-tune[data-tune="ode-to-joy"]').getAttribute('class'), 'card tn-tune off');
+    // Try: the game with these songs, though it's coming soon on the site.
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('a:text-is("Try")')]);
+    await tab.waitForSelector('.nt-pick');
+    assert.match(tab.url(), /\/games\/name-that-tune\/\?try$/);
+    await tab.close();
+    // Publish.
+    await page.click('button:text-is("Publish to site")');
+    await page.waitForFunction(() => document.querySelector('.status').textContent.startsWith('Published'));
+    assert.deepEqual(JSON.parse(await live.raw('tunes')), mine);
+    assert.equal(await page.evaluate(() => localStorage.getItem('tunes-draft')), null);
+    // Delete asks first.
+    await card.locator('button:text-is("Delete")').click();
+    await card.locator('button:text-is("Sure?")').click();
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]', { state: 'detached' });
+    assert.match(await page.textContent('.status'), /only on this device/);
+  } finally {
+    kyle.done();
+    await ctx.close();
+  }
   assert.deepEqual(errors, []);
 });
 

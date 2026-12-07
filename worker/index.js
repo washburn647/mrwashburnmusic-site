@@ -36,6 +36,7 @@ import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
+import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -700,8 +701,9 @@ async function boxApi(request, env, [, studio, id, results]) {
 
    GET  /api/live/grooves.json              Groove Lab's grooves (musician-maker/grooves.json's shape)
    GET  /api/live/games.json                the game workshop's options (musician-maker/games.json's shape)
-   GET  /api/live/game-options.json         the games page's options: each game on or off, and how it
-                                            plays (games/options.json's shape)
+   GET  /api/live/game-options.json         the games page's options: each game on, coming soon or off,
+                                            and how it plays (games/options.json's shape)
+   GET  /api/live/tunes.json                Name That Tune's songs (games/name-that-tune/tunes.json's shape)
    GET  /api/live/units.json                the voice recorder's units (assets/patterns/units.json's shape)
    GET  /api/live/songburner.json           Song Burner's default settings (only what differs from
                                             the built-in values; see siteDefaults in Code.gs)
@@ -721,6 +723,8 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/games              publish the game options                  (Kyle)
    PUT  /studio/api/live/game-options       publish the games page's options (checked by clean in
                                             games/options.js); a game's leaderboards follow them  (Kyle)
+   PUT  /studio/api/live/tunes              publish Name That Tune's songs (checked by clean in
+                                            games/name-that-tune/tunes.js)            (Kyle)
    PUT  /studio/api/live/songburner         publish Song Burner's default settings    (Kyle)
    PUT  /studio/api/live/radio              publish the radio's stations              (Kyle)
    PUT  /studio/api/live/home               publish the homepage (checked by cleanHome in home/clean.js)  (Kyle)
@@ -778,6 +782,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'units.json') return live.text('units');
     if (path === 'games.json') return live.text('games');
     if (path === 'game-options.json') return live.text('game-options');
+    if (path === 'tunes.json') return live.text('tunes');
     if (path === 'songburner.json') return live.text('songburner');
     if (path === 'home.json') return live.text('home');
     if (path === 'shop.json') return live.text('shop');
@@ -827,6 +832,15 @@ async function liveApi(request, env, studio, path) {
     // The leaderboards of a game that's off, or has them off, take and show no scores.
     await env.LIVE.get(env.LIVE.idFromName('scores')).lbSetGames(boardsOff(clean));
     return out;
+  }
+  if (path === 'tunes' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 512 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanTunes(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putText('tunes', JSON.stringify(clean));
   }
   if (path === 'songburner' && method === 'PUT') {
     const text = await request.text();

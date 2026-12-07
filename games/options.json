@@ -121,6 +121,11 @@
    "easy": true,
    "medium": true,
    "hard": true
+  },
+  "count": {
+   "easy": 5,
+   "medium": 6,
+   "hard": 6
   }
  },
  "conductor": {

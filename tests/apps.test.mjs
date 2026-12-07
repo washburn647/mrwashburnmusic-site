@@ -23,12 +23,18 @@ const PARTS = [
   ['/games/word-search/', '/games/manifest.webmanifest', null],
   ['/games/guess/', '/games/manifest.webmanifest', null],
   ['/games/trivia/', '/games/manifest.webmanifest', null],
+  ['/games/name-that-tune/', '/games/manifest.webmanifest', null],
   ['/radio/', '/radio/manifest.webmanifest', null],
   ['/radio/kids/', '/radio/kids/manifest.webmanifest', null],
   ['/museum/', '/museum/manifest.webmanifest', '/home/'],
   ['/musician-maker/', '/musician-maker/manifest.webmanifest', '/home/'],
   ['/lesson/', '/lesson/manifest.webmanifest', '/home/']
 ];
+
+/* Nothing published, except Name That Tune switched on: coming soon, its page goes back to the games page. */
+const live = (p) => p.route('**/api/live/**', (r) => (r.request().url().endsWith('/game-options.json')
+  ? r.fulfill({ contentType: 'application/json', body: JSON.stringify({ 'name-that-tune': { on: true, soon: false } }) })
+  : r.fulfill({ status: 404, body: '{}' })));
 
 let mock;
 let browser;
@@ -58,7 +64,7 @@ test('Chrome reads each part\'s manifest without a problem, and never offers to 
   for (const [page] of PARTS) {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();
-    await p.route('**/api/live/**', (r) => r.fulfill({ status: 404, body: '{}' }));
+    await live(p);
     await p.goto(mock.base + page);
     const cdp = await ctx.newCDPSession(p);
     const got = await cdp.send('Page.getAppManifest');
@@ -82,7 +88,7 @@ test('in an installed app, a page with no way home gets one; in a browser tab, n
       const errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
       p.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy/.test(m.text())) errors.push(m.text()); });
-      await p.route('**/api/live/**', (r) => r.fulfill({ status: 404, body: '{}' }));
+      await live(p);
       await p.goto(mock.base + page);
       await p.waitForLoadState('load');
       await p.waitForTimeout(100);
