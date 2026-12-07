@@ -30,7 +30,7 @@ const TAB_KEY = 'studio-home-tab';
 const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['tour', 'Tour'], ['question', 'Question']];
 const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
 const DOES = { message: 'Words pop up', party: 'Notes fly everywhere', tune: 'A tune plays', go: 'Go to a page' };
-const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/videos/', '/games/', '/lesson/'];
+const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/library/', '/videos/', '/games/', '/lesson/'];
 const SEMITONES = [0, 1, 3, 5, 7, 8, 10];
 const mod7 = (n) => ((n % 7) + 7) % 7;
 
