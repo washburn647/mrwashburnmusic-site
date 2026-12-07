@@ -216,16 +216,18 @@ function showIntros() {
   for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
 }
 
-/* The card's picture, with the song's icon from class tucked in its corner. */
 function picture(cat, item, notes) {
-  const pic = item.pic
+  return item.pic
     ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
     : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), notes ? [el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫')] : null);
+}
+
+/* Under the picture: the title, and the song's icon from class at the right. */
+function foot(cat, item) {
   const icon = iconFor(PROGRESS, cat.name, item);
-  if (!icon) return pic;
-  const img = el('img', { class: 'song-icon', src: icon, alt: '', loading: 'lazy', draggable: false });
-  img.addEventListener('error', () => img.remove());
-  return el('span', { class: 'pic-box' }, pic, img);
+  const img = icon ? el('img', { class: 'song-icon', src: icon, alt: '', loading: 'lazy', draggable: false }) : null;
+  img?.addEventListener('error', () => img.remove());
+  return el('span', { class: 'card-foot' }, el('span', { class: 'card-name' }, item.title), img);
 }
 
 function card(cat, item, onPick, onIntro) {
@@ -234,7 +236,7 @@ function card(cat, item, onPick, onIntro) {
   const button = el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
     pic,
     el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
-    el('span', { class: 'card-name' }, item.title));
+    foot(cat, item));
   if (!item.skip || item.play.kind === 'page') return button;
   return el('div', { class: 'card-box' }, button,
     el('button', { class: 'intro', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, hidden: !seen(item), onclick: () => onIntro(item) },
@@ -250,7 +252,7 @@ function lockedCard(cat, item) {
     } },
     pic,
     el('span', { class: 'badge lock', 'aria-hidden': 'true' }, svg(LOCK)),
-    el('span', { class: 'card-name' }, item.title));
+    foot(cat, item));
   return button;
 }
 

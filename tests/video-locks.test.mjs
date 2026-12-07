@@ -248,7 +248,11 @@ test('a kindergartner: asked once, then K and Pre-K songs had this year are open
   await p.waitForSelector('.card');
   assert.deepEqual(await openCards(p), ['rooster']);
   assert.deepEqual(await lockedCards(p), ['jenny', 'spring']);
-  // Each song's icon from class in the picture's corner, locked or not; none for a song without one.
+  // Each song's icon from class, right of the title under the picture, locked or not; none for a song without one.
+  const box = (sel) => p.locator(sel).boundingBox();
+  const [name, icon, pic] = [await box('.card[data-id="rooster"] .card-name'), await box('.card[data-id="rooster"] .song-icon'), await box('.card[data-id="rooster"] .pic')];
+  assert.ok(icon.x > name.x + name.width - 1 && icon.y >= pic.y + pic.height, 'right of the title, under the picture');
+  assert.equal(await p.locator('.card[data-id="rooster"] .song-icon').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.equal(await p.locator('.card[data-id="rooster"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('c'));
   assert.equal(await p.locator('.card[data-id="jenny"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('a'));
   assert.equal(await p.locator('.card[data-id="spring"] .song-icon').count(), 0);
