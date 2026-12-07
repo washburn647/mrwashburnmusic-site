@@ -2,6 +2,7 @@
    app has reached, by grade, as of a date. Only song names and categories leave the plan. */
 
 import { normName, classAsOf, isSpecial, indexSongs } from '../class/plans.js';
+import { markDeck } from '../class/marks.js';
 
 const key = (category, song) => normName(category) + '|' + normName(song);
 
@@ -58,24 +59,27 @@ export function reached(rec, iso) {
 
 
 /** key -> the song's icon (a picture hash) from its category deck: the first slide naming the
-    song that has one, found the way the class builder finds song slides. Only planned songs.
-    decks: [{ name, deck }]. */
+    song that has one, found the way the class builder finds song slides. Every song in the
+    catalog, planned this year or not. decks: [{ name, deck }], each deck a synced record
+    ({ id, name, deck: { slides } }) or the slides' deck itself. The slides are marked again
+    (marks.js) on a copy, as the Class app does when a deck loads, in case the stored copy
+    predates a rule. */
 export function songIcons(rec, decks) {
   const out = {};
-  if (!rec || !Array.isArray(rec.categories) || !Array.isArray(rec.slots) || !rec.catalog) return out;
-  const planned = plannedKeys(rec);
-  for (const category of rec.categories || []) {
+  if (!rec || !Array.isArray(rec.categories) || !rec.catalog) return out;
+  for (const category of rec.categories) {
     const found = decks.find((d) => normName(d.name) === normName(category));
-    if (!found || !Array.isArray(found.deck.slides)) continue;
+    const stored = found && (found.deck && found.deck.deck ? found.deck.deck : found.deck);
+    if (!stored || !Array.isArray(stored.slides)) continue;
+    let marked = null;
+    try { marked = markDeck(structuredClone(stored)); } catch { /* the stored marks only */ }
     const list = (rec.catalog[category] || []).map((s) => s.name);
     let index;
-    try { index = indexSongs(found.deck, list); } catch { continue; }
+    try { index = indexSongs(stored, list); } catch { continue; }
     for (const name of list) {
-      const k = key(category, name);
-      if (!planned.has(k)) continue;
       for (const i of index.get(normName(name)) || []) {
-        const icon = found.deck.slides[i].song && found.deck.slides[i].song.icon;
-        if (icon && /^[0-9a-f]{16,128}$/.test(icon)) { out[k] = icon; break; }
+        const icon = [marked && marked.slides[i], stored.slides[i]].map((sl) => sl && sl.song && sl.song.icon).find((h) => /^[0-9a-f]{16,128}$/.test(h || ''));
+        if (icon) { out[key(category, name)] = icon; break; }
       }
     }
   }

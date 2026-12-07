@@ -7,8 +7,8 @@
    key = category|song, both as normName gives them. `planned`: every song slated in any
    grade's class this year, or with a Max in one. `done`: for each grade, the songs slated in
    the classes it has reached by today (calendar; PK by week). `max`: for each grade, the songs
-   with a Max there this year. `icons`: key -> the song's icon (a picture hash) from its slide in
-   the category deck, served at /api/videos/icon/<hash>. No calendar or no plan: { year }.
+   with a Max there this year. `icons`: key -> every catalog song's icon (a picture hash) from its
+   slide in the category deck, served at /api/videos/icon/<hash>. No calendar or no plan: { year }.
 
    The page (`lockedFor`): a student picks a grade; a video is open when its song is done in
    that grade or a lower one this year, when a lower grade has it on the plan (a Max: they had it
@@ -44,10 +44,15 @@ export function lockedFor(progress, grade, categoryName, item) {
   return !keys.some((k) => open.has(k));
 }
 
-/** The video's song icon from the Class app's slides (/api/videos/icon/<hash>), or ''. */
+/** The video's song icon from the Class app's slides (/api/videos/icon/<hash>), or '': every
+    song in the catalog has one, planned this year or not. Matched like plannerKeys. */
 export function iconFor(progress, categoryName, item) {
   const icons = progress && progress.icons;
-  if (!icons) return '';
-  const hash = plannerKeys(progress, categoryName, item).map((k) => icons[k]).find((h) => /^[0-9a-f]{16,128}$/.test(h || ''));
+  const name = normName(item.song || item.title);
+  if (!icons || !name) return '';
+  const keys = Object.keys(icons);
+  const here = keys.filter((k) => k === normName(categoryName) + '|' + name);
+  const hash = (here.length ? here : keys.filter((k) => k.slice(k.indexOf('|') + 1) === name)).map((k) => icons[k])
+    .find((h) => /^[0-9a-f]{16,128}$/.test(h || ''));
   return hash ? '/api/videos/icon/' + hash : '';
 }

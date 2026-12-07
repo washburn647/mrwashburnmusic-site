@@ -29,9 +29,8 @@ button { font: inherit; padding: 0; cursor: pointer; }
 #hide { left: 80%; --c: #5CB356; animation-delay: -1.3s; }
 .way:focus-visible { outline: .5em solid #fff; outline-offset: .3em; }
 @keyframes breathe { 50% { transform: translate(-50%, -50%) scale(1.05); } }
-#skip, #done, #menu { position: absolute; right: 2.5%; bottom: 4%; width: 7.5em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.92); box-shadow: 0 .6em 1.6em rgba(0,0,0,.4); z-index: 8; }
-#menu { right: auto; bottom: auto; left: 2%; top: 3%; width: 6em; min-width: 44px; } /* clear of the garden while they play */
-#skip svg, #done svg, #menu svg { width: 56%; height: 56%; vertical-align: middle; }
+#menu { position: absolute; left: 2%; top: 3%; width: 6em; min-width: 44px; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.92); box-shadow: 0 .6em 1.6em rgba(0,0,0,.4); z-index: 8; } /* clear of the garden while they play */
+#menu svg { width: 56%; height: 56%; vertical-align: middle; }
 #mic { position: absolute; top: 3.5%; left: 9.5%; width: 5.5em; min-width: 40px; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(0,0,0,.35); z-index: 8; box-shadow: 0 0 calc(var(--lv, 0) * 2.4em) calc(var(--lv, 0) * .8em) rgba(255,216,77,.85); transition: box-shadow .08s linear; }
 #mic svg { width: 58%; height: 58%; vertical-align: middle; }
 #mic .slash { display: none; }

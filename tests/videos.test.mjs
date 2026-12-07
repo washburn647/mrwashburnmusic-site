@@ -175,10 +175,26 @@ test('Music Class: a step per filled category, stars, a player page and back, th
   await page.click('.videos-back', { force: true });
   await page.waitForFunction(() => document.querySelector('.step h1')?.textContent === 'Songtales');
   assert.equal(await page.locator('.staff .head.done').count(), 2);
+  // A video ended with End counts too.
+  await page.click('.card[data-id="c1"]');
+  await page.waitForSelector('#screen iframe');
+  await page.click('#endv');
+  await page.waitForSelector('.end');
+  assert.equal(await page.locator('.big-count').innerText(), '3');
+  await page.click('.end-tools a');
+  await page.waitForSelector('.class-btn');
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('Music Class: skipping leaves no star', async () => {
+  await page.goto(mock.base + '/videos/');
+  await page.click('.class-btn');
+  await page.waitForSelector('.step');
+  await page.click('.skip'); await page.click('.skip');
   // Skip leaves no star; the end shows the stars earned.
   await page.click('.skip');
   await page.waitForSelector('.end');
-  assert.equal(await page.locator('.big-count').innerText(), '2');
+  assert.equal(await page.locator('.big-count').innerText(), '0');
   await page.click('.end-tools a');
   await page.waitForSelector('.class-btn');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('videos.class')), null);
@@ -260,6 +276,15 @@ test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play
   await p.goto(mock.base + '/videos/#/c/songtales/no');
   await p.waitForSelector('#screen video');
   assert.equal(await p.isVisible('#ff'), false);
+  // End shares ⏭'s corner: shown with no intro to skip, and it closes the video.
+  assert.equal(await p.isVisible('#endv'), true);
+  await p.click('#endv');
+  await p.waitForFunction(() => !document.querySelector('#screen video[src*="spaghetti"]'));
+  await p.goto(mock.base + '/videos/#/c/songtales/ow/intro');
+  await p.waitForSelector('#ff:not([hidden])');
+  assert.equal(await p.isVisible('#endv'), false);
+  await p.click('#ff');
+  await p.waitForSelector('#endv:not([hidden])');
   await p.close();
   assert.deepEqual(errors.splice(0), []);
 });

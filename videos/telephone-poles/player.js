@@ -1,8 +1,9 @@
 'use strict';
 // Two Tall Telephone Poles: the intro, the song (3 swings), then Kyle asks how many times the birds
 // should swing. The kids pick 0 to 10; that take plays, and the numbers come back for another go.
+// Skip intro jumps to the song; End (after the intro) stops it and goes back to the start.
 const T = window.POLES, LEAD = 0.05, $ = (s) => document.getElementById(s);
-const stage = $('stage'), nums = $('nums'), skipB = $('skip'), playB = $('play');
+const stage = $('stage'), nums = $('nums'), skipB = $('skip'), endB = $('end'), playB = $('play');
 
 // sizes: 1em = 1% of the stage width
 function fit() { stage.style.fontSize = (stage.getBoundingClientRect().width / 100) + 'px'; }
@@ -67,7 +68,7 @@ function start(clip) {
   clearTimeout(hideT);
   hideT = setTimeout(() => { for (const c of all) if (c !== cur) c.v.classList.remove('on'); }, 250);
 }
-function toMain() { skipB.classList.add('hide'); mode = 'main'; ask.prep(); start(main); }
+function toMain() { skipB.classList.add('hide'); endB.classList.remove('hide'); mode = 'main'; ask.prep(); start(main); }
 function toAsk() { mode = 'ask'; for (const c of idle) c.prep(); for (const c of takes) c.prep(); start(ask); }
 function toIdle() {
   mode = 'idle'; ii ^= 1; start(idle[ii]);
@@ -111,6 +112,14 @@ playB.onclick = () => {
   start(intro);
 };
 skipB.onclick = () => { if (cur === intro) toMain(); };
+endB.onclick = () => {
+  if (cur) cur.stop();
+  cur = null; pending = null; mode = 'start';
+  endB.classList.add('hide'); nums.classList.add('hide');
+  clearTimeout(hideT); for (const c of all) c.v.classList.remove('on');
+  $('cover').classList.remove('hide'); playB.classList.remove('hide');
+  if (!done) { done = true; document.dispatchEvent(new Event('videos:done')); }
+};
 addEventListener('keydown', (e) => {
   if (/^[0-9]$/.test(e.key)) pick(+e.key);
   else if ((e.key === ' ' || e.key === 'Enter') && mode === 'start') { e.preventDefault(); playB.click(); }

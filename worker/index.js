@@ -585,7 +585,7 @@ function reply(body, status = 200) {
 // ---- Song Videos' locks --------------------------------------------------------
 
 /* This school year's plan (plans/<year> in the Class app's bucket, as sync.js keeps it), cut down
-   to the song names each grade has reached by today in New York (reached.js), with each planned
+   to the song names each grade has reached by today in New York (reached.js), with every catalog
    song's icon (the 1-inch picture on its slide in the category deck; Kyle OK'd these for the
    public site). Nothing else of the plan or the decks leaves the bucket. */
 export async function videosProgress(env, now = Date.now()) {
@@ -617,7 +617,7 @@ async function videoIcons(env, rec) {
     const m = o.customMetadata || {};
     return m.gone !== '1' && want.has(normName(m.n));
   });
-  const sig = [rec.year, rec.updated || 0, ...decks.map((o) => o.key + ':' + ((o.customMetadata || {}).u || 0)).sort()].join('|');
+  const sig = ['v2', rec.year, rec.updated || 0, ...decks.map((o) => o.key + ':' + ((o.customMetadata || {}).u || 0)).sort()].join('|');
   const kept = await bucket.get(ICONS_KEY);
   if (kept) {
     try { const k = JSON.parse(await kept.text()); if (k.sig === sig) return k.icons || {}; } catch { /* make it again */ }
@@ -644,8 +644,10 @@ async function videoIcon(env, hash) {
   const o = await env.CLASS_FILES.get('media/' + hash);
   if (!o) return reply({ error: 'not found' }, 404);
   const type = (o.httpMetadata && o.httpMetadata.contentType) || '';
-  if (!/^image\/(png|jpeg|gif|webp)$/.test(type)) return reply({ error: 'not found' }, 404);
-  return new Response(o.body, { headers: headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' }) });
+  if (!/^image\/(png|jpeg|gif|webp|bmp|svg\+xml)$/.test(type)) return reply({ error: 'not found' }, 404);
+  // An SVG opened on its own runs nothing.
+  return new Response(o.body, { headers: headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) });
 }
 
 // ---- Cloudflare Access ------------------------------------------------------
