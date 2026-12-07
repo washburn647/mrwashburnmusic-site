@@ -102,11 +102,14 @@ const FIX = {
 };
 
 let browser, mock, page;
+// These tests are about the videos, not the locks: someone who answered "no" before.
+const guest = (p) => p.addInitScript(() => { if (!localStorage.getItem('videos.who')) localStorage.setItem('videos.who', 'guest'); });
 const errors = [];
 before(async () => {
   mock = await startMock({ headers: true });
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await guest(page);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource|youtube/i.test(m.text())) errors.push(m.text()); });
   await page.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
@@ -192,6 +195,7 @@ test('the echo player opened on its own has no Song Videos button', async () => 
 
 test('on a phone, nothing runs off the side', async () => {
   const p = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  await guest(p);
   await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
   for (const h of ['#/', '#/c/vocal-warmup', '#/class']) {
     await p.goto(mock.base + '/videos/' + h);
@@ -203,6 +207,7 @@ test('on a phone, nothing runs off the side', async () => {
 
 test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play intro brings it back', async () => {
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await guest(p);
   p.on('pageerror', (e) => errors.push(e.message));
   const data = { categories: [{ id: 'songtales', name: 'Songtales', icon: '📖', color: '#5E9E2E', items: [
     { id: 'ow', title: 'Old Woman', link: '/videos/old-woman/clips/old-woman.mp4', skip: 21 },

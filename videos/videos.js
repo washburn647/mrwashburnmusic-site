@@ -9,10 +9,16 @@
    What the page lists is in videos.json, or what Kyle published from the studio
    (/studio/videos/, /api/live/videos.json), which comes first. ?preview shows the studio's
    unpublished draft, kept in this browser.
+   Locks: opened from the homepage's kid side (or on its own), the page first asks whether this is
+   one of Mr. Washburn's students and, if so, the grade. A student's grade locks the videos whose
+   songs that grade (or a lower one) hasn't had yet this year on the planner (progress.js); the
+   grown-ups side and "no" see everything. The answers stay in this browser (videos.who), and the
+   button top right asks again.
    Nothing here is sent anywhere. Where a class is up to stays in this tab (sessionStorage), and
    the sound switch in this browser (the homepage's). */
 
 import { readLink, readPic, readSkip } from './links.js';
+import { lockedFor, iconFor } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -24,9 +30,12 @@ const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
 const SEEN_KEY = 'videos.seen';      // videos whose intro this device has had: later they start at the song
+const WHO_KEY = 'videos.who';        // 'guest', or a student's grade: 'PK', 'K', '1'
+const GRADES = [['PK', 'Pre-K'], ['K', 'K'], ['1', '1st']];
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26];
 
 let CATS = [];
+let PROGRESS = null;
 
 function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
@@ -56,6 +65,8 @@ const BACK = '<path d="M19 12H6M12 5l-7 7 7 7" fill="none" stroke="currentColor"
 const CLOSE = '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
 const AGAIN = '<path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 3.5v5.5h-5.5z" fill="currentColor"/>';
 const GRID = '<g fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></g>';
+const LOCK = '<rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.6"/>';
+const PERSON = '<circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/>';
 const STAR = '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" fill="currentColor"/>';
 
 function recall(store, key) { try { return store.getItem(key); } catch { return null; } }
@@ -83,6 +94,64 @@ function tidy(data) {
   }));
 }
 const catById = (id) => CATS.find((c) => c.id === id);
+
+async function progress() {
+  try {
+    const r = await fetch('/api/videos/progress');
+    if (r.ok) return await r.json();
+  } catch { /* everything open */ }
+  return null;
+}
+
+/* ---------- Who's watching: a student's grade locks what it hasn't had yet ---------- */
+
+function who() {
+  const w = recall(localStorage, WHO_KEY);
+  if (w === 'guest' || GRADES.some(([g]) => g === w)) return w;
+  return recall(localStorage, 'mwm-home-who') === 'grownups' ? 'guest' : '';
+}
+const locked = (cat, item) => lockedFor(PROGRESS, who(), cat.name, item);
+const openItems = (cat) => cat.items.filter((it) => !locked(cat, it));
+
+const whoBtn = $('who');
+function showWho() {
+  const w = who();
+  const g = GRADES.find(([k]) => k === w);
+  whoBtn.replaceChildren(g ? el('span', { class: 'who-grade' }, g[1]) : svg(PERSON));
+}
+whoBtn.addEventListener('click', () => ask());
+
+let asking = null;
+function ask() {
+  asking?.remove();
+  const pick = (w) => {
+    remember(localStorage, WHO_KEY, w);
+    asking.remove();
+    asking = null;
+    showWho();
+    tune([0, 2, 4, 7], 0.09);
+    main.dataset.at = '';
+    route();
+  };
+  const box = el('div', { class: 'ask-box' });
+  const first = () => box.replaceChildren(
+    el('h2', { id: 'ask-q' }, 'Are you a student of Mr. Washburn?'),
+    el('div', { class: 'ask-row' },
+      el('button', { class: 'ask-btn yes', type: 'button', onclick: () => { note(4, 0, 0.5); grade(); } }, 'Yes'),
+      el('button', { class: 'ask-btn no', type: 'button', onclick: () => pick('guest') }, 'No')));
+  const grade = () => {
+    box.replaceChildren(
+      el('button', { class: 'round ask-back', type: 'button', 'aria-label': 'Back', onclick: first }, svg(BACK)),
+      el('h2', { id: 'ask-q' }, 'What grade are you in?'),
+      el('div', { class: 'ask-row' }, GRADES.map(([g, label], i) =>
+        el('button', { class: 'ask-btn grade', type: 'button', 'data-grade': g, style: `--i:${i}`, onclick: () => pick(g) }, label))));
+    box.querySelector('.ask-btn').focus({ preventScroll: true });
+  };
+  first();
+  asking = el('div', { class: 'ask', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ask-q' }, box);
+  document.body.append(asking);
+  box.querySelector('.ask-btn').focus({ preventScroll: true });
+}
 
 /* ---------- Sound: a soft mallet note, each category a step up the scale ---------- */
 
@@ -143,10 +212,21 @@ function showIntros() {
   for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
 }
 
-function card(cat, item, onPick, onIntro) {
+/* The card's picture, with the song's icon from class tucked in its corner. */
+function picture(cat, item, notes) {
   const pic = item.pic
     ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
-    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫'));
+    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), notes ? [el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫')] : null);
+  const icon = iconFor(PROGRESS, cat.name, item);
+  if (!icon) return pic;
+  const img = el('img', { class: 'song-icon', src: icon, alt: '', loading: 'lazy', draggable: false });
+  img.addEventListener('error', () => img.remove());
+  return el('span', { class: 'pic-box' }, pic, img);
+}
+
+function card(cat, item, onPick, onIntro) {
+  if (locked(cat, item)) return lockedCard(cat, item);
+  const pic = picture(cat, item, true);
   const button = el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
     pic,
     el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
@@ -157,10 +237,23 @@ function card(cat, item, onPick, onIntro) {
       svg(PLAY), 'Play intro'));
 }
 
+function lockedCard(cat, item) {
+  const pic = picture(cat, item, false);
+  const button = el('button', { class: 'card locked', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, 'aria-disabled': 'true',
+    'aria-label': `${item.title}, locked`, onclick: () => {
+      button.classList.remove('nope'); void button.offsetWidth; button.classList.add('nope');
+      tone(-5, 0, 0.3, 0.1); tone(-7, 0.12, 0.4, 0.1);
+    } },
+    pic,
+    el('span', { class: 'badge lock', 'aria-hidden': 'true' }, svg(LOCK)),
+    el('span', { class: 'card-name' }, item.title));
+  return button;
+}
+
 /* 🎲: a light runs round the cards, slows down, and lands on one. */
 let rolling = false;
 function roll(grid, cat, then) {
-  const cards = [...grid.querySelectorAll('.card')];
+  const cards = [...grid.querySelectorAll('.card:not(.locked)')];
   if (!cards.length || rolling) return;
   rolling = true;
   document.body.classList.add('rolling');
@@ -201,7 +294,7 @@ function diceButton(cat, grid, then) {
 function hub() {
   document.title = 'Song Videos · Mr. Washburn Music';
   document.body.dataset.view = 'hub';
-  const ready = CATS.filter((c) => c.items.length);
+  const ready = CATS.filter((c) => openItems(c).length);
   const classBtn = ready.length ? el('a', { class: 'class-btn', href: '#/class', onclick: (e) => { e.preventDefault(); startClass(); } },
     el('span', { class: 'mini-staff', 'aria-hidden': 'true' }, el('span', { class: 'lines' }), ...ready.map((c, i) => headAt(c, i, ready.length))),
     el('span', { class: 'class-name' }, 'Music Class'),
@@ -209,9 +302,10 @@ function hub() {
   main.replaceChildren(
     classBtn,
     el('nav', { class: 'tiles', 'aria-label': 'Categories' }, CATS.map((c) =>
-      el('a', { class: 'tile' + (c.items.length ? '' : ' empty'), href: `#/c/${encodeURIComponent(c.id)}`, style: `--c:${c.color};--i:${c.n}`, onpointerdown: () => note(c.n, 0, 0.6) },
+      el('a', { class: 'tile' + (c.items.length ? '' : ' empty') + (c.items.length && !openItems(c).length ? ' shut' : ''), href: `#/c/${encodeURIComponent(c.id)}`, style: `--c:${c.color};--i:${c.n}`, onpointerdown: () => note(c.n, 0, 0.6) },
         glyph(c),
         el('span', { class: 'tile-name' }, c.name),
+        c.items.length && !openItems(c).length ? el('span', { class: 'tile-lock', 'aria-hidden': 'true' }, svg(LOCK)) : null,
         head(c, 'peek')))));
 }
 function headAt(cat, i, count) {
@@ -233,7 +327,7 @@ function category(cat) {
       el('a', { class: 'round back', href: '#/', 'aria-label': 'Back' }, svg(BACK)),
       glyph(cat),
       el('h1', {}, cat.name),
-      cat.items.length > 1 ? diceButton(cat, grid, (x) => open(cat, x, false)) : null),
+      openItems(cat).length > 1 ? diceButton(cat, grid, (x) => open(cat, x, false)) : null),
     cat.items.length ? grid : sleeping(cat));
 }
 function sleeping(cat) {
@@ -246,13 +340,13 @@ function loadClass() { try { return JSON.parse(recall(sessionStorage, CLASS_KEY)
 function saveClass(s) { remember(sessionStorage, CLASS_KEY, s ? JSON.stringify(s) : null); }
 
 function startClass() {
-  const order = CATS.filter((c) => c.items.length).map((c) => c.id);
+  const order = CATS.filter((c) => openItems(c).length).map((c) => c.id);
   saveClass({ order, step: 0, stars: [], out: null, pop: -1 });
   tune([0, 4, 7, 12], 0.1);
   if (location.hash === '#/class') route(); else location.hash = '#/class';
 }
 
-function classCats(s) { return s.order.map(catById).filter((c) => c && c.items.length); }
+function classCats(s) { return s.order.map(catById).filter((c) => c && openItems(c).length); }
 
 function staff(s, cats, big = false) {
   return el('div', { class: 'staff' + (big ? ' big' : ''), 'aria-hidden': 'true' },
@@ -316,7 +410,7 @@ function klass(watching, intro) {
   if (pop >= 0) { s.pop = -1; saveClass(s); }
   if (watching) {
     const it = cat.items.find((x) => x.id === watching);
-    if (it && it.play.kind !== 'page') show(cat, it, true, intro);
+    if (it && it.play.kind !== 'page' && !locked(cat, it)) show(cat, it, true, intro);
   }
 }
 
@@ -436,7 +530,7 @@ function route() {
     if (main.dataset.at !== cat.id) { category(cat); scrollTo(0, 0); }
     main.dataset.at = cat.id;
     const it = parts[2] && cat.items.find((x) => x.id === parts[2]);
-    if (it && it.play.kind !== 'page') show(cat, it, false, parts[3] === 'intro');
+    if (it && it.play.kind !== 'page' && !locked(cat, it)) show(cat, it, false, parts[3] === 'intro');
     return;
   }
   main.dataset.at = '';
@@ -447,5 +541,7 @@ window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/c
 // Back from a player page, kept whole by the browser: carry on.
 window.addEventListener('pageshow', (e) => { if (e.persisted) { main.dataset.at = ''; route(); } });
 
-CATS = tidy(await content());
+showWho();
+[CATS, PROGRESS] = await Promise.all([content().then(tidy), progress()]);
 route();
+if (!who()) ask();

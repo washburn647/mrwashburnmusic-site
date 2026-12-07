@@ -98,6 +98,8 @@ export function cleanVideos(data) {
       const pic = readPic(it.pic);
       if (pic === null) return `not a picture on this site: ${title}`;
       const o = { id: it.id, title, link: link.link };
+      const song = str(it.song, 60);
+      if (song && song !== title) o.song = song;   // its name on the Class app's planner (progress.js)
       if (pic) o.pic = pic;
       const skip = readSkip(it.skip);
       if (skip === null) return `not a time in the video: ${title}`;
