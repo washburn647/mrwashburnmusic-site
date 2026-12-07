@@ -764,8 +764,14 @@
     resetBtn.classList.remove('sure');
     resetBtn.textContent = 'Reset to ' + PICKS_NAME;
   }
+  // then the library is fetched again, so a dial left open a while gets what Kyle published since
   function resetToPicks() {
     if (!catalog) return;
+    const was = JSON.stringify(catalog);
+    placePicks();
+    loadCatalog().then(() => { if (JSON.stringify(catalog) !== was) placePicks(); });
+  }
+  function placePicks() {
     dropAll();
     state.stations = [];
     const byId = new Map(catalog.stations.map((s) => [s.id, s]));
