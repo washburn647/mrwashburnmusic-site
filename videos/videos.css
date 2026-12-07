@@ -429,25 +429,22 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
 .watch .close { background: var(--cream); color: var(--forest); }
 .watch-title { margin: 0; color: var(--cream); font-weight: 600; font-size: clamp(18px, 2.6vw, 26px); }
 .screen { flex: 1; min-height: 0; display: grid; place-items: center; }
-.screen iframe, .screen video {
-  display: block;
+.screen .frame {
+  position: relative;
   width: min(100%, calc((100dvh - 130px) * 16 / 9));
   aspect-ratio: 16 / 9;
+}
+/* Clear of the player's own controls along the bottom. */
+.screen .frame .vc { bottom: max(4%, 64px); }
+.screen iframe, .screen video {
+  display: block;
+  width: 100%;
+  height: 100%;
   border: 0;
   border-radius: 20px;
   background: #000;
   box-shadow: 0 0 0 6px var(--c);
 }
-.ff {
-  margin-left: auto;
-  width: 76px;
-  height: 76px;
-  background: var(--cream);
-  color: var(--forest);
-  box-shadow: 0 6px 0 rgba(0, 0, 0, .35);
-}
-.ff + .next { margin-left: 0; }
-.ff[hidden] + .next { margin-left: auto; }
 .next {
   margin-left: auto;
   width: 76px;
@@ -509,7 +506,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   .step-head { flex-wrap: wrap; }
   .step-head h1 { flex-basis: calc(100% - 130px); }
   .step-tools { margin-left: auto; }
-  .next, .ff { width: 64px; height: 64px; }
+  .next { width: 64px; height: 64px; }
   .intro { top: 14px; left: 14px; height: 30px; padding: 0 9px 0 5px; gap: 2px; font-size: 13px; }
   .intro svg { width: 16px; height: 16px; }
 }

@@ -82,3 +82,57 @@ for (const d of PLAYERS) {
     await page.close();
   });
 }
+
+/* Skip intro and End: the same buttons, the same icons, in the same corner, on every song. */
+const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy'];
+const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done' };
+const button = (html, id) => (new RegExp(`<button id="${id}"[^>]*>.*?</button>`, 's').exec(html) || [''])[0];
+
+test('every song has Skip intro and End, the same buttons from controls.css', () => {
+  let skip0 = null, end0 = null;
+  for (const d of SONGS) {
+    const html = fs.readFileSync(path.join(VIDEOS, d, 'index.html'), 'utf8');
+    assert.match(html, /<link rel="stylesheet" href="\/videos\/controls\.css">/, d);
+    const skip = button(html, 'skip'), end = button(html, END_ID[d] || 'end');
+    assert.match(skip, /class="vc hide" aria-label="Skip intro"/, d);
+    assert.match(end, /class="vc hide" aria-label="End"/, d);
+    const svgOf = (b) => b.slice(b.indexOf('<svg'));
+    skip0 ??= svgOf(skip); end0 ??= svgOf(end);
+    assert.equal(svgOf(skip), skip0, `${d}: skip icon`);
+    assert.equal(svgOf(end), end0, `${d}: end icon`);
+    // Nothing of the player's own moves them.
+    const css = [html, ...fs.readdirSync(path.join(VIDEOS, d)).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(VIDEOS, d, f), 'utf8'))].join('\n');
+    assert.doesNotMatch(css, new RegExp(`#(skip|${END_ID[d] || 'end'})\\b[^{]*\\{`), `${d}: its own rule for the buttons`);
+  }
+  const page = fs.readFileSync(path.join(VIDEOS, 'index.html'), 'utf8');
+  assert.match(page, /<link rel="stylesheet" href="\/videos\/controls\.css">/);
+  assert.ok(page.includes(skip0) && page.includes(end0), 'Song Videos uses the same icons');
+});
+
+for (const d of PLAYERS) {
+  test(`${d}: Skip intro, then End in the same corner; End ends it`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${mock.base}/videos/${d}/`);
+    await page.click('#play');
+    await page.waitForSelector('#skip:not(.hide)');
+    assert.equal(await page.isVisible('#end'), false);
+    const at = (sel) => page.evaluate((s) => {
+      const b = document.querySelector(s).getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
+      return [Math.round((st.right - b.right) / st.width * 1000), Math.round((st.bottom - b.bottom) / st.height * 1000), Math.round(b.width / st.width * 1000)];
+    }, sel);
+    const skipAt = await at('#skip');
+    assert.deepEqual(skipAt, [25, 40, 75]);
+    await page.click('#skip');
+    await page.waitForSelector('#end:not(.hide)');
+    assert.equal(await page.isVisible('#skip'), false);
+    assert.deepEqual(await at('#end'), skipAt);
+    await page.click('#end');
+    if (d === 'rooster') assert.equal(await page.locator('#end.armed').count(), 1);   // the next animal is the last
+    else assert.equal(await page.isVisible('#end'), false);
+    if (d === 'telephone-poles') assert.equal(await page.isVisible('#play'), true);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}

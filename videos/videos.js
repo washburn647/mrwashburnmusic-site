@@ -26,6 +26,10 @@ const watch = $('watch');
 const screen = $('screen');
 const nextBtn = $('next');
 const ffBtn = $('ff');
+const endBtn = $('endv');
+/* Skip intro and End share the video's corner, as on every player page (controls.css): End once
+   the intro is past, or skipped. */
+function skipShown(on) { ffBtn.hidden = !on; endBtn.hidden = on; }
 const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
@@ -473,23 +477,23 @@ function show(cat, item, inClass, intro = false) {
     media = yt(atSong ? skip : p.start);
     if (skip) markSeen(item);
     // No player API here (nothing loads from YouTube but the player), so the jump reloads it there.
-    ffBtn.onclick = () => { ffBtn.hidden = true; media = yt(skip); screen.replaceChildren(media); };
+    ffBtn.onclick = () => { skipShown(false); media.replaceWith(media = yt(skip)); };
   } else {
     media = el('video', { src: p.src + (atSong ? `#t=${skip}` : ''), controls: true, autoplay: true, playsInline: true, preload: 'auto' });
     media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
     if (skip) {
       const early = () => {
         if (!media.isConnected) return; // a closed video's last events, after the next one opened
-        ffBtn.hidden = !(media.currentTime < skip - 0.5);
+        skipShown(media.currentTime < skip - 0.5);
         if (media.currentTime >= skip - 0.5) markSeen(item);
       };
       media.addEventListener('timeupdate', early);
       media.addEventListener('seeked', early);
-      ffBtn.onclick = () => { markSeen(item); media.currentTime = skip; media.play().catch(() => {}); ffBtn.hidden = true; };
+      ffBtn.onclick = () => { markSeen(item); media.currentTime = skip; media.play().catch(() => {}); skipShown(false); };
     }
   }
-  ffBtn.hidden = !skip || atSong;
-  screen.replaceChildren(media);
+  skipShown(skip && !atSong);
+  screen.replaceChildren(el('div', { class: 'frame' }, media, ffBtn, endBtn));
   watch.hidden = false;
   document.body.classList.add('watching');
   (inClass ? nextBtn : $('close')).focus({ preventScroll: true });
@@ -497,8 +501,10 @@ function show(cat, item, inClass, intro = false) {
 
 function hideWatch() {
   if (watch.hidden) return;
+  watch.append(ffBtn, endBtn);
   screen.replaceChildren();
   ffBtn.hidden = true;
+  endBtn.hidden = true;
   ffBtn.onclick = null;
   watch.hidden = true;
   showIntros();
@@ -512,6 +518,12 @@ function closeWatch() {
 }
 
 $('close').addEventListener('click', closeWatch);
+// End: this video is over (in Music Class, it counts, as → does).
+endBtn.addEventListener('click', () => {
+  const s = /^#\/class\//.test(location.hash) && loadClass();
+  if (s) finishStep(s, classCats(s));
+  closeWatch();
+});
 nextBtn.addEventListener('click', () => {
   const s = loadClass();
   if (s) finishStep(s, classCats(s));

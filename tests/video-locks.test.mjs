@@ -108,11 +108,26 @@ const DECKS = [
   { name: 'Old Deck', deck: { slides: [slide('Spring Story', H('f'))] } }
 ];
 
-test("song icons: each planned song's first icon in its category deck, nothing else", () => {
+/* A song slide as Kyle's decks have it, before marks.js has run: the x/y counter top left and
+   the 1-inch icon; the song's name on a line of its own. */
+const rawSong = (line, icon) => ({ els: [
+  { t: 'sp', x: 10, y: 10, w: 60, h: 30, text: { paras: [{ runs: [{ t: 'x/y' }] }] } },
+  { t: 'pic', x: 20, y: 60, w: 96, h: 96, media: icon },
+  { t: 'sp', x: 300, y: 40, w: 400, h: 60, text: { paras: [{ runs: [{ t: line }] }] } }] });
+
+test("song icons: every catalog song's first icon in its category deck, planned or not", () => {
   assert.deepEqual(songIcons(PLAN, DECKS), { 'songtales|jenny jenkins': H('a'), 'songtales|i had a little rooster': H('c'), 'song fragments|bee bee': H('e') });
+  // A synced record ({ name, deck: { slides } }), its slides never marked: found all the same,
+  // and a song on no class this year (Shelved Song) gets its icon too.
+  const record = { id: 'd1', name: 'Song Fragments', deck: { slides: [rawSong('Charlie Over the Ocean', H('1')), rawSong('Shelved Song', H('2'))] } };
+  assert.deepEqual(songIcons(PLAN, [{ name: 'Song Fragments', deck: record }]),
+    { 'song fragments|charlie over the ocean': H('1'), 'song fragments|shelved song': H('2') });
+  assert.equal(record.deck.slides[0].song, undefined);   // the stored copy is left alone
   const r = { ...reached(PLAN, '2026-12-04'), icons: songIcons(PLAN, DECKS) };
   assert.equal(iconFor(r, 'Songtales', { title: 'Jenny', song: 'Jenny Jenkins' }), '/api/videos/icon/' + H('a'));
   assert.equal(iconFor(r, 'Songtales', { title: 'Spring Story' }), '');
+  assert.equal(iconFor(r, 'Beat Motions', { title: 'Bee Bee' }), '/api/videos/icon/' + H('e'));
+  assert.equal(iconFor({ icons: { 'song fragments|shelved song': H('2') } }, 'Song Fragments', { title: 'Shelved Song' }), '/api/videos/icon/' + H('2'));
   assert.equal(iconFor(reached(PLAN, '2026-12-04'), 'Songtales', { title: 'Jenny Jenkins' }), '');
 });
 
@@ -128,7 +143,7 @@ function fakeBucket(entries) {
 }
 
 test('the Worker: icons from the category decks, kept until a deck changes; only those icons are served', async () => {
-  const deckEntries = DECKS.map((d, i) => ['decks/d' + i, { body: JSON.stringify({ name: d.name, ...d.deck }), customMetadata: { u: '1', n: d.name } }]);
+  const deckEntries = DECKS.map((d, i) => ['decks/d' + i, { body: JSON.stringify({ id: 'd' + i, name: d.name, deck: d.deck }), customMetadata: { u: '1', n: d.name } }]);
   const bucket = fakeBucket([['plans/2026-27', { body: JSON.stringify(PLAN), customMetadata: { u: '1' } }], ...deckEntries,
     ['media/' + H('a'), { body: 'PNG-a', httpMetadata: { contentType: 'image/png' } }],
     ['media/' + H('d'), { body: 'PNG-d', httpMetadata: { contentType: 'image/png' } }],
@@ -143,7 +158,7 @@ test('the Worker: icons from the category decks, kept until a deck changes; only
   assert.equal(bucket.reads, 2);   // the plan and the kept icons
   // A deck changes: made again.
   const sf = JSON.parse(bucket.objects.get('decks/d1').body);
-  sf.slides[1] = slide('Charlie Over the Ocean', H('7'));
+  sf.deck.slides[1] = slide('Charlie Over the Ocean', H('7'));
   bucket.objects.set('decks/d1', { body: JSON.stringify(sf), customMetadata: { u: '2', n: 'Song Fragments' } });
   assert.equal((await W.videosProgress(env, at)).icons['song fragments|charlie over the ocean'], H('7'));
   const go = (path) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path), env, { waitUntil() {} });

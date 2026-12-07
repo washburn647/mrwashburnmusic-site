@@ -5,7 +5,7 @@ const INK = ['#ffffff', '#000000', '#D04B4B', '#E8A33D', '#FFD84D', '#4A9C5C', '
 const LEAD = 0.05, $ = (s) => document.getElementById(s);
 const stage = $('stage');
 stage.addEventListener('scroll', () => { stage.scrollTop = 0; stage.scrollLeft = 0; });
-const tray = $('tray'), play = $('play'), again = $('again'), replay = $('replay'), skip = $('skip');
+const tray = $('tray'), play = $('play'), again = $('again'), replay = $('replay'), skip = $('skip'), endB = $('end');
 
 // ---- volume
 let VOL = 1;
@@ -295,7 +295,7 @@ function follow() {
 $('go').onclick = () => { draw.classList.add('hide'); const f = onGo; onGo = null; if (f) f(); };
 
 // ---- the song
-let cur = null, pending = null, mode = 'idle', step = 0, popAt = null, picks = [], dancing = 0, queueList = null;
+let cur = null, pending = null, mode = 'idle', step = 0, popAt = null, picks = [], dancing = 0, queueList = null, ending = false;
 function start(clip, at) { if (cur && cur !== clip) cur.stop(); clip.start(at); cur = clip; }
 function toMusic() { mi ^= 1; start(music[mi], Math.max(0, music[mi].c.first - LEAD)); mode = 'music'; }
 function nextBar() {
@@ -348,6 +348,7 @@ function pick(b, f) {
 function afterVerse() {
   step++;
   toMusic();
+  if (ending) { toEnd(); return; }
   if (step < A.parts.length) ask();
   else {
     showPart(null); mode = 'drawing'; openDraw(null);
@@ -357,7 +358,19 @@ function afterVerse() {
     };
   }
 }
+/* End: the parts not picked yet stay as they are, and the ending plays from the next bar. */
+function toEnd() {
+  tray.classList.add('hide'); draw.classList.add('hide'); onGo = null; showPart(null);
+  if (step < A.parts.length) ig.clearRect(0, 0, PAD.w, PAD.h);   // half a part drawn: not part of the dance
+  finalPieces(); mode = 'music'; pending = null; queue('end');
+}
+endB.onclick = () => {
+  if (ending) return;
+  ending = true; endB.classList.add('hide');
+  if (mode === 'music' || mode === 'drawing') toEnd();   // otherwise after this verse, or the chorus
+};
 function finish() {
+  endB.classList.add('hide');
   showPart(null); cur.stop(); cur = null; mode = 'idle'; again.classList.remove('hide'); replay.classList.remove('hide');
   document.dispatchEvent(new Event('videos:done'));
 }
@@ -388,7 +401,7 @@ function tick(now) {
     } else if (cur.name === 'talk') {
       if (t >= c.dur - 0.05) toChorus();
     } else if (cur.name === 'chorus') {
-      if (t >= c.last - LEAD) { step = 0; toMusic(); ask(); }
+      if (t >= c.last - LEAD) { step = 0; toMusic(); if (ending) toEnd(); else ask(); }
     } else if (cur.name === 'end') {
       if (t >= c.dur - 0.05) finish();
     } else if (t >= c.last - LEAD) afterVerse();
@@ -405,12 +418,13 @@ replay.onclick = () => {
   for (const p of picks) p.gs.forEach((g) => g.classList.remove('in'));
   finalInk.style.display = 'none';
   queueList = [...picks, { clip: 'end' }];
+  ending = true;   // the replay runs to its own end
   showPart(null); mode = 'replay'; popAt = null; start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4));
 };
-function toChorus() { skip.classList.add('hide'); mode = 'chorus'; start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4)); }
+function toChorus() { skip.classList.add('hide'); endB.classList.remove('hide'); mode = 'chorus'; start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4)); }
 skip.onclick = () => { if (cur && cur.name === 'talk') toChorus(); };
 function begin(talk) {
-  buildFigure(); showPart(null); dancing = 0; picks = []; step = 0; pending = null; popAt = null; warmPart(0);
+  buildFigure(); showPart(null); dancing = 0; picks = []; step = 0; pending = null; popAt = null; ending = false; warmPart(0);
   if (talk && clips.talk) { mode = 'talk'; start(clips.talk, 0); skip.classList.remove('hide'); }
   else toChorus();
 }
