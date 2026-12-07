@@ -50,10 +50,12 @@ test("the page's normName is the Class app's", () => {
 
 test('reached: only song names, class by class up to today, special slots left out', () => {
   const r = reached(PLAN, '2026-12-04');
-  assert.deepEqual(Object.keys(r).sort(), ['done', 'grades', 'planned', 'year']);
+  assert.deepEqual(Object.keys(r).sort(), ['done', 'grades', 'max', 'planned', 'year']);
   assert.deepEqual(r.done, { PK: ['song fragments|bee bee'], K: ['songtales|i had a little rooster'], 1: ['songtales|jenny jenkins'] });
   assert.deepEqual(r.planned.sort(), ['song fragments|bee bee', 'song fragments|charlie over the ocean', 'songtales|i had a little rooster',
     'songtales|jenny jenkins', 'songtales|spring story']);
+  assert.deepEqual(r.max, { PK: ['song fragments|bee bee'], K: ['song fragments|charlie over the ocean', 'songtales|i had a little rooster'],
+    1: ['song fragments|shelved song', 'songtales|jenny jenkins', 'songtales|i had a little rooster', 'songtales|spring story'] });
   assert.ok(!JSON.stringify(r).includes('???') && !JSON.stringify(r).includes('NULL') && !JSON.stringify(r).includes('Shelved'));
   // A week on, class 2 has started.
   assert.deepEqual(reached(PLAN, '2026-12-07').done.K.sort(), ['song fragments|charlie over the ocean', 'songtales|i had a little rooster']);
@@ -62,7 +64,7 @@ test('reached: only song names, class by class up to today, special slots left o
   assert.deepEqual(reached(null, '2026-12-07'), { year: '2026-27' });
 });
 
-test('a grade sees open what it, or a lower grade, has had this year; songs not on the plan stay open', () => {
+test('a grade sees open what it, or a lower grade, has had this year, what a lower grade has on the plan, and songs not on it', () => {
   const r = reached(PLAN, '2026-12-04');
   const it = (title, song) => ({ title, song });
   const lock = (g, cat, item) => lockedFor(r, g, cat, item);
@@ -73,10 +75,12 @@ test('a grade sees open what it, or a lower grade, has had this year; songs not 
   // Jenny Jenkins: only 1 has had it.
   assert.equal(lock('1', 'Songtales', it('Jenny Jenkins')), false);
   assert.equal(lock('K', 'Songtales', it('Jenny Jenkins')), true);
-  // Charlie: K's class 2 hasn't come yet.
+  // Charlie: K's class 2 hasn't come yet, but a 1st grader had it in K last year (a Max in K).
   assert.equal(lock('K', 'Song Fragments', it('Charlie Over the Ocean')), true);
-  assert.equal(lock('K', 'Song Fragments', it('Charlie Over the Ocean')), true);
-  assert.equal(lock('1', 'Song Fragments', it('Charlie Over the Ocean')), true);
+  assert.equal(lock('PK', 'Song Fragments', it('Charlie Over the Ocean')), true);
+  assert.equal(lock('1', 'Song Fragments', it('Charlie Over the Ocean')), false);
+  // Bee Bee: Pre-K's, so open for K and 1.
+  assert.equal(lock('K', 'Song Fragments', it('Bee Bee')), false);
   // Planned only later in the year (Spring Story): locked for 1.
   assert.equal(lock('1', 'Songtales', it('Spring Story')), true);
   // Not on this year's plan (or only shelved): open for everyone.
@@ -206,7 +210,7 @@ test('a 1st grader gets what K has had too; the button asks again, and "no" open
   await p.goto(mock.base + '/videos/');
   await p.click('.class-btn');
   await p.waitForSelector('.step');
-  assert.deepEqual(await p.locator('.staff .head').count(), 2);
+  assert.deepEqual(await p.locator('.staff .head').count(), 3);   // Charlie: 1st graders had it in K
   // Asked again from the top: back from the grade question, then "no".
   await p.click('#who');
   await p.click('.ask-btn.yes');

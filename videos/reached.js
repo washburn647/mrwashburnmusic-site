@@ -31,9 +31,16 @@ export function reached(rec, iso) {
     }
     done[g] = [...mine];
   }
+  // Songs with a Max in a grade: a student in a later grade had them last year (the Class
+  // app's lockedSlides rule), so they're open from the next grade up.
+  const max = Object.fromEntries(rec.grades.map((g) => [g, []]));
   for (const [category, list] of Object.entries(rec.catalog || {})) {
-    for (const s of list || []) if (!s.shelf && Object.values(s.max || {}).some((n) => n > 0)) planned.add(key(category, s.name));
+    for (const s of list || []) {
+      const k = key(category, s.name);
+      for (const g of rec.grades) if ((s.max || {})[g] > 0) max[g].push(k);
+      if (!s.shelf && Object.values(s.max || {}).some((n) => n > 0)) planned.add(k);
+    }
   }
-  return { ...out, grades: [...rec.grades], planned: [...planned], done };
+  return { ...out, grades: [...rec.grades], planned: [...planned], done, max };
 }
 

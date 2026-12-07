@@ -22,14 +22,16 @@ Movement Exploration, Form and Expression, Beat Motions, Songtales.
 Opened from the homepage's kid side (or on its own), the page first asks "Are you a student of
 Mr. Washburn?" and, for yes, the grade (Pre-K, K, 1st). A student's grade locks the videos whose
 song that grade, or a lower one, hasn't had yet this school year on the Class app's planner: a
-1st grader gets every song K and Pre-K have had too. No, or the grown-ups side, sees everything.
+1st grader gets every song K and Pre-K have had too. A song a lower grade has on the plan (a Max
+there) is open as well, since the student had it in that grade last year, as the Class app's
+menus count it. No, or the grown-ups side, sees everything.
 The answers stay in this browser (`videos.who` in localStorage); the round button top right
 (the grade, or a person) asks again. A locked card is grey with a lock and only wiggles; Music
 Class and 🎲 pass over locked videos, and a category with only locked ones is shut.
 
 - The Worker reads this year's plan from the Class app's bucket and sends only song names: every
-  song slated this year (or with a Max), and for each grade the ones in the classes it has
-  reached by today in New York, by the calendar (PK by week). `/api/videos/progress`,
+  song slated this year (or with a Max), each grade's songs with a Max, and for each grade the
+  ones in the classes it has reached by today in New York, by the calendar (PK by week). `/api/videos/progress`,
   `videos/reached.js`. Without a plan or a calendar it sends none, and nothing is locked; the
   same if the page can't reach it.
 - A video's song is matched by its title (as `normName` reads it), in its category first, then
