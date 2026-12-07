@@ -25,6 +25,25 @@
 .hub-link { font-size: 28px; font-weight: 600; text-decoration: none; }
 .hub-link::after { content: ""; position: absolute; inset: 0; border-radius: 21px; }
 .hub-link:focus-visible { outline: none; }
+.hub-link:not([href]) { cursor: default; }
+
+/* A game coming soon: its card, but no way in yet. */
+.hub-game.soon:hover { transform: none; box-shadow: 0 6px 0 var(--c); }
+.hub-game.soon .hub-pic > * { opacity: .7; filter: grayscale(.3); }
+.hub-game.soon .hub-link { color: var(--muted); }
+.hub-soon {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  padding: 5px 14px;
+  border-radius: 12px;
+  background: var(--forest);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  transform: rotate(-4deg);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .18);
+}
 
 /* Copy Cat: Mookie at his toy piano. */
 .hub-cat { width: 62%; height: auto; margin-top: 8%; }
@@ -99,3 +118,34 @@
   border-bottom: 4px solid var(--c);
   transform: rotate(10deg) skewY(-30deg);
 }
+/* Name That Tune: a speaker playing, and three songs to choose from. */
+.hub-tune { display: grid; justify-items: center; gap: 8%; width: 84%; }
+.hub-tune-top { display: flex; align-items: center; justify-content: center; gap: 6%; width: 100%; }
+.hub-tune .nt-speaker { width: 34%; height: auto; }
+.nt-speaker .box { fill: var(--forest); }
+.nt-speaker .ring { fill: #557062; }
+.nt-speaker .dust { fill: #1f3328; }
+.hub-waves { display: flex; align-items: center; gap: 10%; width: 46%; color: var(--c); font-size: clamp(30px, 5vw, 46px); font-weight: 600; line-height: 1; }
+.hub-waves i { font-style: normal; }
+.hub-waves i:nth-child(2) { transform: translateY(-40%); }
+.hub-waves i:nth-child(3) { transform: translateY(20%); }
+.hub-picks { display: flex; justify-content: center; gap: 6%; width: 100%; }
+.hub-picks span {
+  display: grid;
+  place-items: center;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(47, 74, 58, .18);
+  font-size: clamp(30px, 5.4vw, 48px);
+  line-height: 1;
+}
+.hub-picks span.on { box-shadow: 0 0 0 4px var(--gold), 0 4px 0 4px color-mix(in srgb, var(--gold) 60%, #000); }
+/* Conductor: Mookie, baton up, and the music. */
+.hub-lead { position: relative; width: 72%; aspect-ratio: 7 / 5; }
+.hub-lead-cat { position: absolute; left: 12%; bottom: -6%; width: 62%; height: auto; }
+.hub-lead i { position: absolute; font-style: normal; font-weight: 600; line-height: 1; font-size: clamp(28px, 4.6vw, 42px); color: color-mix(in srgb, var(--c) 70%, #000); }
+.hub-lead i:nth-of-type(1) { left: 0; top: 30%; }
+.hub-lead i:nth-of-type(2) { right: 2%; top: 4%; }
+.hub-lead i:nth-of-type(3) { right: 0; top: 52%; }

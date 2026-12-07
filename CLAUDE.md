@@ -25,10 +25,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the voice recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Museum tool and Game options have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, museum words and the games page's options go straight to the live
+News posts, the Song Videos editor, the Museum tool, Game options and Name That Tune have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, museum words, the games page's options and Name That Tune's songs go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `museum/museum.json`, `games/options.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls.
 
 ## Song Burner (`songburner/`)
@@ -129,8 +129,9 @@ and the studio hub shows a bubble of new ones on each section.
 
 ## Games (`games/`)
 
-Kyle's music games for kids (K–2 first): the games page, Copy Cat, Music Memory, and the word
-games (Word Search, Guess the Word, Trivia), which share `games/words.js`. Read
+Kyle's music games for kids (K–2 first): the games page, Copy Cat (with its Drums), Music Memory,
+the word games (Word Search, Guess the Word, Trivia), which share `games/words.js`, and Name That
+Tune (coming soon; Kyle adds its songs from MusicXML at `/studio/tunes/`). Read
 `games/README.md` first.
 
 - Leaderboards ask for three initials (letters, never one of `games/scores.js`'s rude words) and
@@ -141,9 +142,10 @@ games (Word Search, Guess the Word, Trivia), which share `games/words.js`. Read
 - Mookie is `musician-maker/rig.js`'s; the instrument drawings are the museum's (`museum/art.js`).
   Guess the Word plays Kyle's Groove Lab grooves (`games/groove.js`, live first).
 - Word Search's letters never spell a blocked word by chance (`blocked` in `games/scores.js`).
-- Kyle turns each game on or off and tunes it at `/studio/game-options/` (`games/options.js`,
-  published to `/api/live/game-options.json`; `games/options.json` is the repo's copy). A game
-  reads them before it starts (`options` in `games/common.js`); one that's off goes back to the
-  games page. A new game, or a new choice in one, goes in `GAMES` in `games/options.js`.
+- Name That Tune's songs are only ones that are traditional or out of copyright (the site is public).
+- Kyle sets each game On, Coming soon or Off and tunes it at `/studio/game-options/`
+  (`games/options.js`, published to `/api/live/game-options.json`; `games/options.json` is the
+  repo's copy). A game reads them before it starts (`options` in `games/common.js`); one that's
+  off or coming soon goes back to the games page. A new game, or a new choice in one, goes in `GAMES` in `games/options.js`.
 - Tests: `tests/games.test.mjs`. A new game page goes in the feedback test's `PAGES`, the apps
   test's `PARTS` and the prelaunch test's `SHUT`.

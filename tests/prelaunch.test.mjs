@@ -31,8 +31,9 @@ const OPEN = ['/', '/index.html', '/favicon.svg', '/robots.txt', '/assets/fonts/
   '/songburner/', '/songburner/gate/', '/api/songburner/me', '/studio/', '/studio/api/live/home',
   '/api/class/state', '/api/live/units.json', '/api/live/voice/kyle.json'];
 const SHUT = ['/home/', '/videos/', '/videos/charlie/clips/a.mp4', '/museum/', '/musician-maker/', '/radio/',
-  '/games/', '/games/copy-cat/', '/games/memory/', '/games/word-search/', '/games/guess/', '/games/trivia/', '/api/scores/copy-cat-easy',
-  '/api/live/home.json', '/api/live/news.json', '/api/live/videos.json', '/api/live/game-options.json', '/games/options.json', '/subway/', '/lessons/'];
+  '/games/', '/games/copy-cat/', '/games/memory/', '/games/word-search/', '/games/guess/', '/games/trivia/', '/games/name-that-tune/', '/api/scores/copy-cat-easy',
+  '/api/live/home.json', '/api/live/news.json', '/api/live/videos.json', '/api/live/game-options.json', '/games/options.json',
+  '/api/live/tunes.json', '/games/name-that-tune/tunes.json', '/subway/', '/lessons/'];
 
 test('before launch, the coming soon page and the code-locked pages stay open', async () => {
   for (const p of OPEN) assert.equal(await gate(p), null, p);

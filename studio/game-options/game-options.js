@@ -1,8 +1,9 @@
-/* Game options (/studio/game-options/): each game on the games page on or off, and how it plays
-   (games/options.js says what each game has). Changes are kept on this device as a draft until
-   "Publish to site" puts them in the games (/api/live/game-options.json, see worker/index.js): a
-   game that's off leaves the games page, and its own page goes back there. Try opens a game with
-   the options here (on, even if it's off), before they're published. */
+/* Game options (/studio/game-options/): each game on the games page (On), there as Coming soon,
+   or Off, and how it plays (games/options.js says what each game has). Changes are kept on this
+   device as a draft until "Publish to site" puts them in the games (/api/live/game-options.json,
+   see worker/index.js): a game that's off leaves the games page, one coming soon has its card
+   there but can't be played yet, and either's own page goes back there. Try opens a game with
+   the options here (on, even if it isn't), before they're published. */
 
 import { h } from '../dom.js';
 import { GAMES, TRY, complete, fetchSite } from '/games/options.js';
@@ -73,23 +74,41 @@ function control(g, f) {
   }
 }
 
-/* Try: the game with the options here, on even if it's off, in a new tab (games/options.js, ?try). */
+/* Try: the game with the options here, on even if it isn't, in a new tab (games/options.js, ?try). */
 function tryIt(g) {
   try {
-    localStorage.setItem(TRY, JSON.stringify({ ...opts, [g.id]: { ...opts[g.id], on: true } }));
+    localStorage.setItem(TRY, JSON.stringify({ ...opts, [g.id]: { ...opts[g.id], on: true, soon: false } }));
   } catch { /* it plays by the site's */ }
+}
+
+/* On the games page: On, Coming soon or Off (a game not ready yet: Coming soon or Off). */
+const SHOW = { on: 'On', soon: 'Coming soon', off: 'Off' };
+const shown = (o) => (!o.on ? 'off' : o.soon ? 'soon' : 'on');
+
+function show(g) {
+  const o = opts[g.id];
+  const now = shown(o);
+  const set = (id) => {
+    opts[g.id] = { ...o, on: id !== 'off', soon: id === 'off' ? o.soon : id === 'soon' };
+    status = '';
+    keep();
+    draw();
+  };
+  return h('div', { class: 'seg go-show', role: 'radiogroup', 'aria-label': g.name },
+    Object.entries(SHOW).filter(([id]) => id !== 'on' || g.ready !== false).map(([id, name]) => h('button', {
+      class: id === now ? 'on' : '', role: 'radio', 'aria-checked': String(id === now), dataset: { k: `${g.id}.show.${id}`, show: id }, onclick: () => set(id) }, name)));
 }
 
 function card(g) {
   const o = opts[g.id];
-  return h('section', { class: `card go-game${o.on ? '' : ' off'}`, dataset: { game: g.id } },
+  return h('section', { class: `card go-game ${shown(o)}`, dataset: { game: g.id } },
     h('div', { class: 'go-head' },
       h('h2', {}, g.name),
       h('span', { class: 'grow' }),
-      h('a', { class: 'button', href: `/games/${g.id}/?try`, target: '_blank', dataset: { k: `${g.id}.try` }, onclick: () => tryIt(g) }, 'Try'),
-      toggle(o.on, g.name, (x) => change(g.id, 'on', x), `${g.id}.on`)),
-    h('div', { class: 'go-body' }, g.fields.map((f) => h('div', { class: `opt-row${f.type === 'numbers' || Object.keys(f.items || {}).length > 3 ? ' wide' : ''}`, dataset: { key: f.key } },
-      h('span', { class: 'go-name' }, f.name), control(g, f)))));
+      g.ready === false ? null : h('a', { class: 'button', href: `/games/${g.id}/?try`, target: '_blank', dataset: { k: `${g.id}.try` }, onclick: () => tryIt(g) }, 'Try'),
+      show(g)),
+    g.fields.length ? h('div', { class: 'go-body' }, g.fields.map((f) => h('div', { class: `opt-row${f.type === 'numbers' || Object.keys(f.items || {}).length > 3 ? ' wide' : ''}`, dataset: { key: f.key } },
+      h('span', { class: 'go-name' }, f.name), control(g, f)))) : null);
 }
 
 /* ---- The page ---- */

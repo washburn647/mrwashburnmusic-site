@@ -52,15 +52,19 @@ export function symbol(id) {
   return `<svg viewBox="${vb}" fill="currentColor" aria-hidden="true">${body}</svg>`;
 }
 
-/** Beats in a row (Trivia's rhythms): 'du' (a quarter note), 'dude' (two eighths) or 'rest',
-    each beat the same width, all drawn to one size. */
-export function beats(list) {
+/** Beats in a row (Trivia's rhythms, Copy Cat's drums): 'du' (a quarter note), 'dude' (two
+    eighths) or 'rest', each beat the same width, all drawn to one size. Each beat is a
+    <g class="beat">, and each note in it a <g class="hit d0"> (or d1: its drum, from drums, one
+    for each note in order). */
+export function beats(list, drums = []) {
   const W = 1500;
+  let n = 0;
+  const hit = (x) => `<g class="hit d${drums[n++] ? 1 : 0}">${note(x)}</g>`;
   const body = list.map((b, k) => {
     const x = k * W;
-    if (b === 'du') return note(x + 517);
-    if (b === 'dude') return `${note(x + 70)}${note(x + 970)}${rect(x + 495 - STEM, -1260, 900 + STEM, 180)}`;
-    return `<g transform="translate(${x + 535} -520)">${glyph('restQuarter')}</g>`;
+    if (b === 'du') return `<g class="beat">${hit(x + 517)}</g>`;
+    if (b === 'dude') return `<g class="beat">${hit(x + 70)}${hit(x + 970)}${rect(x + 495 - STEM, -1260, 900 + STEM, 180)}</g>`;
+    return `<g class="beat rest"><g transform="translate(${x + 535} -520)">${glyph('restQuarter')}</g></g>`;
   }).join('');
   return `<svg viewBox="0 -1320 ${list.length * W} 1560" fill="currentColor" aria-hidden="true">${body}</svg>`;
 }

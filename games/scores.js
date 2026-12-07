@@ -2,8 +2,9 @@
    them with board.js). A score carries three initials and an icon, nothing else: no names, no
    device or address. Initials are letters only, and never one of the rude words below.
 
-   BOARDS: every board, its game (and the game's id, as in options.js), which way is better (high: Copy Cat's longest pattern, Guess
-   the Word's words in a row; low: Music Memory's fewest turns, Word Search's fewest seconds)
+   BOARDS: every board, its game (and the game's id, as in options.js), which way is better
+   (high: Copy Cat's longest pattern, on a keyboard or the drums, Guess the Word's words in a
+   row; low: Music Memory's fewest turns, Word Search's fewest seconds)
    and the scores it takes (anything else is turned away).
    Each board keeps TOP scores for today (Kyle's time zone, DAY_ZONE) and TOP of all time. */
 
@@ -17,6 +18,9 @@ export const BOARDS = {
   'copy-cat-easy': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Easy', order: 'high', min: 1, max: 500 },
   'copy-cat-medium': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Medium', order: 'high', min: 1, max: 500 },
   'copy-cat-hard': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Hard', order: 'high', min: 1, max: 500 },
+  'copy-cat-drums-easy': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Drums, Easy', order: 'high', min: 1, max: 500 },
+  'copy-cat-drums-medium': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Drums, Medium', order: 'high', min: 1, max: 500 },
+  'copy-cat-drums-hard': { game: 'Copy Cat', gameId: 'copy-cat', name: 'Drums, Hard', order: 'high', min: 1, max: 500 },
 };
 const DECK_NAMES = { instruments: 'Instruments', listen: 'Listen', words: 'Music Words' };
 for (const deck of MEMORY_DECKS) {

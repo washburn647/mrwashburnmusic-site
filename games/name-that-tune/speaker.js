@@ -1,0 +1,2 @@
+/* Name That Tune's speaker, for the game and its card on the games page (fixed markup). */
+export const SPEAKER = '<svg class="nt-speaker" viewBox="0 0 120 150" aria-hidden="true"><rect class="box" x="8" y="6" width="104" height="138" rx="18"/><g class="cone"><circle class="ring" cx="60" cy="46" r="20"/><circle class="dust" cx="60" cy="46" r="8"/></g><g class="cone big"><circle class="ring" cx="60" cy="102" r="32"/><circle class="dust" cx="60" cy="102" r="13"/></g></svg>';

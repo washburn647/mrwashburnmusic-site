@@ -1,10 +1,11 @@
 /* The games (/games/): the leaderboards in Node (games/scores.js, the Worker's scoresApi and Live's
-   lb* methods), Copy Cat's songs, Music Memory's decks, the word games' words, Word Search's grids,
-   Guess the Word's words and band, Trivia's questions, and Kyle's game options (games/options.js,
-   published through the Worker); and in Chromium with the site's headers the games page, a Copy
-   Cat Marathon, a Music Memory game of each deck, a game of Word Search, Guess the Word and Trivia,
-   the word games on a phone and a tablet, the games playing by the options, and the studio's Game
-   options and Leaderboards tools. */
+   lb* methods), Copy Cat's songs and drum rhythms, Music Memory's decks, the word games' words,
+   Word Search's grids, Guess the Word's words and band, Trivia's questions, Name That Tune's songs
+   and rounds, and what Kyle publishes (game options, Name That Tune's songs) through the Worker;
+   and in Chromium with the site's headers the games page, a Copy Cat Marathon and a game of Drums,
+   a Music Memory game of each deck, a game of Word Search, Guess the Word, Trivia and Name That
+   Tune, the word games on a phone and a tablet, the games playing by the options, coming soon, and
+   the studio's Game options, Leaderboards and Name That Tune tools. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,8 +17,9 @@ const W = await import('../worker/index.js');
 const S = await import('../games/scores.js');
 const { KEYBOARDS } = await import('../games/copy-cat/keyboards.js');
 const { SONGS, songsFor } = await import('../games/copy-cat/songs.js');
+const DR = await import('../games/copy-cat/drums.js');
 const D = await import('../games/memory/decks.js');
-const { SYMBOLS, symbol } = await import('../games/memory/symbols.js');
+const { SYMBOLS, symbol, beats } = await import('../games/memory/symbols.js');
 const { art } = await import('../museum/art.js');
 const WD = await import('../games/words.js');
 const WS = await import('../games/word-search/grid.js');
@@ -25,6 +27,7 @@ const GV = await import('../games/groove.js');
 const GL = await import('../games/guess/levels.js');
 const TV = await import('../games/trivia/questions.js');
 const O = await import('../games/options.js');
+const NT = await import('../games/name-that-tune/tunes.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../', import.meta.url);
@@ -253,6 +256,55 @@ test('Copy Cat offers a song only on a keyboard with all its notes', () => {
   assert.ok(SONGS.every((s) => songsFor(KEYBOARDS.hard).includes(s)));
 });
 
+test('Copy Cat’s drums: a beat longer each time, rests only between, two drums on Hard, and a rhythm judged by its own beat', () => {
+  const random = seeded(7);
+  const seen = { rest: 0, high: 0 };
+  for (const L of Object.values(DR.DRUM_LEVELS)) {
+    assert.ok(L.sounds.every((x) => SOUNDS[x]?.kind === 'hit'), L.id);
+    assert.equal(L.colors.length, L.sounds.length);
+    for (let game = 0; game < 40; game++) {
+      let p = [];
+      for (let round = 0; round < 12; round++) {
+        const next = DR.grow(p, L.id, random);
+        // The same pattern, then a beat more (with a rest before it, now and then).
+        assert.deepEqual(next.slice(0, p.length), p);
+        const added = next.slice(p.length);
+        assert.ok(added.length === 1 || (added.length === 2 && added[0].b === 'rest'), JSON.stringify(added));
+        assert.notEqual(next.at(-1).b, 'rest');
+        p = next;
+      }
+      assert.notEqual(p[0].b, 'rest');
+      assert.ok(p.every((x, k) => !(x.b === 'rest' && p[k + 1]?.b === 'rest')));
+      assert.ok(p.every((x) => L.beats.includes(x.b)), L.id);
+      assert.ok(p.every((x) => x.d.length === { du: 1, dude: 2, rest: 0 }[x.b] && x.d.every((d) => d < L.sounds.length)));
+      seen.rest += L.id === 'easy' ? 0 : p.filter((x) => x.b === 'rest').length;
+      seen.high += p.flatMap((x) => x.d).filter((d) => d === 1).length;
+    }
+  }
+  assert.ok(seen.rest > 20 && seen.high > 20, JSON.stringify(seen));
+  // Each hit, in beats from the first.
+  const pattern = [{ b: 'du', d: [0] }, { b: 'dude', d: [1, 0] }, { b: 'rest', d: [] }, { b: 'du', d: [1] }];
+  const want = DR.hits(pattern);
+  assert.deepEqual(want, [{ at: 0, drum: 0 }, { at: 1, drum: 1 }, { at: 1.5, drum: 0 }, { at: 3, drum: 1 }]);
+  // The rhythm from the player's first hit, at Mookie's speed or a little off it, give or take a little.
+  const B = 600;
+  const taps = (ats, scale = 1) => ats.map((a) => 5000 + a * B * scale);
+  assert.ok(DR.judge(want, taps([0, 1, 1.5, 3]), B));
+  assert.ok(DR.judge(want, taps([0, 1, 1.5, 3], 1.2), B));
+  assert.ok(DR.judge(want, taps([0, 1, 1.5, 3], 0.85), B));
+  assert.ok(DR.judge(want, taps([0, 1.15, 1.6, 2.85]), B));
+  assert.ok(!DR.judge(want, taps([0, 1, 1.5, 3], 1.5), B), 'far too slow');
+  assert.ok(!DR.judge(want, taps([0, 1, 2, 3]), B), 'du du du du');
+  assert.ok(!DR.judge(want, taps([0, 1, 1.5, 2]), B), 'no rest');
+  assert.ok(!DR.judge(want, taps([0, 1, 1.5]), B), 'one short');
+  assert.ok(!DR.judge(want, taps([0, 0.1, 0.2, 0.3]), B), 'all at once');
+  assert.ok(DR.judge(DR.hits([{ b: 'du', d: [0] }]), [123], B));
+  // The rhythm as drawn: a beat for each, a note for each hit, marked with its drum.
+  const svg = beats(pattern.map((x) => x.b), want.map((h) => h.drum));
+  assert.equal((svg.match(/class="beat/g) || []).length, 4);
+  assert.deepEqual([...svg.matchAll(/class="hit (d\d)"/g)].map((m) => m[1]), ['d0', 'd1', 'd0', 'd1']);
+});
+
 test('Music Memory: each game’s pairs look and sound different, and every card has its picture and sound', () => {
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -441,14 +493,101 @@ test('Trivia: each round asks its level’s questions, the right answer always a
 
 /* ---- Game options (games/options.js) ---- */
 
+/* A song as Kyle might add it (London Bridge, traditional), and the MusicXML it comes from: a
+   chord, a second voice, a grace note, a rest and a tie, which the tune leaves out or joins. */
+const LONDON = { id: 'london-bridge', name: 'London Bridge', pic: '🎵', on: true, bpm: 108, open: 7,
+  notes: [[67, 1.5], [69, 0.5], [67, 1], [65, 1], [64, 1], [65, 1], [67, 2], [62, 1], [64, 1], [65, 1], [0, 1], [64, 1], [65, 1], [67, 2]] };
+const n = (step, dur, more = '') => `<note>${more.includes('<rest/>') ? '' : `<pitch><step>${step}</step><octave>4</octave></pitch>`}${more}<duration>${dur}</duration><voice>1</voice></note>`;
+const LONDON_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><work><work-title>London Bridge</work-title></work>
+<part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>2</divisions></attributes><direction><sound tempo="108"/></direction>
+${n('G', 3)}<note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>3</duration><voice>1</voice></note>${n('A', 1)}${n('G', 2)}${n('F', 2)}
+<backup><duration>8</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><voice>2</voice></note></measure>
+<measure number="2">${n('E', 2)}${n('F', 2)}<note><grace/><pitch><step>A</step><octave>4</octave></pitch><voice>1</voice></note>${n('G', 4)}</measure>
+<measure number="3">${n('D', 2)}${n('E', 2)}${n('F', 2)}${n('', 2, '<rest/>')}</measure>
+<measure number="4">${n('E', 2)}${n('F', 2)}${n('G', 2, '<tie type="start"/>')}${n('G', 2, '<tie type="stop"/>')}</measure>
+</part></score-partwise>`;
+
+test('Name That Tune’s songs: Copy Cat’s, and Kyle’s made right; a round asks each once with others to choose from, and more of it after a miss', () => {
+  // Copy Cat's songs, each opening with its first phrase.
+  assert.deepEqual(NT.BUILT_IN.map((t) => [t.id, t.name, t.pic, t.open, t.notes.length]),
+    SONGS.map((x) => [x.id, x.name, x.pic, x.phrases[0].length, x.phrases.flat().length]));
+  // What the studio publishes, made right, or turned away.
+  assert.deepEqual(NT.clean({}), { off: [], tunes: [] });
+  assert.deepEqual(NT.clean({ off: ['mary', 'nope', 'mary'], tunes: [LONDON] }), { off: ['mary'], tunes: [LONDON] });
+  for (const bad of [null, [], 'x', { tunes: {} }]) assert.equal(NT.clean(bad), 'not tunes', JSON.stringify(bad));
+  const broken = [{ ...LONDON, id: 'Mary!' }, { ...LONDON, id: 'mary' }, { ...LONDON, name: '  ' }, { ...LONDON, notes: [[60, 1], [62, 1]] },
+    { ...LONDON, notes: [...LONDON.notes, [130, 1]] }, { ...LONDON, notes: [...LONDON.notes, [60, 0]] }, { ...LONDON, notes: [...LONDON.notes, ['C', 1]] }];
+  for (const t of broken) assert.equal(NT.clean({ tunes: [t] }), 'tune 1 isn’t right'.replace('’', "'"), JSON.stringify(t).slice(0, 80));
+  assert.equal(NT.clean({ tunes: [LONDON, LONDON] }), 'two tunes with one id');
+  assert.equal(NT.clean({ tunes: Array.from({ length: 61 }, (_, k) => ({ ...LONDON, id: `t${k}` })) }), 'too many tunes');
+  const fixed = NT.clean({ tunes: [{ ...LONDON, name: ' London   Bridge ', pic: '<b>', on: 'yes', bpm: 999, open: 999, notes: [...LONDON.notes, ...Array(500).fill([60, 0.33333])] }] }).tunes[0];
+  assert.deepEqual([fixed.name, fixed.pic, fixed.on, fixed.bpm, fixed.open, fixed.notes.length, fixed.notes.at(-1)], ['London Bridge', '🎵', true, 220, 400, 400, [60, 0.333]]);
+  assert.equal(NT.cleanPic('🌉'), '🌉');
+  assert.equal(NT.cleanPic('A'), '🎵');
+  // Every song, Copy Cat's first; the ones on.
+  const pub = NT.clean({ off: ['mary'], tunes: [LONDON, { ...LONDON, id: 'quiet', on: false }] });
+  assert.deepEqual(NT.all(pub).map((t) => t.id), [...SONGS.map((x) => x.id), 'london-bridge', 'quiet']);
+  assert.deepEqual(NT.playing(pub).map((t) => t.id), [...SONGS.map((x) => x.id).filter((id) => id !== 'mary'), 'london-bridge']);
+  assert.deepEqual(NT.playing(null).map((t) => t.id), SONGS.map((x) => x.id));
+  assert.equal(NT.slug('Frère Jacques!'), 'frere-jacques');
+  // A round: each song once, the right one always among the choices, as many choices as the level has.
+  const random = seeded(5);
+  const tunes = NT.playing(pub);
+  for (const [level, L] of Object.entries(NT.LEVELS)) {
+    for (let k = 0; k < 20; k++) {
+      const r = NT.round(level, tunes, 5, random);
+      assert.equal(r.length, 5);
+      assert.equal(new Set(r.map((q) => q.tune.id)).size, 5);
+      for (const q of r) {
+        assert.equal(q.choices.length, L.choices);
+        assert.equal(new Set(q.choices.map((t) => t.id)).size, L.choices);
+        assert.ok(q.choices.includes(q.tune));
+      }
+    }
+  }
+  assert.equal(NT.round('easy', tunes.slice(0, 2), 6, random).length, 2);
+  assert.equal(NT.round('medium', tunes.slice(0, 2), 6, random)[0].choices.length, 2);
+  // How much Mookie plays: the opening (Hard: four notes of it), and another opening's worth after each miss.
+  assert.deepEqual([0, 1, 2, 5].map((m) => NT.heard(LONDON, 'easy', m)), [7, 14, 14, 14]);
+  assert.deepEqual([0, 1].map((m) => NT.heard(LONDON, 'hard', m)), [4, 11]);
+  assert.equal(NT.heard(NT.BUILT_IN[0], 'hard'), 3);
+  assert.deepEqual([NT.stars(5, 5), NT.stars(3, 5), NT.stars(2, 5)], [3, 2, 1]);
+});
+
+test('the studio publishes Name That Tune’s songs (signed in only), and the site gives them out', async () => {
+  const { env } = makeEnv();
+  const site = (path, init) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path, init), env, {});
+  const put = (body, headers = {}) => site('/studio/api/live/tunes', { method: 'PUT', headers, body });
+  assert.equal((await site('/api/live/tunes.json')).status, 404);
+  const mine = { off: ['twinkle'], tunes: [LONDON] };
+  assert.equal((await put(JSON.stringify(mine))).status, 401);
+  const kyle = await signIn();
+  try {
+    for (const bad of ['nope', '[]', JSON.stringify({ tunes: [{ ...LONDON, notes: [] }] }), 'x'.repeat(600 * 1024)]) {
+      assert.ok([400, 413].includes((await put(bad, kyle.headers)).status), bad.slice(0, 20));
+    }
+    assert.equal((await put(JSON.stringify(mine), kyle.headers)).status, 200);
+    const r = await site('/api/live/tunes.json');
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), mine);
+  } finally {
+    kyle.done();
+  }
+});
+
 test('game options: every game, all it has, the defaults in the repo, and nothing wrong kept', () => {
   const ids = (o) => Object.keys(o);
   const f = (game, key) => O.GAMES.find((g) => g.id === game).fields.find((x) => x.key === key);
-  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'trivia']);
+  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'trivia', 'name-that-tune', 'conductor']);
   // Each names just what its game has.
   assert.deepEqual(ids(f('copy-cat', 'keyboards').items), Object.keys(KEYBOARDS));
   assert.deepEqual(ids(f('copy-cat', 'glow').items), Object.keys(KEYBOARDS));
   assert.deepEqual(ids(f('copy-cat', 'songs').items), SONGS.map((x) => x.id));
+  assert.deepEqual(ids(f('copy-cat', 'drums').items), Object.keys(DR.DRUM_LEVELS));
+  assert.deepEqual(ids(f('copy-cat', 'rhythm').items), Object.keys(DR.DRUM_LEVELS));
   assert.deepEqual(ids(f('memory', 'decks').items), Object.keys(D.DECKS));
   assert.deepEqual(ids(f('memory', 'sizes').items), Object.keys(D.SIZES));
   assert.deepEqual(ids(f('word-search', 'kinds').items), Object.keys(WD.KINDS));
@@ -457,12 +596,21 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.deepEqual(ids(f('guess', 'kinds').items), Object.keys(WD.KINDS));
   assert.deepEqual(ids(f('trivia', 'levels').items), Object.keys(TV.LEVELS));
   assert.deepEqual(ids(f('trivia', 'types').items), TV.TYPES);
+  assert.deepEqual(ids(f('name-that-tune', 'levels').items), Object.keys(NT.LEVELS));
+  assert.deepEqual(ids(f('name-that-tune', 'count').items), Object.keys(NT.LEVELS));
   // The defaults are the games as they were.
   const d = O.complete();
   assert.deepEqual(d.trivia.count, Object.fromEntries(Object.values(TV.LEVELS).map((L) => [L.id, L.count])));
   assert.deepEqual(d['word-search'].diagonal, Object.fromEntries(Object.values(WS.SIZES).map((x) => [x.id, x.diagonal])));
   assert.deepEqual([d['copy-cat'].fish, d['copy-cat'].speed, d.guess.tries], [3, 'normal', 6]);
+  assert.deepEqual([O.onIds(d['copy-cat'].modes), O.onIds(d['copy-cat'].drums), O.onIds(d['copy-cat'].rhythm)], [['marathon', 'songs', 'drums'], ['easy', 'medium', 'hard'], ['easy']]);
   assert.ok(O.GAMES.every((g) => d[g.id].on));
+  // Name That Tune starts as coming soon, and the Conductor isn't ready: coming soon or off, never to play.
+  assert.deepEqual(O.GAMES.filter((g) => d[g.id].soon).map((g) => g.id), ['name-that-tune', 'conductor']);
+  assert.deepEqual(O.GAMES.filter((g) => O.playable(d[g.id])).map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'trivia']);
+  const later = O.complete({ 'name-that-tune': { soon: false }, conductor: { on: true, soon: false }, guess: { soon: true } });
+  assert.deepEqual([later['name-that-tune'], later.conductor, later.guess.soon].map((x) => (typeof x === 'object' ? O.playable(x) : x)), [true, false, true]);
+  assert.deepEqual(O.complete({ conductor: { on: false } }).conductor, { on: false, soon: true });
   // A game with leaderboards can turn them off, and only those.
   const withBoards = new Set(Object.values(S.BOARDS).map((b) => b.gameId));
   for (const g of O.GAMES) assert.equal(g.fields.some((x) => x.key === 'board'), withBoards.has(g.id), g.id);
@@ -486,8 +634,9 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   // What the studio publishes has to be some game's options.
   for (const bad of [null, [], 'x', 7, {}, { nope: {} }, { 'copy-cat': 'on' }]) assert.equal(O.clean(bad), 'no games', JSON.stringify(bad));
   assert.deepEqual(O.clean({ memory: { on: false } }), { ...d, memory: { ...d.memory, on: false } });
-  // A game that's off has its leaderboards off too; Trivia has none.
+  // A game that's off or coming soon has its leaderboards off too; Trivia has none.
   assert.deepEqual(O.boardsOff(O.complete({ memory: { on: false }, guess: { board: false }, trivia: { on: false } })), ['memory', 'guess']);
+  assert.deepEqual(O.boardsOff(O.complete({ 'word-search': { soon: true } })), ['word-search']);
 });
 
 test('game options shape the games: Trivia’s rounds, Guess the Word’s words, Word Search’s diagonals', () => {
@@ -586,8 +735,8 @@ async function worker(route, env, path = new URL(route.request().url()).pathname
   await route.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() });
 }
 
-/* A page with the leaderboards and Kyle's game options answered by the real Worker, in memory.
-   init: a script for the page to run first (and its argument). */
+/* A page with the leaderboards, Kyle's game options and his Name That Tune songs answered by the
+   real Worker, in memory. init: a script for the page to run first (and its argument). */
 async function open(path, { env = makeEnv().env, viewport = { width: 1024, height: 768 }, init } = {}) {
   const ctx = await browser.newContext({ viewport });
   if (init) await ctx.addInitScript(...init);
@@ -595,6 +744,7 @@ async function open(path, { env = makeEnv().env, viewport = { width: 1024, heigh
   page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
   await page.route('**/api/live/game-options.json', (route) => worker(route, env));
+  await page.route('**/api/live/tunes.json', (route) => worker(route, env));
   await page.route('**/api/scores/**', async (route) => {
     const r = route.request();
     const res = await W.default.fetch(new Request('https://mrwashburnmusic.com' + new URL(r.url()).pathname, { method: r.method(),
@@ -609,7 +759,13 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   const { ctx, page } = await open('/games/');
   await page.waitForSelector('.hub-pic svg');
   assert.deepEqual(await page.locator('.hub-link').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')])),
-    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Trivia', 'trivia/']]);
+    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Trivia', 'trivia/'],
+      ['Name That Tune', null], ['Conductor', null]]);
+  // Coming soon: the card, with no way in.
+  assert.deepEqual(await page.locator('.hub-game.soon').evaluateAll((li) => li.map((x) => [x.dataset.game, x.querySelector('.hub-soon').textContent])),
+    [['name-that-tune', 'Coming soon'], ['conductor', 'Coming soon']]);
+  assert.equal(await page.locator('[data-game="name-that-tune"] .hub-picks span').count(), 3);
+  assert.equal(await page.locator('[data-game="conductor"] .hub-baton').count(), 1);
   assert.equal(await page.locator('[data-game="memory"] .hub-cards svg').count(), 2);
   assert.equal(await page.locator('[data-game="word-search"] .hub-grid text.on').count(), 4);
   assert.equal(await page.locator('[data-game="guess"] .hub-band svg').count(), 3);
@@ -669,6 +825,100 @@ test('Copy Cat: copy Mookie’s notes, lose three fish, and put initials on the 
   assert.deepEqual(await page.locator('.g-overlay .g-initials').allTextContents(), ['KAY']);
   await page.click('.g-overlay .g-close');
   assert.equal(await page.locator('.g-overlay').count(), 0);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+/* Watches Mookie on his drums: each hit as he plays it ([drum, beat]), handed over when the drums
+   are the player's; and plays hits back on the player's drums, in time (times scale). */
+async function watchDrums(page) {
+  await page.evaluate(() => {
+    const st = document.querySelector('.cc-play .cc-stage');
+    const pads = document.querySelector('.cc-pads');
+    window.heard = [];
+    window.turn = null;
+    new MutationObserver(() => window.heard.push([Number(st.dataset.played), Number(st.dataset.at)])).observe(st, { attributes: true, attributeFilter: ['data-n'] });
+    new MutationObserver(() => {
+      if (pads.classList.contains('go') && window.heard.length) { window.turn = window.heard; window.heard = []; }
+    }).observe(pads, { attributes: true, attributeFilter: ['class'] });
+  });
+  const beat = Number(await page.getAttribute('.cc-play .cc-stage', 'data-beat'));
+  return {
+    beat,
+    async rhythm() {
+      await page.waitForFunction(() => window.turn);
+      return page.evaluate(() => { const t = window.turn; window.turn = null; return t; });
+    },
+    play: (hits, scale = 1) => page.evaluate(({ list, ms }) => new Promise((ok) => {
+      for (const [d, at] of list) setTimeout(() => document.querySelector(`.cc-pad[data-i="${d}"]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), at * ms);
+      setTimeout(ok, list.at(-1)[1] * ms + 30);
+    }), { list: hits, ms: beat * scale }),
+  };
+}
+
+test('Copy Cat’s drums: play Mookie’s rhythm back, lose fish to the wrong drum, the wrong rhythm and stopping, and put initials on the board', async () => {
+  const { ctx, page, env } = await open('/games/copy-cat/');
+  await page.waitForSelector('.cc-pick');
+  await page.click('.cc-go:has-text("Drums")');
+  await page.waitForSelector('.cc-drum-pick');
+  assert.deepEqual(await page.locator('.cc-drum').evaluateAll((b) => b.map((x) => x.dataset.level)), ['easy', 'medium', 'hard']);
+  // Easy: one drum, and the rhythm shows, a note for each hit; Stop goes back to the drums.
+  await page.click('.cc-drum[data-level="easy"]');
+  await page.waitForSelector('.cc-play .cc-pad');
+  let drums = await watchDrums(page);
+  assert.equal(drums.beat, 600);
+  const first = await drums.rhythm();
+  assert.equal(await page.locator('.cc-pad').count(), 1);
+  assert.ok([1, 2].includes(first.length) && first.every(([d]) => d === 0), JSON.stringify(first));
+  assert.equal(await page.locator('.cc-rhythm .beat').count(), 1);
+  assert.equal(await page.locator('.cc-rhythm .hit').count(), first.length);
+  await drums.play(first);
+  await page.waitForFunction(() => document.querySelector('.cc-count').textContent === '1');
+  await page.click('.cc-quit');
+  await page.waitForSelector('.cc-drum-pick');
+
+  // Hard: two drums, the rhythm hidden.
+  await page.click('.cc-drum[data-level="hard"]');
+  await page.waitForSelector('.cc-play .cc-pad');
+  drums = await watchDrums(page);
+  assert.equal(await page.locator('.cc-pad').count(), 2);
+  assert.equal(await page.locator('.cc-rhythm').count(), 0);
+  for (let round = 1; round <= 2; round++) {
+    const r = await drums.rhythm();
+    assert.ok(r.length >= round, JSON.stringify(r));
+    // A little slower than Mookie is fine.
+    await drums.play(r, round === 2 ? 1.1 : 1);
+    await page.waitForFunction((n) => document.querySelector('.cc-count').textContent === String(n), round);
+  }
+  // The wrong drum: a fish gone, and the same rhythm again.
+  const r = await drums.rhythm();
+  await drums.play([[1 - r[0][0], 0]]);
+  assert.deepEqual(await drums.rhythm(), r);
+  assert.equal(await page.locator('.cc-lives i.gone').count(), 1);
+  // The right drums, all at once: another.
+  await drums.play(r.map(([d], k) => [d, k * 0.1]));
+  assert.deepEqual(await drums.rhythm(), r);
+  assert.equal(await page.locator('.cc-lives i.gone').count(), 2);
+  // One hit, and then nothing: the last.
+  await drums.play(r.slice(0, 1));
+  await page.waitForSelector('.g-end .g-ask');
+  assert.equal(await page.textContent('.g-final-n'), '2');
+  for (const L of ['K', 'A', 'Y']) await page.click(`.g-letters button:text-is("${L}")`);
+  await page.click('.g-icons [data-icon="drum"]');
+  await page.click('.g-go');
+  await page.waitForSelector('.g-board-list li.lit');
+  assert.deepEqual((await env.LIVE.get().lbRead('copy-cat-drums-hard')).all.map(({ i, icon, s }) => [i, icon, s]), [['KAY', 'drum', 2]]);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('copy-cat')).drums.hard), 2);
+  // Back at the drums: the best on this device, and the trophy has each level's board.
+  await page.click('.g-end-buttons button:has-text("Drums")');
+  await page.waitForSelector('.cc-drum-pick');
+  assert.equal(await page.textContent('.cc-drum[data-level="hard"] .cc-board-best'), '⭐ 2');
+  await page.click('.cc-trophy-drums');
+  await page.waitForSelector('.g-overlay .g-switch');
+  assert.deepEqual(await page.locator('.g-overlay .g-switch button').allTextContents(), ['Easy', 'Medium', 'Hard']);
+  await page.click('.g-overlay .g-switch button:text-is("Hard")');
+  await page.waitForSelector('.g-overlay .g-board-list li');
+  assert.deepEqual(await page.locator('.g-overlay .g-initials').allTextContents(), ['KAY']);
   await ctx.close();
   assert.deepEqual(errors, []);
 });
@@ -990,7 +1240,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   const made = makeEnv();
   const mine = O.complete({
     memory: { on: false },
-    'copy-cat': { keyboards: { easy: false }, modes: { songs: false }, fish: 5, speed: 'faster', glow: { medium: false }, board: false },
+    'copy-cat': { keyboards: { easy: false }, modes: { songs: false, drums: false }, fish: 5, speed: 'faster', glow: { medium: false }, board: false },
     'word-search': { kinds: { song: false }, sizes: { hard: false } },
     guess: { levels: { easy: false }, kinds: { instrument: false, term: false }, tries: 9, board: false },
     trivia: { levels: { medium: false, hard: false }, types: Object.fromEntries(TV.TYPES.map((t) => [t, t === 'ear'])), count: { easy: 4 } },
@@ -1002,7 +1252,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   // The games page without Music Memory; its own page goes back there.
   let { ctx, page } = await open('/games/', { env });
   await page.waitForSelector('.hub-games.ready');
-  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Trivia']);
+  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Trivia', 'Name That Tune', 'Conductor']);
   await page.goto(mock.base + '/games/memory/');
   await page.waitForURL(/\/games\/$/);
   await page.waitForSelector('.hub-games.ready');
@@ -1073,6 +1323,159 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   assert.deepEqual(errors, []);
 });
 
+test('Copy Cat with only its drums on starts at the drums, just those on, the rhythm showing where Kyle has it', async () => {
+  const made = makeEnv();
+  await made.live.putText('game-options', JSON.stringify(O.complete({
+    'copy-cat': { modes: { marathon: false, songs: false }, drums: { medium: false }, rhythm: { easy: false, hard: true }, speed: 'slower', board: false } })));
+  const { ctx, page } = await open('/games/copy-cat/', { env: made.env });
+  await page.waitForSelector('.cc-drum-pick');
+  assert.deepEqual(await page.locator('.cc-drum').evaluateAll((b) => b.map((x) => x.dataset.level)), ['easy', 'hard']);
+  assert.equal(await page.locator('.cc-drum-pick [aria-label="Back"], .cc-trophy-drums').count(), 0);
+  await page.click('.cc-drum[data-level="hard"]');
+  await page.waitForSelector('.cc-play .cc-pad');
+  const drums = await watchDrums(page);
+  assert.equal(drums.beat, 780);
+  const r = await drums.rhythm();
+  // Each note in the rhythm marked with its drum.
+  assert.deepEqual(await page.locator('.cc-rhythm.two .hit').evaluateAll((g) => g.map((x) => (x.classList.contains('d1') ? 1 : 0))), r.map(([d]) => d));
+  await page.click('.cc-quit');
+  await page.waitForSelector('.cc-drum-pick');
+  await page.click('.cc-drum[data-level="easy"]');
+  await page.waitForSelector('.cc-play .cc-pad');
+  assert.equal(await page.locator('.cc-rhythm').count(), 0);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+/* Listens to Mookie playing a song: the notes he played (midi), handed over when he stops. */
+async function watchTune(page) {
+  await page.evaluate(() => {
+    const st = document.querySelector('.nt-main .nt-stage');
+    window.notes = [];
+    window.heardAll = null;
+    new MutationObserver(() => window.notes.push(Number(st.dataset.played))).observe(st, { attributes: true, attributeFilter: ['data-n'] });
+    new MutationObserver(() => {
+      if (!st.classList.contains('playing') && window.notes.length) { window.heardAll = window.notes; window.notes = []; }
+    }).observe(st, { attributes: true, attributeFilter: ['class'] });
+  });
+  return async () => {
+    await page.waitForFunction(() => window.heardAll);
+    return page.evaluate(() => { const t = window.heardAll; window.heardAll = null; return t; });
+  };
+}
+
+test('Name That Tune: coming soon, its page goes back to the games page; switched on, a round with Kyle’s songs, more of one after a wrong pick, and the stars kept', async () => {
+  const made = makeEnv();
+  let { ctx, page } = await open('/games/name-that-tune/', { env: made.env });
+  await page.waitForURL(/\/games\/$/);
+  await page.waitForSelector('.hub-games.ready');
+  await ctx.close();
+
+  // On, four songs a round on Easy: Kyle's London Bridge, and Copy Cat's but three.
+  await made.live.putText('game-options', JSON.stringify(O.complete({ 'name-that-tune': { soon: false, count: { easy: 4 } } })));
+  const pub = NT.clean({ off: ['ode-to-joy', 'hot-cross-buns', 'eensy-weensy-spider'], tunes: [{ ...LONDON, pic: '👑' }] });
+  await made.live.putText('tunes', JSON.stringify(pub));
+  const tunes = NT.playing(pub);
+  ({ ctx, page } = await open('/games/', { env: made.env }));
+  await page.waitForSelector('.hub-games.ready');
+  assert.equal(await page.locator('[data-game="name-that-tune"].soon').count(), 0);
+  await page.click('[data-game="name-that-tune"] .hub-link');
+  await page.waitForSelector('.nt-pick');
+  assert.deepEqual(await page.locator('.nt-level').evaluateAll((b) => b.map((x) => [x.dataset.level, x.querySelectorAll('.nt-qs i').length])),
+    [['easy', 4], ['medium', 4], ['hard', 4]]);
+  await page.click('.nt-level[data-level="easy"]');
+  await page.waitForSelector('.nt-choice');
+  const heard = await watchTune(page);
+  const sounds = (t, misses) => t.notes.slice(0, NT.heard(t, 'easy', misses)).map(([m]) => m).filter(Boolean);
+  const asked = [];
+  for (let q = 0; q < 4; q++) {
+    const notes = await heard();
+    const ids = await page.locator('.nt-choice').evaluateAll((b) => b.map((x) => x.dataset.tune));
+    assert.equal(ids.length, 3);
+    assert.ok(ids.every((id) => tunes.some((t) => t.id === id)), ids.join());
+    // The song is the one whose opening he played.
+    const right = ids.find((id) => JSON.stringify(sounds(tunes.find((t) => t.id === id), 0)) === JSON.stringify(notes));
+    assert.ok(right, JSON.stringify(notes));
+    asked.push(right);
+    if (q === 0) {
+      const wrong = ids.find((id) => id !== right);
+      await page.click(`.nt-choice[data-tune="${wrong}"]`);
+      assert.deepEqual(await heard(), sounds(tunes.find((t) => t.id === right), 1));
+      assert.equal(await page.locator(`.nt-choice[data-tune="${wrong}"]`).isDisabled(), true);
+    }
+    await page.click(`.nt-choice[data-tune="${right}"]`);
+  }
+  assert.deepEqual(asked.sort(), tunes.map((t) => t.id).sort());
+  await page.waitForSelector('.g-end');
+  assert.equal(await page.locator('.g-end .g-stars i.on').count(), 2);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('name-that-tune')).stars.easy), 2);
+  await page.click('.g-end-buttons button:has-text("Menu")');
+  await page.waitForSelector('.nt-pick');
+  assert.equal(await page.locator('.nt-level[data-level="easy"] .g-stars i.on').count(), 2);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the studio’s Name That Tune tool adds a song from MusicXML, sets it up, turns one of Copy Cat’s off, keeps a draft, tries it and publishes', async () => {
+  const { env, live } = makeEnv();
+  const kyle = await signIn();
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 1000 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`tunes: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`tunes: ${m.text()}`); });
+  await ctx.route('**/api/live/game-options.json', (route) => worker(route, env));
+  await ctx.route('**/api/live/tunes.json', (route) => worker(route, env));
+  await page.route('**/studio/api/live/tunes', (route) => worker(route, env, '/studio/api/live/tunes', kyle.headers));
+  const mine = { off: ['ode-to-joy'], tunes: [{ ...LONDON, name: 'London Bridge Is Falling Down', pic: '👑', open: 8 }] };
+  try {
+    await page.goto(mock.base + '/studio/tunes/');
+    await page.waitForSelector('.tn-tune');
+    assert.equal(await page.textContent('.status'), 'Songs match the site.');
+    assert.deepEqual(await page.locator('.tn-tune').evaluateAll((x) => x.map((t) => t.dataset.tune)), SONGS.map((x) => x.id));
+    // London Bridge from its MusicXML: the tune of its first voice, its speed and its first two bars.
+    await page.setInputFiles('.tn-add input[type="file"]', { name: 'london-bridge.musicxml', mimeType: 'application/xml', buffer: Buffer.from(LONDON_XML) });
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]');
+    assert.equal(await page.textContent('.status'), 'Added London Bridge.');
+    const draft = () => page.evaluate(() => JSON.parse(localStorage.getItem('tunes-draft')));
+    assert.deepEqual((await draft()).tunes, [LONDON]);
+    // Not a score: said so.
+    await page.setInputFiles('.tn-add input[type="file"]', { name: 'notes.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
+    await page.waitForFunction(() => document.querySelector('.status').textContent.startsWith('Couldn\'t read notes.xml'));
+    // A picture, a longer opening and a longer name; Ode to Joy off.
+    const card = page.locator('.tn-tune[data-tune="london-bridge"]');
+    await card.locator('button.tn-pic').click();
+    await card.locator('.tn-pick:text-is("👑")').click();
+    await card.locator('.tn-set', { hasText: 'Opening' }).locator('button[aria-label="More"]').click();
+    await card.locator('input.tn-name').fill('London Bridge Is Falling Down');
+    await page.locator('.tn-tune[data-tune="ode-to-joy"] .switch').click();
+    // Kept on this device.
+    await page.reload();
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]');
+    assert.match(await page.textContent('.status'), /only on this device/);
+    assert.deepEqual(await draft(), mine);
+    assert.equal(await page.locator('.tn-tune[data-tune="ode-to-joy"]').getAttribute('class'), 'card tn-tune off');
+    // Try: the game with these songs, though it's coming soon on the site.
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('a:text-is("Try")')]);
+    await tab.waitForSelector('.nt-pick');
+    assert.match(tab.url(), /\/games\/name-that-tune\/\?try$/);
+    await tab.close();
+    // Publish.
+    await page.click('button:text-is("Publish to site")');
+    await page.waitForFunction(() => document.querySelector('.status').textContent.startsWith('Published'));
+    assert.deepEqual(JSON.parse(await live.raw('tunes')), mine);
+    assert.equal(await page.evaluate(() => localStorage.getItem('tunes-draft')), null);
+    // Delete asks first.
+    await card.locator('button:text-is("Delete")').click();
+    await card.locator('button:text-is("Sure?")').click();
+    await page.waitForSelector('.tn-tune[data-tune="london-bridge"]', { state: 'detached' });
+    assert.match(await page.textContent('.status'), /only on this device/);
+  } finally {
+    kyle.done();
+    await ctx.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('the studio’s Game options tool turns a game off, tunes another, keeps a draft, tries it and publishes', async () => {
   const { env, live } = makeEnv();
   const kyle = await signIn();
@@ -1090,20 +1493,25 @@ test('the studio’s Game options tool turns a game off, tunes another, keeps a 
     const card = (id) => page.locator(`.go-game[data-game="${id}"]`);
     const row = (id, key) => card(id).locator(`[data-key="${key}"]`);
     const pressed = (id, key) => row(id, key).locator('.chip').evaluateAll((b) => b.map((x) => x.getAttribute('aria-pressed') === 'true'));
-    // Music Memory off.
-    await card('memory').locator('.go-head .switch').click();
+    // Music Memory off, and Name That Tune on; the Conductor isn't ready, so it's only coming soon or off, and has no Try.
+    const show = (id) => card(id).locator('.go-show button[aria-checked="true"]').getAttribute('data-show');
+    assert.deepEqual([await show('memory'), await show('name-that-tune'), await show('conductor')], ['on', 'soon', 'soon']);
+    await card('memory').locator('.go-show [data-show="off"]').click();
     assert.match(await card('memory').getAttribute('class'), /\boff\b/);
     assert.match(await page.textContent('.status'), /only on this device/);
+    await card('name-that-tune').locator('.go-show [data-show="on"]').click();
+    assert.equal(await show('name-that-tune'), 'on');
+    assert.deepEqual(await card('conductor').locator('.go-show button').allTextContents(), ['Coming soon', 'Off']);
+    assert.equal(await card('conductor').locator('a:text-is("Try")').count(), 0);
     // Copy Cat: five fish (no more), faster, no Easy keyboard, and its last way to play stays on.
     for (let k = 0; k < 4; k++) await row('copy-cat', 'fish').locator('button[aria-label="More"]').click({ force: true });
     assert.equal(await row('copy-cat', 'fish').locator('output').textContent(), '5');
     assert.equal(await row('copy-cat', 'fish').locator('button[aria-label="More"]').isDisabled(), true);
     await row('copy-cat', 'speed').locator('button:text-is("Faster")').click();
     await row('copy-cat', 'keyboards').locator('.chip:text-is("Easy")').click();
-    await row('copy-cat', 'modes').locator('.chip:text-is("Marathon")').click();
-    await row('copy-cat', 'modes').locator('.chip:text-is("Songs")').click();
+    for (const mode of ['Marathon', 'Songs', 'Drums']) await row('copy-cat', 'modes').locator(`.chip:text-is("${mode}")`).click();
     assert.deepEqual(await pressed('copy-cat', 'keyboards'), [false, true, true]);
-    assert.deepEqual(await pressed('copy-cat', 'modes'), [false, true]);
+    assert.deepEqual(await pressed('copy-cat', 'modes'), [false, false, true]);
     // Trivia: ten questions on Easy.
     for (let k = 0; k < 4; k++) await row('trivia', 'count').locator('button[aria-label="More"]').first().click();
     assert.equal(await row('trivia', 'count').locator('output').first().textContent(), '10');
@@ -1123,12 +1531,13 @@ test('the studio’s Game options tool turns a game off, tunes another, keeps a 
     await page.waitForFunction(() => document.querySelector('.status').textContent.startsWith('Published'));
     const pub = JSON.parse(await live.raw('game-options'));
     assert.deepEqual([pub.memory.on, pub['copy-cat'].fish, pub['copy-cat'].speed, pub['copy-cat'].keyboards.easy, pub.trivia.count.easy], [false, 5, 'faster', false, 10]);
+    assert.deepEqual([pub['name-that-tune'], pub.conductor], [{ ...O.complete()['name-that-tune'], soon: false }, { on: true, soon: true }]);
     assert.deepEqual((await live.lbAll()).games, ['memory']);
     assert.equal(await page.evaluate(() => localStorage.getItem('game-options-draft')), null);
     await page.reload();
     await page.waitForSelector('.go-game');
     assert.equal(await page.textContent('.status'), 'Options match the site.');
-    assert.equal(await card('memory').locator('.go-head .switch').getAttribute('aria-checked'), 'false');
+    assert.deepEqual([await show('memory'), await show('name-that-tune')], ['off', 'on']);
   } finally {
     kyle.done();
     await ctx.close();
