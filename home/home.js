@@ -269,9 +269,8 @@ $('older').addEventListener('click', () => { showAll = true; news(); });
 /* ---------- Kyle ---------- */
 
 /* Signed in to the studio (/api/me asks the Worker), Kyle gets a way there, and the places
-   coming soon open for him where their page is already on the site. Visitors see neither. */
+   tagged Coming soon open for him. Visitors see neither. */
 let kyle = false;
-const UNDERWAY = { maker: '/musician-maker/', videos: '/videos/', museum: '/museum/', library: '/library/' };
 
 async function askKyle() {
   try {
@@ -287,10 +286,10 @@ async function askKyle() {
 
 function grid(list) {
   $('grid').replaceChildren(...list.map((p, i) => {
-    const open = !!p.href;
+    const open = !!p.href && p.tag !== 'soon';
     const c = COLORS[(i * 3 + 5) % COLORS.length];
     const name = el('span', { class: 'place-name' }, p.name);
-    const href = p.href || (kyle && UNDERWAY[p.id]) || '';
+    const href = open || kyle ? p.href || '' : '';
     const main = href ? el('a', { class: 'place-link', href }, name) : name;
     return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
       ...(open && p.tag ? [el('span', { class: `place-tag ${p.tag}` }, p.tag === 'beta' ? 'Beta' : 'Alpha')] : []),

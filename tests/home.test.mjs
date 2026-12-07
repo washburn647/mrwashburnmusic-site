@@ -62,6 +62,8 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   d.places[1].tag = 'beta';
   assert.equal(cleanHome(d).places[0].tag, undefined);
   assert.equal(cleanHome(d).places[1].tag, 'beta');
+  d.places[1].tag = 'soon';
+  assert.equal(cleanHome(d).places[1].tag, 'soon');
   assert.equal(c.posts, undefined);
   assert.equal(c.newsTitle, undefined);
 
@@ -410,7 +412,7 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   await p.waitForSelector('.place');
   const byId = Object.fromEntries(REPO.places.map((x) => [x.id, x]));
   assert.deepEqual(await p.locator('.place-name').allInnerTexts(), REPO.grownups.places.map((id) => byId[id].name));
-  const opened = REPO.grownups.places.map((id) => byId[id]).filter((x) => x.href);
+  const opened = REPO.grownups.places.map((id) => byId[id]).filter((x) => x.href && x.tag !== 'soon');
   assert.deepEqual(await p.locator('.place-link').evaluateAll((els) => els.map((a) => a.getAttribute('href'))), opened.map((x) => x.href));
   assert.equal(await p.locator('.place.soon .place-soon').count(), REPO.grownups.places.length - opened.length);
   assert.deepEqual(await p.locator('.place-extra').evaluateAll((els) => els.map((a) => a.getAttribute('href'))), ['/lesson/']);
@@ -425,7 +427,7 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
   await ctx.close();
 });
 
-test('Kyle, signed in to the studio, gets a way there and opens places coming soon; visitors neither', async () => {
+test('Kyle, signed in to the studio, gets a way there and opens places tagged Coming soon; visitors neither', async () => {
   const visitor = await open('/home/#grownups');
   await visitor.p.waitForSelector('.place');
   await visitor.p.waitForLoadState('networkidle');
@@ -599,7 +601,7 @@ test('the studio’s homepage editor: write a tune, see the draft, publish what 
   await ctx.close();
 });
 
-test('the studio’s homepage editor: a place’s tag, Alpha, Beta or none, goes out with the publish', async () => {
+test('the studio’s homepage editor: a place’s tag, Alpha, Beta, Coming soon or none, goes out with the publish', async () => {
   const { p, ctx, errors } = await open('/studio/home/', { home: null, width: 1300, height: 800 });
   let sent = null;
   await p.route('**/studio/api/live/home', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
@@ -607,12 +609,14 @@ test('the studio’s homepage editor: a place’s tag, Alpha, Beta or none, goes
   await p.click('.tabs button:text-is("Places")');
   await p.selectOption('[aria-label="Tag, Song Burner"]', 'beta');
   await p.selectOption('[aria-label="Tag, Instrument Museum"]', '');
+  await p.selectOption('[aria-label="Tag, Games"]', 'soon');
   await p.click('button.primary');
   await p.waitForSelector('.status:text-is("Published")');
   const tag = (id) => sent.places.find((x) => x.id === id).tag;
   assert.equal(tag('burner'), 'beta');
   assert.equal(tag('museum'), undefined);
   assert.equal(tag('radio'), 'alpha');
+  assert.equal(tag('games'), 'soon');
   assert.deepEqual(cleanHome(sent), sent);
   assert.deepEqual(errors, []);
   await ctx.close();

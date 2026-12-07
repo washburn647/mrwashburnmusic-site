@@ -2,8 +2,9 @@
    - Kids and Grown-ups: each side's headline, line under it, the button to the other side, and
      which places its grid shows, in order.
    - Places: every section of the site the grids can show. A place with a link is open; without
-     one it says "Coming soon". Links stay on this site's public pages (clean.js checks). An open
-     place may wear an Alpha or Beta tag.
+     one, or tagged Coming soon, it says "Coming soon" (a tagged one still opens for Kyle, signed
+     in). Links stay on this site's public pages (clean.js checks). An open place may wear an
+     Alpha or Beta tag.
    - Tunes: the songs the tune maker offers, written on its own staff.
    - Secret codes: notes that, written or played on the homepage's staff, set off words, notes
      flying, a tune or another page (/home/codes.js), on both sides or one.
@@ -233,7 +234,7 @@ function sideTab(key) {
         h('select', { 'aria-label': `Place ${i + 1}`, onchange: (e) => { s.places[i] = e.target.value; changed(); } },
           p ? null : h('option', { value: id, selected: true }, '(deleted)'),
           draft.places.map((q) => h('option', { value: q.id, selected: q.id === id, disabled: q.id !== id && s.places.includes(q.id) }, `${q.icon ? q.icon + ' ' : ''}${q.name || '(no name)'}`)))),
-      h('td', { class: 'used' }, p ? (p.href.trim() ? 'Open' : 'Coming soon') : ''),
+      h('td', { class: 'used' }, p ? (p.href.trim() && p.tag !== 'soon' ? 'Open' : 'Coming soon') : ''),
       h('td', { class: 'tools' }, h('button', { class: 'danger', onclick: () => { s.places.splice(i, 1); changed(); } }, 'Remove')));
   });
   const unused = draft.places.find((p) => !s.places.includes(p.id));
@@ -254,7 +255,7 @@ function sideTab(key) {
 function placesTab() {
   const used = (id) => [['kids', 'Kids'], ['grownups', 'Grown-ups']].filter(([k]) => draft[k].places.includes(id)).map(([, l]) => l).join(', ');
   return [
-    h('p', { class: 'hint' }, 'A place with a link is open. Without one it says “Coming soon”.'),
+    h('p', { class: 'hint' }, 'A place with a link is open. Without one, or tagged Coming soon, it says “Coming soon”; tagged, its link still opens for you.'),
     h('table', { class: 'stations places' },
       h('thead', {}, h('tr', {}, ['Icon', 'Name', 'Words under it', 'Link', 'Tag', 'Second button', 'Its link', 'On', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, draft.places.map((p) => {
@@ -265,7 +266,7 @@ function placesTab() {
           h('td', { 'data-label': 'Words under it' }, cellInput(p, 'about', `Words under it, ${p.name}`)),
           h('td', { 'data-label': 'Link' }, cellInput(p, 'href', `Link, ${p.name}`, { placeholder: 'Coming soon', link: true })),
           h('td', { 'data-label': 'Tag' }, h('select', { 'aria-label': `Tag, ${p.name}`, onchange: (e) => { p.tag = e.target.value; changed(); } },
-            [['', 'None'], ['alpha', 'Alpha'], ['beta', 'Beta']].map(([v, t]) => h('option', { value: v, selected: p.tag === v }, t)))),
+            [['', 'None'], ['alpha', 'Alpha'], ['beta', 'Beta'], ['soon', 'Coming soon']].map(([v, t]) => h('option', { value: v, selected: p.tag === v }, t)))),
           h('td', { 'data-label': 'Second button' }, cellInput(p, 'extraLabel', `Second button, ${p.name}`, { placeholder: '(none)' })),
           h('td', { 'data-label': 'Its link' }, cellInput(p, 'extraHref', `Second button's link, ${p.name}`, { link: true })),
           h('td', { class: 'used', 'data-label': 'On' }, used(p.id) || '—'),

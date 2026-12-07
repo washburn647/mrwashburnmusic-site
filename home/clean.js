@@ -4,7 +4,9 @@
    return the content, or what is wrong with it (a string).
 
    - places: the site's sections, for the grid under the tune maker. A place with a link is open;
-     without one it says "Coming soon". An open place may wear a tag (TAGS): Alpha or Beta.
+     without one it says "Coming soon". An open place may wear a tag (TAGS): Alpha or Beta. Tagged
+     Coming soon (soon), a place keeps its link for Kyle, signed in to the studio, and says
+     "Coming soon" to everyone else.
    - kids, grownups: each side's words, and which places its grid shows, in order.
    - tunes: the tune maker's songs. A note's n is its place on the staff (0 the bottom line, 1 the
      space above it, and so on, from middle C at -2 to the A at 10); beats is its length.
@@ -27,7 +29,7 @@ export const HIGH = 10;
 export const LENGTHS = [0.5, 1, 1.5, 2];
 export const MAX_NOTES = 32;
 export const WHO = ['all', 'kids', 'grownups'];
-export const TAGS = ['alpha', 'beta'];
+export const TAGS = ['alpha', 'beta', 'soon'];
 export const CODE_DOES = ['message', 'party', 'tune', 'go'];
 export const CODE_NOTES = [3, 16];   // fewest and most notes in a secret code
 export const CODE_STEPS = 4;          // most things one code does
