@@ -23,6 +23,7 @@
      it (see feedbackPost and feedbackStudio).
    - /api/scores/ and /studio/api/scores/: the games' leaderboards (three initials and an icon per
      score), and Kyle's view of them to remove a score (see scoresApi).
+   - /api/me: whether the visitor is Kyle, signed in to the studio (kyleCookie), and nothing else.
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
 
@@ -60,6 +61,8 @@ export default {
         return reply({ error: String(err && err.message || err) }, 500);
       }
     }
+    // Whether this is Kyle, signed in to the studio: the homepage shows him the way there.
+    if (url.pathname === '/api/me') return reply({ kyle: await kyleCookie(request, env) });
     const box = /^\/(studio\/)?api\/s\/([^/]+)(\/r)?$/.exec(url.pathname);
     if (box) return boxApi(request, env, box);
     const live = /^\/(studio\/)?api\/live\/(.+)$/.exec(url.pathname);
@@ -631,14 +634,19 @@ const OPEN = [
   /^\/api\/live\/(units\.json|songburner\.json|voice\/)/,
 ];
 
+/** The request carries the studio's login cookie, genuine and current: it's Kyle's. Every
+    Access application on this domain shares the one CF_Authorization cookie. */
+export async function kyleCookie(request, env, keys = accessKeys) {
+  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') || '');
+  if (!m || !env.ACCESS_AUD) return false;
+  const asHeader = new Request(request.url, { headers: { 'Cf-Access-Jwt-Assertion': m[1] } });
+  return !!(await accessToken(asHeader, env, env.ACCESS_AUD, keys));
+}
+
 /** Null when the request may go on; otherwise the answer for a visitor before launch. */
 export async function prelaunchGate(request, env, url = new URL(request.url), keys = accessKeys) {
   if (OPEN.some((re) => re.test(url.pathname))) return null;
-  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') || '');
-  if (m && env.ACCESS_AUD) {
-    const asHeader = new Request(request.url, { headers: { 'Cf-Access-Jwt-Assertion': m[1] } });
-    if (await accessToken(asHeader, env, env.ACCESS_AUD, keys)) return null;
-  }
+  if (await kyleCookie(request, env, keys)) return null;
   const page = request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html');
   const out = page ? Response.redirect(new URL('/', request.url).href, 302)
     : new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
