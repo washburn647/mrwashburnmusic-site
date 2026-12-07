@@ -9,8 +9,8 @@ import { createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
-const { reached, yearOf } = await import('../videos/reached.js');
-const { lockedFor, plannerKeys, normName } = await import('../videos/progress.js');
+const { reached, yearOf, songIcons } = await import('../videos/reached.js');
+const { lockedFor, plannerKeys, normName, iconFor } = await import('../videos/progress.js');
 const plans = await import('../class/plans.js');
 const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
@@ -97,9 +97,67 @@ test('a grade sees open what it, or a lower grade, has had this year, what a low
   assert.equal(lockedFor({ year: '2026-27' }, 'K', 'Songtales', it('Jenny Jenkins')), false);
 });
 
+/* Category decks as sync keeps them: a song slide names its song in a line of its own and
+   carries its icon (song.icon, a picture hash). */
+const H = (c) => c.repeat(32);
+const slide = (line, icon) => ({ els: [{ t: 'sp', text: { paras: [{ runs: [{ t: line }] }] } }], song: icon ? { kind: 'song', name: line, icon } : undefined });
+const DECKS = [
+  { name: 'Songtales', deck: { slides: [slide('Songtales'), slide('Jenny Jenkins', H('a')), slide('Jenny Jenkins', H('b')),
+    slide('I Had a Little Rooster', H('c')), slide('Unplanned Song', H('d'))] } },
+  { name: 'Song Fragments', deck: { slides: [slide('Bee Bee', H('e')), slide('Charlie Over the Ocean')] } },
+  { name: 'Old Deck', deck: { slides: [slide('Spring Story', H('f'))] } }
+];
+
+test("song icons: each planned song's first icon in its category deck, nothing else", () => {
+  assert.deepEqual(songIcons(PLAN, DECKS), { 'songtales|jenny jenkins': H('a'), 'songtales|i had a little rooster': H('c'), 'song fragments|bee bee': H('e') });
+  const r = { ...reached(PLAN, '2026-12-04'), icons: songIcons(PLAN, DECKS) };
+  assert.equal(iconFor(r, 'Songtales', { title: 'Jenny', song: 'Jenny Jenkins' }), '/api/videos/icon/' + H('a'));
+  assert.equal(iconFor(r, 'Songtales', { title: 'Spring Story' }), '');
+  assert.equal(iconFor(reached(PLAN, '2026-12-04'), 'Songtales', { title: 'Jenny Jenkins' }), '');
+});
+
+function fakeBucket(entries) {
+  const objects = new Map(entries);
+  const wrap = (k, o) => ({ key: k, ...o, body: o.body, text: async () => o.body });
+  return {
+    objects, reads: 0,
+    async get(k) { this.reads++; const o = objects.get(k); return o ? wrap(k, o) : null; },
+    async put(k, body, opts = {}) { objects.set(k, { body: String(body), ...opts }); },
+    async list({ prefix }) { return { objects: [...objects].filter(([k]) => k.startsWith(prefix)).map(([k, o]) => wrap(k, o)), truncated: false }; }
+  };
+}
+
+test('the Worker: icons from the category decks, kept until a deck changes; only those icons are served', async () => {
+  const deckEntries = DECKS.map((d, i) => ['decks/d' + i, { body: JSON.stringify({ name: d.name, ...d.deck }), customMetadata: { u: '1', n: d.name } }]);
+  const bucket = fakeBucket([['plans/2026-27', { body: JSON.stringify(PLAN), customMetadata: { u: '1' } }], ...deckEntries,
+    ['media/' + H('a'), { body: 'PNG-a', httpMetadata: { contentType: 'image/png' } }],
+    ['media/' + H('d'), { body: 'PNG-d', httpMetadata: { contentType: 'image/png' } }],
+    ['media/' + H('9'), { body: 'secret', httpMetadata: { contentType: 'image/png' } }]]);
+  const env = { CLASS_FILES: bucket };
+  const at = Date.parse('2026-12-04T15:00:00Z');
+  const first = await W.videosProgress(env, at);
+  assert.deepEqual(first.icons, songIcons(PLAN, DECKS));
+  // Kept: the next answer reads no deck.
+  bucket.reads = 0;
+  assert.deepEqual((await W.videosProgress(env, at)).icons, first.icons);
+  assert.equal(bucket.reads, 2);   // the plan and the kept icons
+  // A deck changes: made again.
+  const sf = JSON.parse(bucket.objects.get('decks/d1').body);
+  sf.slides[1] = slide('Charlie Over the Ocean', H('7'));
+  bucket.objects.set('decks/d1', { body: JSON.stringify(sf), customMetadata: { u: '2', n: 'Song Fragments' } });
+  assert.equal((await W.videosProgress(env, at)).icons['song fragments|charlie over the ocean'], H('7'));
+  const go = (path) => W.default.fetch(new Request('https://mrwashburnmusic.com' + path), env, { waitUntil() {} });
+  const ok = await go('/api/videos/icon/' + H('a'));
+  assert.equal(ok.status, 200);
+  assert.equal(await ok.text(), 'PNG-a');
+  assert.equal(ok.headers.get('Content-Type'), 'image/png');
+  for (const h of [H('d'), H('9')]) assert.equal((await go('/api/videos/icon/' + h)).status, 404, h);
+});
+
 test("the Worker reads this year's plan from the bucket and sends only what reached gives", async () => {
   const objects = new Map([['plans/2026-27', { body: JSON.stringify(PLAN), customMetadata: { u: '1' } }]]);
-  const bucket = { async get(k) { const o = objects.get(k); return o ? { ...o, text: async () => o.body } : null; } };
+  const bucket = { async get(k) { const o = objects.get(k); return o ? { ...o, text: async () => o.body } : null; },
+    async list() { return { objects: [], truncated: false }; }, async put() {} };
   const env = { CLASS_FILES: bucket };
   const at = Date.parse('2026-12-04T15:00:00Z');
   assert.deepEqual(await W.videosProgress(env, at), reached(PLAN, '2026-12-04'));
@@ -130,8 +188,9 @@ const FIX = {
       { id: 'spring', title: 'Spring Story', link: '/videos/clips/spring.mp4' }] }
   ]
 };
-const PROGRESS = reached(PLAN, '2026-12-04');
+const PROGRESS = { ...reached(PLAN, '2026-12-04'), icons: songIcons(PLAN, DECKS) };
 
+const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#d33"/></svg>';
 let browser, mock;
 const errors = [];
 before(async () => {
@@ -149,6 +208,7 @@ async function fresh(init) {
   if (init) await p.addInitScript(init);
   await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
   await p.route('**/api/videos/progress', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(PROGRESS) }));
+  await p.route('**/api/videos/icon/*', (r) => r.fulfill({ contentType: 'image/svg+xml', body: ICON_SVG }));
   return p;
 }
 const openCards = (p) => p.locator('.card:not(.locked)').evaluateAll((l) => l.map((c) => c.dataset.id));
@@ -173,6 +233,10 @@ test('a kindergartner: asked once, then K and Pre-K songs had this year are open
   await p.waitForSelector('.card');
   assert.deepEqual(await openCards(p), ['rooster']);
   assert.deepEqual(await lockedCards(p), ['jenny', 'spring']);
+  // Each song's icon from class in the picture's corner, locked or not; none for a song without one.
+  assert.equal(await p.locator('.card[data-id="rooster"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('c'));
+  assert.equal(await p.locator('.card[data-id="jenny"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('a'));
+  assert.equal(await p.locator('.card[data-id="spring"] .song-icon').count(), 0);
   // A locked card wiggles and plays nothing; a link straight to it doesn't play it either.
   await p.click('.card[data-id="jenny"]', { force: true });
   await p.waitForSelector('.card.nope[data-id="jenny"]');

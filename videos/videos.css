@@ -305,6 +305,20 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
 .art .n1 { left: 14%; top: 18%; }
 .art .n2 { right: 14%; bottom: 16%; animation-delay: -1.8s; }
 @keyframes float { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-8px) rotate(8deg); } }
+.pic-box { position: relative; display: block; }
+.song-icon {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: clamp(48px, 24%, 72px);
+  aspect-ratio: 1;
+  padding: 4px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .18);
+}
+.card.locked .song-icon { filter: grayscale(.85); opacity: .7; }
 .badge {
   position: absolute;
   top: 17px;

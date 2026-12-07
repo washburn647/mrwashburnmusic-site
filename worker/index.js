@@ -16,7 +16,8 @@
    - /songburner/ and /songburner/backup/: the app's pages, served only to a signed-in tester;
      everyone else gets the sign-in page (see songBurnerGate).
    - /api/videos/progress: which songs each grade has reached this year on the Class app's
-     planner, for Song Videos' locks: song names only (see videosProgress).
+     planner, for Song Videos' locks: song names, and each planned song's icon from its category
+     deck (see videosProgress). /api/videos/icon/<hash>: one of those icons, and no other picture.
    - /videos/<player>/clips/: a video player's clips, by byte range (see clipRange).
    - /library/audio/: the Music Library's recordings, the same way.
    - /api/bulletin/signup and /studio/api/bulletin/: the email bulletin, kept at Buttondown
@@ -34,7 +35,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { EmailMessage } from 'cloudflare:email';
 import { cleanVideos } from '../videos/links.js';
-import { reached, yearOf } from '../videos/reached.js';
+import { reached, yearOf, songIcons } from '../videos/reached.js';
+import { normName } from '../class/plans.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
@@ -93,6 +95,8 @@ export default {
         return reply({ error: 'server error' }, 500);
       }
     }
+    const icon = /^\/api\/videos\/icon\/([0-9a-f]{16,128})$/.exec(url.pathname);
+    if (icon && request.method === 'GET') return videoIcon(env, icon[1]).catch(() => reply({ error: 'unavailable' }, 502));
     if (url.pathname === '/api/videos/progress' && request.method === 'GET') {
       const body = await videosProgress(env).catch(() => null);
       if (!body) return reply({ error: 'unavailable' }, 502);
@@ -578,17 +582,67 @@ function reply(body, status = 200) {
 // ---- Song Videos' locks --------------------------------------------------------
 
 /* This school year's plan (plans/<year> in the Class app's bucket, as sync.js keeps it), cut down
-   to the song names each grade has reached by today in New York (reached.js). Nothing else of the
-   plan leaves the bucket. */
+   to the song names each grade has reached by today in New York (reached.js), with each planned
+   song's icon (the 1-inch picture on its slide in the category deck; Kyle OK'd these for the
+   public site). Nothing else of the plan or the decks leaves the bucket. */
 export async function videosProgress(env, now = Date.now()) {
   const iso = today(now);
   const year = yearOf(iso);
-  if (!env.CLASS_FILES) return { year };
+  const rec = await currentPlan(env, year);
+  if (!rec) return { year };
+  const out = reached(rec, iso);
+  const icons = await videoIcons(env, rec).catch(() => ({}));
+  if (Object.keys(icons).length) out.icons = icons;
+  return out;
+}
+
+async function currentPlan(env, year) {
+  if (!env.CLASS_FILES) return null;
   const o = await env.CLASS_FILES.get('plans/' + year);
-  if (!o || (o.customMetadata || {}).gone === '1') return { year };
-  let rec = null;
-  try { rec = JSON.parse(await o.text()); } catch { return { year }; }
-  return reached(rec, iso);
+  if (!o || (o.customMetadata || {}).gone === '1') return null;
+  try { return JSON.parse(await o.text()); } catch { return null; }
+}
+
+/* song key -> icon hash. Reading the category decks is slow, so the answer is kept in the
+   bucket (site/video-icons.json) with the versions it was made from, and made again only when
+   the plan or a category deck changes. */
+const ICONS_KEY = 'site/video-icons.json';
+async function videoIcons(env, rec) {
+  const bucket = env.CLASS_FILES;
+  const want = new Set((rec.categories || []).map((c) => normName(c)));
+  const decks = (await listAll(bucket, 'decks/')).filter((o) => {
+    const m = o.customMetadata || {};
+    return m.gone !== '1' && want.has(normName(m.n));
+  });
+  const sig = [rec.year, rec.updated || 0, ...decks.map((o) => o.key + ':' + ((o.customMetadata || {}).u || 0)).sort()].join('|');
+  const kept = await bucket.get(ICONS_KEY);
+  if (kept) {
+    try { const k = JSON.parse(await kept.text()); if (k.sig === sig) return k.icons || {}; } catch { /* make it again */ }
+  }
+  const loaded = [];
+  for (const o of decks) {
+    const d = await bucket.get(o.key);
+    if (!d) continue;
+    try { loaded.push({ name: (o.customMetadata || {}).n, deck: JSON.parse(await d.text()) }); } catch { /* skip it */ }
+  }
+  const icons = songIcons(rec, loaded);
+  await bucket.put(ICONS_KEY, JSON.stringify({ sig, icons }), { httpMetadata: { contentType: 'application/json' } });
+  return icons;
+}
+
+/* An icon, only when it is one of this year's song icons: every other picture in the bucket
+   stays private. Named by a hash of its bytes, so it never changes. */
+async function videoIcon(env, hash) {
+  // The icons the last /api/videos/progress found (the page always asks that first).
+  let icons = {};
+  const kept = env.CLASS_FILES && await env.CLASS_FILES.get(ICONS_KEY);
+  if (kept) { try { icons = JSON.parse(await kept.text()).icons || {}; } catch { /* none */ } }
+  if (!Object.values(icons).includes(hash)) return reply({ error: 'not found' }, 404);
+  const o = await env.CLASS_FILES.get('media/' + hash);
+  if (!o) return reply({ error: 'not found' }, 404);
+  const type = (o.httpMetadata && o.httpMetadata.contentType) || '';
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(type)) return reply({ error: 'not found' }, 404);
+  return new Response(o.body, { headers: headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' }) });
 }
 
 // ---- Cloudflare Access ------------------------------------------------------

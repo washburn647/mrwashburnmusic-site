@@ -77,7 +77,9 @@ Class (one from each category, in class order). Read `videos/README.md` first.
 - A player page under `/videos/` loads `/videos/back.js` (the way back, and on through Music Class).
 - Students pick their grade there, and videos whose songs that grade hasn't had yet this year on
   the Class planner are locked (README's "Locks"). The Worker sends the page only song names from
-  the plan (`/api/videos/progress`); keep it that narrow.
+  the plan (`/api/videos/progress`), and the cards show each song's class icon
+  (`/api/videos/icon/`, only this year's song icons, which Kyle OK'd for the site); keep it
+  that narrow.
 
 ## Echo videos (`videos/echo/`)
 

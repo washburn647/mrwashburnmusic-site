@@ -18,7 +18,7 @@
    the sound switch in this browser (the homepage's). */
 
 import { readLink, readPic, readSkip } from './links.js';
-import { lockedFor } from './progress.js';
+import { lockedFor, iconFor } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -212,11 +212,21 @@ function showIntros() {
   for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
 }
 
-function card(cat, item, onPick, onIntro) {
-  if (locked(cat, item)) return lockedCard(cat, item);
+/* The card's picture, with the song's icon from class tucked in its corner. */
+function picture(cat, item, notes) {
   const pic = item.pic
     ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
-    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫'));
+    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon), notes ? [el('i', { class: 'n1' }, '♪'), el('i', { class: 'n2' }, '♫')] : null);
+  const icon = iconFor(PROGRESS, cat.name, item);
+  if (!icon) return pic;
+  const img = el('img', { class: 'song-icon', src: icon, alt: '', loading: 'lazy', draggable: false });
+  img.addEventListener('error', () => img.remove());
+  return el('span', { class: 'pic-box' }, pic, img);
+}
+
+function card(cat, item, onPick, onIntro) {
+  if (locked(cat, item)) return lockedCard(cat, item);
+  const pic = picture(cat, item, true);
   const button = el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
     pic,
     el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
@@ -228,9 +238,7 @@ function card(cat, item, onPick, onIntro) {
 }
 
 function lockedCard(cat, item) {
-  const pic = item.pic
-    ? el('img', { class: 'pic', src: item.pic, alt: '', loading: 'lazy', draggable: false })
-    : el('span', { class: 'pic art', 'aria-hidden': 'true' }, el('span', { class: 'art-icon' }, cat.icon));
+  const pic = picture(cat, item, false);
   const button = el('button', { class: 'card locked', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, 'aria-disabled': 'true',
     'aria-label': `${item.title}, locked`, onclick: () => {
       button.classList.remove('nope'); void button.offsetWidth; button.classList.add('nope');

@@ -38,6 +38,11 @@ Class and 🎲 pass over locked videos, and a category with only locked ones is 
   in any. When the planner calls it something else, set **Planner song** in the studio; a video
   whose song isn't on this year's plan is never locked, and the studio says "Not on the planner".
   `videos/progress.js` decides; `tests/video-locks.test.mjs` checks it all.
+- Each card carries its song's icon from class in the picture's corner: the 1-inch icon on the
+  song's slide in its category deck (found as the class builder finds song slides,
+  `songIcons` in `reached.js`). Kyle OK'd these icons for the public site. The Worker keeps the
+  list in the bucket (`site/video-icons.json`) until the plan or a category deck changes, and
+  `/api/videos/icon/<hash>` serves only those pictures, never another from the bucket.
 
 ## Adding videos
 
