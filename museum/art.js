@@ -650,73 +650,185 @@ function guitar() {
   });
 }
 
+/* A smooth outline drawn as a pen would: each node is [x, y, heading in degrees, handle in, handle
+   out], and each curve leaves one node and reaches the next along its heading, so the outline
+   never kinks or wobbles between them. */
+function pen(nodes, closed = true) {
+  const dir = (a) => [Math.cos(a * DEG), Math.sin(a * DEG)];
+  const n = nodes.length;
+  let d = `M${xy(nodes[0])}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [x0, y0, a0, , o0] = nodes[i];
+    const [x1, y1, a1, i1] = nodes[(i + 1) % n];
+    const [u, v] = [dir(a0), dir(a1)];
+    d += `C${xy([x0 + u[0] * o0, y0 + u[1] * o0])} ${xy([x1 - v[0] * i1, y1 - v[1] * i1])} ${xy([x1, y1])}`;
+  }
+  return closed ? `${d}Z` : d;
+}
+
+/* A painted solid body: its colour, the light pooled on its top, the rounded edge falling away
+   into shade all round, a bright line where the edge catches the light, and the gloss. */
+function paintedBody(id, body, { base, light, dark, glow, at, r, lift = 7 }) {
+  const [sx, sy] = toLight(-lift);
+  const [hx, hy] = toLight(r * 0.25);
+  let s = `<defs><clipPath id="${id}"><path d="${body}"/></clipPath>${rad(`${id}l`, [at[0] + hx, at[1] + hy, r], [[0, light, 0.85], [0.45, light, 0.25], [1, light, 0]], ' gradientUnits="userSpaceOnUse"')}</defs>`;
+  s += `<path d="${body}" fill="${dark}" opacity=".9" transform="translate(${f(sx)} ${f(sy)})"/><path d="${body}" fill="${base}"/>`;
+  s += `<g clip-path="url(#${id})"><rect x="-300" y="-300" width="600" height="1000" fill="url(#${id}l)"/>`;
+  s += `<path d="${body}" fill="none" stroke="${dark}" stroke-width="30" opacity=".35"/><path d="${body}" fill="none" stroke="${dark}" stroke-width="12" opacity=".5"/>`;
+  s += `<path d="${body}" fill="none" stroke="${glow}" stroke-width="4" opacity=".35" transform="translate(${f(-sx * 0.7)} ${f(-sy * 0.7)})"/></g>`;
+  return s;
+}
+
+// A tuner's key: the shaft out from the head's edge and its button, flat chrome (guitar) or a
+// bass's big clover key.
+function tunerKey(x, y, len, big) {
+  if (big) {
+    return `<rect x="${f(x - len)}" y="${f(y - 4)}" width="${f(len)}" height="8" fill="url(#chromeCY)"/>`
+      + `<path d="${pen([[x - len + 2, y - 15, 180, 0, 10], [x - len - 26, y, 90, 14, 14], [x - len + 2, y + 15, 0, 10, 0]])}" fill="url(#chromeD)" stroke="#3E4951" stroke-width="1.2"/>`;
+  }
+  return `<rect x="${f(x - len)}" y="${f(y - 2.6)}" width="${f(len)}" height="5.2" fill="url(#chromeCY)"/>`
+    + `<rect x="${f(x - len - 16)}" y="${f(y - 8)}" width="18" height="16" rx="6" fill="url(#chromeD)" stroke="#3E4951" stroke-width="1"/>`;
+}
+
+/* The neck of a solid-body guitar: maple, with its fingerboard (maple or rosewood), frets,
+   position dots, the nut, and the head with its tuners all on the bass side. Measured from the
+   nut (y = nut) down to where the fingerboard ends (y = end). */
+function solidNeck({ nut, end, scale, frets: nf, w0, w1, board, dot, head, keys, big, dots }) {
+  const wAt = (y) => w0 + ((w1 - w0) * (y - nut)) / (end - nut);
+  let s = '';
+  // the head: the bass side straight, holding the tuners; the treble side curving out to the tip
+  s += `<path d="${head}" fill="url(#mapleC)" stroke="#8A6430" stroke-width="1.4"/><path d="${head}" fill="#F2D9A8" opacity=".35"/>`;
+  s += `<path d="M${f(-w1 - 2)} ${f(end + 10)}L${f(-w0 - 1)} ${f(nut)}L${f(w0 + 1)} ${f(nut)}L${f(w1 + 2)} ${f(end + 10)}Z" fill="url(#mapleC)" stroke="#8A6430" stroke-width="1.4"/>`;
+  s += `<path d="M${f(-w1)} ${f(end)}L${f(-w0)} ${f(nut)}L${f(w0)} ${f(nut)}L${f(w1)} ${f(end)}Q0 ${f(end + 5)} ${f(-w1)} ${f(end)}Z" fill="${board === 'maple' ? '#EACB92' : '#3A2216'}"/>`;
+  s += `<path d="M${f(-w1 + 6)} ${f(end - 2)}L${f(-w0 + 5)} ${f(nut + 2)}" stroke="#fff" stroke-width="5" opacity="${board === 'maple' ? 0.35 : 0.08}"/>`;
+  const fp = frets(scale, 0, nf);
+  s += fp.slice(1).map((d) => { const y = nut + d; const w = wAt(y); return `<path d="M${f(-w)} ${f(y)}H${f(w)}" stroke="#7E888F" stroke-width="2.6"/><path d="M${f(-w)} ${f(y - 0.6)}H${f(w)}" stroke="#E4E9EC" stroke-width="1"/>`; }).join('');
+  const mid = (n) => nut + (fp[n] + fp[n - 1]) / 2;
+  for (const n of [3, 5, 7, 9, 15, 17, 19, 21]) if (n <= nf) s += `<circle cx="0" cy="${f(mid(n))}" r="${dots}" fill="${dot}"/>`;
+  s += `<circle cx="${f(-wAt(mid(12)) * 0.42)}" cy="${f(mid(12))}" r="${dots}" fill="${dot}"/><circle cx="${f(wAt(mid(12)) * 0.42)}" cy="${f(mid(12))}" r="${dots}" fill="${dot}"/>`;
+  s += `<rect x="${f(-w0 - 1)}" y="${f(nut - 5)}" width="${f(2 * w0 + 2)}" height="6" fill="#F4EEDF" stroke="#B9AE96" stroke-width=".8"/>`;
+  // the tuners' bushings on the face, their keys out past the bass edge
+  for (const [, y, edge] of keys) s += tunerKey(edge + 4, y, 8, big);
+  for (const [x, y] of keys) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${big ? 9 : 6.5}" fill="url(#chromeD)" stroke="#4A555D" stroke-width="1"/><circle cx="${f(x)}" cy="${f(y)}" r="${big ? 4.2 : 2.8}" fill="#56626A"/>`;
+  return s;
+}
+
+// Strings from the nut to their posts (round the side of the post toward the middle) and down
+// to the bridge's saddles.
+function solidStrings(posts, nutX, saddleX, { nut, saddle, widths, color, tree }) {
+  return posts.map(([px, py], i) => {
+    const x = nutX[i];
+    const r = Math.abs(widths[i]) + 3;
+    const via = tree && tree.ids.includes(i) ? `L${f(lerp(x, px + r, 0.35))} ${f(tree.y)}` : '';
+    return `<path d="M${f(px + r * 0.8)} ${f(py)}${via}L${f(x)} ${f(nut - 2)}L${f(saddleX[i])} ${f(saddle)}" stroke="${color}" stroke-width="${f(widths[i])}" fill="none" stroke-linejoin="round"/>`;
+  }).join('') + (tree ? `<rect x="${f(tree.x - 9)}" y="${f(tree.y - 3)}" width="18" height="6" rx="3" fill="url(#chromeC)" stroke="#3E4951" stroke-width=".8"/>` : '');
+}
+
 function electricGuitar() {
   return turned(42, () => {
-    const out = [[-28, 0], [-36, -30], [-50, -58], [-70, -74], [-90, -68], [-104, -44], [-122, 0], [-145, 50], [-152, 100], [-142, 145], [-150, 190], [-163, 245], [-160, 300], [-140, 348], [-98, 386], [-36, 401], [36, 401], [98, 386], [140, 348], [160, 300], [163, 245], [152, 192], [140, 150], [150, 104], [148, 58], [130, 12], [112, -22], [94, -40], [78, -36], [64, -16], [48, 18], [30, 32]];
-    const body = smooth(out, true);
-    const [sx, sy] = toLight(-7);
-    const [hx, hy] = toLight(60);
-    let s = `<defs><clipPath id="eg"><path d="${body}"/></clipPath>${rad('egl', [hx, 160 + hy, 230], [[0, '#FF7A7A', 0.75], [0.5, '#F0434B', 0.2], [1, '#F0434B', 0]], ' gradientUnits="userSpaceOnUse"')}</defs>`;
-    s += `<path d="${body}" fill="#5E0A10" transform="translate(${f(sx)} ${f(sy)})"/><path d="${body}" fill="#C01C26"/>`;
-    s += `<g clip-path="url(#eg)"><rect x="-200" y="-100" width="400" height="520" fill="url(#egl)"/><path d="${body}" fill="none" stroke="#5E0A10" stroke-width="22" opacity=".55"/><path d="${body}" fill="none" stroke="#FFB3B3" stroke-width="6" opacity=".5" transform="translate(${f(-sx * 0.6)} ${f(-sy * 0.6)})"/></g>`;
-    // the pickguard, pickups, bridge, controls
-    const guard = smooth([[-26, 2], [-42, -26], [-66, -48], [-92, -44], [-110, 0], [-126, 60], [-130, 120], [-122, 180], [-112, 236], [-92, 280], [-52, 300], [10, 304], [64, 330], [108, 332], [128, 298], [126, 240], [110, 190], [98, 150], [104, 100], [98, 60], [70, 30], [40, 28]], true);
-    s += `<path d="${guard}" fill="#F3EEE4" stroke="#9C958A" stroke-width="2"/><path d="${guard}" fill="none" stroke="#1A1A1A" stroke-width=".8" transform="translate(1.6 1.6)" opacity=".5"/>`;
-    // (the bridge pickup slants, its high end nearer the bridge)
-    for (const [y, a] of [[100, 0], [152, 0], [206, 9]]) s += `<g transform="rotate(${a} 0 ${y})"><rect x="-36" y="${y - 9}" width="72" height="18" rx="9" fill="#F7F3EA" stroke="#B8B0A2" stroke-width="1.4"/>${range(6, (i) => `<circle cx="${-25 + i * 10}" cy="${y}" r="2.6" fill="#B9C3CA"/>`).join('')}</g>`;
-    s += `<rect x="-44" y="244" width="88" height="34" rx="4" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/>${range(6, (i) => `<rect x="${-37 + i * 12.6}" y="250" width="10" height="16" rx="2" fill="#E8EDF0" stroke="#59646C" stroke-width=".8"/>`).join('')}`;
-    s += `<path d="M44 270C70 276 96 296 112 322" fill="none" stroke="#C9D2D8" stroke-width="4" stroke-linecap="round"/><circle cx="113" cy="324" r="5" fill="#F3EEE4"/>`;
-    for (const [x, y] of [[74, 232], [92, 270], [96, 310]]) s += `<circle cx="${x}" cy="${y}" r="11" fill="url(#cup)" stroke="#8E877C" stroke-width="1.2"/><circle cx="${x - 3}" cy="${y - 3}" r="4" fill="#fff" opacity=".7"/>`;
-    s += `<path d="M66 192l10 -6" stroke="#F3EEE4" stroke-width="6" stroke-linecap="round"/>`;
-    // the maple neck and its fingerboard
-    s += `<path d="M-21 -397L21 -397L28 70Q0 76 -28 70Z" fill="#E7C78E" stroke="#9E7A3E" stroke-width="1.4"/><path d="M-14 -394L-18 66" stroke="#F8E6C0" stroke-width="7" opacity=".7"/>`;
-    s += frets(648, 1, 22).map((d) => { const y = -397 + d; const w = 21 + (7 * (y + 397)) / 467; return `<path d="M${f(-w)} ${f(y)}H${f(w)}" stroke="#9AA3A9" stroke-width="2"/>`; }).join('');
-    const fp = frets(648, 0, 22);
-    for (const n of [3, 5, 7, 9, 15, 17, 19, 21]) s += `<circle cx="0" cy="${f(-397 + (fp[n] + fp[n - 1]) / 2)}" r="3.6" fill="#1A1410"/>`;
-    s += `<circle cx="-9" cy="${f(-397 + (fp[12] + fp[11]) / 2)}" r="3.6" fill="#1A1410"/><circle cx="9" cy="${f(-397 + (fp[12] + fp[11]) / 2)}" r="3.6" fill="#1A1410"/>`;
-    s += `<rect x="-21" y="-402" width="42" height="5" fill="#F4EEDF"/>`;
-    s += range(6, (i) => { const u = (i - 2.5) / 2.5; return `<path d="M${f(u * 18)} -400L${f(u * 26)} 256" stroke="#E6E9EB" stroke-width="${f(2.2 - i * 0.18)}"/>`; }).join('');
-    // the head, six tuners in a line
-    s += `<path d="M-21 -397L-24 -430L-48 -470L-60 -540L-54 -580L-30 -594L4 -586L20 -560L22 -480L21 -397Z" fill="#E7C78E" stroke="#9E7A3E" stroke-width="1.4"/>`;
-    for (let i = 0; i < 6; i++) {
-      const y = -440 - i * 24;
-      const x = -30 - Math.min(i, 3) * 6 + (i > 3 ? (i - 3) * 2 : 0);
-      s += `<path d="M${x} ${y}h-30" stroke="#AEB9C0" stroke-width="5"/><rect x="${x - 40}" y="${y - 6}" width="12" height="12" rx="3" fill="url(#chromeC)"/><circle cx="${x}" cy="${y}" r="5.4" fill="url(#cup)" stroke="#59646C" stroke-width="1"/>`;
+    // The double-cutaway body, 406 mm long and 324 across its lower bout, its horns spread wide
+    // with deep cutaways down to the neck, the treble side's horn the shorter. The scale is
+    // 648 mm (the nut at y = -397, the saddles at 251), 22 frets.
+    const body = pen([
+      [-31, 34, -152, 0, 16], [-61, 16, -142, 14, 16], [-92, -10, -132, 16, 10], [-108, -34, -116, 10, 8],
+      [-124, -46, 180, 10, 10], [-140, -30, 102, 10, 14], [-141, 20, 90, 18, 40], [-134, 118, 90, 36, 40],
+      [-158, 236, 90, 40, 26], [-148, 300, 66, 22, 22], [-104, 348, 24, 24, 30], [0, 364, 0, 52, 52],
+      [106, 348, -24, 30, 24], [158, 304, -68, 22, 22], [166, 256, -90, 18, 40], [124, 140, -92, 40, 34],
+      [140, 32, -94, 34, 10], [126, 12, 180, 10, 10], [109, 32, 120, 10, 12], [80, 66, 150, 14, 14],
+      [34, 80, 172, 16, 0],
+    ]);
+    let s = paintedBody('eg', body, { base: '#B8141E', light: '#FF5A5E', dark: '#4A0408', glow: '#FFC2C2', at: [-40, 150], r: 260 });
+    // the pickguard and its screws
+    const guard = pen([
+      [-29, 44, 180, 0, 12], [-56, 50, 124, 10, 14], [-74, 81, 100, 14, 22], [-81, 137, 90, 20, 22],
+      [-77, 194, 78, 22, 14], [-58, 226, 32, 14, 10], [-39, 236, 0, 8, 26], [40, 236, 0, 26, 14],
+      [80, 258, 28, 16, 18], [120, 280, 12, 16, 12], [148, 276, -48, 12, 14], [158, 232, -96, 14, 22],
+      [140, 174, -112, 20, 18], [115, 125, -94, 18, 20], [121, 75, -80, 18, 18], [130, 34, -100, 16, 5],
+      [123, 28, 132, 5, 12], [104, 54, 140, 12, 14], [74, 72, 162, 12, 14], [31, 81, 176, 16, 0],
+    ]);
+    s += `<path d="${guard}" fill="#1A1210" opacity=".35" transform="translate(1.8 2.4)"/><path d="${guard}" fill="#F4EFE4"/><path d="${guard}" fill="none" stroke="#C9C1B2" stroke-width="2.4"/><path d="${guard}" fill="none" stroke="#6A625A" stroke-width=".9"/>`;
+    for (const [x, y] of [[-48, 56], [-70, 104], [-74, 166], [-58, 216], [62, 252], [140, 268], [146, 214], [116, 150], [118, 88], [116, 44], [64, 72]]) s += `<circle cx="${x}" cy="${y}" r="3" fill="url(#chromeD)" stroke="#7A848B" stroke-width=".6"/>`;
+    // three single-coil pickups, the bridge one slanted, its treble end nearer the bridge
+    for (const [y, a] of [[97, 0], [154, 0], [206, 9]]) {
+      s += `<g transform="rotate(${a} 0 ${y})"><rect x="-35" y="${y - 9}" width="70" height="18" rx="9" fill="#FBF8F1" stroke="#B3AA9A" stroke-width="1.2"/><rect x="-32" y="${y - 7.5}" width="64" height="6" rx="3" fill="#fff" opacity=".8"/>`;
+      s += range(6, (i) => `<circle cx="${f(-25.5 + i * 10.2)}" cy="${y}" r="2.6" fill="url(#chromeD)" stroke="#5A646B" stroke-width=".5"/>`).join('') + '</g>';
     }
-    return place(s, { at: [58, 63], turn: 42, scale: 0.117, about: [0, -95] });
+    // the pickup switch, and the volume and two tone knobs in a line toward the lower bout
+    s += `<path d="M94 184L110 198" stroke="#3A3430" stroke-width="5" stroke-linecap="round"/><path d="M100 189L104 193" stroke="#FBF8F1" stroke-width="7" stroke-linecap="round"/>`;
+    for (const [x, y] of [[56, 214], [98, 236], [134, 264]]) {
+      s += `<circle cx="${x + 1.5}" cy="${y + 2}" r="12" fill="#000" opacity=".25"/><circle cx="${x}" cy="${y}" r="12" fill="#F3EFE6" stroke="#ABA392" stroke-width="1"/><circle cx="${x}" cy="${y}" r="9" fill="#FBF9F3" stroke="#D7D0C1" stroke-width=".8"/><circle cx="${x - 3}" cy="${y - 3.5}" r="3.4" fill="#fff"/>`;
+    }
+    // the output jack in its chrome dish
+    s += `<ellipse cx="100" cy="300" rx="12" ry="22" transform="rotate(-58 100 300)" fill="url(#chromeD)" stroke="#3E4951" stroke-width="1"/><circle cx="100" cy="300" r="5.4" fill="#1A1E21"/>`;
+    // the bridge: a chrome plate, six bent saddles, and the tremolo arm off the treble side
+    s += `<path d="M-38 238H38V276Q38 282 32 282H-32Q-38 282 -38 276Z" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/>`;
+    s += range(6, (i) => { const x = -28 + i * 11.2; const y = 243 + [5, 4, 3, 3, 4, 1][i]; return `<rect x="${f(x - 4.6)}" y="${y}" width="9.2" height="24" rx="1.4" fill="url(#chromeC)" stroke="#59646C" stroke-width=".7"/><circle cx="${f(x)}" cy="${y + 18}" r="1.4" fill="#3E4951"/>`; }).join('');
+    s += `<path d="M36 266C60 270 82 290 92 322" fill="none" stroke="#7A858C" stroke-width="5.4" stroke-linecap="round"/><path d="M36 266C60 270 82 290 92 322" fill="none" stroke="#E6EBEE" stroke-width="2.4" stroke-linecap="round"/><circle cx="93" cy="326" r="5.5" fill="#F3EEE4" stroke="#A9A193"/>`;
+    // the maple neck (42 mm at the nut), and its head with six tuners in a line on the bass side
+    const nut = -397;
+    const head = pen([
+      [-21, nut, -100, 0, 10], [-30, nut - 27, -80, 8, 22], [-14, nut - 103, -70, 26, 22], [-2, nut - 151, -55, 14, 12],
+      [26, nut - 166, 0, 14, 16], [58, nut - 143, 62, 14, 12], [66, nut - 115, 96, 10, 16], [50, nut - 81, 128, 14, 16],
+      [28, nut - 43, 100, 14, 14], [21, nut, 92, 18, 0],
+    ]);
+    const posts = range(6, (i) => [-21 + i * 6.8, nut - 27 - i * 22.4]);
+    const edge = (y) => (y > nut - 27 ? -30 : lerp(-30, -14, (nut - 27 - y) / 76));
+    s += solidNeck({ nut, end: 76, scale: 648, frets: 22, w0: 21, w1: 28, board: 'maple', dot: '#1A1410', head, keys: posts.map(([x, y]) => [x, y, edge(y) - 2]), big: false, dots: 3.8 });
+    const nutX = range(6, (i) => -17.5 + i * 7);
+    const saddleX = range(6, (i) => -28 + i * 11.2);
+    s += solidStrings(posts, nutX, saddleX, { nut, saddle: 251, widths: [2.4, 2.1, 1.8, 1.5, 1.2, 1], color: '#E4E8EA', tree: { x: 13, y: nut - 52, ids: [4, 5] } });
+    return place(s, { at: [58, 62], turn: 42, scale: 0.122, about: [0, -100] });
   });
 }
 
 function electricBass() {
   return turned(42, () => {
-    const out = [[-30, 30], [-38, -10], [-50, -60], [-62, -110], [-80, -146], [-100, -150], [-114, -120], [-126, -60], [-148, 10], [-160, 80], [-152, 150], [-160, 210], [-174, 280], [-170, 350], [-146, 410], [-100, 452], [-36, 470], [36, 470], [104, 452], [148, 410], [170, 350], [172, 280], [160, 216], [150, 160], [158, 104], [150, 50], [128, 4], [108, -26], [92, -36], [76, -28], [62, 0], [46, 40], [30, 52]];
-    const body = smooth(out, true);
-    const [sx, sy] = toLight(-8);
-    const [hx, hy] = toLight(70);
-    let s = `<defs><clipPath id="eb"><path d="${body}"/></clipPath>${rad('ebl', [hx, 180 + hy, 260], [[0, '#7FB0E8', 0.8], [0.5, '#3F78C0', 0.2], [1, '#3F78C0', 0]], ' gradientUnits="userSpaceOnUse"')}</defs>`;
-    s += `<path d="${body}" fill="#0E2442" transform="translate(${f(sx)} ${f(sy)})"/><path d="${body}" fill="#2A5C9E"/>`;
-    s += `<g clip-path="url(#eb)"><rect x="-200" y="-200" width="400" height="700" fill="url(#ebl)"/><path d="${body}" fill="none" stroke="#0E2442" stroke-width="24" opacity=".55"/><path d="${body}" fill="none" stroke="#BFD8F5" stroke-width="7" opacity=".45" transform="translate(${f(-sx * 0.6)} ${f(-sy * 0.6)})"/></g>`;
-    const guard = smooth([[-28, 30], [-40, -20], [-56, -80], [-78, -120], [-102, -100], [-116, -40], [-132, 40], [-136, 120], [-126, 190], [-112, 250], [-80, 280], [-30, 270], [20, 262], [70, 270], [110, 250], [122, 200], [116, 150], [120, 100], [112, 50], [80, 30], [50, 40]], true);
-    s += `<path d="${guard}" fill="#151515" stroke="#3A3A3A" stroke-width="2"/>`;
-    s += `<g transform="rotate(-4 0 190)"><rect x="-46" y="168" width="44" height="20" rx="8" fill="#1E1E1E" stroke="#4A4A4A" stroke-width="1.4"/><rect x="2" y="190" width="44" height="20" rx="8" fill="#1E1E1E" stroke="#4A4A4A" stroke-width="1.4"/></g>`;
-    s += `<rect x="-48" y="292" width="96" height="22" rx="9" fill="#1E1E1E" stroke="#4A4A4A" stroke-width="1.4"/>`;
-    s += `<rect x="-46" y="340" width="92" height="40" rx="4" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/>${range(4, (i) => `<rect x="${-38 + i * 20}" y="346" width="16" height="20" rx="2" fill="#E8EDF0" stroke="#59646C" stroke-width=".8"/>`).join('')}`;
-    for (const [x, y] of [[96, 300], [112, 340], [114, 384]]) s += `<circle cx="${x}" cy="${y}" r="12" fill="#1A1A1A" stroke="#555" stroke-width="1.6"/><circle cx="${x - 3}" cy="${y - 3}" r="3.6" fill="#777"/>`;
-    // the neck: rosewood fingerboard with pearl dots
-    s += `<path d="M-23 -512L23 -512L32 80Q0 86 -32 80Z" fill="#E2BE84" stroke="#9E7A3E" stroke-width="1.4"/><path d="M-21 -512L21 -512L29 80Q0 85 -29 80Z" fill="#2E1A12"/>`;
-    s += frets(864, 1, 20).map((d) => { const y = -512 + d; const w = 21 + (8 * (y + 512)) / 592; return `<path d="M${f(-w)} ${f(y)}H${f(w)}" stroke="#B9C3CA" stroke-width="2.2"/>`; }).join('');
-    const fp = frets(864, 0, 20);
-    for (const n of [3, 5, 7, 9, 15, 17, 19]) s += `<circle cx="0" cy="${f(-512 + (fp[n] + fp[n - 1]) / 2)}" r="4" fill="#EDE6D8"/>`;
-    s += `<circle cx="-10" cy="${f(-512 + (fp[12] + fp[11]) / 2)}" r="4" fill="#EDE6D8"/><circle cx="10" cy="${f(-512 + (fp[12] + fp[11]) / 2)}" r="4" fill="#EDE6D8"/>`;
-    s += `<rect x="-23" y="-517" width="46" height="5" fill="#F4EEDF"/>`;
-    s += range(4, (i) => { const u = (i - 1.5) / 1.5; return `<path d="M${f(u * 15)} -515L${f(u * 30)} 352" stroke="#D5DBDF" stroke-width="${f(3.4 - i * 0.4)}"/>`; }).join('');
-    s += `<path d="M-23 -512L-28 -550L-56 -600L-66 -700L-56 -736L-28 -746L6 -738L24 -712L26 -600L23 -512Z" fill="#E2BE84" stroke="#9E7A3E" stroke-width="1.4"/>`;
-    for (let i = 0; i < 4; i++) {
-      const y = -560 - i * 44;
-      const x = -40 - Math.min(i, 2) * 6;
-      s += `<path d="M${x} ${y}h-34" stroke="#AEB9C0" stroke-width="7"/><path d="M${x - 46} ${y - 12}h16v24h-16z" fill="url(#chromeC)" stroke="#59646C"/><circle cx="${x}" cy="${y}" r="9" fill="url(#cup)" stroke="#59646C" stroke-width="1.2"/>`;
+    // The bass's body: bigger than the guitar's, its bass-side horn reaching higher, 330 mm
+    // across. The scale is 864 mm (the nut at y = -500, the saddles at 364), 20 frets.
+    const body = pen([
+      [-31, 46, -146, 0, 18], [-61, 25, -136, 16, 20], [-93, -17, -124, 20, 16], [-110, -54, -112, 14, 10],
+      [-128, -72, 180, 11, 11], [-148, -50, 100, 12, 22], [-151, 30, 90, 26, 46], [-140, 165, 90, 44, 44],
+      [-176, 322, 90, 40, 34], [-152, 400, 58, 24, 22], [-100, 432, 18, 22, 30], [0, 442, 0, 54, 54],
+      [102, 430, -20, 30, 22], [160, 392, -62, 22, 24], [181, 312, -90, 26, 44], [136, 160, -92, 44, 36],
+      [150, 38, -94, 36, 12], [128, 6, 180, 11, 11], [106, 28, 124, 12, 14], [75, 61, 150, 14, 14],
+      [34, 77, 170, 14, 0],
+    ]);
+    let s = paintedBody('eb', body, { base: '#24589A', light: '#8FC0F2', dark: '#0A1C36', glow: '#CFE4FA', at: [-40, 190], r: 300 });
+    // the pickguard, with its white edge
+    const guard = pen([
+      [-31, 50, 180, 0, 12], [-56, 58, 102, 12, 30], [-66, 160, 92, 30, 30], [-62, 262, 74, 26, 14],
+      [-40, 292, 18, 14, 20], [20, 296, 2, 20, 30], [70, 330, 46, 26, 24], [118, 398, 34, 22, 10],
+      [150, 382, -80, 12, 26], [152, 250, -96, 36, 36], [126, 152, -96, 30, 30], [134, 80, -84, 20, 16],
+      [124, 40, -120, 14, 5], [116, 38, 140, 5, 12], [90, 54, 150, 12, 14], [34, 80, 174, 16, 0],
+    ]);
+    s += `<path d="${guard}" fill="#000" opacity=".35" transform="translate(1.8 2.4)"/><path d="${guard}" fill="#17171A"/><path d="${guard}" fill="none" stroke="#F2EEE4" stroke-width="2.4"/><path d="${guard}" fill="none" stroke="#17171A" stroke-width=".9"/>`;
+    for (const [x, y] of [[-46, 64], [-58, 150], [-56, 250], [-30, 288], [30, 292], [96, 360], [138, 380], [144, 260], [124, 160], [126, 80], [80, 66]]) s += `<circle cx="${x}" cy="${y}" r="3.4" fill="url(#chromeD)" stroke="#3E4951" stroke-width=".6"/>`;
+    // the split pickup: the half under the two low strings nearer the neck
+    for (const [x, y] of [[-24, 222], [24, 246]]) {
+      s += `<rect x="${x - 25}" y="${y - 12}" width="50" height="24" rx="10" fill="#1E1E21" stroke="#55555C" stroke-width="1.2"/><rect x="${x - 22}" y="${y - 10}" width="44" height="7" rx="3.5" fill="#fff" opacity=".12"/>`;
+      s += range(2, (i) => `<circle cx="${x - 11 + i * 22}" cy="${y}" r="4" fill="url(#chromeD)" stroke="#3E4951" stroke-width=".6"/>`).join('');
     }
-    return place(s, { at: [58, 63], turn: 42, scale: 0.1, about: [0, -140] });
+    // the chrome control plate: volume, tone and the jack
+    s += `<g transform="rotate(-6 131 328)"><rect x="115" y="266" width="32" height="124" rx="16" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/></g>`;
+    for (const [x, y] of [[128, 290], [133, 334]]) s += `<circle cx="${x + 1.5}" cy="${y + 2}" r="12" fill="#000" opacity=".3"/><circle cx="${x}" cy="${y}" r="12" fill="url(#chromeD)" stroke="#3E4951" stroke-width="1"/><circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#7A858C" stroke-width="1"/>`;
+    s += `<circle cx="137" cy="372" r="6" fill="#1A1E21" stroke="#3E4951" stroke-width="1.4"/>`;
+    // the bridge: a bent chrome plate with four saddles, the strings through the body
+    s += `<path d="M-40 340H40V390Q40 396 34 396H-34Q-40 396 -40 390Z" fill="url(#chromeC)" stroke="#3E4951" stroke-width="1.2"/>`;
+    s += range(4, (i) => { const x = -27 + i * 18; const y = 352 + [6, 4, 2, 0][i]; return `<rect x="${x - 7}" y="${y}" width="14" height="30" rx="2" fill="url(#chromeC)" stroke="#59646C" stroke-width=".8"/><path d="M${x - 4} ${y + 9}h8M${x - 4} ${y + 13}h8M${x - 4} ${y + 17}h8" stroke="#59646C" stroke-width=".8"/>`; }).join('');
+    // the neck (rosewood board, 44 mm at the nut) and its big head, four tuners on the bass side
+    const nut = -500;
+    const head = pen([
+      [-22, nut, -100, 0, 12], [-36, nut - 34, -80, 10, 26], [-20, nut - 130, -70, 30, 26], [-4, nut - 188, -55, 16, 14],
+      [30, nut - 206, 0, 16, 20], [70, nut - 178, 60, 16, 14], [80, nut - 142, 95, 12, 20], [60, nut - 98, 128, 16, 20],
+      [32, nut - 52, 100, 16, 16], [22, nut, 92, 20, 0],
+    ]);
+    const posts = range(4, (i) => [-24 + i * 11, nut - 36 - i * 38]);
+    const edge = (y) => (y > nut - 34 ? -36 : lerp(-36, -20, (nut - 34 - y) / 96));
+    s += solidNeck({ nut, end: 100, scale: 864, frets: 20, w0: 22, w1: 31, board: 'rosewood', dot: '#EDE6D8', head, keys: posts.map(([x, y]) => [x, y, edge(y) - 2]), big: true, dots: 4.4 });
+    const nutX = range(4, (i) => -15 + i * 10);
+    const saddleX = range(4, (i) => -27 + i * 18);
+    s += solidStrings(posts, nutX, saddleX, { nut, saddle: 364, widths: [4, 3.4, 2.8, 2.2], color: '#C9D0D5', tree: { x: 12, y: nut - 70, ids: [2, 3] } });
+    return place(s, { at: [58, 62], turn: 42, scale: 0.104, about: [0, -132] });
   });
 }
 
@@ -1755,8 +1867,8 @@ export const BOX = {
   cello: [30, -2, 89, 118, 125],
   bass: [33, -2, 78, 116, 185],
   guitar: [8, 15, 100, 115, 72],
-  'electric-guitar': [11, 16, 97, 114, 74],
-  'electric-bass': [10, 15, 99, 115, 86],
+  'electric-guitar': [11, 19.5, 99.5, 113, 74],
+  'electric-bass': [9, 18, 102, 114.5, 86],
   banjo: [15, 17, 98, 109, 71],
   ukulele: [15, 19, 96, 109, 40],
   harp: [32, 4, 93, 114, 185],
