@@ -22,6 +22,17 @@ const NEWS = JSON.parse(fs.readFileSync(new URL('../home/news.json', import.meta
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const YT = 'dQw4w9WgXcQ';
 
+test('the homepage editor suggests every public page as a link', () => {
+  const src = fs.readFileSync(new URL('../studio/home/home.js', import.meta.url), 'utf8');
+  const pages = JSON.parse(/const PAGES = (\[[^\]]*\])/.exec(src)[1].replace(/'/g, '"'));
+  const root = new URL('../', import.meta.url);
+  const own = ['home', 'studio', 'class', 'sub'];   // the homepage itself and the private ones
+  for (const d of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!d.isDirectory() || own.includes(d.name) || !fs.existsSync(new URL(`${d.name}/index.html`, root))) continue;
+    assert.ok(pages.includes(`/${d.name}/`), `/${d.name}/ missing from the editor's link list`);
+  }
+});
+
 test("the repo's files pass their own checks, with the tunes, icons and both sides' places", () => {
   assert.deepEqual(cleanHome(REPO), REPO);
   assert.deepEqual(cleanNews(NEWS), NEWS);
