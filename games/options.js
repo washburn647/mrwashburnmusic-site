@@ -1,7 +1,7 @@
 /* Game options: what Kyle sets for each game in the studio (/studio/game-options/). Whether it's
-   on the games page at all, what it offers (keyboards, decks, sizes, levels, kinds of words and
-   questions), how hard it is (fish, tries, Mookie's speed, questions in a round) and whether it
-   has its leaderboards.
+   on the games page to play, there as coming soon or not there at all, what it offers
+   (keyboards, drums, decks, sizes, levels, kinds of words and questions), how hard it is (fish,
+   tries, Mookie's speed, questions in a round) and whether it has its leaderboards.
    "Publish to site" puts them on /api/live/game-options.json (liveApi in worker/index.js checks
    them with clean()); games/options.json is the repo's copy, which tools/pull_live.py brings up
    to date. A game reads its own with load(id) and plays by them; an option that is missing or not
@@ -13,7 +13,9 @@ import { SONGS } from './copy-cat/songs.js';
 
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
-/* Each game's options, in the order the studio shows them.
+/* Each game's options, in the order the studio shows them (and the games page). A game is on (to
+   play), coming soon (on, and soon: its card, not yet to play) or off. `soon` starts one as
+   coming soon; one that isn't ready yet (`ready: false`) is only ever coming soon or off.
    - set: which of items are on, { id: true | false }; at least one, unless `none`. `value` lists
      the ones on at first (all of them, without it).
    - number: a whole number from min to max. numbers: one for each of items.
@@ -21,11 +23,13 @@ const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 export const GAMES = [
   { id: 'copy-cat', name: 'Copy Cat', fields: [
     { key: 'keyboards', type: 'set', name: 'Keyboards', items: LEVELS },
-    { key: 'modes', type: 'set', name: 'Ways to play', items: { marathon: 'Marathon', songs: 'Songs' } },
+    { key: 'modes', type: 'set', name: 'Ways to play', items: { marathon: 'Marathon', songs: 'Songs', drums: 'Drums' } },
     { key: 'songs', type: 'set', name: 'Songs', items: Object.fromEntries(SONGS.map((s) => [s.id, s.name])) },
+    { key: 'drums', type: 'set', name: 'Drums', items: LEVELS },
     { key: 'fish', type: 'number', name: 'Fish', min: 1, max: 5, value: 3 },
     { key: 'speed', type: 'choice', name: 'Mookie plays', items: { slower: 'Slower', normal: 'Normal', faster: 'Faster' }, value: 'normal' },
     { key: 'glow', type: 'set', name: 'Keys light up', items: LEVELS, value: ['easy'], none: true },
+    { key: 'rhythm', type: 'set', name: 'Rhythm shows', items: LEVELS, value: ['easy'], none: true },
     { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
   ] },
   { id: 'memory', name: 'Music Memory', fields: [
@@ -53,9 +57,13 @@ export const GAMES = [
       symbol: 'Which symbol means…?', term: 'Which word means…?' } },
     { key: 'count', type: 'numbers', name: 'Questions in a round', items: LEVELS, min: 3, max: 12, value: { easy: 6, medium: 7, hard: 8 } },
   ] },
+  { id: 'name-that-tune', name: 'Name That Tune', soon: true, fields: [
+    { key: 'levels', type: 'set', name: 'Levels', items: LEVELS },
+  ] },
+  { id: 'conductor', name: 'Conductor', ready: false, fields: [] },
 ];
 
-/* How long Mookie takes over each note, for each of Copy Cat's speeds. */
+/* How long Mookie takes over each note (or beat, on his drums), for each of Copy Cat's speeds. */
 export const SPEEDS = { slower: 1.3, normal: 1, faster: 0.8 };
 
 export const TRY = 'game-options-try';
@@ -91,7 +99,7 @@ export function complete(raw) {
   const out = {};
   for (const g of GAMES) {
     const o = isObj(src[g.id]) ? src[g.id] : {};
-    out[g.id] = { on: typeof o.on === 'boolean' ? o.on : true };
+    out[g.id] = { on: typeof o.on === 'boolean' ? o.on : true, soon: g.ready === false || (typeof o.soon === 'boolean' ? o.soon : !!g.soon) };
     for (const f of g.fields) out[g.id][f.key] = valueOf(f, o[f.key]);
   }
   return out;
@@ -103,8 +111,11 @@ export function clean(raw) {
   return complete(raw);
 }
 
-/** The games whose leaderboards are off: turned off, or the game itself is. */
-export const boardsOff = (opts) => GAMES.filter((g) => g.fields.some((f) => f.key === 'board') && (!opts[g.id].on || !opts[g.id].board)).map((g) => g.id);
+/** Whether a game is there to play: on, and not coming soon. */
+export const playable = (o) => !!o?.on && !o.soon;
+
+/** The games whose leaderboards are off: turned off, or the game itself isn't there to play. */
+export const boardsOff = (opts) => GAMES.filter((g) => g.fields.some((f) => f.key === 'board') && (!playable(opts[g.id]) || !opts[g.id].board)).map((g) => g.id);
 
 /** The ids of a set that are on, in its order. */
 export const onIds = (set) => Object.keys(set).filter((id) => set[id]);

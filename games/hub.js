@@ -1,5 +1,5 @@
 /* The games' front page: draws each game's picture on its card, and shows the games Kyle has on
-   (options.js) once it knows which they are. */
+   (options.js) once it knows which they are: one coming soon has its card, but no way in. */
 import { mookie } from '/musician-maker/mookie.js';
 import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
@@ -7,7 +7,17 @@ import { loadAll } from './options.js';
 
 const list = document.querySelector('.hub-games');
 loadAll().then((opts) => {
-  for (const li of list.querySelectorAll('[data-game]')) li.hidden = opts[li.dataset.game]?.on === false;
+  for (const li of list.querySelectorAll('[data-game]')) {
+    const o = opts[li.dataset.game];
+    li.hidden = o?.on === false;
+    if (!o?.soon) continue;
+    li.classList.add('soon');
+    li.querySelector('.hub-link').removeAttribute('href');
+    const tag = document.createElement('span');
+    tag.className = 'hub-soon';
+    tag.textContent = 'Coming soon';
+    li.append(tag);
+  }
   list.classList.add('ready');
 });
 
@@ -44,3 +54,16 @@ const ask = document.createElement('span');
 ask.className = 'hub-ask';
 ask.innerHTML = `${mookie().innerHTML.replace('<svg ', '<svg class="hub-ask-cat" ')}<span class="hub-bubble">?</span>`; // fixed markup
 pic('trivia').append(ask);
+
+/* Name That Tune: a song playing, and three to choose from. */
+const tune = document.createElement('span');
+tune.className = 'hub-tune';
+tune.innerHTML = `<span class="hub-tune-top"><svg class="hub-speaker" viewBox="0 0 120 150"><rect x="8" y="6" width="104" height="138" rx="18"/><circle class="cone" cx="60" cy="46" r="20"/><circle class="dust" cx="60" cy="46" r="8"/><circle class="cone" cx="60" cy="102" r="32"/><circle class="dust" cx="60" cy="102" r="13"/></svg><span class="hub-waves"><i>♪</i><i>♫</i><i>♪</i></span></span><span class="hub-picks">${['🐑', '⭐', '🚣'].map((p, k) => `<span${k === 1 ? ' class="on"' : ''}>${p}</span>`).join('')}</span>`; // fixed markup
+pic('name-that-tune').append(tune);
+
+/* Conductor: Mookie with his baton up. */
+const BATON = '<g class="hub-baton"><path d="M161 66 L193 14" stroke="#2F4A3A" stroke-width="6" stroke-linecap="round"/><path d="M161 66 L193 14" stroke="#fff" stroke-width="3" stroke-linecap="round"/><ellipse cx="160" cy="68" rx="6" ry="8" transform="rotate(32 160 68)" fill="#C98B4B"/></g>';
+const lead = document.createElement('span');
+lead.className = 'hub-lead';
+lead.innerHTML = `${mookie('happy').innerHTML.replace('</svg>', `${BATON}</svg>`).replace('<svg ', '<svg class="hub-lead-cat" ')}<i>♪</i><i>♫</i><i>♪</i>`; // fixed markup
+pic('conductor').append(lead);

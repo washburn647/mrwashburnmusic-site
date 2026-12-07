@@ -1,4 +1,5 @@
-/* Copy Cat (copy-cat.js): the start, the songs, Mookie's stage and the player's keyboard. */
+/* Copy Cat (copy-cat.js): the start, the songs, the drums, Mookie's stage and the player's
+   keyboard or drums. */
 body.cc { display: flex; flex-direction: column; min-height: 100dvh; }
 body.cc #app { flex: 1; display: flex; flex-direction: column; }
 
@@ -66,7 +67,8 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 .cc-board[aria-checked="true"] { --c: var(--gold); transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
 .cc-board-name { font-size: 22px; font-weight: 600; }
 .cc-board-best { min-height: 22px; font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cc-modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 260px); justify-content: center; gap: 14px; }
+.cc-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.cc-modes .cc-go { flex: 1 1 200px; max-width: 260px; }
 .cc-go { font-size: 26px; min-height: 66px; padding: 10px 16px; }
 .cc-trophy { position: absolute; top: 12px; right: 12px; z-index: 2; width: 56px; height: 56px; font-size: 28px; }
 
@@ -74,6 +76,7 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 .cc-songs { width: min(940px, 100%); margin: 0 auto; padding: 0 14px 40px; }
 .cc-songs-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .cc-songs-top h2 { margin: 0; font-size: 26px; }
+.cc-songs-top .grow { flex: 1; }
 .cc-song-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
 .cc-song {
   --c: var(--teal);
@@ -177,6 +180,87 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 .look-grand .cc-key.white .cc-cap { inset: 0 1.5px; border-radius: 0 0 6px 6px; background: linear-gradient(#fffdf6, #efe9da); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .1), 0 2px 0 rgba(0, 0, 0, .5); }
 .look-grand .cc-key.white.down .cc-cap { background: var(--c); }
 
+/* ---- Drums ---- */
+.cc-drum-list { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 16px; width: calc(var(--n, 3) / 3 * 100%); }
+.cc-drum {
+  --c: var(--orange);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 14px 10px 12px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s;
+}
+.cc-drum:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--c); }
+.cc-drum svg { width: 100%; height: auto; max-height: 120px; }
+
+/* The rhythm, its beats lighting up as they're played. */
+.cc-rhythm { flex: none; display: grid; place-items: center; height: clamp(50px, 9dvh, 78px); padding: 8px 14px; background: #fff8e6; border-top: 3px solid #e9cf9f; }
+.cc-rhythm svg { height: 100%; max-width: 100%; }
+.cc-rhythm .beat { opacity: .2; transition: opacity .08s; }
+.cc-rhythm .beat.on { opacity: 1; }
+.cc-rhythm.two .hit.d0 { fill: #a34a28; }
+.cc-rhythm.two .hit.d1 { fill: #c08a0c; }
+
+/* The player's drums. */
+.cc-pads {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  height: clamp(150px, 38dvh, 340px);
+  padding: 14px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: linear-gradient(#9b6238, #7d4a28);
+  border-top: 6px solid #6a3c1f;
+  transition: box-shadow .3s;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cc-pad {
+  position: relative;
+  flex: none;
+  height: min(100%, 84vw);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--rim) 0 42deg, color-mix(in srgb, var(--rim) 45%, #fff) 42deg 45deg);
+  box-shadow: 0 8px 0 color-mix(in srgb, var(--rim) 55%, #000), inset 0 0 0 4px rgba(0, 0, 0, .22);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cc-pads.two .cc-pad { height: min(100%, 42vw); }
+.cc-pads.two .cc-pad + .cc-pad { height: min(84%, 36vw); }
+.cc-head {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 38%, #fffaf0, #f1e2c2 62%, #e2cb9c);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .08);
+  transition: transform .07s, filter .07s;
+}
+.cc-pad.down .cc-head { transform: scale(.94); filter: brightness(1.06); }
+.cc-pad.down::after {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  pointer-events: none;
+  animation: cc-ripple .4s ease-out forwards;
+}
+@keyframes cc-ripple { from { opacity: .9; transform: scale(.92); } to { opacity: 0; transform: scale(1.22); } }
+.cc-pad.right .cc-head { animation: cc-right-pad .45s ease-in-out 3; }
+@keyframes cc-right-pad { 50% { box-shadow: 0 0 0 6px #fff, 0 0 30px 10px var(--rim); transform: scale(1.04); } }
+.cc-pads.wait .cc-pad { cursor: default; }
+.cc-pads.go { animation: cc-go 1.2s ease-in-out infinite; }
+
 /* ---- The end of a song ---- */
 .cc-final-pic { font-size: 90px; line-height: 1; }
 .cc-final-name { margin: 0; font-size: 26px; font-weight: 600; text-align: center; }
@@ -185,6 +269,8 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
   .cc-boards { gap: 8px; }
   .cc-board-name { font-size: 18px; }
   .cc-go { font-size: 22px; gap: 6px; }
+  .cc-modes .cc-go { flex-basis: 150px; }
+  .cc-drum-list { gap: 8px; }
   .cc-go .g-emoji { font-size: 24px; }
   .cc-hud { gap: 6px; }
   .cc-count { min-width: 52px; padding: 2px 12px; font-size: 30px; }
@@ -192,8 +278,9 @@ body.cc #app { flex: 1; display: flex; flex-direction: column; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .cc-stage.small { height: 150px; }
-  .cc-keys { height: clamp(130px, 42dvh, 340px); }
+  .cc-keys, .cc-pads { height: clamp(130px, 42dvh, 340px); }
+  .cc-rhythm { height: 44px; padding: 4px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cc-note, .cc-keys.go, .cc-count.pop, .cc-lives i.gone, .cc-key.right .cc-cap { animation: none; }
+  .cc-note, .cc-keys.go, .cc-pads.go, .cc-count.pop, .cc-lives i.gone, .cc-key.right .cc-cap, .cc-pad.right .cc-head, .cc-pad.down::after { animation: none; }
 }

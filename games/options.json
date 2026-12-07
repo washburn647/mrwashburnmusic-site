@@ -1,6 +1,7 @@
 {
  "copy-cat": {
   "on": true,
+  "soon": false,
   "keyboards": {
    "easy": true,
    "medium": true,
@@ -8,7 +9,8 @@
   },
   "modes": {
    "marathon": true,
-   "songs": true
+   "songs": true,
+   "drums": true
   },
   "songs": {
    "hot-cross-buns": true,
@@ -18,9 +20,19 @@
    "row-your-boat": true,
    "eensy-weensy-spider": true
   },
+  "drums": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
   "fish": 3,
   "speed": "normal",
   "glow": {
+   "easy": true,
+   "medium": false,
+   "hard": false
+  },
+  "rhythm": {
    "easy": true,
    "medium": false,
    "hard": false
@@ -29,6 +41,7 @@
  },
  "memory": {
   "on": true,
+  "soon": false,
   "decks": {
    "instruments": true,
    "listen": true,
@@ -43,6 +56,7 @@
  },
  "word-search": {
   "on": true,
+  "soon": false,
   "kinds": {
    "instrument": true,
    "term": true,
@@ -62,6 +76,7 @@
  },
  "guess": {
   "on": true,
+  "soon": false,
   "levels": {
    "easy": true,
    "medium": true,
@@ -77,6 +92,7 @@
  },
  "trivia": {
   "on": true,
+  "soon": false,
   "levels": {
    "easy": true,
    "medium": true,
@@ -97,5 +113,18 @@
    "medium": 7,
    "hard": 8
   }
+ },
+ "name-that-tune": {
+  "on": true,
+  "soon": true,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  }
+ },
+ "conductor": {
+  "on": true,
+  "soon": true
  }
 }
