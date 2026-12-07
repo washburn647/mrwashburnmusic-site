@@ -7,6 +7,8 @@
    - Planner song: the song's name on the Class app's planner, when the title says it another
      way. Song Videos locks a video for a grade that hasn't had its song yet this year
      (/videos/progress.js); a video whose song isn't on the planner is always open, and says so here.
+   - Hide: off Song Videos for now, kept here. Always unlocked: open for every grade, whatever the
+     planner says.
    Kept on this device as a draft ("Preview draft" shows it on /videos/, in this browser only);
    "Publish to site" puts it on the site right away (/api/live/videos.json, checked by
    cleanVideos in /videos/links.js, as the Worker does), and "Download" saves videos.json, the
@@ -39,7 +41,7 @@ function normal(c) {
   return {
     categories: (c.categories || []).map((x) => ({
       id: x.id, name: x.name || '', icon: x.icon || '', color: x.color || '#5E7D4F',
-      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', song: it.song || '', link: it.link || '', pic: it.pic || '', skip: it.skip || '' }))
+      items: (x.items || []).map((it) => ({ id: it.id, title: it.title || '', song: it.song || '', link: it.link || '', pic: it.pic || '', skip: it.skip || '', hidden: it.hidden === true, open: it.open === true }))
     }))
   };
 }
@@ -123,6 +125,11 @@ function input(obj, key, label, props = {}) {
   });
 }
 
+function flag(obj, key, text, label) {
+  return h('label', { class: 'flag' },
+    h('input', { type: 'checkbox', checked: obj[key], 'aria-label': label, onchange: (e) => { obj[key] = e.target.checked; changed(); } }), text);
+}
+
 /* ---------- One category's videos ---------- */
 
 function itemsTab(cat) {
@@ -130,7 +137,7 @@ function itemsTab(cat) {
     const bad = itemProblem(it);
     const link = readLink(it.link);
     const pic = readPic(it.pic);
-    return h('tr', { class: bad ? 'bad' : '' },
+    return h('tr', { class: (bad ? 'bad' : '') + (it.hidden ? ' off' : '') },
       h('td', { class: 'move' },
         h('button', { class: 'icon', 'aria-label': `Move ${it.title || 'video'} earlier`, disabled: i === 0, onclick: () => move(cat.items, i, -1) }, '▲'),
         h('button', { class: 'icon', 'aria-label': `Move ${it.title || 'video'} later`, disabled: i === cat.items.length - 1, onclick: () => move(cat.items, i, 1) }, '▼')),
@@ -142,6 +149,9 @@ function itemsTab(cat) {
         link ? h('small', { class: 'kind' }, KIND[link.kind]) : null),
       h('td', { class: 'pic', 'data-label': 'Picture' }, input(it, 'pic', `Picture, ${it.title || i + 1}`, { placeholder: '(the icon)', plain: true })),
       h('td', { class: 'skip', 'data-label': 'Song starts' }, link && link.kind !== 'page' ? input(it, 'skip', `Song starts, ${it.title || i + 1}`, { placeholder: '0:00', plain: true }) : null),
+      h('td', { class: 'flags' },
+        flag(it, 'hidden', 'Hide', `Hide ${it.title || i + 1}`),
+        flag(it, 'open', 'Always unlocked', `Always unlocked, ${it.title || i + 1}`)),
       h('td', { class: 'tools' },
         link ? h('a', { class: 'listen', href: link.kind === 'page' ? link.href : link.kind === 'file' ? link.src : link.link, target: '_blank', rel: 'noopener', title: 'Open', 'aria-label': `Open ${it.title}` }, '▶') : null,
         h('select', { 'aria-label': `Move ${it.title || 'video'} to`, onchange: (e) => {
@@ -155,13 +165,16 @@ function itemsTab(cat) {
   });
   return [
     cat.items.length ? h('table', { class: 'items stations' },
-      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Planner song', 'Link', 'Picture', 'Song starts', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['', '', 'Title', 'Planner song', 'Link', 'Picture', 'Song starts', '', ''].map((t) => h('th', {}, t)))),
       h('tbody', {}, rows)) : null,
-    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', song: '', link: '', pic: '', skip: '' }); changed(); } }, '+ Video')
+    h('button', { class: 'add', onclick: () => { cat.items.push({ id: newId('v'), title: '', song: '', link: '', pic: '', skip: '', hidden: false, open: false }); changed(); } }, '+ Video')
   ];
 }
 
 /* ---------- Categories ---------- */
+
+// Gray for the first category (Vocal Warmup), then the rainbow in class order.
+const RAINBOW = ['#7D8783', '#DC3B30', '#EC7F1A', '#E0A800', '#4E9A35', '#3F7FD0', '#4B4FB0', '#8E44AD'];
 
 function categoriesTab() {
   const cats = draft.categories;
@@ -178,6 +191,7 @@ function categoriesTab() {
         h('td', {}, h('input', { type: 'color', value: c.color, 'aria-label': `Colour, ${c.name}`, onchange: (e) => { c.color = e.target.value; changed(); } })),
         h('td', { class: 'count' }, String(c.items.length)),
         h('td', { class: 'tools' }, c.items.length ? null : confirmButton('Delete', 'Delete it?', () => { cats.splice(i, 1); changed(); })))))),
+    h('button', { onclick: () => { cats.forEach((c, i) => { c.color = RAINBOW[Math.min(i, RAINBOW.length - 1)]; }); changed(); } }, 'Rainbow colours'),
     h('button', { class: 'add', disabled: cats.length >= 16, onclick: () => {
       let id = 'category';
       for (let n = 2; cats.some((x) => x.id === id); n++) id = 'category-' + n;

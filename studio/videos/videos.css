@@ -12,6 +12,10 @@
 .items .title { width: 24%; }
 .items .song { width: 16%; }
 .items .song input { font-size: 14px; }
+.items tr.off td { opacity: .55; }
+.items tr.off td.flags { opacity: 1; }
+.items .flags { white-space: nowrap; }
+.flag { display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 14px; color: #5B6B5F; cursor: pointer; }
 .kind.off { text-transform: none; letter-spacing: 0; color: #B5651D; }
 .items .link input, .items .pic input, .items .skip input { font-size: 14px; color: #5B6B5F; }
 .items .skip { width: 90px; }

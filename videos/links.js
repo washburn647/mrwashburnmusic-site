@@ -101,6 +101,8 @@ export function cleanVideos(data) {
       const song = str(it.song, 60);
       if (song && song !== title) o.song = song;   // its name on the Class app's planner (progress.js)
       if (pic) o.pic = pic;
+      if (it.hidden === true) o.hidden = true;   // not shown on Song Videos for now
+      if (it.open === true) o.open = true;       // never locked for a grade (progress.js)
       const skip = readSkip(it.skip);
       if (skip === null) return `not a time in the video: ${title}`;
       if (skip && link.kind !== 'page') o.skip = skip;

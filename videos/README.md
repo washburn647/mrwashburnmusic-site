@@ -57,6 +57,13 @@ site puts it live at once (`/api/live/videos.json`); the page reads that ahead o
 here. `tools/pull_live.py` copies it back. `links.js` decides what a link is and checks the whole
 file (`cleanVideos`); the studio, this page and the Worker all use it.
 
+## Hide and Always unlocked
+
+Each video in the studio's editor has two switches. **Hide** keeps it off Song Videos (and out of
+Music Class and 🎲) but in the editor, faded. **Always unlocked** keeps it open for every grade,
+whatever the planner says. The categories tab's **Rainbow colours** sets gray for the first
+category and the rainbow, in order, for the rest (Publish to make it live).
+
 ## Skip intro and End
 
 Every song has the same two buttons, from `controls.css`, in the bottom right corner of the video

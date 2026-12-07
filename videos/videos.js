@@ -94,7 +94,7 @@ async function content() {
 function tidy(data) {
   return (data.categories || []).map((c, n) => ({
     id: String(c.id), name: String(c.name || ''), icon: String(c.icon || '♪'), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#5E7D4F', n,
-    items: (c.items || []).map((it) => ({ ...it, play: readLink(it.link), pic: readPic(it.pic) || '', skip: readSkip(it.skip) || 0 })).filter((it) => it.play && it.title)
+    items: (c.items || []).map((it) => ({ ...it, play: readLink(it.link), pic: readPic(it.pic) || '', skip: readSkip(it.skip) || 0 })).filter((it) => it.play && it.title && it.hidden !== true)
   }));
 }
 const catById = (id) => CATS.find((c) => c.id === id);
@@ -114,7 +114,7 @@ function who() {
   if (w === 'guest' || GRADES.some(([g]) => g === w)) return w;
   return recall(localStorage, 'mwm-home-who') === 'grownups' ? 'guest' : '';
 }
-const locked = (cat, item) => lockedFor(PROGRESS, who(), cat.name, item);
+const locked = (cat, item) => item.open !== true && lockedFor(PROGRESS, who(), cat.name, item);
 const openItems = (cat) => cat.items.filter((it) => !locked(cat, it));
 
 const whoBtn = $('who');
