@@ -106,8 +106,8 @@ Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). 
 
 - Hide mode listens with `videos/echo/listen.js`, under the same mic rules: only how loud, kept a
   couple of seconds in memory (`tests/closet-key.test.mjs` checks its code too).
-- Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
-  Until they're filmed, a drawn stand-in plays Kyle.
+- Its clips are packed (Kyle on top, his cut-out underneath), cut from Kyle's green-screen take by
+  `tools/closet_key_clips.py` (the README has how).
 
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
