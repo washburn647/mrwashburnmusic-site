@@ -8,6 +8,12 @@ public site: **both** the piece and the performance are public domain, CC0, or C
 - `audio/`: the files, served by byte range through the Worker (`CLIPS` in `worker/index.js`), so
   long pieces can be skipped through on iPads.
 - The page shows each track's credit while it plays. Nothing is kept or sent.
+- Kyle edits the library in the studio (`/studio/library/`): shelves (name, color, order), and
+  each track's credit, shelves and place in line; he takes tracks away and puts them back, and
+  adds recordings by uploading an MP3. "Publish to site" puts it on the page right away
+  (`/api/live/library.json`, checked by `clean.js`; uploads at `/api/live/library/<id>.mp3`), and
+  the page reads that ahead of `library.json`. Run `python tools/pull_live.py` before changing
+  `library.json` here: it brings the published list and its uploads into the repo.
 
 ## Adding a recording
 
@@ -26,7 +32,8 @@ public site: **both** the piece and the performance are public domain, CC0, or C
          -af "loudnorm=I=-18:TP=-1.5:LRA=20:linear=true:measured_I=…:measured_TP=…:measured_LRA=…:measured_thresh=…:offset=…,aresample=44100" \
          -ac 2 -q:a 5 -codec:a libmp3lame audio/<id>.mp3
 
-5. Add it to `library.json` with its `secs` and one or more shelves.
+5. Add it in the studio (+ Recording), fill in its credit, put it on a shelf, and publish. Or
+   add it to `library.json` with its `secs` and one or more shelves.
 
 Changes from the sources: format and volume only (CC BY-SA files stay under their license).
 

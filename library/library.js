@@ -1,7 +1,10 @@
 /* Music Library: public domain and freely licensed recordings, on shelves.
-   The list is library.json (shelves, then tracks: file, title, composer, by, license, source,
-   shelves, secs). Each track's credit is shown while it plays, linked to where it came from.
+   The list is what Kyle publishes from the studio (/api/live/library.json), or else the repo's
+   library.json (shelves, then tracks: file, title, composer, by, license, source, shelves, secs;
+   see clean.js). Each track's credit is shown while it plays, linked to where it came from.
    The rights notes for every file are in README.md. Nothing is kept or sent. */
+
+import { audioSrc } from './clean.js';
 
 const COLORS = {
   marches: '#E8A87C', stories: '#C3B1E1', animals: '#9DB58C', beat: '#F2C14E',
@@ -35,13 +38,15 @@ function shelfTracks(id) {
   return data.tracks.filter((t) => t.shelves.includes(id));
 }
 
+const shelves = () => data.shelves.filter((s) => shelfTracks(s.id).length);
+
 function render() {
   const pick = decodeURIComponent(location.hash.slice(1));
-  const shown = data.shelves.filter((s) => !pick || s.id === pick);
+  const shown = shelves().filter((s) => !pick || s.id === pick);
   for (const c of chips.children) c.setAttribute('aria-current', String(c.dataset.id === (shown.length === 1 ? pick : '')));
-  main.replaceChildren(...(shown.length ? shown : data.shelves).map((s) => {
+  main.replaceChildren(...(shown.length ? shown : shelves()).map((s) => {
     const sec = el('section', 'shelf');
-    sec.style.setProperty('--c', COLORS[s.id] || '#9DB58C');
+    sec.style.setProperty('--c', s.color || COLORS[s.id] || '#9DB58C');
     sec.append(el('h2', null, s.name));
     const ul = el('ul', 'tracks');
     for (const t of shelfTracks(s.id)) {
@@ -88,7 +93,7 @@ function toggle(t, shelf) {
 function start(t, shelf) {
   current = { track: t, shelf };
   queue = shelfTracks(shelf);
-  audio.src = `audio/${t.file}`;
+  audio.src = audioSrc(t.file);
   audio.play().catch(() => {});
   $('player').hidden = false;
   document.body.classList.add('playing-bar');
@@ -162,12 +167,17 @@ if ('mediaSession' in navigator) {
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 
 async function load() {
-  data = await (await fetch('library.json')).json();
+  for (const u of ['/api/live/library.json', 'library.json']) {
+    try {
+      const r = await fetch(u, { cache: 'no-cache' });
+      if (r.ok) { data = await r.json(); break; }
+    } catch (e) {}
+  }
   const all = el('a', 'chip', 'All');
   all.href = '#';
   all.dataset.id = '';
   chips.append(all);
-  for (const s of data.shelves) {
+  for (const s of shelves()) {
     const c = el('a', 'chip', s.name);
     c.href = `#${s.id}`;
     c.dataset.id = s.id;

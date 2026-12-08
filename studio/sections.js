@@ -57,6 +57,11 @@ export const SECTIONS = [
     tools: [{ id: 'radio', name: 'Radio stations', icon: '📡' }],
   },
   {
+    id: 'library', name: 'Music Library', tint: '#2F6B5A',
+    apps: [{ name: 'Music Library', href: '/library/', icon: '🎧' }],
+    tools: [{ id: 'library', name: 'Library recordings', icon: '💿' }],
+  },
+  {
     id: 'museum', name: 'Instrument Museum', tint: '#8A6A4F',
     apps: [{ name: 'Instrument Museum', href: '/museum/', icon: '🏛️' }],
     tools: [{ id: 'museum', name: 'Museum words', icon: '✏️' }],

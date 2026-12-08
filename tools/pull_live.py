@@ -3,7 +3,7 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's, the Song Videos editor's, the Museum tool's, Game options' and the Name That Tune tool's "Publish to site" put grooves, the workshop's options,
+the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options' and the Name That Tune tool's "Publish to site" put grooves, the workshop's options,
 the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options and Name That Tune's songs on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
@@ -16,6 +16,9 @@ is live and the repo stays a full copy:
   - the homepage → home/home.json, each photo added from the studio → home/photos/<id>.jpg
   - its news → home/news.json, each post's picture → home/pics/<id>.jpg
   - Song Videos → videos/videos.json
+  - the Music Library → library/library.json, each recording uploaded from the studio →
+    library/audio/<track id>.mp3; a file in library/audio/ it no longer plays is deleted (git
+    keeps it). Add each new recording's row to library/README.md by hand.
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
   - the games page's options → games/options.json
   - Name That Tune's songs → games/name-that-tune/tunes.json
@@ -37,6 +40,7 @@ SOUNDS = os.path.join(ROOT, 'assets', 'sounds')
 VOICES = ['kyle']
 FILE = re.compile(r'^/api/live/voice/([a-z0-9]+)/([0-9a-f-]{8,40})\.mp3$')
 PIC = re.compile(r'^/api/live/pic/([0-9a-f]{16,32})\.jpg$')
+LIB_AUDIO = re.compile(r'^/api/live/library/([0-9a-f]{16,32})\.mp3$')
 
 
 def get(base, path):
@@ -100,6 +104,36 @@ def main():
         print('videos: videos/videos.json')
     else:
         print('videos: none published')
+
+    library = get(base, '/api/live/library.json')
+    if library:
+        data = json.loads(library)
+        audio = os.path.join(ROOT, 'library', 'audio')
+        for t in data.get('tracks', []):
+            if not LIB_AUDIO.match(t.get('file', '')):
+                continue
+            name = t['id'] + '.mp3'
+            path = os.path.join(audio, name)
+            if os.path.exists(path):
+                raise SystemExit(f'library/audio/{name} is already there: rename the track in the studio')
+            mp3 = get(base, t['file'])
+            if mp3 is None:
+                raise SystemExit(f'Missing {t["file"]}')
+            with open(path, 'wb') as f:
+                f.write(mp3)
+            t['file'] = name
+            print(f'library: new recording library/audio/{name}')
+        playing = {t['file'] for t in data.get('tracks', [])}
+        for name in sorted(os.listdir(audio)):
+            if name.endswith('.mp3') and name not in playing:
+                os.remove(os.path.join(audio, name))
+                print(f'library: removed library/audio/{name}')
+        with open(os.path.join(ROOT, 'library', 'library.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('library: library/library.json')
+    else:
+        print('library: none published')
 
     home = get(base, '/api/live/home.json')
     if home:
