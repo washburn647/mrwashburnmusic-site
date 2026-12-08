@@ -1,0 +1,50 @@
+html, body { margin: 0; height: 100%; background: #2a2350; overflow: hidden; font-family: ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #a9b8f5 url(pics/cover.jpg) center / cover; }
+#vids { position: absolute; inset: 0; z-index: 0; }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 4; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+video.on { opacity: 1; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* the board: the whistle's line, then the voice's */
+#board { position: absolute; left: 36em; top: 4.5em; width: 60em; height: 44em; box-sizing: border-box; border-radius: 3em; border: .5em solid rgba(255,255,255,.9); background: rgba(255,255,255,.55); box-shadow: 0 1em 3em rgba(60,40,140,.25); z-index: 2; animation: pop .4s cubic-bezier(.3,1.5,.5,1); }
+#lines { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 2.5em; }
+#turn { position: absolute; left: 50%; top: -3.2em; transform: translateX(-50%); display: flex; align-items: center; gap: .6em; padding: .6em 1.8em .6em 1em; border-radius: 3em; background: #7c4dff; color: #fff; box-shadow: 0 .6em 1.4em rgba(60,30,160,.35); white-space: nowrap; animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+#turn svg { width: 4em; height: 4em; }
+#turn span { font-size: 3.4em; font-weight: 800; letter-spacing: .02em; }
+.hearing #turn svg { animation: hum .5s ease-in-out infinite; }
+@keyframes hum { 50% { transform: scale(1.18); } }
+#stars { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 1.5em; pointer-events: none; }
+#stars svg { width: 11em; height: 11em; filter: drop-shadow(0 .5em .8em rgba(120,80,0,.35)); animation: star .5s cubic-bezier(.3,1.8,.5,1) backwards; }
+#stars svg:nth-child(2) { animation-delay: .18s; }
+#stars svg:nth-child(3) { animation-delay: .36s; }
+#stars .dim { opacity: .3; filter: grayscale(1); }
+@keyframes star { from { transform: scale(0) rotate(-40deg); opacity: 0; } }
+.bit { position: absolute; width: 1em; height: 1.5em; margin: -.75em 0 0 -.5em; border-radius: .2em; z-index: 3; pointer-events: none; }
+
+/* turning on the mic */
+#ask { position: absolute; left: 36em; top: 4.5em; width: 60em; height: 44em; display: grid; place-items: center; z-index: 5; }
+#micOn { width: 20em; aspect-ratio: 1; border-radius: 50%; border: none; background: #fff; box-shadow: 0 0 0 0 rgba(124,77,255,.6), 0 1em 3em rgba(60,30,160,.4); animation: call 1.6s ease-out infinite; }
+#micOn svg { width: 62%; height: 62%; vertical-align: middle; }
+@keyframes call { 0% { box-shadow: 0 0 0 0 rgba(124,77,255,.55), 0 1em 3em rgba(60,30,160,.4); } 100% { box-shadow: 0 0 0 4em rgba(124,77,255,0), 0 1em 3em rgba(60,30,160,.4); } }
+#noMic { position: absolute; right: 2em; bottom: 2em; width: 6.5em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(60,40,140,.45); }
+#noMic svg { width: 46%; height: 46%; margin-left: 8%; vertical-align: middle; }
+
+/* buttons */
+#play, #again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 6; }
+#play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
+#play svg { margin-left: 8%; }
+#mic { position: absolute; top: 3%; left: 2%; width: 5.5em; min-width: 40px; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(40,30,100,.4); z-index: 5; }
+#mic svg { width: 58%; height: 58%; vertical-align: middle; }
+#mic .slash { display: none; }
+#mic.off svg { opacity: .55; }
+#mic.off .slash { display: inline; }
+
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+#turn { animation-name: popx; }
+@keyframes popx { from { transform: translateX(-50%) scale(.5); opacity: 0; } }
+
+#debug { position: absolute; left: 1%; bottom: 1%; max-width: 70%; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.6); color: #fff; font: 11px ui-monospace, monospace; word-break: break-all; z-index: 7; }
+#debug:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { #micOn, #stars svg, #turn, #board, .hearing #turn svg { animation: none !important; } }
