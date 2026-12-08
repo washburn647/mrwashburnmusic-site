@@ -248,7 +248,11 @@ test('a kindergartner: asked once, then K and Pre-K songs had this year are open
   await p.waitForSelector('.card');
   assert.deepEqual(await openCards(p), ['rooster']);
   assert.deepEqual(await lockedCards(p), ['jenny', 'spring']);
-  // Each song's icon from class in the picture's corner, locked or not; none for a song without one.
+  // Each song's icon from class, right of the title under the picture, locked or not; none for a song without one.
+  const box = (sel) => p.locator(sel).boundingBox();
+  const [name, icon, pic] = [await box('.card[data-id="rooster"] .card-name'), await box('.card[data-id="rooster"] .song-icon'), await box('.card[data-id="rooster"] .pic')];
+  assert.ok(icon.x > name.x + name.width - 1 && icon.y >= pic.y + pic.height, 'right of the title, under the picture');
+  assert.equal(await p.locator('.card[data-id="rooster"] .song-icon').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.equal(await p.locator('.card[data-id="rooster"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('c'));
   assert.equal(await p.locator('.card[data-id="jenny"] .song-icon').getAttribute('src'), '/api/videos/icon/' + H('a'));
   assert.equal(await p.locator('.card[data-id="spring"] .song-icon').count(), 0);
@@ -334,4 +338,46 @@ test('on a phone, the questions fit', async () => {
   assert.ok(box.x >= 0 && box.x + box.width <= 360);
   await p.screenshot({ path: '/tmp/ask-phone.png' });
   await p.close();
+});
+
+test('the studio: Hide takes a video off the page, Always unlocked keeps it open for every grade', async () => {
+  const { cleanVideos } = await import('../videos/links.js');
+  const one = (it) => cleanVideos({ categories: [{ id: 'a', name: 'A', items: [{ id: 'v1', title: 'X', link: '/videos/echo/', ...it }] }] }).categories[0].items[0];
+  assert.equal(one({ hidden: true, open: true }).hidden, true);
+  assert.equal(one({ hidden: true, open: true }).open, true);
+  assert.equal('hidden' in one({ hidden: 'yes', open: 1 }), false);
+  assert.equal('open' in one({ hidden: 'yes', open: 1 }), false);
+
+  const data = structuredClone(FIX);
+  data.categories[2].items[1].open = true;      // Jenny: open whatever the planner says
+  data.categories[2].items[2].hidden = true;    // Spring Story: off the page
+  const p = await fresh(() => localStorage.setItem('videos.who', 'K'));
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await p.goto(mock.base + '/videos/#/c/songtales');
+  await p.waitForSelector('.card');
+  assert.deepEqual(await openCards(p), ['rooster', 'jenny']);
+  assert.deepEqual(await lockedCards(p), []);
+  await p.close();
+
+  // In the editor: the two switches, and Rainbow colours, go out with Publish.
+  const s = await browser.newPage({ viewport: { width: 1300, height: 800 } });
+  s.on('pageerror', (e) => errors.push(e.message));
+  let sent = null;
+  await s.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
+  await s.route('**/api/videos/progress', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(PROGRESS) }));
+  await s.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await s.goto(mock.base + '/studio/videos/');
+  await s.click('.cats button >> text=Songtales');
+  await s.check('[aria-label="Hide Spring Story"]');
+  await s.check('[aria-label="Always unlocked, Jenny"]');
+  assert.equal(await s.locator('tr.off').count(), 1);
+  await s.click('.cats button >> text=Categories');
+  await s.click('button >> text=Rainbow colours');
+  await s.click('button.primary');
+  await s.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
+  const items = sent.categories[2].items;
+  assert.deepEqual(items.map((x) => [x.id, !!x.hidden, !!x.open]), [['rooster', false, false], ['jenny', false, true], ['spring', true, false]]);
+  assert.deepEqual(sent.categories.map((c) => c.color), ['#7D8783', '#DC3B30', '#EC7F1A']);
+  await s.close();
+  assert.deepEqual(errors.splice(0), []);
 });

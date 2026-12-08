@@ -38,7 +38,7 @@ Class and 🎲 pass over locked videos, and a category with only locked ones is 
   in any. When the planner calls it something else, set **Planner song** in the studio; a video
   whose song isn't on this year's plan is never locked, and the studio says "Not on the planner".
   `videos/progress.js` decides; `tests/video-locks.test.mjs` checks it all.
-- Each card carries its song's icon from class in the picture's corner: the 1-inch icon on the
+- Each card carries its song's icon from class at the right of its title, under the picture: the 1-inch icon on the
   song's slide in its category deck (found as the class builder finds song slides,
   `songIcons` in `reached.js`). Kyle OK'd these icons for the public site. The Worker keeps the
   list in the bucket (`site/video-icons.json`) until the plan or a category deck changes, and
@@ -56,6 +56,13 @@ that browser (`videos.seen` in localStorage) and is never sent anywhere. Publish
 site puts it live at once (`/api/live/videos.json`); the page reads that ahead of `videos.json`
 here. `tools/pull_live.py` copies it back. `links.js` decides what a link is and checks the whole
 file (`cleanVideos`); the studio, this page and the Worker all use it.
+
+## Hide and Always unlocked
+
+Each video in the studio's editor has two switches. **Hide** keeps it off Song Videos (and out of
+Music Class and 🎲) but in the editor, faded. **Always unlocked** keeps it open for every grade,
+whatever the planner says. The categories tab's **Rainbow colours** sets gray for the first
+category and the rainbow, in order, for the rest (Publish to make it live).
 
 ## Skip intro and End
 

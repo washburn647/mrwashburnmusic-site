@@ -1,20 +1,20 @@
 {
  "categories": [
-  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#E0A800", "items": [] },
-  {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#EC7F1A", "items": [
+  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [] },
+  {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#DC3B30", "items": [
    {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"}
   ] },
-  {"id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#DC3B30", "items": [] },
-  {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#D2468C", "items": [] },
-  {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#6B4FA8", "items": [] },
+  {"id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#EC7F1A", "items": [] },
+  {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#E0A800", "items": [] },
+  {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [] },
   {"id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [
    {"id": "telephone-poles", "title": "Two Tall Telephone Poles", "link": "/videos/telephone-poles/", "pic": "/videos/telephone-poles/pics/cover.jpg"}
   ] },
-  {"id": "beat-motions", "name": "Beat Motions", "icon": "👏", "color": "#0E9384", "items": [
+  {"id": "beat-motions", "name": "Beat Motions", "icon": "👏", "color": "#4B4FB0", "items": [
    {"id": "aiken-drum", "title": "Aiken Drum", "link": "/videos/aiken-drum/", "pic": "/videos/aiken-drum/pics/cover.jpg"}
   ] },
-  {"id": "songtales", "name": "Songtales", "icon": "📖", "color": "#5E9E2E", "items": [
-   {"id": "rooster", "title": "I Had a Little Rooster", "link": "/videos/rooster/", "pic": "/videos/rooster/pics/cover.jpg"},
+  {"id": "songtales", "name": "Songtales", "icon": "📖", "color": "#8E44AD", "items": [
+   {"id": "rooster", "title": "Had a Little Rooster", "link": "/videos/rooster/", "pic": "/videos/rooster/pics/cover.jpg"},
    {"id": "jenny-jenkins", "title": "Jenny Jenkins", "link": "/videos/jenny-jenkins/", "pic": "/videos/jenny-jenkins/pics/cover.jpg"},
    {"id": "old-woman", "title": "There Was an Old Woman Who Swallowed a Fly", "link": "/videos/old-woman/clips/old-woman.mp4", "pic": "/videos/old-woman/pics/cover.jpg", "skip": 21},
    {"id": "spaghetti", "title": "On Top of Spaghetti", "link": "/videos/spaghetti/clips/spaghetti.mp4", "pic": "/videos/spaghetti/pics/cover.jpg", "skip": 28}
