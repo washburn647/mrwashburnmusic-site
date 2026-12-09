@@ -7,7 +7,7 @@ came.
 
 - The intro (Skip), then the mic: a big mic button (the browser asks), or ▶ to go on without it.
 - Then over and over: a slide picked at random (all 21 once, shuffled, before any comes again),
-  then "Your turn!" while Kyle listens (the idle loop), then 1 to 3 stars (confetti for 3). Not
+  then "Your turn!" while Kyle holds still (his picture freezes just after the whistle stops), then 1 to 3 stars (confetti for 3). Not
   heard, or no mic: no stars, and on to the next.
 - After four slides End shows; End plays the outro, then Again starts over.
 
@@ -59,7 +59,10 @@ format=yuva420p[k];[2:v][k]overlay=10:0:shortest=1,format=yuv420p[v]" \
 The key is green minus the larger of red and blue (Kyle has none, the screen has plenty), and
 green is pulled down to that for the edge. The intro is turned up 14 dB and the outro 16 dB, with
 a limiter; the slides 2 dB. Each slide starts 1.3 s before the whistle and ends 1 s after (Kyle
-raises it and lowers it). `idle.mp4` is 2.5 s of Kyle listening, played forward then back.
+raises it and lowers it), but the player plays only from 0.35 s before the whistle (already at
+his mouth) to 0.15 s after it, and holds that last frame while the student sings, so the next
+slide carries on from the same pose and he never puts the whistle down and picks it up again.
+`idle.mp4` is 2.5 s of Kyle listening, played forward then back, under the mic button.
 
 Each slide's line is the whistle's loudest pitch between 300 and 3000 Hz, every 10 ms, with
 strays left out, then every 40 ms in `slides.js`.

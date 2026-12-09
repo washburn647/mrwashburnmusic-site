@@ -118,6 +118,15 @@ and their voice draws its own line, for stars. Read `videos/slide-whistle/README
   same mic rules (`tests/slide-whistle.test.mjs` checks its code too).
 - Each slide's line in `slides.js` was traced from Kyle's recording; a new slide needs one.
 
+## Talk to the Fox (`videos/fox/`)
+
+Kyle's arioso (vocal improvisation) player: the fox sings, the student sings back an answer of
+their own. Read `videos/fox/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/fox.test.mjs` checks
+  its code too). `copy.js` tells a copy of the fox's tune from a tune of their own; keep it slow
+  to call a copy, so a child is never wrongly told off.
+
 ## Balloon Dance (`videos/balloon-dance/`)
 
 Kyle's movement game: big and little pumps at random, then pop (fall down) or let go (fly

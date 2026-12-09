@@ -5,8 +5,12 @@
    {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"}
   ] },
   {"id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#EC7F1A", "items": [] },
-  {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#E0A800", "items": [] },
-  {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [] },
+  {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#E0A800", "items": [
+   {"id": "fox", "title": "Talk to the Fox", "link": "/videos/fox/", "pic": "/videos/fox/pics/cover.jpg"}
+  ] },
+  {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [
+   {"id": "balloon-dance", "title": "Balloon Dance", "link": "/videos/balloon-dance/", "pic": "/videos/balloon-dance/pics/cover.jpg"}
+  ] },
   {"id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [
    {"id": "telephone-poles", "title": "Two Tall Telephone Poles", "link": "/videos/telephone-poles/", "pic": "/videos/telephone-poles/pics/cover.jpg"}
   ] },
