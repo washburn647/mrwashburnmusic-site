@@ -84,8 +84,8 @@ for (const d of PLAYERS) {
 }
 
 /* Skip intro and End: the same buttons, the same icons, in the same corner, on every song. */
-const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy'];
-const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done' };
+const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy', 'slide-whistle'];
+const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done', 'slide-whistle': 'done' };
 const button = (html, id) => (new RegExp(`<button id="${id}"[^>]*>.*?</button>`, 's').exec(html) || [''])[0];
 
 test('every song has Skip intro and End, the same buttons from controls.css', () => {
