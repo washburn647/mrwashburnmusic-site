@@ -135,6 +135,12 @@ tambourine and freeze on the hit. Read `videos/shake-freeze/README.md` first.
 - Its clips are packed like Closet Key's (Kyle keyed off the green screen); the README says
   where each came from in the footage. Tests: `tests/shake-freeze.test.mjs`.
 
+## Balloon Dance (`videos/balloon-dance/`)
+
+Kyle's movement game: big and little pumps at random, then pop (fall down) or let go (fly
+around). Read `videos/balloon-dance/README.md` first. No mic. Its clips are packed like Closet
+Key's, keyed with our own key (the pump stick is green too; the README says how).
+
 ## A Sailor Went to Sea (`videos/sailor/`)
 
 Kyle's form and expression song on a ship's deck: the motions step by step, then the class picks

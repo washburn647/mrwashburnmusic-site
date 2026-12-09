@@ -11,6 +11,7 @@
    {"id": "fox", "title": "Talk to the Fox", "link": "/videos/fox/", "pic": "/videos/fox/pics/cover.jpg"}
   ] },
   {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [
+   {"id": "balloon-dance", "title": "Balloon Dance", "link": "/videos/balloon-dance/", "pic": "/videos/balloon-dance/pics/cover.jpg"},
    {"id": "shake-freeze", "title": "Shake and Freeze", "link": "/videos/shake-freeze/", "pic": "/videos/shake-freeze/pics/cover.jpg"}
   ] },
   {"id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [

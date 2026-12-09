@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Balloon Dance</title>
+<link rel="icon" href="pics/balloon.svg">
+<link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="/videos/controls.css">
+  <link rel="manifest" href="/videos/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Song Videos">
+  <script src="/assets/app/app.js" data-home="/videos/" data-home-at="right" defer></script>
+  <script src="/assets/feedback.js" data-at="bottom-left" defer></script>
+</head><body>
+<div id="stage">
+  <div id="sky">
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <svg id="bunting" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="grass"></div>
+  </div>
+  <div id="kyle"><canvas id="kcan"></canvas></div>
+  <div id="vids"></div>
+  <div id="air"></div>
+  <div id="balloon" class="hide"></div>
+  <div id="bits"></div>
+  <div id="word" class="hide"></div>
+  <img id="cover" src="pics/cover.jpg" alt="">
+  <button id="skip" class="vc hide" aria-label="Skip intro"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 2l4 3-4 3zM5 2l3.2 3L5 8z" fill="#2F4A3A"/><rect x="8.1" y="2" width="1.1" height="6" fill="#2F4A3A"/></svg></button>
+  <button id="end" class="vc hide" aria-label="End"><svg viewBox="0 0 10 10" aria-hidden="true"><rect class="vc-stop" x="2.2" y="2.2" width="5.6" height="5.6" rx="1.1" fill="#e53935"/></svg></button>
+  <button id="play" aria-label="Play"><svg viewBox="0 0 10 10"><path d="M2.5 1.2l6.5 3.8-6.5 3.8z" fill="#e84a7f"/></svg></button>
+  <audio id="music" src="/library/audio/joplin-pleasant-moments.mp3" loop preload="auto"></audio>
+</div>
+<script src="clips.js"></script>
+<script src="player.js"></script>
+<script src="/videos/back.js"></script>
+</body></html>
