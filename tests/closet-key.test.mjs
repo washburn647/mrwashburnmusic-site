@@ -209,6 +209,7 @@ describe("Mookie's search (Hide mode)", () => {
     assert.ok(Math.max(...near, ...random) < 200, `a round that went on: ${Math.max(...near)} ${Math.max(...random)}`);
     assert.ok(median(near) < 45, `singing him there: ${median(near)} s`);
     assert.ok(median(near) < median(random) - 10, `${median(near)} s against ${median(random)} s`);
+    assert.ok(median(alone) > 15, `with no mic he looks about first, not straight there: ${median(alone)} s`);
     assert.ok(Math.max(...alone) < 80, `with no mic: ${Math.max(...alone)} s`);
   });
 });

@@ -1,4 +1,5 @@
-html, body { margin: 0; height: 100%; background: #24331f; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+@font-face { font-family: "Fredoka"; src: url("/assets/fonts/fredoka-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #24331f; overflow: hidden; font-family: "Fredoka", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 #stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #9FD6F5; }
 #scene, #fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #scene { z-index: 0; touch-action: none; }
@@ -25,6 +26,7 @@ button { font: inherit; padding: 0; cursor: pointer; }
 #play svg { margin-left: 8%; }
 .way { position: absolute; top: 50%; width: 21em; aspect-ratio: 1; border-radius: 50%; border: .9em solid var(--c); background: #FFFDF5; box-shadow: 0 1em 2.6em rgba(0,0,0,.4); transform: translate(-50%, -50%); z-index: 8; animation: breathe 2.6s ease-in-out infinite; }
 .way svg { width: 84%; height: 84%; vertical-align: middle; }
+.way .lbl { position: absolute; left: 50%; top: 100%; margin-top: 1.1em; transform: translateX(-50%); white-space: nowrap; padding: .25em .8em; border-radius: 1em; background: var(--c); color: #fff; font-size: 3.2em; font-weight: 600; box-shadow: 0 .15em .4em rgba(0,0,0,.3); }
 #find { left: 55%; --c: #4FA3E0; }
 #hide { left: 80%; --c: #5CB356; animation-delay: -1.3s; }
 .way:focus-visible { outline: .5em solid #fff; outline-offset: .3em; }
@@ -38,6 +40,10 @@ button { font: inherit; padding: 0; cursor: pointer; }
 #mic.off svg { opacity: .55; }
 #mic.off .slash { display: inline; }
 
+/* words for the student: what to do now */
+#say { position: absolute; left: 26.5%; top: 3%; transform: translateX(-50%); width: max-content; max-width: 21%; padding: .35em 1em; border-radius: 1.2em; background: rgba(255,253,245,.96); color: #2F4A3A; font-size: 3em; font-weight: 600; text-align: center; line-height: 1.15; box-shadow: 0 .2em .6em rgba(0,0,0,.35); z-index: 7; pointer-events: none; }
+#say.pop { animation: saypop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes saypop { 0% { transform: translateX(-50%) scale(.4); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 #debug { position: absolute; left: 1%; bottom: 1%; max-width: 60%; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.6); color: #fff; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; z-index: 9; pointer-events: none; }
 #debug:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .way { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .way, #say { animation: none !important; } }

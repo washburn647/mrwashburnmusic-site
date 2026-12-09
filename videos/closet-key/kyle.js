@@ -84,6 +84,7 @@
     const parts = { body: q('.k-body'), armL: q('.k-arm.l'), armR: q('.k-arm.r'), banjo: q('.k-banjo'), head: q('.k-head'), mouth: q('.k-mouth ellipse'), eyes: q('.k-eyes') };
     const pack = packer(canvas);
     let clip = null;
+    let shown = false; // a filmed frame has been drawn
     let size = 0.7;
     let want = 0.7;
     let last = performance.now();
@@ -105,9 +106,14 @@
         box.style.transform = `scale(${size.toFixed(4)})`;
         const v = clip?.video?.() || null;
         const drawn = !!pack && !!v && pack.draw(v);
-        canvas.style.visibility = drawn ? 'visible' : 'hidden';
-        fig.style.visibility = drawn ? 'hidden' : 'visible';
-        if (!drawn) act(now / 1000, dt);
+        if (drawn) shown = true;
+        // A filmed clip that isn't ready yet (just started, or seeking) keeps his last frame up:
+        // the drawn stand-in is only for clips with no film, or when video can't play at all.
+        const filmed = !!pack && shown && !!clip?.spec?.file && !clip?.failed?.();
+        const real = drawn || filmed;
+        canvas.style.visibility = real ? 'visible' : 'hidden';
+        fig.style.visibility = real ? 'hidden' : 'visible';
+        if (!real) act(now / 1000, dt);
       },
     };
 
