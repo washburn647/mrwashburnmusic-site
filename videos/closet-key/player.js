@@ -38,8 +38,21 @@
   addEventListener('resize', fit);
   fit();
 
-  B.find.innerHTML = A.findIcon;
-  B.hide.innerHTML = A.hideIcon;
+  B.find.innerHTML = `${A.findIcon}<span class="lbl">Look and Find</span>`;
+  B.hide.innerHTML = `${A.hideIcon}<span class="lbl">Hide It</span>`;
+
+  /* Words for the student: what to do now. For ms, or until the next words (or none). */
+  const sayEl = $('say');
+  let sayTimer = 0;
+  function say(text, ms = 0) {
+    clearTimeout(sayTimer);
+    if (!text) { sayEl.classList.add('hide'); sayEl.textContent = ''; return; }
+    sayEl.textContent = text;
+    sayEl.classList.remove('hide', 'pop');
+    void sayEl.offsetWidth;
+    sayEl.classList.add('pop');
+    if (ms) sayTimer = setTimeout(() => say(''), ms);
+  }
 
   let sound = null; // made on the first tap (browsers start sound only then)
   const garden = window.ClosetGarden.create({ scene: $('scene'), fx: $('fx'), sfx: (n) => sound?.sfx(n) });
@@ -60,7 +73,7 @@
       v.src = spec.file;
       v.playsInline = true;
       v.setAttribute('playsinline', '');
-      v.preload = 'metadata';
+      v.preload = /^(found|nudge|wait|loop|banjo)$/.test(name) ? 'auto' : 'metadata'; // the short ones ready to draw at once
       $('vids').append(v);
       vids.push(v);
     }
@@ -74,6 +87,7 @@
       spec,
       vids,
       video: () => (clock ? null : vids[vi] || null),
+      failed: () => !!clock && vids.length > 0, // filmed, but playing on a clock (it can't play)
       t() {
         if (!clock) return vids[vi]?.currentTime || 0;
         const t = clock.at + (performance.now() - clock.t0) / 1000;
@@ -231,21 +245,31 @@
     setMic(false);
   }
   addEventListener('pagehide', closeMic);
+  /* The mic button: off, and on again, at any point in Hide (it goes by what it shows). */
+  const HIDING = ['hideIntro', 'warmup', 'pick', 'tuck', 'seek'];
   B.mic.addEventListener('click', async () => {
-    micWanted = !micWanted;
+    micWanted = !micOn;
     if (!micWanted) {
       closeMic();
+      if (mode === 'warmup') skipNow?.();
       if (mode === 'seek') restartSeek();
-    } else if (mode === 'pick' || mode === 'tuck' || mode === 'seek') {
-      await openMic();
-      if (mode === 'seek') restartSeek();
+      return;
     }
+    if (!HIDING.includes(mode)) return;
+    setMic(true); // shows on at once; off again if the mic can't open
+    const ok = await openMic();
+    if (!ok) {
+      micWanted = false;
+      return;
+    }
+    if (mode === 'seek') restartSeek();
   });
 
   // ---- the flow
   let mode = 'cover';
   let rounds = 0;
   let hidSeen = false;
+  let hiding = false; // this round is Hide's
 
   B.play.addEventListener('click', () => {
     hide(B.play);
@@ -261,6 +285,7 @@
 
   function toMenu() {
     mode = 'menu';
+    say('');
     stopSeek();
     if (micOn || listener.isOpen) closeMic();
     garden.mode = 'off';
@@ -282,6 +307,7 @@
     if (mode !== 'menu') return;
     sound?.resume();
     mode = 'find';
+    hiding = false;
     hide(B.find, B.hide, B.done);
     show(B.menu);
     newGarden('find');
@@ -292,6 +318,7 @@
     garden.setKey(garden.spots.find((s) => s.id === k.id));
     garden.onFound = () => found();
     garden.mode = 'find';
+    say('Find the key!', 3500);
   });
 
   async function found() {
@@ -301,6 +328,7 @@
     if (listener.isOpen) closeMic();
     hide(B.menu, B.mic, B.skip);
     rounds++;
+    say(hiding ? 'Mookie found it!' : 'You found it!');
     kyle.size(1);
     const clip = oneOf(clips.found, 'found');
     play(clip, 0, 1);
@@ -313,6 +341,7 @@
     if (mode !== 'menu') return;
     sound?.resume();
     mode = 'hideIntro';
+    hiding = true;
     hide(B.find, B.hide, B.done);
     const mic = openMic();
     if (!hidSeen) {
@@ -342,6 +371,7 @@
     kyle.size(0.85);
     show(B.skip);
     play(clip, 0, 1);
+    say('Sing with Kyle!');
     return new Promise((done) => {
       let timer = 0;
       const end = () => {
@@ -352,6 +382,7 @@
           skipNow = null;
           hide(B.skip);
         }
+        say('');
         if (loud.length >= 60 && soft.length >= 60) cal = window.ClosetLoud.create().calibrate(loud, soft);
         done();
       };
@@ -362,6 +393,8 @@
         const inLoud = t >= w.loud[0] && t < w.loud[1];
         const inSoft = t >= w.soft[0] && t < w.soft[1];
         sound?.level(inLoud || inSoft ? DUCK : 1, 0.1);
+        const words = inLoud ? 'Sing it LOUD!' : inSoft ? 'Now sing it soft…' : 'Sing with Kyle!';
+        if (sayEl.textContent !== words) say(words);
         if ((inLoud || inSoft) && listener.isOpen) {
           const db = listener.level * 55 - 70;
           (inLoud ? loud : soft).push(db);
@@ -377,6 +410,7 @@
     show(B.menu, B.mic);
     newGarden('hide');
     garden.pose('cover');
+    say('Hide the key! Tap a spot in the garden.');
     garden.mode = 'pick';
     garden.pickable(true);
     play(clips.wait, S.wait.first, 0.6);
@@ -384,6 +418,7 @@
     garden.onPick = async (spot) => {
       if (mode !== 'pick') return;
       mode = 'tuck';
+      say('');
       garden.onPick = null;
       garden.mode = 'off';
       garden.pickable(false);
@@ -415,6 +450,7 @@
     newSeek(spot);
     garden.onCell = (cell) => { if (mode === 'seek') act(seek.next(cell, now()), cell); };
     startT = now() + (micOn ? 2.5 : 1.2); // a moment for the class to start singing
+    say(micOn ? 'Sing to help Mookie find it! Louder when he gets close.' : 'Mookie is looking for the key…', micOn ? 6000 : 4000);
   }
   function newSeek(spot) {
     ears = micOn ? window.ClosetLoud.create(cal) : null;
@@ -483,6 +519,7 @@
 
   async function nudge() {
     alone = true;
+    if (micOn) say('Sing! Mookie is listening.', 4000);
     if (nudges >= 2 || deaf) return;
     nudges++;
     deaf = true;

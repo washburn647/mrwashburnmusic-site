@@ -12,6 +12,10 @@
   loud verse and a soft one, to learn how loud this room sings. With no mic, Mookie looks by
   himself.
 
+A few words at the top left say what to do now (Find the key!, Hide the key!, Sing to help
+Mookie find it!), and the two ways to play are labelled Look and Find and Hide It. The mic
+button turns the mic off and on again at any point in Hide.
+
 Every round is a new garden, with 12 to 16 hiding spots: the key in one, a critter in most of
 the rest. After a round, Done plays the goodbye; the house button goes back to the two ways to play.
 
@@ -41,7 +45,9 @@ They were cut from one green-screen take (`Closet Key.MP4` and the Zoom's `Close
 Kyle's Claude Files videos folder) by `tools/closet_key_clips.py`, which lists where in the take
 each clip is. To re-cut one, change its times there and run it with the two files. The loops
 were picked where Kyle's pose at the end matches the start, a whole number of verses apart, and
-each ends with a 0.4 s blend back into its start. Found it has 8 reactions and Can't hear you 3.
+each ends with a 0.4 s blend back into its start. The sung loop starts on the start of a line,
+so Find's singing comes in at once. Each frame is keyed at the camera's full size and then made
+smaller (720 × 2560), so the edges stay smooth. Found it has 8 reactions and Can't hear you 3.
 
 | `song.js` | Take | Kyle |
 |---|---|---|
@@ -77,7 +83,7 @@ how soft the edge is. Keyed in an editor instead, exported with its see-through 
 ffmpeg -i keyed.mov -filter_complex "[0:v]crop=ih*9/16:ih,scale=540:960,format=yuva420p,split[c][k];[k]alphaextract,format=yuv420p[m];[c]format=yuv420p[p];[p][m]vstack" -c:v libx264 -crf 20 -pix_fmt yuv420p -g 48 -c:a aac -b:a 160k -movflags +faststart clips/loop.mp4
 ```
 
-Either way a clip is 540 × 1920, H.264 and AAC, under Cloudflare's 25 MiB a file.
+Either way a clip is Kyle over his cut-out (ours are 720 × 2560), H.264 and AAC, under Cloudflare's 25 MiB a file.
 
 ## Listening
 

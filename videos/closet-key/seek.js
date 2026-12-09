@@ -33,7 +33,7 @@
   const LATER = 1.2; // seconds on a way before softer means that way
   const HUSH = 8; // seconds he waits when nobody's singing, before he looks by himself
 
-  function create(maze, key, { rng = Math.random, ears = null, spots = [], nose0 = ears ? 0 : 0.15, grow = ears ? 1 / 60 : 1 / 40, patience = 75, ask = ASK } = {}) {
+  function create(maze, key, { rng = Math.random, ears = null, spots = [], nose0 = ears ? 0 : 0.02, grow = ears ? 1 / 60 : 1 / 70, patience = 75, ask = ASK } = {}) {
     const dist = M.dist(maze, key.c, key.r);
     const visits = maze.open.map((row) => row.map(() => 0));
     const cold = new Map();
