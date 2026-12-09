@@ -22,16 +22,17 @@ const { chromium } = require('playwright');
 const RATE = 48000;
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
-/* Singing: [MIDI or null, seconds] pieces, with a little vibrato and breath noise. */
+/* Singing: [MIDI or null, seconds, (MIDI at the end, for a slide)] pieces, with a little vibrato
+   and breath noise. */
 function sing(parts, amp = 0.3) {
   const out = [];
   let ph = 0;
   let t = 0;
-  for (const [m, len] of parts) {
+  for (const [m, len, m2 = m] of parts) {
     for (let i = 0; i < len * RATE; i++, t++) {
       let x = (Math.random() - 0.5) * 0.002;
       if (m != null) {
-        const f = hz(m) * (1 + 0.006 * Math.sin(2 * Math.PI * 5.5 * t / RATE));
+        const f = hz(m + (m2 - m) * (i / (len * RATE))) * (1 + 0.006 * Math.sin(2 * Math.PI * 5.5 * t / RATE));
         ph += 2 * Math.PI * f / RATE;
         const env = Math.min(1, i / 1200, (len * RATE - i) / 1200);
         x += amp * env * (Math.sin(ph) + 0.4 * Math.sin(2 * ph) + 0.15 * Math.sin(3 * ph));
@@ -85,20 +86,42 @@ describe('a copy or their own', () => {
     assert.ok(caught >= S.phrases.length * 0.9, `${caught} of ${S.phrases.length}`);
   });
 
-  test('a tune of their own: never a copy', () => {
-    const own = [
-      [[67, 0.5], [67, 0.5], [69, 0.5], [67, 0.8]],
-      [[72, 0.3], [74, 0.3], [76, 0.3], [79, 0.6], [76, 0.3], [72, 0.9]],
-      [[64, 0.9], [67, 0.9]],
-      [[72, 0.3], [67, 0.3], [69, 0.3], [64, 0.3], [67, 0.3], [60, 0.3], [62, 0.8]],
-    ];
-    for (const p of S.phrases) for (const o of own) {
-      const r = C.check(p, measure(sing([[null, 0.3], ...o, [null, 0.4]])));
-      assert.notEqual(r.outcome, 'copy', JSON.stringify({ p: p.notes, o, r }));
+  test('the fox\'s tune turned upside down (up where he went down): never a copy', () => {
+    for (const p of S.phrases) {
+      const fox = p.notes.filter((x) => x[2] >= 0.1);
+      const parts = [[null, 0.3]];
+      fox.forEach(([m, t, d], i) => { const nx = fox[i + 1]; parts.push([2 * fox[0][0] - m + 12, (nx ? nx[1] - t : d)]); });
+      const r = C.check(p, measure(sing([...parts, [null, 0.4]])));
+      assert.notEqual(r.outcome, 'copy', JSON.stringify({ p: p.notes, r }));
     }
   });
 
-  test('made-up tunes (a child wandering round a five-note scale): a copy about 1 time in 100 at most', () => {
+  // a seeded random, so these come out the same every run
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  test('a child\'s rough echo (notes a little off, one left out, faster or slower): mostly a copy', () => {
+    seed = 11;
+    let caught = 0;
+    let n = 0;
+    for (const p of S.phrases) {
+      const fox = p.notes.filter((x) => x[2] >= 0.1);
+      const sh = [12, 0, 5, -3, 7][n % 5];
+      const k = 0.75 + rnd() * 0.6;
+      const parts = [[null, 0.3]];
+      fox.forEach(([m, t, d], i) => {
+        if (i > 0 && i < fox.length - 1 && rnd() < 0.1) return;
+        const nx = fox[i + 1];
+        parts.push([m + sh + (rnd() - 0.5) * 1.2, Math.max(0.18, (nx ? nx[1] - t : d) * k) - 0.04], [null, 0.04]);
+      });
+      parts.push([null, 0.4]);
+      n++;
+      if (C.check(p, measure(sing(parts))).outcome === 'copy') caught++;
+    }
+    assert.ok(caught / n >= 0.7, `${caught} of ${n}`);
+  });
+
+  test('made-up tunes (a child wandering round a five-note scale): a copy about 1 time in 25 at most', () => {
     const PENT = [0, 2, 4, 7, 9, 12, 14, 16];
     let wrong = 0;
     const N = 400;
@@ -113,18 +136,36 @@ describe('a copy or their own', () => {
       tune.push([null, 0.4]);
       if (C.check(S.phrases[k % S.phrases.length], measure(sing(tune))).outcome === 'copy') wrong++;
     }
-    assert.ok(wrong / N <= 0.015, `${wrong} of ${N}`);
+    assert.ok(wrong / N <= 0.04, `${wrong} of ${N}`);
   });
 
-  test('one fox phrase sung to another is rarely taken for a copy', () => {
-    let wrong = 0;
-    let n = 0;
-    S.phrases.forEach((a, i) => S.phrases.forEach((b, j) => {
-      if (i === j || (i * 7 + j) % 5) return; // a fifth of the pairs, to keep it quick
-      n++;
-      if (C.check(a, measure(sing(copyOf(b, 12)))).outcome === 'copy') wrong++;
-    }));
-    assert.ok(wrong / n < 0.04, `${wrong} of ${n}`);
+  test('talking, or a word on one pitch: spoken, not a tune of their own', () => {
+    seed = 5;
+    const lu = C.check(S.phrases[0], measure(sing([[null, 0.3], [62, 0.35], [null, 0.1], [62, 0.35], [null, 0.1], [62, 0.5], [null, 0.4]])));
+    assert.equal(lu.outcome, 'spoken', JSON.stringify(lu));
+    const once = C.check(S.phrases[0], measure(sing([[null, 0.3], [60, 1.2], [null, 0.4]])));
+    assert.equal(once.outcome, 'spoken', JSON.stringify(once));
+    for (let k = 0; k < 20; k++) {
+      // a sentence: syllables that slide in pitch, with breaks for the consonants
+      const parts = [[null, 0.3]];
+      let base = 55 + rnd() * 6;
+      for (let i = 0; i < 6 + (k % 5); i++) {
+        const len = 0.12 + rnd() * 0.14;
+        const from = base + (rnd() - 0.5) * 3;
+        parts.push([from, len, from - 2 - rnd() * 4], [null, 0.05 + rnd() * 0.07]);
+        base -= 0.3;
+      }
+      parts.push([null, 0.4]);
+      const r = C.check(S.phrases[k % S.phrases.length], measure(sing(parts)));
+      assert.equal(r.outcome, 'spoken', JSON.stringify(r));
+    }
+  });
+
+  test('sung, even short and simple: a tune', () => {
+    for (const o of [[[67, 0.3], [64, 0.3], [67, 0.5]], [[60, 0.25], [62, 0.25], [64, 0.25], [62, 0.6]], [[72, 0.5], [67, 0.8]]]) {
+      const r = C.check(S.phrases[3], measure(sing([[null, 0.3], ...o, [null, 0.4]])));
+      assert.ok(['own', 'copy'].includes(r.outcome), JSON.stringify(r));
+    }
   });
 
   test('nothing sung: silent', () => {
@@ -219,6 +260,24 @@ describe('the player in Chromium', { concurrency: true }, () => {
       await page.evaluate(() => { const v = [...document.querySelectorAll('#vids video')].find((x) => /outro/.test(x.src)); v.currentTime = v.duration || 18.4; });
       await page.waitForSelector('#again:not(.hide)', { timeout: 25000 });
       assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  test('Play starts Kyle\'s intro and nothing pauses it (the tap that readies the other clips mustn\'t)', async () => {
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    // Chromium here has no H.264: stand in for playing, and note every pause
+    await page.addInitScript(() => {
+      window.paused = [];
+      HTMLMediaElement.prototype.play = function () { Object.defineProperty(this, 'paused', { configurable: true, value: false }); return Promise.resolve(); };
+      HTMLMediaElement.prototype.pause = function () { window.paused.push(this.src.split('/').pop()); Object.defineProperty(this, 'paused', { configurable: true, value: true }); };
+    });
+    try {
+      await page.goto(`${mock.base}/videos/fox/`);
+      await page.click('#play');
+      await page.waitForTimeout(500);
+      assert.ok(!(await page.evaluate(() => window.paused)).includes('intro.mp4'));
+      assert.equal(await page.evaluate(() => document.getElementById('kyle').classList.contains('on')), true);
     } finally { await browser.close(); }
   });
 

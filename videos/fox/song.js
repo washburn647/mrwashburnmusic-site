@@ -1,16 +1,16 @@
 /* Talk to the Fox: Kyle's clips, and the fox's singing.
 
    intro, outro: Kyle, packed (Kyle on top, his cut-out underneath; see README), at 608 x 2160.
+     Each starts just before Kyle talks; he fades in, and at the end of the outro stays still.
      pop: when Kyle motions to his left, and the fox pops up there. Times in seconds of the clip.
-     look: [from, to] stretches where the fox watches Kyle and nods along.
-     exit: when Kyle has walked off behind the oak.
+     wave: when Kyle motions to the fox in the outro, and the fox waves.
    fox: one sound file with the phrases Kyle sang for the fox, one after another. The few with
      fewer than four notes aren't used: an answer that short can't be told from a copy.
      Each phrase: where it starts and how long it is (s), its notes as sung ([MIDI, start, length],
      for telling a copy), and how open the fox's mouth is, 0-9, every 40 ms. */
 (typeof window !== 'undefined' ? window : globalThis).FOX_SONG = {
-  intro: { file: 'clips/intro.mp4', dur: 58.5, pop: 25.9, look: [[25.9, 58]], exit: 57.6 },
-  outro: { file: 'clips/outro.mp4', dur: 18.5, wave: 7.4, exit: 17.6 },
+  intro: { file: 'clips/intro.mp4', dur: 49, pop: 19.9 },
+  outro: { file: 'clips/outro.mp4', dur: 8.5, wave: 1.6 },
   fox: { file: 'clips/fox.mp4', step: 0.04 },
   phrases: [
     { at: 0.0, dur: 2.63, notes: [[60.3,0.16,0.56],[56.8,0.8,0.44],[54.4,1.28,0.08],[55.3,1.36,0.24],[56.7,1.6,0.24],[53.4,1.96,0.52]], mouth: '00047778887899877765877677766666597666458766654387666544322111000' },

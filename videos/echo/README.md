@@ -49,6 +49,13 @@ A step's `tries` (default 2) is how many goes before moving on; `onward` is the 
 last miss. With the mic off or refused, every echo still gets its time and the song plays
 straight through.
 
+## Sung, not spoken
+
+`EchoListen.sungOf(frames)` says whether what was heard was a tune: at least two notes held
+steady (0.16 s or more each, within about a semitone), at least a semitone and a half apart, with half the voice or more on held
+notes. Speech slides between pitches, and a word said on one pitch (a monotone "lu") has no
+tune, so neither counts. For arioso players (Talk to the Fox), where the answer must be sung.
+
 ## Filming tips
 
 - Leave silence on the soundtrack where the students sing (or use `at` with only quiet

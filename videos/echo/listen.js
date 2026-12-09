@@ -141,6 +141,41 @@
     return (hit / n) * (total ? secs / total : 0);
   }
 
+  /* Was it sung, or spoken? For arioso (making up a tune), an answer has to be a tune: notes
+     held on a pitch for a moment, and more than one pitch. Speech slides about between pitches
+     and holds few of them; a word said (or sung) on one pitch, like "lu", has no tune.
+     frames as listen() measures them. Answers { sung, notes (held, in order), held (share of the
+     voice spent on held notes, 0-1), range (semitones between the lowest and highest) }. */
+  const SUNG = { minNote: 0.16, steady: 0.9, notes: 2, range: 1.5, held: 0.5 };
+  function sungOf(frames, o = SUNG) {
+    const voiced = frames.filter((f) => f.midi != null && f.db > NOISE_DB);
+    // runs of voice without a break or a jump, and of those the notes: long enough, and steady
+    // (a sung note keeps its pitch; a spoken syllable slides)
+    const notes = [];
+    let run = [];
+    const flush = () => {
+      const dur = run.length * STEP;
+      if (dur >= o.minNote) {
+        const ms = run.map((f) => f.midi).sort((x, y) => x - y);
+        const lo = ms[Math.floor(ms.length * 0.1)];
+        const hi = ms[Math.ceil(ms.length * 0.9) - 1];
+        if (hi - lo <= o.steady) notes.push({ midi: ms[ms.length >> 1], t: run[0].t, dur });
+      }
+      run = [];
+    };
+    for (const f of voiced) {
+      const last = run[run.length - 1];
+      if (last && (f.t - last.t > STEP * 2.5 || Math.abs(f.midi - last.midi) > 0.8)) flush();
+      run.push(f);
+    }
+    flush();
+    const voice = voiced.length * STEP;
+    const held = voice ? notes.reduce((a, n) => a + n.dur, 0) / voice : 0;
+    const ms = notes.map((n) => n.midi);
+    const range = ms.length ? Math.max(...ms) - Math.min(...ms) : 0;
+    return { sung: notes.length >= o.notes && range >= o.range && held >= o.held, notes, held: +held.toFixed(2), range: +range.toFixed(1) };
+  }
+
   /* frames: [{ t, db, midi }] as listen() measures them (midi null when no pitch was found).
      Answers { outcome, heard (s of voice), level (dB), score (0-1), sung: [midi] }. */
   function judge(frames, echo = {}) {
@@ -278,5 +313,5 @@
     };
   }
 
-  root.EchoListen = { createListener, judge, lengthOf, pitchOf, notesOf, midiOf, dbOf, STEP };
+  root.EchoListen = { createListener, judge, sungOf, SUNG, lengthOf, pitchOf, notesOf, midiOf, dbOf, STEP };
 })(typeof window !== 'undefined' ? window : globalThis);
