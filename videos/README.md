@@ -101,7 +101,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | `slide-whistle/` | Slide Whistle | Vocal Warmup | player: Kyle plays a slide, its line draws; the student sings it back and their voice draws its line, for stars (its own README) |
 | `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
 | `closet-key/` | Closet Key | Simple Songs | player: Mookie looks for the key in a garden maze, by Kyle's singing or the class's (its own README) |
-| `balloon-dance/` | Balloon Dance | Movement Exploration | player: big and little pumps at random, then pop (fall down) or let go (fly around) (its own README) |
+| `balloon-dance/` | Balloon Dance | Movement Exploration | player: Kyle's balloons in a shuffled order, big and little pumps, then pop (fall down) or let go (fly around) (its own README) |
 | `fox/` | Talk to the Fox | Arioso | player: the fox sings, the student makes up an answer (not a copy) (its own README) |
 | `shake-freeze/` | Shake and Freeze | Movement Exploration | player: pick a body part on Wiggles (or ?), shake it with Kyle's tambourine, freeze on the hit |
 | `telephone-poles/` | Two Tall Telephone Poles | Form and Expression | player: pick 0 to 10, the birds swing that many times |
