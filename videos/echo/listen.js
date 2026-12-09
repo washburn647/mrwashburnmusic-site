@@ -19,6 +19,8 @@
                 for a player that judges the singing its own way. Kept in memory only.
      quiet      seconds: stop listening early once there has been singing and then this long
                 without any (the student has finished). `for` is then the longest it listens.
+     each       a function given each of those measurements as it is made, for a player that
+                draws the singing live (the slide whistle's line). Kept in memory only.
    judge() answers 'great', 'louder' (not heard, or too quiet) or 'again' (heard, not right).
 
    Works as a plain <script> (window.EchoListen) and in Node (tests). */
@@ -188,6 +190,7 @@
     let quiet = 0;
     let lastVoice = -1;
     let voiced = 0;
+    let each = null;
 
     function tick() {
       an.getFloatTimeDomainData(buf);
@@ -196,9 +199,11 @@
       if (!frames) return;
       const p = db > NOISE_DB ? pitchOf(buf, ctx.sampleRate, scratch) : null;
       const t = frames.length * STEP;
-      frames.push({ t, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null });
-      if (p && p.clarity > 0.8) { voiced += STEP; lastVoice = t; }
-      if (ctx.currentTime >= until || (quiet && voiced >= MIN_SING && t - lastVoice >= quiet)) finish();
+      const f = { t, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null };
+      frames.push(f);
+      if (f.midi != null) { voiced += STEP; lastVoice = t; }
+      each?.(f);
+      if (frames && (ctx.currentTime >= until || (quiet && voiced >= MIN_SING && t - lastVoice >= quiet))) finish();
     }
 
     function finish() {
@@ -206,6 +211,7 @@
       const d = done;
       frames = null;
       done = null;
+      each = null;
       d?.(f || []);
     }
 
@@ -244,6 +250,7 @@
         if (!stream) return Promise.resolve(null);
         if (done) finish();
         frames = [];
+        each = typeof echo.each === 'function' ? echo.each : null;
         until = ctx.currentTime + lengthOf(echo);
         quiet = echo.quiet || 0;
         lastVoice = -1;
@@ -256,6 +263,7 @@
         const d = done;
         frames = null;
         done = null;
+        each = null;
         d(null);
       },
       close() {

@@ -27,17 +27,21 @@ the rest. After a round, Done plays the goodbye; the house button goes back to t
 - `seek.js`: Hide mode's Mookie: at a fork he tries a way, slowly, and listens. Louder: on he
   goes. Softer: back, and another way. He follows his nose a little, more as time goes on, so a
   round always ends.
-- `pics/cover.jpg`: behind Play, and the picture for the Song Videos card. Its left side is
-  empty: once Kyle is filmed, a still with him there.
-- `clips/`: Kyle's clips (none yet). They go through the Worker, which answers byte ranges (iPads
+- `pics/cover.jpg`: behind Play, and the picture for the Song Videos card, with Kyle on the left.
+- `clips/`: Kyle's clips, filmed 8 December 2026. They go through the Worker, which answers byte ranges (iPads
   play video no other way): `run_worker_first` in `wrangler.jsonc`, `clipRange` in
   `worker/index.js`.
 
 ## Kyle's clips
 
-Until a clip is filmed, a drawn stand-in acts it out, with a made-up banjo and tune
-(`sound.js`). To add one, put it in `clips/` and set its `file` and `dur` in `song.js` (and the
-times it lists for that clip).
+All of them are filmed. A clip with no `file` in `song.js` would be acted out by the drawn
+stand-in, with a made-up banjo and tune (`sound.js`).
+
+They were cut from one green-screen take (`Closet Key.MP4` and the Zoom's `Closet Key.wav` in
+Kyle's Claude Files videos folder) by `tools/closet_key_clips.py`, which lists where in the take
+each clip is. To re-cut one, change its times there and run it with the two files. The loops
+were picked where Kyle's pose at the end matches the start, a whole number of verses apart, and
+each ends with a 0.4 s blend back into its start. Found it has 8 reactions and Can't hear you 3.
 
 | `song.js` | Take | Kyle |
 |---|---|---|
