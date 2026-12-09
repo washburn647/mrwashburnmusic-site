@@ -17,6 +17,7 @@ const PARTS = [
   ['/home/', '/home/manifest.webmanifest', null],
   ['/videos/', '/videos/manifest.webmanifest', null],
   ['/videos/charlie/', '/videos/manifest.webmanifest', '/videos/'],
+  ['/videos/fox/', '/videos/manifest.webmanifest', '/videos/'],
   ['/games/', '/games/manifest.webmanifest', null],
   ['/games/copy-cat/', '/games/manifest.webmanifest', null],
   ['/games/memory/', '/games/manifest.webmanifest', null],

@@ -30,7 +30,7 @@
     //    "/videos/jenny-jenkins/clips/*", "/videos/rooster/clips/*",
     //    "/videos/telephone-poles/clips/*", "/videos/old-woman/clips/*",
     //    "/videos/spaghetti/clips/*", "/videos/buggy/clips/*",
-    //    "/videos/closet-key/clips/*", "/videos/slide-whistle/clips/*",
+    //    "/videos/closet-key/clips/*", "/videos/slide-whistle/clips/*", "/videos/fox/clips/*",
     //    "/library/audio/*"]
     "run_worker_first": ["/*", "!/assets/*", "!/sub/*", "!/lesson/*", "!/class/*"]
   },
