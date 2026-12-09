@@ -47,12 +47,13 @@ describe('the clips', () => {
   test('each splash is in a verse, in time order, on Kyle', () => {
     for (const n of ['step', 'fast', 'jumble']) {
       const { hits, verses } = S[n];
-      assert.ok(hits.length >= verses.length * 3, `${n}: ${hits.length} splashes`);
+      // each verse's twelve sung motions ("sea, sea, sea" four times), one or both hands
+      for (const v of verses) assert.equal(new Set(hits.filter(([t]) => t >= v.at && t <= v.end + 0.3).map(([t]) => t)).size, 12, `${n} ${v.motion}`);
       let t0 = 0;
       for (const [t, m, x, y] of hits) {
         assert.ok(t >= t0, `${n} at ${t}`); t0 = t;
         const v = verses.find((v) => t >= v.at - 0.3 && t <= v.end + 0.3);
-        assert.ok(v && v.motion === m, `${n} at ${t}: ${m}`);
+        assert.ok(v && (v.motion === m || (v.motion === 'all' && window.SailorArt.ORDER.includes(m))), `${n} at ${t}: ${m}`);
         assert.ok(x > 0.15 && x < 0.85 && y > 0.1 && y < 0.95, `${n} at ${t}: ${x}, ${y}`);
       }
     }
