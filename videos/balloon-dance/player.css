@@ -1,0 +1,51 @@
+@font-face { font-family: "Fredoka"; src: url("/assets/fonts/fredoka-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #20324a; overflow: hidden; font-family: "Fredoka", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #8fd3ff; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* the sky, clouds, flags and grass */
+#sky { position: absolute; inset: 0; background: linear-gradient(#5fbaf5 0%, #a9e0ff 62%, #dff4ff 84%); }
+.cloud { position: absolute; width: 18em; height: 5em; background: #fff; border-radius: 5em; opacity: .9; animation: drift linear infinite; }
+.cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.cloud::before { width: 8em; height: 8em; left: 2.5em; top: -4em; }
+.cloud::after { width: 6em; height: 6em; left: 8.5em; top: -2.6em; }
+.c1 { top: 22%; font-size: .9em; animation-duration: 95s; animation-delay: -30s; }
+.c2 { top: 9%; font-size: .6em; animation-duration: 140s; animation-delay: -95s; opacity: .75; }
+.c3 { top: 40%; font-size: .5em; animation-duration: 120s; animation-delay: -10s; opacity: .7; }
+@keyframes drift { from { transform: translateX(-30em); } to { transform: translateX(120em); } }
+#bunting { position: absolute; left: 0; top: 0; width: 100%; height: 9%; overflow: visible; }
+#grass { position: absolute; left: 0; right: 0; bottom: 0; height: 13%; background: linear-gradient(#7fd36a, #4fae45); border-top: .5em solid #93e07c; }
+
+/* Kyle, cut out and standing on the grass */
+#kyle { position: absolute; left: 2%; bottom: -3%; height: 112%; aspect-ratio: 540 / 960; z-index: 2; }
+#kcan { width: 100%; height: 100%; display: block; }
+#vids { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+#vids video { width: 1px; height: 1px; }
+
+/* the balloon */
+#balloon { position: absolute; left: 0; top: 0; width: 22em; height: 30em; margin: -24em 0 0 -11em; z-index: 3; transform-origin: 50% 80%; will-change: transform; }
+#balloon svg { width: 100%; height: 100%; overflow: visible; display: block; }
+#air { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.puff { position: absolute; width: 2.2em; height: 2.2em; margin: -1.1em; border-radius: 50%; background: rgba(255,255,255,.85); animation: puff .7s ease-in forwards; }
+@keyframes puff { from { transform: translate(var(--x), var(--y)) scale(1.2); opacity: 0; } 25% { opacity: 1; } to { transform: translate(0, 0) scale(.3); opacity: 0; } }
+#bits { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.bit { position: absolute; width: 2.4em; height: 1.4em; margin: -.7em -1.2em; border-radius: .5em .2em; }
+.boom { position: absolute; width: 34em; height: 34em; margin: -17em; animation: boom .9s cubic-bezier(.2,1.6,.4,1) forwards; }
+@keyframes boom { from { transform: scale(.2) rotate(-20deg); opacity: 1; } 70% { opacity: 1; } to { transform: scale(1) rotate(0); opacity: 0; } }
+
+/* what's happening, in words */
+#word { position: absolute; left: 66%; top: 6%; transform: translateX(-50%); z-index: 6; white-space: nowrap; color: #fff; font-weight: 600; text-align: center;
+  -webkit-text-stroke: .08em #2c3e66; paint-order: stroke fill; text-shadow: 0 .12em 0 #2c3e66; pointer-events: none; }
+#word.in { animation: pop-in .45s cubic-bezier(.3,1.8,.5,1); }
+#word.big { font-size: 9em; color: #ffd23f; }
+#word.little { font-size: 4.4em; color: #fff; }
+#word.say { font-size: 5.4em; }
+@keyframes pop-in { from { transform: translateX(-50%) scale(.3); opacity: 0; } }
+
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 8; transition: opacity .3s; }
+#cover.gone { opacity: 0; pointer-events: none; }
+#play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 9; }
+#play svg { width: 50%; height: 50%; vertical-align: middle; margin-left: 8%; }
+
+@media (prefers-reduced-motion: reduce) { .cloud { animation: none; } }
