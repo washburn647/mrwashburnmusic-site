@@ -18,7 +18,8 @@
    {"id": "telephone-poles", "title": "Two Tall Telephone Poles", "link": "/videos/telephone-poles/", "pic": "/videos/telephone-poles/pics/cover.jpg"}
   ] },
   {"id": "beat-motions", "name": "Beat Motions", "icon": "👏", "color": "#4B4FB0", "items": [
-   {"id": "aiken-drum", "title": "Aiken Drum", "link": "/videos/aiken-drum/", "pic": "/videos/aiken-drum/pics/cover.jpg"}
+   {"id": "aiken-drum", "title": "Aiken Drum", "link": "/videos/aiken-drum/", "pic": "/videos/aiken-drum/pics/cover.jpg"},
+   {"id": "mother-goonie-bird", "title": "Mother Goonie Bird", "link": "/videos/mother-goonie-bird/", "pic": "/videos/mother-goonie-bird/pics/cover.jpg"}
   ] },
   {"id": "songtales", "name": "Songtales", "icon": "📖", "color": "#8E44AD", "items": [
    {"id": "rooster", "title": "Had a Little Rooster", "link": "/videos/rooster/", "pic": "/videos/rooster/pics/cover.jpg"},

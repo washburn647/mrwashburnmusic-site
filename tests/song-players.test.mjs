@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIDEOS = path.join(ROOT, 'videos');
 const REPO = JSON.parse(fs.readFileSync(path.join(VIDEOS, 'videos.json'), 'utf8'));
-const PLAYERS = ['aiken-drum', 'balloon-dance', 'jenny-jenkins', 'rooster', 'shake-freeze', 'telephone-poles'];
+const PLAYERS = ['aiken-drum', 'balloon-dance', 'jenny-jenkins', 'rooster', 'shake-freeze', 'telephone-poles', 'mother-goonie-bird'];
 const withClips = fs.readdirSync(VIDEOS).filter((d) => fs.existsSync(path.join(VIDEOS, d, 'clips')));
 
 test('every video Song Videos lists is on the site, with its picture', () => {
