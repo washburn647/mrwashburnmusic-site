@@ -147,7 +147,7 @@ test('the studio counts new ones per part, marks read, deletes, blocks and unblo
 /* The public pages that carry the button: every page with the installed-app script, except the
    private lesson students' page. Never the studio, Class, the sub view or the lesson page. */
 const PAGES = ['home/', 'games/', 'games/copy-cat/', 'games/memory/', 'games/word-search/', 'games/guess/', 'games/trivia/', 'games/name-that-tune/', 'library/', 'museum/', 'musician-maker/', 'radio/', 'radio/kids/', 'videos/', 'videos/aiken-drum/', 'videos/buggy/',
-  'videos/charlie/', 'videos/closet-key/', 'videos/fox/', 'videos/jenny-jenkins/', 'videos/rooster/', 'videos/slide-whistle/', 'videos/telephone-poles/'];
+  'videos/charlie/', 'videos/closet-key/', 'videos/fox/', 'videos/jenny-jenkins/', 'videos/rooster/', 'videos/shake-freeze/', 'videos/slide-whistle/', 'videos/telephone-poles/'];
 
 test('the public pages load the button, and private ones don’t', () => {
   const has = (p) => /<script src="\/assets\/feedback\.js"( data-[\w-]+="[^"]*")* defer><\/script>/.test(fs.readFileSync(new URL(p + 'index.html', ROOT), 'utf8'));

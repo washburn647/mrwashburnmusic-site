@@ -127,6 +127,14 @@ their own. Read `videos/fox/README.md` first.
   its code too). `copy.js` tells a copy of the fox's tune from a tune of their own; keep it slow
   to call a copy, so a child is never wrongly told off.
 
+## Shake and Freeze (`videos/shake-freeze/`)
+
+Kyle's movement game: the students pick a body part on Wiggles (or ?), shake it with Kyle's
+tambourine and freeze on the hit. Read `videos/shake-freeze/README.md` first.
+
+- Its clips are packed like Closet Key's (Kyle keyed off the green screen); the README says
+  where each came from in the footage. Tests: `tests/shake-freeze.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.

@@ -322,3 +322,27 @@ test('the studio: add a video, see what is wrong, publish the cleaned file', asy
   await p.close();
   assert.deepEqual(errors.splice(0), []);
 });
+
+test('the studio: a new player in the repo, not live yet, goes into the draft once, to publish', async () => {
+  const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+  const repo = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+  const live = JSON.parse(JSON.stringify(repo));
+  for (const c of live.categories) c.items = c.items.filter((it) => it.id !== 'shake-freeze');
+  let sent = null;
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(live) }));
+  await p.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await p.goto(mock.base + '/studio/videos/');
+  await p.waitForSelector('.cats button');
+  assert.match(await p.locator('.status').innerText(), /Shake and Freeze/);
+  await p.click('button.primary');
+  await p.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
+  const move = sent.categories.find((c) => c.id === 'movement-exploration');
+  assert.deepEqual(move.items.map((x) => x.link), ['/videos/shake-freeze/']);
+  // taken out here, or published: not offered again
+  await p.reload();
+  await p.waitForSelector('.cats button');
+  assert.doesNotMatch(await p.locator('.status').innerText().catch(() => ''), /Shake and Freeze/);
+  assert.equal(await p.evaluate(() => localStorage.getItem('studio-videos-draft')), null);
+  await p.close();
+  assert.deepEqual(errors.splice(0), []);
+});
