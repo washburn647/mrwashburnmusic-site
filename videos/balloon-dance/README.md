@@ -11,19 +11,19 @@ flags; a drawn balloon beside him grows with every pump, so the class can see ho
   round is about 4 to 8 pumps; the words say which (**BIG pump!** or **little pump**) and the
   balloon grows while Kyle's air sound lasts. Then, at random (never three of one in a row):
   - **Pop**: the balloon bursts, "Fall down!", and they lie still for `LIE` (4) seconds.
-  - **Let go**: Kyle unties it and it zooms round the sky to the music for `FLY` (30) seconds
-    from when he lets go, then flutters down: "Back down small!"
+  - **Let go**: Kyle unties it and it zooms round the sky while he makes its noise (the untie
+    clip's `fly` time), then flutters down: "Back down small!"
 - **End** plays the outro, then the start picture again.
 
 The music is Scott Joplin's *Pleasant Moments* from the Music Library
 (`/library/audio/joplin-pleasant-moments.mp3`), on a loop, turned down under Kyle's talking and
 pumps and up for flying (`LEVEL` in `player.js`, Web Audio so iPads turn it down too). The pop
-and the whoosh when he lets go are made in Web Audio. Nothing is recorded or sent.
+is made in Web Audio. Nothing is recorded or sent.
 
 - `index.html`, `player.css`, `player.js`: the player.
 - `clips.js`: Kyle's clips, and when things happen in them (`at`: the air goes in, the pop, the
   let-go; `len`: how long a pump's air sound lasts; `fly`: Kyle flying in an untie clip).
-- `clips/`: packed clips (Kyle on top, his cut-out underneath, 540 × 1920, as Closet Key's), drawn
+- `clips/`: packed clips (Kyle on top, his cut-out underneath, 720 × 2560, like Closet Key's), drawn
   with WebGL. Through the Worker for byte ranges (`run_worker_first`).
 - `pics/cover.jpg`: behind Play, and the picture for the Song Videos card. `pics/balloon.svg`: the
   tab's icon.
@@ -48,4 +48,6 @@ The pumps were found by their air sounds and how high the pump's white end went;
 starts a little before its sound (0.9 s for big, 0.45 s for little). The key is our own, not
 ffmpeg's `chromakey`: the pump stick is green too (bluer than the screen), so a pixel counts as
 screen only where it's green and not blue-green, and the strip of wall above the screen is cut.
+It's worked out on the full 1080 × 1920 frame, softened a little, then scaled down to 720 × 1280,
+so his edges stay smooth (CRF 22).
 Kyle's audio is the WAV, +15 dB through a limiter.

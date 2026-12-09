@@ -1,13 +1,12 @@
 'use strict';
 // Balloon Dance: the class are balloons. After the intro, each round starts small; Kyle pumps
 // them up with big and little pumps, picked at random, and the balloon on the right grows with
-// every one. Once it's full he pops it (they fall down) or lets it go (they fly around to the
-// music for a while), and the next balloon starts small. It goes on until End: the outro plays.
+// every one. Once it's full he pops it (they fall down) or lets it go (they fly around while he
+// makes the balloon's noise), and the next balloon starts small. It goes on until End: the outro plays.
 const B = window.BALLOON, $ = (s) => document.getElementById(s);
 const stage = $('stage'), balloonEl = $('balloon'), word = $('word'), music = $('music');
 const skipB = $('skip'), endB = $('end'), playB = $('play'), cover = $('cover');
 
-const FLY = 30;          // seconds of flying around, from when Kyle lets go
 const LIE = 4;           // seconds lying on the ground after a pop
 const BIG = 0.3, LITTLE = 0.12;   // how much air a pump puts in (full is 1)
 const COLORS = ['#ff4d6d', '#ffb703', '#3a86ff', '#8338ec', '#06d6a0', '#fb5607', '#ff70a6'];
@@ -36,7 +35,7 @@ function packer(canvas) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}'));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 uv;void main(){vec3 c=texture2D(t,vec2(uv.x,uv.y*.5)).rgb;float a=texture2D(t,vec2(uv.x,.5+uv.y*.5)).g;a=smoothstep(.06,.94,a);gl_FragColor=vec4(c*a,a);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 uv;void main(){vec3 c=texture2D(t,vec2(uv.x,uv.y*.5)).rgb;float a=texture2D(t,vec2(uv.x,.5+uv.y*.5)).g;a=smoothstep(.02,.98,a);gl_FragColor=vec4(c*a,a);}'));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
   gl.useProgram(prog);
@@ -220,12 +219,11 @@ function star(n, R, r) {
   for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2, rr = i % 2 ? r : R; d += (i ? 'L' : 'M') + (Math.cos(a) * rr).toFixed(1) + ' ' + (Math.sin(a) * rr).toFixed(1); }
   return d + 'Z';
 }
-function letGo() {
+function letGo(secs) {
   bal.grow = null; bal.s = 1;
   bal.y = bal.y - 7 - 12 * 1.15 / 0.5625;      // from the knot to the middle
-  bal.fly = { t0: performance.now(), vx: -20, vy: -40, tx: 50, ty: 30, next: 0 };
+  bal.fly = { t0: performance.now(), secs, vx: -20, vy: -40, tx: 50, ty: 30, next: 0 };
   bal.rot = 0;
-  sfx('whoosh');
 }
 function drop() {
   if (bal.fly) [bal.x, bal.y] = knotOf(bal.x, bal.y, bal.rot, 0.13 + 1.02 * bal.s);
@@ -248,16 +246,16 @@ function drawBalloon(now) {
   if (bal.fly) {
     // flying: bal.x, bal.y are the balloon's middle; the knot trails behind
     const f = bal.fly, el = (now - f.t0) / 1000;
-    if (now > f.next) { f.tx = 32 + Math.random() * 52; f.ty = 22 + Math.random() * 46; f.next = now + 500 + Math.random() * 900; }
-    const ax = (f.tx - bal.x) * 6 + (Math.random() - 0.5) * 300, ay = (f.ty - bal.y) * 6 + (Math.random() - 0.5) * 300;
+    if (now > f.next) { f.tx = 32 + Math.random() * 52; f.ty = 22 + Math.random() * 46; f.next = now + 300 + Math.random() * 450; }
+    const ax = (f.tx - bal.x) * 14 + (Math.random() - 0.5) * 500, ay = (f.ty - bal.y) * 14 + (Math.random() - 0.5) * 500;
     f.vx = (f.vx + ax * dt) * Math.exp(-dt * 1.2); f.vy = (f.vy + ay * dt) * Math.exp(-dt * 1.2);
     bal.x = Math.max(30, Math.min(86, bal.x + f.vx * dt)); bal.y = Math.max(22, Math.min(72, bal.y + f.vy * dt));
-    bal.s = Math.max(0.45, 1 - el / FLY * 0.55);
+    bal.s = Math.max(0.3, 1 - el / f.secs * 0.7);
     const aim = Math.atan2(f.vy, f.vx) * 180 / Math.PI + 90;
     bal.rot += ((aim - bal.rot + 540) % 360 - 180) * Math.min(1, dt * 5);
     rot = bal.rot;
     [x, y] = knotOf(bal.x, bal.y, rot, size()[1]);
-    if (Math.random() < dt * 8) trail(x, y);
+    if (Math.random() < dt * 14) trail(x, y);
   } else if (bal.drop) {
     bal.drop.vy += 40 * dt;
     bal.y = Math.min(84, bal.y + bal.drop.vy * dt); bal.x += (66 - bal.x) * dt * 1.5;
@@ -304,13 +302,6 @@ function sfx(kind) {
     const n = ac.createBufferSource(), buf = ac.createBuffer(1, ac.sampleRate * 0.25, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.03));
     n.buffer = buf; n.connect(out); out.gain.value = 0.7; n.start(t);
-  } else if (kind === 'whoosh') {
-    const o = ac.createOscillator();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(160, t + 1.4);
-    const lfo = ac.createOscillator(), lg = ac.createGain();
-    lfo.frequency.value = 24; lg.gain.value = 60; lfo.connect(lg).connect(o.frequency);
-    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.12, t + 0.05); out.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-    o.connect(out); o.start(t); lfo.start(t); o.stop(t + 1.6); lfo.stop(t + 1.6);
   }
 }
 
@@ -353,14 +344,16 @@ async function round() {
     level(LEVEL.rest);
     await rest(LIE);
   } else {
-    const at = performance.now() + (c.spec.at + 0.1) * 1000;
-    await play(c, { onT: (t) => { if (!fired && t >= c.spec.at - 0.04) { fired = true; letGo(); level(LEVEL.fly, 0.6); say('Fly around!', 'say', 2600); } } });
-    const left = FLY - (performance.now() - at) / 1000;
-    if (left > 0) await rest(left);
-    drop();
-    level(LEVEL.rest, 1.5);
-    say('Back down small!', 'say', 2400);
-    await rest(2.6);
+    // it flies while Kyle makes its noise, then flutters down
+    const [, flyEnd] = c.spec.fly;
+    await play(c, {
+      onT: (t) => {
+        if (!fired && t >= c.spec.at - 0.04) { fired = true; letGo(flyEnd - c.spec.at); level(LEVEL.fly, 0.4); say('Fly around!', 'say', 2400); }
+        if (fired && bal.fly && t >= flyEnd) { drop(); level(LEVEL.rest, 1.2); say('Back down small!', 'say', 2200); }
+      },
+    });
+    if (bal.fly) drop();
+    await rest(1.2);
   }
   balloonEl.classList.add('hide'); bal.show = 0;
 }
