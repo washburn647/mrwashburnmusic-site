@@ -109,6 +109,14 @@ Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). 
 - Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
   Until they're filmed, a drawn stand-in plays Kyle.
 
+## Shake and Freeze (`videos/shake-freeze/`)
+
+Kyle's movement game: the students pick a body part on Wiggles (or ?), shake it with Kyle's
+tambourine and freeze on the hit. Read `videos/shake-freeze/README.md` first.
+
+- Its clips are packed like Closet Key's (Kyle keyed off the green screen); the README says
+  where each came from in the footage. Tests: `tests/shake-freeze.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
