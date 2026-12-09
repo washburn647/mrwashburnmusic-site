@@ -1,16 +1,17 @@
 /* Talk to the Fox (Arioso): Kyle's intro in the forest, then the fox and the student take turns.
 
-   Play, then the intro (Skip): Kyle walks into the forest and talks about the fox; when he
-   motions to his left the fox pops up out of the bush and watches him. Kyle walks off behind the
-   oak, and the fox hops out front. Then, round and round:
+   Play, then the intro (Skip): Kyle fades in in the forest and talks about the fox; when he
+   motions to his left the fox pops up out of the bush and watches him. Kyle fades out, and the
+   fox hops out front. Then, round and round:
      the fox sings one of his tunes (Kyle's fox voice, never the same one twice running),
      cups his ear and listens while the student sings back an answer of their own,
      and once they've finished (a moment of quiet), reacts:
        their own tune: he jumps for joy and a star goes up top;
        the fox's own tune again: he shakes his head, and a bubble says "your own tune, not mine";
+       talking, or one note only (not a tune): he cups his ear and bouncing notes ask for singing;
        nothing heard: he tilts his head with a "?", and sings another.
-   After four rounds End shows (the rounds keep going); End plays Kyle's outro, the fox waves
-   goodbye with him and ducks back into the bush.
+   After four rounds End shows (the rounds keep going); End plays Kyle's outro (he fades in), the
+   fox waves goodbye with him, and Kyle stays still at the end.
 
    Privacy: the mic is measured in memory while the student sings (/videos/echo/listen.js), and
    nothing is recorded, kept or sent. It closes for the outro and when the page is left.
@@ -108,6 +109,10 @@
       start() {
         fake = null;
         v.currentTime = 0;
+        // in gently (iPads can't turn a video down, and play it as is)
+        v.volume = 0;
+        const t0 = performance.now();
+        (function up() { const k = Math.min(1, (performance.now() - t0) / 500); v.volume = k; if (k < 1) requestAnimationFrame(up); })();
         const fail = () => { if (!fake) fake = { at: v.currentTime || 0, t0: performance.now() }; };
         if (v.error) fail();
         else v.play()?.catch(fail);
@@ -261,13 +266,14 @@
     world.classList.remove('fox-out');
     show(skipB, true);
     show(endB, false);
+    kyleC.classList.add('on');
     intro.start();
   }
 
   function toRounds() {
     if (mode === 'rounds') return;
     intro.stop();
-    pack?.clear();
+    kyleOut();
     mode = 'rounds';
     show(skipB, false);
     if (!popped) { popped = true; SFX.pop(); }
@@ -308,7 +314,7 @@
       listening = false;
       res = { outcome: 'nomic', heard: 0, score: 0, sung: [] };
     }
-    if (debug) debug.textContent = `${res.outcome} · score ${res.score} · heard ${res.heard}s · fox ${p.notes.map((n) => Math.round(n[0])).join(' ')} · sung ${res.sung.map(Math.round).join(' ')}`;
+    if (debug) debug.textContent = `${res.outcome} · score ${res.score} · shape ${res.shape ?? '-'} · rhythm ${res.rhythm ?? '-'} · heard ${res.heard}s · fox ${p.notes.map((n) => Math.round(n[0])).join(' ')} · sung ${res.sung.map(Math.round).join(' ')}`;
     // the fox reacts
     if (res.outcome === 'own' || res.outcome === 'nomic') {
       fox.set('happy');
@@ -319,6 +325,11 @@
       fox.set('copy');
       SFX.copy();
       say('<span class="b">♪♫</span><span class="x">=</span><span class="c">♪♫</span>', 2600);
+    } else if (res.outcome === 'spoken') {
+      // talking, or one note: sing it to me!
+      fox.set('nudge');
+      SFX.hmm();
+      say('<span class="hop b">♪</span><span class="hop c">♫</span><span class="hop b">♪</span>', 2400);
     } else {
       fox.set('nudge');
       say('?', 1800);
@@ -330,6 +341,14 @@
     fox.set('idle');
     if (!(await wait(500, my))) return;
     round(my);
+  }
+
+  /* Kyle fades out where he stands (the last frame stays drawn while he fades) */
+  let outT = 0;
+  function kyleOut() {
+    kyleC.classList.remove('on');
+    clearTimeout(outT);
+    outT = setTimeout(() => { if (!kyleC.classList.contains('on')) pack?.clear(); }, 700);
   }
 
   function startOutro() {
@@ -345,15 +364,16 @@
     waved = false;
     fox.set('watch');
     fox.place(HOME.x + 40, HOME.y, HOME.s);
+    clearTimeout(outT);
+    kyleC.classList.add('on');
     outro.start();
   }
 
   function finish() {
     mode = 'end';
-    outro.stop();
-    pack?.clear();
-    fox.set('hidden');
-    world.classList.remove('fox-out');
+    outro.stop(); // Kyle stays, still, on his last frame
+    fox.set('wave');
+    setTimeout(() => { if (mode === 'end') fox.set('idle'); }, 2600);
     show(againB, true);
     document.dispatchEvent(new Event('videos:done'));
   }
@@ -363,7 +383,11 @@
     show(playB, false);
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { ctx = null; }
     // iPads let a video or sound play only after a tap: give each its tap now
-    for (const m of [intro.v, outro.v, voice]) { const pr = m.play(); pr?.then(() => m.pause()).catch(() => {}); }
+    // (not the intro, which starts now: pausing it after would stop it)
+    for (const m of [outro.v, voice]) {
+      const pr = m.play();
+      pr?.then(() => { if (mode !== 'outro' && !(m === voice && sing)) m.pause(); }).catch(() => {});
+    }
     openMic();
     startIntro();
   });
@@ -371,6 +395,7 @@
   endB.addEventListener('click', () => { if (mode === 'rounds') startOutro(); });
   againB.addEventListener('click', () => {
     show(againB, false);
+    kyleOut();
     rounds = 0;
     starsEl.innerHTML = '';
     fox.place(HOME.x, HOME.y, HOME.s, false);
@@ -396,16 +421,15 @@
     let clip = null;
     if (mode === 'intro') clip = intro;
     else if (mode === 'outro') clip = outro;
-    const drawn = !!clip && !!pack && pack.draw(clip.v);
-    kyleC.style.visibility = drawn ? 'visible' : 'hidden';
+    // drawn while his clip plays; after the outro his last frame stays
+    if (clip && pack) pack.draw(clip.v);
     if (mode === 'intro') {
       const t = intro.t();
       if (!popped && t >= S.intro.pop) { popped = true; fox.set('peek'); SFX.pop(); setTimeout(() => { if (mode === 'intro') fox.set('watch'); }, 450); }
-      if (intro.over() || t >= S.intro.exit) toRounds();
+      if (intro.over()) toRounds();
     } else if (mode === 'outro') {
       const t = outro.t();
       if (!waved && t >= S.outro.wave) { waved = true; fox.set('wave'); setTimeout(() => { if (mode === 'outro') fox.set('watch'); }, 2600); }
-      if (t >= S.outro.exit - 1.2 && fox.mood === 'watch') fox.set('wave');
       if (outro.over()) finish();
     }
     // the fox singing: his mouth follows Kyle's fox voice
