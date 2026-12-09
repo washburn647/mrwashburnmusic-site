@@ -137,9 +137,10 @@ tambourine and freeze on the hit. Read `videos/shake-freeze/README.md` first.
 
 ## Balloon Dance (`videos/balloon-dance/`)
 
-Kyle's movement game: big and little pumps at random, then pop (fall down) or let go (fly
-around). Read `videos/balloon-dance/README.md` first. No mic. Its clips are packed like Closet
-Key's, keyed with our own key (the pump stick is green too; the README says how).
+Kyle's movement game: his filmed balloons, whole and shuffled, each big and little pumps and
+then pop (fall down) or let go (fly around). Read `videos/balloon-dance/README.md` first. No mic.
+Its clips are packed like Closet Key's, keyed with our own key (the pump stick is green too; the
+README says how). Tests: `tests/balloon-dance.test.mjs`.
 
 ## A Sailor Went to Sea (`videos/sailor/`)
 

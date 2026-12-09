@@ -1,14 +1,15 @@
 'use strict';
-// Balloon Dance: the class are balloons. After the intro, each round starts small; Kyle pumps
-// them up with big and little pumps, picked at random, and the balloon on the right grows with
-// every one. Once it's full he pops it (they fall down) or lets it go (they fly around while he
-// makes the balloon's noise), and the next balloon starts small. It goes on until End: the outro plays.
+// Balloon Dance: the class are balloons. After the intro, each round is one of Kyle's balloons as
+// he filmed it: it starts small, he pumps it up with big and little pumps, and the balloon on the
+// right grows with every one; then he pops it (they fall down) or lets it go (they fly around while
+// he makes the balloon's noise). The rounds come in a shuffled order, and it goes on until End: the
+// outro plays. The music starts after the intro.
 const B = window.BALLOON, $ = (s) => document.getElementById(s);
 const stage = $('stage'), balloonEl = $('balloon'), word = $('word'), music = $('music');
 const skipB = $('skip'), endB = $('end'), playB = $('play'), cover = $('cover');
 
 const LIE = 4;           // seconds lying on the ground after a pop
-const BIG = 0.3, LITTLE = 0.12;   // how much air a pump puts in (full is 1)
+const BIG = 0.3, LITTLE = 0.12;   // how much air a big and a little pump put in, before a round's pumps are made to add up to a full balloon
 const COLORS = ['#ff4d6d', '#ffb703', '#3a86ff', '#8338ec', '#06d6a0', '#fb5607', '#ff70a6'];
 const LEVEL = { talk: 0.14, pump: 0.32, rest: 0.5, fly: 0.95 };   // the music under each part
 
@@ -78,22 +79,23 @@ function Clip(spec, warm) {
 }
 const intro = Clip(B.intro, true), outro = Clip(B.outro);
 const idle = [Clip(B.idle, true), Clip(B.idle, true)];       // two, so the loop needs no seek
-const kinds = {};
-for (const k of ['big', 'little', 'pop', 'untie']) kinds[k] = B[k].map((s) => Clip(s));
+const rounds = B.rounds.map((s) => Clip(s));
 
-// a clip of a kind not used lately
-const recent = [];
-function pick(kind) {
-  const list = kinds[kind], fresh = list.filter((c) => !recent.includes(c));
-  const c = (fresh.length ? fresh : list)[Math.floor(Math.random() * (fresh.length || list.length))];
-  recent.push(c); if (recent.length > 6) recent.shift();
-  c.prep();
-  return c;
+// the rounds in a shuffled order, every one before any comes again (and never the same twice running)
+let bag = [], last = null;
+function shuffled() {
+  const a = rounds.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (a[0] === last && a.length > 1) a.push(a.shift());
+  return a;
 }
+function upcoming() { if (!bag.length) bag = shuffled(); return bag[0]; }
+function nextRound() { const c = upcoming(); bag.shift(); last = c; upcoming().prep(); return c; }
 
 // ---- the music (Web Audio, so it can be turned down under Kyle on iPads too)
 let ac = null, gain = null;
-function musicOn() {
+// on the Play tap: ready the music (iPads only play it after a tap), but keep it quiet for the intro
+function musicReady() {
   if (!ac) {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -102,7 +104,12 @@ function musicOn() {
     } catch { ac = null; gain = null; }
   }
   if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
-  const p = music.play(); if (p) p.catch(() => {});
+  if (!gain) music.volume = 0;
+  const p = music.play(); if (p) p.then(() => { if (mode !== 'game') music.pause(); }).catch(() => {});
+}
+function musicOn() {
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+  if (music.paused) { level(0, 0.01); const p = music.play(); if (p) p.catch(() => {}); }
 }
 function level(to, secs = 0.8) {
   if (gain) {
@@ -110,7 +117,7 @@ function level(to, secs = 0.8) {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + secs);
   } else music.volume = to;
 }
-function musicOff() { level(0, 1.2); setTimeout(() => { if (mode === 'start') music.pause(); }, 1300); }
+function musicOff() { level(0, 1.2); setTimeout(() => { if (mode === 'start' || mode === 'intro') music.pause(); }, 1300); }
 
 // ---- playing a clip: resolves when it ends (or when until() says so); onT(t) every frame
 let run = 0, cur = null, mode = 'start';
@@ -291,6 +298,7 @@ function say(text, cls = 'say', ms = 1600) {
   void word.offsetWidth; word.classList.add('in');
   if (ms) wordT = setTimeout(() => word.classList.add('hide'), ms);
 }
+function keep(ms) { clearTimeout(wordT); wordT = setTimeout(() => word.classList.add('hide'), ms); }
 function hush() { clearTimeout(wordT); word.className = 'hide'; }
 
 // ---- little sounds (Web Audio, made here)
@@ -306,55 +314,38 @@ function sfx(kind) {
 }
 
 // ---- the game
-let lastEnd = [];
 async function round() {
+  const c = nextRound(), r = c.spec;
   newBalloon();
-  level(LEVEL.rest);
-  say('Start small!', 'say', 1800);
-  await rest(2.2);
-  // pumps, big and little at random, until the balloon is full
-  let full = 0;
-  while (full < 0.99) {
-    const left = 1 - full;
-    const big = left > LITTLE + 0.02 && Math.random() < 0.5;
-    let add = Math.min(left, big ? BIG : LITTLE);
-    if (left - add < 0.06) add = left;
-    const c = pick(big ? 'big' : 'little');
-    full += add;
-    level(LEVEL.pump, 0.3);
-    let fired = false;
-    await play(c, {
-      onT: (t) => {
-        if (!fired && t >= c.spec.at - 0.05) {
-          fired = true;
-          grow(add, c.spec.len);
-          say(big ? 'BIG pump!' : 'little pump', big ? 'big' : 'little', big ? 1300 : 1000);
+  level(LEVEL.pump, 0.8);
+  say('Start small!', 'say', 1600);
+  // each pump's share of the balloon: big ones put in more, and they add up to full
+  const w = r.pumps.map(([, , big]) => (big ? BIG : LITTLE)), sum = w.reduce((a, b) => a + b, 0);
+  let i = 0, fired = false, lastWord = -9;
+  await play(c, {
+    onT: (t) => {
+      while (i < r.pumps.length && t >= r.pumps[i][0] - 0.05) {
+        const [at, len, big] = r.pumps[i];
+        grow(w[i] / sum, len);
+        const text = big ? 'BIG pump!' : 'little pump';
+        // a quick run of little pumps keeps one word up
+        if (word.textContent === text && !word.classList.contains('hide') && at - lastWord < 0.8) keep(1000);
+        else say(text, big ? 'big' : 'little', big ? 1300 : 1000);
+        lastWord = at; i++;
+      }
+      if (!fired && t >= r.at - 0.04) {
+        fired = true;
+        if (r.end === 'pop') { boom(); level(LEVEL.rest); say('Fall down!', 'say', 2600); } else {
+          // it flies while Kyle makes its noise, then flutters down
+          letGo(r.fly[1] - r.at); level(LEVEL.fly, 0.4); say('Fly around!', 'say', 2400);
         }
-      },
-    });
-  }
-  // pop it, or let it go (not the same three times in a row)
-  let end = Math.random() < 0.5 ? 'pop' : 'untie';
-  if (lastEnd.length >= 2 && lastEnd.every((e) => e === end)) end = end === 'pop' ? 'untie' : 'pop';
-  lastEnd = [...lastEnd, end].slice(-2);
-  const c = pick(end);
-  let fired = false;
-  if (end === 'pop') {
-    await play(c, { onT: (t) => { if (!fired && t >= c.spec.at - 0.04) { fired = true; boom(); say('Fall down!', 'say', 2600); } } });
-    level(LEVEL.rest);
-    await rest(LIE);
-  } else {
-    // it flies while Kyle makes its noise, then flutters down
-    const [, flyEnd] = c.spec.fly;
-    await play(c, {
-      onT: (t) => {
-        if (!fired && t >= c.spec.at - 0.04) { fired = true; letGo(flyEnd - c.spec.at); level(LEVEL.fly, 0.4); say('Fly around!', 'say', 2400); }
-        if (fired && bal.fly && t >= flyEnd) { drop(); level(LEVEL.rest, 1.2); say('Back down small!', 'say', 2200); }
-      },
-    });
-    if (bal.fly) drop();
-    await rest(1.2);
-  }
+      }
+      if (fired && bal.fly && t >= r.fly[1]) { drop(); level(LEVEL.rest, 1.2); say('Back down small!', 'say', 2200); }
+    },
+  });
+  if (bal.fly) drop();
+  // after a pop they lie still for a while
+  if (r.end === 'pop' && c.dur - r.at < LIE - 0.3) await rest(LIE - (c.dur - r.at));
   balloonEl.classList.add('hide'); bal.show = 0;
 }
 async function game() {
@@ -390,15 +381,17 @@ function toStart() {
 function toGame() {
   reset(); mode = 'game';
   skipB.classList.add('hide'); endB.classList.remove('hide');
+  musicOn();
   game();
 }
 
 playB.onclick = async () => {
   playB.classList.add('hide'); cover.classList.add('gone');
-  unlock(); musicOn(); level(LEVEL.talk, 1);
-  mode = 'intro'; skipB.classList.remove('hide');
+  mode = 'intro';
+  unlock(); musicReady();
+  skipB.classList.remove('hide');
   newBalloon();
-  for (const k of ['big', 'little']) kinds[k][0].prep();
+  upcoming().prep();
   try { await play(intro); } catch { return; }
   toGame();
 };
