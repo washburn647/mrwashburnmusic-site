@@ -13,6 +13,7 @@
   const S = globalThis.SLIDE_WHISTLE;
   const L = window.EchoListen;
   const M = window.SlideMatch;
+  const V = window.SlideVoice;
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
   const board = $('board');
@@ -181,21 +182,24 @@
     }
     g.globalAlpha = 1;
     if (head && mode === 'slide' && upto < s.off + 0.1) bead(head, '#ff7043');
-    // the voice's line
-    const v = round.voice;
+    // the voice's line: only once they've started singing
+    const v = round.trace.points;
     if (v.length) {
+      const span = s.off - s.on;
+      const y = V.place(v, s.line[0][0][1], LO + 1, HI - 1);
       g.strokeStyle = '#7c4dff';
       g.lineWidth = H * 0.03;
       g.beginPath();
       let p = null;
-      for (const [k, m, gap] of v) {
-        const x = xOf(k);
-        const y = yOf(m, 0.15); // the voice may go a little past the whistle's range
-        if (!p || gap) g.moveTo(x, y); else g.lineTo(x, y);
-        p = [x, y];
+      for (const q of v) {
+        const k = q.t / span;
+        if (k > 1.08) break;
+        const pt = [xOf(k), yOf(y(q.m))];
+        if (!p || q.gap) g.moveTo(...pt); else g.lineTo(...pt);
+        p = pt;
       }
       g.stroke();
-      if (mode === 'turn') bead(p, '#7c4dff');
+      if (mode === 'turn' && p) bead(p, '#7c4dff');
     }
   }
   function bead([x, y], c) {
@@ -213,7 +217,7 @@
   function startSlide() {
     const i = nextSlide();
     const s = S.slides[i];
-    round = { i, s, voice: [], frames: [], v0: null, a: null, prev: null };
+    round = { i, s, trace: V.createTrace() };
     starsEl.classList.add('hide');
     turnEl.classList.add('hide');
     board.classList.remove('hide');
@@ -231,39 +235,21 @@
     turnEl.classList.remove('hide');
     const r = round;
     const span = r.s.off - r.s.on;
-    const w0 = r.s.line[0][0][1];
     if (!listener.isOpen) {
       turnT = setTimeout(() => endTurn(r), (span + 2) * 1000);
       return;
     }
-    let quiet = 0;
+    const tr = r.trace;
     listener.listen({
       for: WAIT + span + 1.2,
       each(f) {
         if (r !== round || mode !== 'turn') return;
-        const voiced = f.midi != null && (r.prev == null || Math.abs(f.midi - r.prev) < 5);
-        if (f.midi != null) r.prev = f.midi;
-        stage.classList.toggle('hearing', voiced);
-        if (!voiced) {
-          if (r.v0 != null) {
-            quiet += L.STEP;
-            if (r.voice.length) r.gap = true;
-            const sung = r.voice.length ? r.voice[r.voice.length - 1][0] : 0;
-            if ((quiet >= QUIET && sung >= 0.5) || f.t - r.v0 > span + 1.2) endTurn(r);
-          } else if (f.t > WAIT) endTurn(r);
-          return;
-        }
-        quiet = 0;
-        if (r.v0 == null) {
-          r.v0 = f.t;
-          r.a = f.midi;
-        }
-        r.frames.push(f);
-        if (r.frames.length === 3) r.a = r.frames.map((x) => x.midi).sort((a, b) => a - b)[1];
-        const k = (f.t - r.v0) / span;
-        if (k > 1.15) { endTurn(r); return; }
-        r.voice.push([k, w0 + (f.midi - r.a) * M.STRETCH, r.gap]);
-        r.gap = false;
+        tr.push(f);
+        stage.classList.toggle('hearing', tr.started && tr.quiet === 0);
+        if (!tr.started) { if (f.t > WAIT) endTurn(r); return; }
+        const t = tr.since(f.t);
+        const sung = tr.points.length ? tr.points[tr.points.length - 1].t : 0;
+        if ((tr.quiet >= QUIET && sung >= span * 0.5) || t > span * 1.08 || tr.quiet > 1.6) endTurn(r);
       },
     }).then(() => endTurn(r));
   }
@@ -275,7 +261,8 @@
     stage.classList.remove('hearing');
     turnEl.classList.add('hide');
     rounds++;
-    const res = listener.isOpen ? M.score(r.s.line, r.frames) : null;
+    const res = listener.isOpen ? M.score(r.s.line, r.trace.heard) : null;
+    if (res) sfx(res.stars);
     if (debug) {
       debug.textContent = `slide ${r.i + 1}` + (res ? ` · ${res.stars} stars, shape ${res.shape}, sung ${res.sung} s` : ' · no mic');
       debug.dataset.n = rounds;
@@ -284,6 +271,36 @@
     showDone();
     if (res && res.stars) showStars(res.stars);
     turnT = setTimeout(() => { if (mode === 'stars') startSlide(); }, res && res.stars ? 2600 : 1200);
+  }
+
+  // ---- the stars' sounds: a bell for each star, and a sparkle for three (Web Audio, made here)
+  function sfx(n) {
+    if (!n) return;
+    try { ctx ||= new AudioContext(); } catch { return; }
+    ctx.resume?.();
+    const notes = [72, 76, 79, 84];
+    const t0 = ctx.currentTime + 0.05;
+    for (let k = 0; k < n; k++) bell(notes[k], t0 + 0.18 * k + 0.18, 0.22);
+    if (n === 3) for (let k = 0; k < 8; k++) bell(88 + (k % 4) * 2 + (k > 3 ? 5 : 0), t0 + 0.78 + k * 0.05, 0.05);
+    else if (n === 1) bell(67, t0, 0.12);
+  }
+  function bell(midi, at, vol) {
+    const f = 440 * 2 ** ((midi - 69) / 12);
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, at);
+    out.gain.linearRampToValueAtTime(vol, at + 0.01);
+    out.gain.exponentialRampToValueAtTime(0.0005, at + 0.9);
+    out.connect(ctx.destination);
+    for (const [mul, g0] of [[1, 1], [2.76, 0.25], [5.4, 0.08]]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f * mul;
+      g.gain.value = g0;
+      o.connect(g).connect(out);
+      o.start(at);
+      o.stop(at + 1);
+    }
   }
 
   const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18l-6.4 3.4 1.4-7.1-5.3-5 7.2-.9z" fill="#ffc83d" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';

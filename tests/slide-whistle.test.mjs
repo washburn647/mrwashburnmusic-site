@@ -13,9 +13,11 @@ import { startMock } from './mock-server.mjs';
 await import('../videos/echo/listen.js');
 await import('../videos/slide-whistle/match.js');
 await import('../videos/slide-whistle/slides.js');
+await import('../videos/slide-whistle/voice.js');
 const L = globalThis.EchoListen;
 const M = globalThis.SlideMatch;
 const S = globalThis.SLIDE_WHISTLE;
+const VO = globalThis.SlideVoice;
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const DIR = new URL('../videos/slide-whistle/', import.meta.url);
@@ -64,6 +66,47 @@ describe('the stars', () => {
     assert.equal(M.score(s.line, []).stars, 0);
     assert.equal(M.score(s.line, follow(s.line).slice(0, 5)).stars, 0);
     assert.equal(M.score(s.line, follow(s.line).map((f) => ({ ...f, midi: null }))).stars, 0);
+  });
+});
+
+describe('the voice\'s line', () => {
+  const frames = (ms) => ms.map((midi, i) => ({ t: i * 0.04, db: midi == null ? -70 : -30, midi }));
+  test('starts only once they sing a steady pitch, and its time starts there', () => {
+    const tr = VO.createTrace();
+    // a clap, a cough, quiet, then singing from 0.4 s
+    frames([70, null, 52, 58, null, null, null, null, null, null, 60, 60.2, 60.4, 60.6, 60.8, 61]).forEach((f) => tr.push(f));
+    assert.ok(tr.started);
+    assert.equal(tr.points[0].t, 0);
+    assert.ok(Math.abs(tr.points[0].m - 60) < 0.01);
+    assert.equal(tr.points.length, 6);
+  });
+  test('nothing steady: no line', () => {
+    const tr = VO.createTrace();
+    frames([70, 52, 64, null, 48, 75, null, 58, 66]).forEach((f) => tr.push(f));
+    assert.equal(tr.started, false);
+    assert.equal(tr.points.length, 0);
+  });
+  test('an octave slip or a blip is left out; a held leap is kept; a long dropout breaks the line', () => {
+    const tr = VO.createTrace();
+    const ms = [];
+    for (let i = 0; i < 20; i++) ms.push(60 + i * 0.2);
+    ms[8] += 12; // octave slip
+    ms[12] = 49; // blip
+    ms.push(null, null, null, null, null); // a breath
+    for (let i = 0; i < 6; i++) ms.push(70); // a real leap, held
+    frames(ms).forEach((f) => tr.push(f));
+    assert.ok(tr.points.every((p) => p.m < 71), 'no octave slip');
+    assert.ok(tr.heard.every((f) => f.midi > 55), 'no blip');
+    assert.ok(tr.heard.some((f) => f.midi === 70), 'the leap');
+    assert.equal(tr.points.filter((p) => p.gap).length, 1);
+  });
+  test('the line stays on the board', () => {
+    const pts = Array.from({ length: 30 }, (_, i) => ({ t: i * 0.04, m: 55 + i * 0.6 }));
+    for (const start of [64, 78, 92]) {
+      const y = VO.place(pts, start, 64, 92);
+      for (const p of pts) assert.ok(y(p.m) >= 64 - 1e-9 && y(p.m) <= 92 + 1e-9, `${start}: ${y(p.m)}`);
+    }
+    assert.equal(VO.place(pts.slice(0, 3), 80, 64, 92)(pts[0].m), 80);
   });
 });
 
@@ -162,7 +205,7 @@ describe('the player in Chromium', { concurrency: true }, () => {
   });
 
   test('never records, keeps or sends what it hears', () => {
-    const files = ['echo/listen.js', 'slide-whistle/match.js', 'slide-whistle/player.js', 'slide-whistle/slides.js'];
+    const files = ['echo/listen.js', 'slide-whistle/match.js', 'slide-whistle/voice.js', 'slide-whistle/player.js', 'slide-whistle/slides.js'];
     const src = files.map((f) => fs.readFileSync(new URL(`../videos/${f}`, import.meta.url), 'utf8')).join('\n')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     for (const bad of ['MediaRecorder', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'localStorage', 'sessionStorage', 'indexedDB', 'createObjectURL', 'cookie']) {

@@ -14,6 +14,7 @@ came.
 - `index.html`, `player.css`, `player.js`: the player.
 - `slides.js`: the clips, and each slide's line: when the whistle sounds (`on`, `off`, seconds
   into its clip) and its pitch along the way (`line`, `[seconds, MIDI note]`).
+- `voice.js`: the student's line (below).
 - `match.js`: the stars. Only the shape counts: children sing far lower than the whistle, with a
   smaller range, so a sung semitone counts as 1.8 of the whistle's (`STRETCH`), each line is
   measured against its own middle, and the two are compared for rising and falling together.
@@ -24,10 +25,19 @@ came.
 
 ## The voice's line
 
-It starts where the whistle's started, and goes up and down from there, 1.8 times as far as the
-voice does. A stray (an octave jump) is left out. The voice may draw a little past the whistle's
-range. Its line stops after the length of the slide, or after a moment of quiet once most of it
-is sung; with nobody singing it waits 4 s.
+`voice.js` makes it from listen.js's measurements as they come in. It starts only once the
+student sings a steady pitch (three measurements in a row, 120 ms), so a clap, a cough or the
+room doesn't start it, and its time starts there. An octave slip or a blip is left out, and a
+leap that's held is kept. Short dropouts are bridged, and a breath breaks the line. The pitch is
+smoothed a little. The line starts where the whistle's started and goes up and down 1.4 times as
+far as the voice does. The whole line moves to stay on the board. It stops at the slide's length,
+after a moment of quiet once most of it is sung, or after 1.6 s of quiet. With nobody singing, it
+waits 4 s. The stars are given for the measurements the line kept.
+
+## The stars' sounds
+
+A bell for each star (C, E, G), and a sparkle after three. They're made in the page with Web
+Audio, with no sound files.
 
 ## Listening
 
