@@ -17,6 +17,8 @@
      pass       the share of the tune that must be right for "great" (default 0.7).
      frames     true: listen() also answers with what it measured ({ t, db, midi } every 40 ms),
                 for a player that judges the singing its own way. Kept in memory only.
+     each       a function given each of those measurements as it is made, for a player that
+                draws the singing live (the slide whistle's line). Kept in memory only.
    judge() answers 'great', 'louder' (not heard, or too quiet) or 'again' (heard, not right).
 
    Works as a plain <script> (window.EchoListen) and in Node (tests). */
@@ -183,6 +185,7 @@
     let frames = null;
     let done = null;
     let until = 0;
+    let each = null;
 
     function tick() {
       an.getFloatTimeDomainData(buf);
@@ -190,8 +193,10 @@
       level = Math.max(0, Math.min(1, (db + 70) / 55));
       if (!frames) return;
       const p = db > NOISE_DB ? pitchOf(buf, ctx.sampleRate, scratch) : null;
-      frames.push({ t: frames.length * STEP, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null });
-      if (ctx.currentTime >= until) finish();
+      const f = { t: frames.length * STEP, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null };
+      frames.push(f);
+      each?.(f);
+      if (frames && ctx.currentTime >= until) finish();
     }
 
     function finish() {
@@ -199,6 +204,7 @@
       const d = done;
       frames = null;
       done = null;
+      each = null;
       d?.(f || []);
     }
 
@@ -237,6 +243,7 @@
         if (!stream) return Promise.resolve(null);
         if (done) finish();
         frames = [];
+        each = typeof echo.each === 'function' ? echo.each : null;
         until = ctx.currentTime + lengthOf(echo);
         return new Promise((r) => { done = (f) => r(f ? { ...judge(f, echo), ...(echo.frames ? { frames: f } : {}) } : null); });
       },
@@ -246,6 +253,7 @@
         const d = done;
         frames = null;
         done = null;
+        each = null;
         d(null);
       },
       close() {
