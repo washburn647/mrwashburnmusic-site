@@ -69,7 +69,7 @@ category and the rainbow, in order, for the rest (Publish to make it live).
 Every song has the same two buttons, from `controls.css`, in the bottom right corner of the video
 (right 2.5%, bottom 4%, 7.5% of its width), one at a time: **Skip intro** (⏭) while the intro
 plays, then **End** (a red square). End takes the song to its ending: the outro on Charlie,
-Closet Key and Riding in a Buggy (once there's been a round), the ending from the next bar on
+Closet Key, Talk to the Fox (after four rounds) and Riding in a Buggy (once there's been a round), the ending from the next bar on
 Aiken Drum and Jenny Jenkins, the outro on Slide Whistle (shown after four slides) and A Sailor Went to Sea, the next animal as the last on Rooster, and on Two Tall Telephone
 Poles (no outro) it stops and goes back to the start. On a plain video here the two sit in the
 same corner over it, clear of its own controls; End closes it, and in Music Class it counts.
@@ -100,6 +100,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | `slide-whistle/` | Slide Whistle | Vocal Warmup | player: Kyle plays a slide, its line draws; the student sings it back and their voice draws its line, for stars (its own README) |
 | `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
 | `closet-key/` | Closet Key | Simple Songs | player: Mookie looks for the key in a garden maze, by Kyle's singing or the class's (its own README) |
+| `fox/` | Talk to the Fox | Arioso | player: the fox sings, the student makes up an answer (not a copy) (its own README) |
 | `telephone-poles/` | Two Tall Telephone Poles | Form and Expression | player: pick 0 to 10, the birds swing that many times |
 | `aiken-drum/` | Aiken Drum | Beat Motions | player: pick or draw each part of the moon man, then he dances |
 | `rooster/` | I Had a Little Rooster | Songtales | player: pick each next animal; End makes the next one the last |
