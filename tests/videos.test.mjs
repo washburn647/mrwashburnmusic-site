@@ -293,6 +293,10 @@ test('the studio: add a video, see what is wrong, publish the cleaned file', asy
   const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
   let sent = null;
   await p.route('**/api/live/videos.json', (r) => r.fulfill({ status: 404, body: '{}' }));
+  // the repo's categories with no videos yet, whatever players have been added since
+  const empty = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+  for (const c of empty.categories) c.items = [];
+  await p.route('**/videos/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(empty) }));
   await p.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await p.goto(mock.base + '/studio/videos/');
   await p.waitForSelector('.cats button');
@@ -337,7 +341,9 @@ test('the studio: a new player in the repo, not live yet, goes into the draft on
   await p.click('button.primary');
   await p.waitForFunction(() => document.querySelector('.status')?.textContent === 'Published');
   const move = sent.categories.find((c) => c.id === 'movement-exploration');
-  assert.deepEqual(move.items.map((x) => x.link), ['/videos/shake-freeze/']);
+  const inRepo = repo.categories.find((c) => c.id === 'movement-exploration').items.map((x) => x.link);
+  assert.ok(inRepo.includes('/videos/shake-freeze/'));
+  assert.deepEqual(move.items.map((x) => x.link), inRepo);
   // taken out here, or published: not offered again
   await p.reload();
   await p.waitForSelector('.cats button');
