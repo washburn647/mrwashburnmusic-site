@@ -1,6 +1,8 @@
 {
  "categories": [
-  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [] },
+  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [
+   {"id": "slide-whistle", "title": "Slide Whistle", "link": "/videos/slide-whistle/", "pic": "/videos/slide-whistle/pics/cover.jpg"}
+  ] },
   {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#DC3B30", "items": [
    {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"}
   ] },
