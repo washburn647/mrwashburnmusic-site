@@ -364,6 +364,7 @@ test('the studio: Hide takes a video off the page, Always unlocked keeps it open
   s.on('pageerror', (e) => errors.push(e.message));
   let sent = null;
   await s.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
+  await s.route('**/videos/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));   // nothing new in the repo
   await s.route('**/api/videos/progress', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(PROGRESS) }));
   await s.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await s.goto(mock.base + '/studio/videos/');
