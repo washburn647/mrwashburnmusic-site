@@ -42,6 +42,7 @@ Each `echo` can set:
 | `pitch` | `false` to judge loudness only, for a whole class singing together |
 | `minDb` | how loud is loud enough (default -40; check with `?debug` in the room) |
 | `pass` | share of the tune that must be right (default 0.7) |
+| `quiet` | seconds of quiet after singing that end the listening early (`for` is then the longest) |
 
 A step's `tries` (default 2) is how many goes before moving on; `onward` is the clip for the
 last miss. With the mic off or refused, every echo still gets its time and the song plays

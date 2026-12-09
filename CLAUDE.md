@@ -109,6 +109,15 @@ Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). 
 - Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
   Until they're filmed, a drawn stand-in plays Kyle.
 
+## Talk to the Fox (`videos/fox/`)
+
+Kyle's arioso (vocal improvisation) player: the fox sings, the student sings back an answer of
+their own. Read `videos/fox/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/fox.test.mjs` checks
+  its code too). `copy.js` tells a copy of the fox's tune from a tune of their own; keep it slow
+  to call a copy, so a child is never wrongly told off.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.

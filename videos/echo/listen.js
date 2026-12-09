@@ -17,6 +17,8 @@
      pass       the share of the tune that must be right for "great" (default 0.7).
      frames     true: listen() also answers with what it measured ({ t, db, midi } every 40 ms),
                 for a player that judges the singing its own way. Kept in memory only.
+     quiet      seconds: stop listening early once there has been singing and then this long
+                without any (the student has finished). `for` is then the longest it listens.
    judge() answers 'great', 'louder' (not heard, or too quiet) or 'again' (heard, not right).
 
    Works as a plain <script> (window.EchoListen) and in Node (tests). */
@@ -183,6 +185,9 @@
     let frames = null;
     let done = null;
     let until = 0;
+    let quiet = 0;
+    let lastVoice = -1;
+    let voiced = 0;
 
     function tick() {
       an.getFloatTimeDomainData(buf);
@@ -190,8 +195,10 @@
       level = Math.max(0, Math.min(1, (db + 70) / 55));
       if (!frames) return;
       const p = db > NOISE_DB ? pitchOf(buf, ctx.sampleRate, scratch) : null;
-      frames.push({ t: frames.length * STEP, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null });
-      if (ctx.currentTime >= until) finish();
+      const t = frames.length * STEP;
+      frames.push({ t, db, midi: p && p.clarity > 0.8 ? midiOfHz(p.hz) : null });
+      if (p && p.clarity > 0.8) { voiced += STEP; lastVoice = t; }
+      if (ctx.currentTime >= until || (quiet && voiced >= MIN_SING && t - lastVoice >= quiet)) finish();
     }
 
     function finish() {
@@ -238,6 +245,9 @@
         if (done) finish();
         frames = [];
         until = ctx.currentTime + lengthOf(echo);
+        quiet = echo.quiet || 0;
+        lastVoice = -1;
+        voiced = 0;
         return new Promise((r) => { done = (f) => r(f ? { ...judge(f, echo), ...(echo.frames ? { frames: f } : {}) } : null); });
       },
       /* Stops listening early (the student skipped ahead): resolves the listen() with null. */

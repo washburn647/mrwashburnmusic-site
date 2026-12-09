@@ -84,7 +84,7 @@ for (const d of PLAYERS) {
 }
 
 /* Skip intro and End: the same buttons, the same icons, in the same corner, on every song. */
-const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy'];
+const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy', 'fox'];
 const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done' };
 const button = (html, id) => (new RegExp(`<button id="${id}"[^>]*>.*?</button>`, 's').exec(html) || [''])[0];
 
