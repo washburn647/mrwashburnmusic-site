@@ -1,6 +1,8 @@
 {
  "categories": [
-  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [] },
+  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [
+   {"id": "slide-whistle", "title": "Slide Whistle", "link": "/videos/slide-whistle/", "pic": "/videos/slide-whistle/pics/cover.jpg"}
+  ] },
   {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#DC3B30", "items": [
    {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"}
   ] },
@@ -9,7 +11,8 @@
    {"id": "fox", "title": "Talk to the Fox", "link": "/videos/fox/", "pic": "/videos/fox/pics/cover.jpg"}
   ] },
   {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [
-   {"id": "balloon-dance", "title": "Balloon Dance", "link": "/videos/balloon-dance/", "pic": "/videos/balloon-dance/pics/cover.jpg"}
+   {"id": "balloon-dance", "title": "Balloon Dance", "link": "/videos/balloon-dance/", "pic": "/videos/balloon-dance/pics/cover.jpg"},
+   {"id": "shake-freeze", "title": "Shake and Freeze", "link": "/videos/shake-freeze/", "pic": "/videos/shake-freeze/pics/cover.jpg"}
   ] },
   {"id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [
    {"id": "telephone-poles", "title": "Two Tall Telephone Poles", "link": "/videos/telephone-poles/", "pic": "/videos/telephone-poles/pics/cover.jpg"}
