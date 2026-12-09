@@ -25,6 +25,8 @@ button { font: inherit; padding: 0; cursor: pointer; -webkit-tap-highlight-color
 /* the part's name, how many shakes, FREEZE */
 #word { position: absolute; left: 40%; top: 6%; transform: translateX(-50%); z-index: 4; padding: .15em .7em; border-radius: 1em; background: #FFE45C; color: #2A2340; font-size: 5.2em; font-weight: 600; line-height: 1.1; white-space: nowrap; box-shadow: 0 .12em 0 #C9A400, 0 .3em .6em rgba(0,0,0,.35); }
 #word.pop { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+#prompt { position: absolute; left: 35%; top: 6%; transform: translateX(-50%); z-index: 4; padding: .2em .8em; border-radius: 1em; border: .14em solid #FF5DA2; background: #fff; color: #2A2340; font-size: 3.6em; font-weight: 600; line-height: 1.1; white-space: nowrap; box-shadow: 0 .12em 0 #C63E7C, 0 .3em .6em rgba(0,0,0,.35); animation: pop .45s cubic-bezier(.3,1.6,.5,1), bob 1.8s ease-in-out .45s infinite; }
+@keyframes bob { 50% { transform: translateX(-50%) translateY(-.12em); } }
 #count { position: absolute; left: 40%; top: 21%; transform: translateX(-50%); z-index: 4; display: flex; gap: 1.2em; }
 #count span { width: 4.6em; height: 4.6em; opacity: .4; transition: opacity .2s, transform .2s; filter: drop-shadow(0 .3em .4em rgba(0,0,0,.35)); }
 #count svg { width: 100%; height: 100%; display: block; }
@@ -55,4 +57,4 @@ button { font: inherit; padding: 0; cursor: pointer; -webkit-tap-highlight-color
 #again { top: 76%; left: 40%; width: 12em; }
 #play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
 #play svg { margin-left: 8%; }
-@media (prefers-reduced-motion: reduce) { #finish, #rand.call, #count span.now { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #prompt, #finish, #rand.call, #count span.now { animation: none !important; } }

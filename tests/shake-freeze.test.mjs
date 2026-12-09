@@ -63,9 +63,11 @@ test('every part is on Wiggles, and a tap where it is drawn picks it', async () 
 
 test('a pick: Kyle says it, they shake, FREEZE, then pick again', async () => {
   const { page, errors } = await open();
+  assert.equal(await page.isVisible('#prompt'), true, 'their turn says so');
   const at = await page.evaluate(() => { const r = document.querySelector('#fig .hit[data-part="elbows"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await page.mouse.click(at[0], at[1]);
   assert.equal(await page.textContent('#word'), 'Elbows');
+  assert.equal(await page.isVisible('#prompt'), false);
   assert.equal(await page.isVisible('#rand'), false);
   await page.waitForSelector('#freezeword:not(.hide)', { timeout: 15000 });
   assert.equal(await page.locator('#fig .ice:not(.hide)').count(), 1);

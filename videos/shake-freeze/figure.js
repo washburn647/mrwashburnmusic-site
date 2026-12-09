@@ -27,9 +27,9 @@
   const H = add(Wr, dir, 26);
   function hand() {
     let fingers = '';
-    for (const a of [-34, -12, 10, 32]) {
+    for (const a of [-27, -9, 9, 27]) {
       const d = rot(dir, a);
-      const b = add(H, d, 18), t = add(H, d, 56);
+      const b = add(H, d, 18), t = add(H, d, 48);
       fingers += limb(b, t, 15, C.skin);
     }
     const td = rot(dir, -92);
@@ -89,15 +89,15 @@
       <g class="front">
         <circle cx="226" cy="236" r="19" fill="${C.cheek}" opacity=".55"/><circle cx="374" cy="236" r="19" fill="${C.cheek}" opacity=".55"/>
         <g class="g-eyes">
-          <path d="M232 138q26-14 50 0M318 138q24-14 50 0" stroke="${C.line}" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M236 136q22-10 42-2M322 134q20-8 42 2" stroke="${C.line}" stroke-width="6" fill="none" stroke-linecap="round"/>
           <g class="g-lids">
-            <ellipse cx="257" cy="182" rx="25" ry="31" fill="#fff" stroke="${C.line}" stroke-width="5"/><ellipse cx="343" cy="182" rx="25" ry="31" fill="#fff" stroke="${C.line}" stroke-width="5"/>
-            <g class="g-pupils"><circle cx="260" cy="188" r="13" fill="${C.line}"/><circle cx="346" cy="188" r="13" fill="${C.line}"/><circle cx="265" cy="182" r="4.5" fill="#fff"/><circle cx="351" cy="182" r="4.5" fill="#fff"/></g>
+            <ellipse cx="258" cy="184" rx="23" ry="26" fill="#fff" stroke="${C.line}" stroke-width="5"/><ellipse cx="342" cy="184" rx="23" ry="26" fill="#fff" stroke="${C.line}" stroke-width="5"/>
+            <g class="g-pupils"><circle cx="259" cy="188" r="16" fill="${C.line}"/><circle cx="343" cy="188" r="16" fill="${C.line}"/><circle cx="265" cy="181" r="6" fill="#fff"/><circle cx="349" cy="181" r="6" fill="#fff"/><circle cx="254" cy="194" r="2.6" fill="#fff"/><circle cx="338" cy="194" r="2.6" fill="#fff"/></g>
           </g>
           ${hit('eyes', '<ellipse cx="300" cy="182" rx="80" ry="38"/>')}
         </g>
         <g class="g-chin" data-pivot="300 300">
-          <path class="mouth" d="M262 238Q300 280 338 238Z" fill="#B5374F" stroke="${C.line}" stroke-width="6" stroke-linejoin="round"/>
+          <path class="mouth" d="M268 240Q300 268 332 240" fill="none" stroke="${C.line}" stroke-width="6" stroke-linejoin="round"/>
           <path d="M286 292q14 7 28 0" stroke="${C.skin2}" stroke-width="6" fill="none" stroke-linecap="round"/>
           ${hit('chin', '<ellipse cx="300" cy="288" rx="52" ry="24"/>')}
         </g>
@@ -246,7 +246,8 @@
         set(g.earL, R(wig('ears') ? shake(t, 7, 22) : 0));
         set(g.earR, R(wig('ears') ? -shake(t, 7, 22) : 0));
         set(g.chin, () => (wig('chin') ? `translate(${f1(shake(t, 6, 9))} ${f1(Math.abs(shake(t, 6, 5)))})` : ''));
-        mouth.setAttribute('d', on ? 'M266 240Q300 286 334 240Z' : 'M262 238Q300 280 338 238Z');
+        mouth.setAttribute('d', on ? 'M268 238Q300 276 332 238Z' : 'M268 240Q300 268 332 240');
+        mouth.setAttribute('fill', on ? '#B5374F' : 'none');
         set(g.tummy, () => (wig('tummy') ? `translate(@) scale(${(1 + shake(t, 7, 0.1)).toFixed(3)} ${(1 - shake(t, 7, 0.08)).toFixed(3)}) translate(-${g.tummy[0].p.replace(' ', ' -')})` : ''));
         // eyes: blinks, and looking round fast when they shake
         if (now > blinkAt + 0.14) blinkAt = now + 2 + Math.random() * 3;
@@ -260,14 +261,14 @@
           const ph = i * 0.5;
           if (wig('arms')) return R(45 + shake(t, 2.4, 45 * k, ph));
           if (wig('elbows')) return R(32 + shake(t, 3.2, 16));
-          if (mode === 'wave' && i === 1) return R(115 + shake(t, 1.2, 6));
+          if (mode === 'wave' && i === 1) return R(58 + shake(t, 1.2, 4)); // upper arm out to the side
           if (P0 === 'hips' || P0 === 'behind') return R(-6);
           return R(on ? 8 : breathe * 2);
         });
         set(g.elbow, (i) => {
           if (wig('elbows')) return R(-100);
-          if (wig('arms')) return R(shake(t, 2.4, 14, i * 0.5 + 0.25));
-          if (mode === 'wave' && i === 1) return R(-20 + shake(t, 2.4, 26));
+          if (wig('arms')) return R(-6 - Math.abs(shake(t, 2.4, 12, i * 0.5 + 0.25))); // a little bend, never backwards
+          if (mode === 'wave' && i === 1) return R(88 + shake(t, 2.2, 16)); // forearm up, waving, the way an elbow bends
           if (P0 === 'hips' || P0 === 'behind') return R(-78);
           return R(0);
         });
@@ -275,9 +276,9 @@
         set(g.fingers, (i) => R(wig('fingers') ? shake(t, 6, 16, i * 0.3) : 0));
         set(g.thumb, (i) => R(wig('thumbs') ? shake(t, 5, 28, i * 0.5) : 0));
         // legs
-        set(g.leg, (i) => R(wig('legs') ? shake(t, 2.6, 16 * k, i * 0.5) : P0 === 'knees' ? -10 : 0));
-        set(g.knee, (i) => R(P0 === 'knees' ? 22 + shake(t, 5, 6, i * 0.5) : wig('legs') ? shake(t, 2.6, 8, i * 0.5 + 0.2) : 0));
-        set(g.foot, (i) => R(wig('feet') ? shake(t, 4.5, 18, i * 0.5) : P0 === 'knees' ? -12 : 0));
+        set(g.leg, (i) => R(wig('legs') ? shake(t, 2.6, 16 * k, i * 0.5) : P0 === 'knees' ? 14 + shake(t, 5, 4, i * 0.5) : 0)); // knees: out, as in a bounce
+        set(g.knee, (i) => R(P0 === 'knees' ? -26 - shake(t, 5, 6, i * 0.5) : wig('legs') ? -4 - Math.abs(shake(t, 2.6, 8, i * 0.5 + 0.2)) : 0)); // the shin comes back under: knees bend the human way
+        set(g.foot, (i) => R(wig('feet') ? shake(t, 4.5, 18, i * 0.5) : P0 === 'knees' ? 12 : 0));
         set(g.toes, (i) => R(wig('toes') ? shake(t, 6, 22, i * 0.5) : 0));
       },
     };

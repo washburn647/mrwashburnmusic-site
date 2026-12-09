@@ -6,8 +6,8 @@
    outro:  "Hope you got some of your wiggles out..."
    names:  Kyle saying each part, all in one clip: at, dur. */
 window.SHAKE = {
-  intro: { file: 'clips/intro.mp4', dur: 42.20, figure: [25.4, 29.2], tap: [28.4, 31.6], ask: [31.6, 35.4] },
-  outro: { file: 'clips/outro.mp4', dur: 12.20 },
+  intro: { file: 'clips/intro.mp4', dur: 40.60, figure: [23.8, 27.6], tap: [26.8, 30.0], ask: [30.0, 33.8] },
+  outro: { file: 'clips/outro.mp4', dur: 10.50 },
   shakes: [
     { file: 'clips/s01.mp4', go: 0.45, hit: 2.91, dur: 4.91 },
     { file: 'clips/s02.mp4', go: 0.45, hit: 3.41, dur: 5.41 },
@@ -39,7 +39,6 @@ window.SHAKE = {
     { file: 'clips/s28.mp4', go: 0.45, hit: 1.13, dur: 2.01 },
     { file: 'clips/s29.mp4', go: 0.45, hit: 3.75, dur: 5.49 },
     { file: 'clips/s30.mp4', go: 0.45, hit: 3.35, dur: 4.45 },
-    { file: 'clips/s31.mp4', go: 0.45, hit: 1.55, dur: 3.53 }
   ],
   names: { file: 'clips/names.mp4', parts: {
     head: { at: 0.0, dur: 1.19 },

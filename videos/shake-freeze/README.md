@@ -5,10 +5,10 @@ floor with his tambourine; Wiggles, a drawn figure, stands beside him.
 
 - **Intro**: Kyle explains the game (Skip). When he points out the figure, Wiggles waves and his
   parts light up in turn; when he says to tap the question mark, the ? button calls.
-- **Pick**: the students tap a part on Wiggles (head, hair, eyes, ears, chin, arms, elbows,
+- **Pick**: "Your turn! Pick a body part" pops up, and the students tap a part on Wiggles (head, hair, eyes, ears, chin, arms, elbows,
   hands, fingers, thumbs, tummy, hips, behind, legs, knees, feet, toes), or the whole body button,
   or ? (a light runs round the parts and lands on one, never the last one picked). Kyle says it.
-- **Shake**: 1 to 4 of Kyle's shakes, picked at random from his 31 (all come round before any
+- **Shake**: 1 to 4 of Kyle's shakes, picked at random from his 30 (all come round before any
   comes again). Wiggles shakes that part while the tambourine shakes; on Kyle's hit everything
   freezes: Wiggles in a block of ice, frost and snow over the floor, Kyle tinted cold, FREEZE!
   A freeze lasts at least 2.4 s (Kyle's last frame stays up), then the ice cracks and the next
@@ -35,9 +35,9 @@ Made from `Shake and Freeze.MP4` (green screen, filmed on its side) with the sou
 
 | Clip | From | What |
 |---|---|---|
-| `intro.mp4` | 154.0 to 196.2 | the second intro take, the one about the figure and the ? |
-| `s01.mp4` … `s31.mp4` | 246.7 to 404 | one shake each: from just before the tambourine starts to 2 s after the hit (less when the next one starts sooner) |
-| `outro.mp4` | 432.4 to 444.6 | "Hope you got some of your wiggles out..." |
+| `intro.mp4` | 155.6 to 196.2 | the second intro take, the one about the figure and the ?, from just before his first words |
+| `s01.mp4` … `s30.mp4` | 246.7 to 401.7 | one shake each: from just before the tambourine starts to 2 s after the hit (less when the next one starts sooner). The last one he did (400.7 on) is left out: he walks off in it |
+| `outro.mp4` | 434.1 to 444.6 | "Hope you got some of your wiggles out..." |
 | `names.mp4` | the parts file | each part's name, 2 s apart (`names.parts` in `song.js`) |
 
 Each video clip is packed: 540 × 1920, Kyle (turned upright, 540 × 960) on top and his cut-out

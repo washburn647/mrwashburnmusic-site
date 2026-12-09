@@ -97,7 +97,7 @@
   // ---- the word, the count (a tambourine for each shake), the big FREEZE
   const TAMB = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#E0B266" stroke="#2A2340" stroke-width="2.4"/><circle class="skin" cx="20" cy="20" r="12" fill="#FFF7E3"/>'
     + [0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(20 + 14.6 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(20 + 14.6 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="3" fill="#FFD23F" stroke="#2A2340" stroke-width="1.4"/>`).join('') + '</svg>';
-  const word = $('word'), count = $('count'), freezeT = $('freezeword');
+  const word = $('word'), count = $('count'), freezeT = $('freezeword'), prompt = $('prompt');
   function say(id) {
     word.textContent = id ? NAMES[id] : '';
     word.classList.toggle('hide', !id);
@@ -137,7 +137,7 @@
     freezeWord(false);
     say(null);
     counter(0, 0);
-    show(B.rand, B.whole, B.end);
+    show(B.rand, B.whole, B.end, prompt);
     stage.classList.add('picking');
     if (rounds >= ROUNDS) show(B.finish);
     if (!ahead.length) planRound();
@@ -149,7 +149,7 @@
     const my = ++run;
     lastPart = id;
     stage.classList.remove('picking');
-    hide(B.rand, B.whole, B.finish);
+    hide(B.rand, B.whole, B.finish, prompt);
     fig.light(id);
     fig.part(id);
     say(id);
@@ -213,7 +213,7 @@
     const my = ++run;
     state = 'outro';
     stage.classList.remove('picking');
-    hide(B.rand, B.whole, B.finish, B.end);
+    hide(B.rand, B.whole, B.finish, B.end, prompt);
     voice.stop();
     say(null);
     counter(0, 0);
@@ -240,7 +240,7 @@
     if (state !== 'choose') return;
     state = 'spin';
     const my = run;
-    hide(B.rand, B.whole, B.finish);
+    hide(B.rand, B.whole, B.finish, prompt);
     const parts = fig.parts.filter((p) => p !== lastPart);
     const order = parts.slice().sort(() => Math.random() - 0.5);
     const land = order[order.length - 1];
