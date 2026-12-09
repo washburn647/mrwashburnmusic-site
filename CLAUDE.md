@@ -109,6 +109,12 @@ Kyle's garden maze song game: Mookie the cat looks for the key (Find and Hide). 
 - Its clips are packed (Kyle on top, his cut-out underneath): the README has the ffmpeg lines.
   Until they're filmed, a drawn stand-in plays Kyle.
 
+## Balloon Dance (`videos/balloon-dance/`)
+
+Kyle's movement game: big and little pumps at random, then pop (fall down) or let go (fly
+around). Read `videos/balloon-dance/README.md` first. No mic. Its clips are packed like Closet
+Key's, keyed with our own key (the pump stick is green too; the README says how).
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
