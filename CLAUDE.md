@@ -118,6 +118,15 @@ and their voice draws its own line, for stars. Read `videos/slide-whistle/README
   same mic rules (`tests/slide-whistle.test.mjs` checks its code too).
 - Each slide's line in `slides.js` was traced from Kyle's recording; a new slide needs one.
 
+## A Sailor Went to Sea (`videos/sailor/`)
+
+Kyle's form and expression song on a ship's deck: the motions step by step, then the class picks
+Fast or Jumble, and again, the other one, or Goodbye. Read `videos/sailor/README.md` first.
+
+- Its clips are packed (Kyle on top, his cut-out underneath), cut from Kyle's green-screen take,
+  with his guitar laid under the sung verses, by `tools/sailor_clips.py`, which also writes
+  `song.js` (don't edit that by hand).
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
