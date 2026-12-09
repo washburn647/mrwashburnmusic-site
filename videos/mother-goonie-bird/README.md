@@ -33,9 +33,14 @@ recording (`Mother Goonie Bird.wav`), which also has the guitar track recorded a
   0.07 s over the take). The guitar sits 212.20 s after the singing in the recording (found by
   matching the two's onsets, steady across all six verses), raised 10 cents to meet the voice,
   and mixed about 5 dB under it. Each clip is evened to about -16 LUFS.
-- Kyle is keyed from the green (how much greener than red and blue a pixel is, and by what share
-  of its green, so floor shadows go too) and set at the left; the meadow and the birds
-  are drawn under him, frame by frame, at twice the size and scaled down.
-- The beat comes from the guitar's strums, so the chicks move with the music.
+- Kyle is keyed at full size, then scaled down. A pixel is screen only if it is both greener than
+  red and blue and has little red for its green: the floor's dark shadow by his shoes keys out,
+  while the brown shoes (even their green-lit edges) and their near-black shaded sides stay solid.
+  No flowers are drawn right by his feet, so they read as standing on the grass. He is set at the
+  left; the meadow and the birds are drawn under him, frame by frame, at twice the size and scaled
+  down.
+- The beat: the guitar's strums give its timing, but a beat tracker locks onto the offbeat strums.
+  Kyle's own motions in the footage (elbows down, feet landing) fall about 0.47 of a beat after
+  them, so the chicks land there, with him.
 
 Clips are 1280 × 720 H.264 (`-crf 23 -g 48`), AAC, `+faststart`, each well under 25 MiB.
