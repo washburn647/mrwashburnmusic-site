@@ -6,5 +6,5 @@ window.GOONIE = {
   "ask": {"file": "clips/ask.mp4", "first": 0, "last": 3.25, "at": 2.5},
   "idle": {"file": "clips/idle.mp4", "first": 0, "last": 2.15},
   "again": {"file": "clips/again.mp4", "first": 0, "last": 2.75},
-  "outro": {"file": "clips/outro.mp4", "first": 0, "last": 7.9}
+  "outro": {"file": "clips/outro.mp4", "first": 0, "last": 6.15}
 };
