@@ -30,6 +30,8 @@
   const END_AFTER = 4; // slides before End shows
   const WAIT = 4; // seconds to wait for the student to start singing
   const QUIET = 0.9; // seconds of quiet that end a turn, once they've sung most of it
+  const IN = 0.35; // a slide starts this long before the whistle sounds (it's at his mouth)
+  const OUT = 0.15; // and holds still this long after it stops
 
   function fit() { stage.style.fontSize = `${stage.getBoundingClientRect().width / 100}px`; sizeCanvas(); }
   addEventListener('resize', fit);
@@ -52,22 +54,27 @@
     const me = {
       v,
       dur,
-      t: () => (fake ? fake.at + (performance.now() - fake.t0) / 1000 : v.currentTime),
+      t: () => (fake ? fake.at + Math.max(0, performance.now() - fake.t0) / 1000 : v.currentTime),
       over: () => me.t() >= dur - LEAD || (!fake && v.ended),
-      start() {
+      start(at = 0) {
         const my = ++gen;
         fake = null;
         v.muted = false;
-        if (v.currentTime > 0.03) v.currentTime = 0;
-        me.fail = () => { if (my === gen && !fake) fake = { at: v.currentTime || 0, t0: performance.now() }; };
+        if (Math.abs(v.currentTime - at) > 0.03) v.currentTime = at;
+        me.fail = () => { if (my === gen && !fake) fake = { at: v.currentTime || at, t0: performance.now() }; };
         if (v.error) me.fail();
         else v.play()?.catch(me.fail);
       },
+      // Stops where it is: the last frame stays (the next start seeks), so nothing flashes.
       stop() {
         gen++;
         fake = null;
         v.pause();
-        v.currentTime = 0;
+      },
+      // Holds this frame: Kyle stays still while the student sings.
+      freeze() {
+        if (fake) fake = { at: me.t(), t0: Infinity };
+        v.pause();
       },
       warm() { v.preload = 'auto'; },
       fail() {},
@@ -86,9 +93,9 @@
   let cur = null;
   let Z = 1;
   let hideT = 0;
-  function play(clip) {
+  function play(clip, at = 0) {
     if (cur && cur !== clip) cur.stop();
-    clip.start();
+    clip.start(at);
     cur = clip;
     clip.v.style.zIndex = ++Z;
     clip.v.classList.add('on');
@@ -211,14 +218,16 @@
     turnEl.classList.add('hide');
     board.classList.remove('hide');
     mode = 'slide';
-    play(slides[i]);
+    // From the whistle already at his mouth, to just after it stops: then he holds still while
+    // the student sings, and the next slide starts the same way, so he never puts it down.
+    play(slides[i], Math.max(0, s.on - IN));
     slides[bag[0] ?? 0]?.warm();
     showDone();
   }
 
   function startTurn() {
     mode = 'turn';
-    toIdle();
+    cur.freeze();
     turnEl.classList.remove('hide');
     const r = round;
     const span = r.s.off - r.s.on;
@@ -346,12 +355,12 @@
   function tick() {
     if (cur) {
       if (mode === 'intro' && cur.over()) toAsk();
-      else if (mode === 'slide' && cur.over()) startTurn();
+      else if (mode === 'slide' && (cur.t() >= round.s.off + OUT || cur.over())) startTurn();
       else if (mode === 'outro' && cur.over()) {
         mode = 'end';
         againB.classList.remove('hide');
         document.dispatchEvent(new Event('videos:done')); // Song Videos' way back (/videos/back.js)
-      } else if ((mode === 'turn' || mode === 'stars' || mode === 'ask') && cur === idle[mi] && cur.over()) toIdle();
+      } else if (mode === 'ask' && cur === idle[mi] && cur.over()) toIdle();
     }
     if (!board.classList.contains('hide')) draw();
     requestAnimationFrame(tick);

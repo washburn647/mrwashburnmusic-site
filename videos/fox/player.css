@@ -1,0 +1,74 @@
+html, body { margin: 0; height: 100%; background: #1f3b2a; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #bfe6f2; }
+#world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#world > * { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+#world svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+#world .forest svg, #world > div > svg { position: absolute; inset: 0; }
+#kyle { left: 0; top: 150px; width: 507px; height: 900px; inset: auto; -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 99%); mask-image: linear-gradient(to right, #000 86%, transparent 99%); }
+#foxLayer { overflow: visible; }
+#world.fox-out #foxLayer { z-index: 3; }
+#bushFront { z-index: 2; }
+#front { z-index: 4; pointer-events: none; }
+#fx { z-index: 5; pointer-events: none; }
+#vids { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* buttons: 1em = 1% of the stage's width */
+#play, #again { position: absolute; left: 50%; top: 50%; width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); transform: translate(-50%, -50%); z-index: 10; }
+#play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
+#play svg { margin-left: 8%; }
+#mic { position: absolute; top: 3%; left: 2%; width: 5.5em; min-width: 40px; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(0,0,0,.35); z-index: 10; }
+#mic svg { width: 58%; height: 58%; vertical-align: middle; }
+#mic .slash { display: none; }
+#mic.off svg { opacity: .55; }
+#mic.off .slash { display: inline; }
+
+/* the stars they have earned, one for each tune of their own */
+#stars { position: absolute; top: 2.6%; left: 50%; transform: translateX(-50%); display: flex; gap: .6em; z-index: 9; pointer-events: none; }
+#stars svg { width: 4.6em; height: 4.6em; filter: drop-shadow(0 .25em .4em rgba(0,0,0,.3)); animation: pop .45s cubic-bezier(.3,1.7,.5,1); }
+
+/* the forest moving a little */
+.sway { animation: sway var(--d, 6s) ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(calc(var(--a, 1deg) * -1)); } to { transform: rotate(var(--a, 1deg)); } }
+.cloud { animation: drift 60s linear infinite alternate; }
+.cloud.c2 { animation-duration: 80s; animation-direction: alternate-reverse; }
+@keyframes drift { to { transform: translateX(260px); } }
+.sun { animation: glow 5s ease-in-out infinite alternate; transform-origin: 1500px 190px; }
+@keyframes glow { to { transform: scale(1.06); opacity: .9; } }
+.beams { animation: beams 7s ease-in-out infinite alternate; }
+@keyframes beams { from { opacity: .45; } to { opacity: 1; } }
+.fly { fill: #fff6a8; animation: fly var(--d) ease-in-out var(--o) infinite alternate; }
+@keyframes fly { 0% { transform: translate(0, 0); opacity: .2; } 50% { opacity: 1; } 100% { transform: translate(40px, -60px); opacity: .3; } }
+.butterfly { animation: flutter 16s ease-in-out infinite; }
+.butterfly.b2 { animation-duration: 21s; animation-delay: -8s; }
+@keyframes flutter {
+  0% { transform: translate(1350px, 760px); } 25% { transform: translate(1600px, 640px); } 50% { transform: translate(1780px, 820px); }
+  75% { transform: translate(1500px, 880px); } 100% { transform: translate(1350px, 760px); } }
+.flap { animation: flap .22s ease-in-out infinite alternate; transform-origin: 0 0; }
+@keyframes flap { to { transform: scaleX(.25); } }
+.leaf { animation: leaf var(--d) linear var(--o) infinite; }
+@keyframes leaf { 0% { transform: translate(var(--x), -40px) rotate(0); } 50% { transform: translate(calc(var(--x) + 90px), 520px) rotate(200deg); } 100% { transform: translate(calc(var(--x) - 30px), 1120px) rotate(420deg); } }
+
+/* effects over the fox */
+.note { position: absolute; font-size: 64px; font-weight: 900; line-height: 1; text-shadow: 0 3px 0 rgba(0,0,0,.18); animation: note 1.8s ease-out forwards; }
+@keyframes note { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--dx), -260px) scale(1.15) rotate(var(--r)); opacity: 0; } }
+.heard { position: absolute; font-size: 54px; font-weight: 900; line-height: 1; animation: heard 1.1s ease-in forwards; }
+@keyframes heard { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.5); opacity: 0; } }
+.burst { position: absolute; width: 70px; height: 70px; margin: -35px; animation: burst 1.3s cubic-bezier(.2,.8,.3,1) forwards; }
+@keyframes burst { 0% { transform: translate(0, 0) scale(.2) rotate(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--r)); opacity: 0; } }
+.ring { position: absolute; width: 90px; height: 90px; margin: -45px; border-radius: 50%; border: 8px solid #fff; box-sizing: border-box; opacity: 0; transition: opacity .25s; box-shadow: 0 0 30px #ffe066; }
+.ring.on { opacity: 1; }
+.bubble { position: absolute; padding: 18px 26px; border-radius: 40px; background: #fff; box-shadow: 0 10px 24px rgba(0,0,0,.25); font-size: 110px; font-weight: 900; line-height: 1; color: #3b2417; transform: translate(-50%, -100%); animation: pop .4s cubic-bezier(.3,1.7,.5,1); white-space: nowrap; }
+.bubble::after { content: ''; position: absolute; left: 30%; bottom: -24px; border: 14px solid transparent; border-top: 16px solid #fff; }
+.bubble .x { position: relative; display: inline-block; margin: 0 .15em; color: #bbb; }
+.bubble .x::after { content: ''; position: absolute; left: -.12em; right: -.12em; top: 50%; height: .14em; border-radius: .07em; background: #e53935; transform: rotate(-35deg); }
+.bubble .b { color: #e8732a; }
+.bubble .c { color: #6a5acd; }
+@keyframes pop { from { transform: translate(-50%, -100%) scale(.3); } }
+#stars svg { animation-name: starpop; }
+@keyframes starpop { from { transform: scale(.2) rotate(-90deg); } }
+
+#debug { position: absolute; left: 1%; bottom: 1%; max-width: 70%; padding: 4px 6px; border-radius: 4px; background: rgba(0,0,0,.6); color: #fff; font: 11px ui-monospace, monospace; word-break: break-all; z-index: 12; }
+#debug:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .sway, .cloud, .sun, .beams, .fly, .butterfly, .flap, .leaf { animation: none !important; } }

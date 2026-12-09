@@ -12,7 +12,10 @@
    Kept on this device as a draft ("Preview draft" shows it on /videos/, in this browser only);
    "Publish to site" puts it on the site right away (/api/live/videos.json, checked by
    cleanVideos in /videos/links.js, as the Worker does), and "Download" saves videos.json, the
-   same file tools/pull_live.py writes to videos/videos.json. */
+   same file tools/pull_live.py writes to videos/videos.json.
+   A video added to the repo's videos.json (a new player) that isn't on the live list yet is put
+   into the draft once, in its category, so Publish puts it on the site. One taken out here isn't
+   offered again (OFFERED_KEY remembers it). */
 
 import { h, confirmButton } from '../dom.js';
 import { readLink, readPic, readSkip, cleanVideos } from '/videos/links.js';
@@ -21,6 +24,7 @@ import { plannerKeys } from '/videos/progress.js';
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-videos-draft';   // /videos/?preview reads this too
 const TAB_KEY = 'studio-videos-tab';
+const OFFERED_KEY = 'studio-videos-offered';   // repo videos already put into a draft
 const KIND = { yt: 'YouTube', file: 'Video file', page: 'Page' };
 
 let site = null;
@@ -58,14 +62,21 @@ const catProblem = (c) => (!c.name.trim() ? 'Needs a name' : '');
 const problems = () => draft.categories.reduce((n, c) => n + (catProblem(c) ? 1 : 0) + c.items.filter(itemProblem).length, 0);
 
 async function start() {
-  let c = null;
+  let c = null, live = false;
   for (const u of ['/api/live/videos.json', '/videos/videos.json']) {
     try {
       const r = await fetch(u, { cache: 'no-store' });
-      if (r.ok) { c = await r.json(); break; }
+      if (r.ok) { c = await r.json(); live = u.startsWith('/api/'); break; }
     } catch (e) {}
   }
   site = normal(c || { categories: [] });
+  let repo = null;
+  if (live) {
+    try {
+      const r = await fetch('/videos/videos.json', { cache: 'no-store' });
+      if (r.ok) repo = normal(await r.json());
+    } catch (e) {}
+  }
   try {
     const r = await fetch('/api/videos/progress', { cache: 'no-store' });
     const p = r.ok ? await r.json() : null;
@@ -74,8 +85,32 @@ async function start() {
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
   draft = mine && Array.isArray(mine.categories) ? normal(mine) : clone(site);
+  const added = repo ? offerNew(repo) : [];
+  if (added.length) { keep(); status = `New on the site, not published yet: ${added.join(', ')}. Publish to put ${added.length > 1 ? 'them' : 'it'} on Song Videos.`; }
   if (tab !== 'categories' && !draft.categories.some((x) => x.id === tab)) tab = draft.categories[0]?.id || 'categories';
   render();
+}
+
+/* The repo's videos (new players) that the live list and the draft don't have, put into the
+   draft in their category, each only once. */
+function offerNew(repo) {
+  let offered = [];
+  try { offered = JSON.parse(load(OFFERED_KEY) || '[]'); } catch (e) {}
+  const have = new Set();
+  for (const list of [site, draft]) for (const x of list.categories) for (const it of x.items) { have.add(it.id); have.add(it.link); }
+  const added = [];
+  for (const rc of repo.categories) {
+    const cat = draft.categories.find((x) => x.id === rc.id);
+    if (!cat) continue;
+    for (const it of rc.items) {
+      if (have.has(it.id) || have.has(it.link) || offered.includes(it.id)) continue;
+      cat.items.push(clone(it));
+      offered.push(it.id);
+      added.push(it.title);
+    }
+  }
+  if (added.length) save(OFFERED_KEY, JSON.stringify(offered));
+  return added;
 }
 
 async function publish() {
