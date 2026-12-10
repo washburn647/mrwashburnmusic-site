@@ -26,7 +26,7 @@ export const SECTIONS = [
   {
     id: 'recording', name: 'Recording', tint: '#C46A5A',
     tools: [
-      { id: 'record', name: 'Voice recorder', icon: '🎙️' },
+      { id: 'record', name: 'Recorder', icon: '🎙️' },
       { id: 'sounds', name: 'Sounds', icon: '🔊' },
     ],
   },

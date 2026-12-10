@@ -24,7 +24,7 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 
 ## Publishing from the studio
 
-Groove Lab, the game workshop, the avatar shop editor, the voice recorder, the radio stations page, the homepage editor,
+Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
 News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options and Name That Tune have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options and Name That Tune's songs go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,

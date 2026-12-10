@@ -119,7 +119,7 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   (`class.names`), never in a deck, so student names stay on the device. A slide's old link to
   an online name spinner opens this spinner instead.
 - `tracks.js`, `mixer.js`: slide audio. Recordings in layers (instrument, voice...) made in the
-  studio's voice recorder (`/studio/record/`, Slide audio, `studio/record/tracks.js`): each
+  studio's Recorder (`/studio/record/`, Slide audio, `studio/record/tracks.js`): each
   layer is recorded while the others play on headphones, moved earlier by the browser's
   reported in/out latency and the mp3's own delay, with a per-layer Nudge (ms) by hand. Each
   recording is a `library` record (`{ id: 'audio-…', kind: 'audio', name, song, bpm, countIn,

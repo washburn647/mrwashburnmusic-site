@@ -37,29 +37,34 @@ export async function decodeLayers(layers, blobOf, ctx = audioContext()) {
   return out;
 }
 
-/** nudge: milliseconds later (or earlier, below 0) than recorded. */
-function align(ctx, layers) {
+/** A recording capped at a number of beats (a loop) is exactly that long; 0 when it isn't capped. */
+export const capSeconds = (track) => (track?.beats > 0 ? track.beats * 60 / (track.bpm || 100) : 0);
+
+/** nudge: milliseconds later (or earlier, below 0) than recorded. seconds: the length, when capped. */
+function align(ctx, layers, seconds = 0) {
   const sr = ctx.sampleRate;
   const shift = (l) => Math.round((Number(l.nudge) || 0) / 1000 * sr);
-  const len = Math.max(1, ...layers.map((l) => l.buffer.length + shift(l)));
+  const len = seconds > 0 ? Math.max(1, Math.round(seconds * sr))
+    : Math.max(1, ...layers.map((l) => l.buffer.length + shift(l)));
   return layers.map((l) => {
     const b = ctx.createBuffer(1, len, sr);
     const src = l.buffer.getChannelData(0);
     const dst = b.getChannelData(0);
     const s = shift(l);
-    if (s >= 0) dst.set(src.subarray(0, len - s), s);
-    else dst.set(src.subarray(Math.min(-s, src.length)));
+    if (s >= 0) dst.set(src.subarray(0, Math.max(0, len - s)), s);
+    else dst.set(src.subarray(Math.min(-s, src.length), Math.min(src.length, len - s)));
     return { ...l, buffer: b };
   });
 }
 
 export class Mixer {
-  /** layers: from decodeLayers. Each starts on, at its own level (vol, 0 to 1). */
-  constructor(layers, ctx = audioContext()) {
+  /** layers: from decodeLayers. Each starts on, at its own level (vol, 0 to 1).
+      seconds: the recording's length when it's capped at a number of beats (capSeconds). */
+  constructor(layers, ctx = audioContext(), { seconds = 0 } = {}) {
     this.ctx = ctx;
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
-    this.layers = align(ctx, layers).map((l) => {
+    this.layers = align(ctx, layers, seconds).map((l) => {
       const gain = ctx.createGain();
       gain.gain.value = l.vol ?? 1;
       gain.connect(this.master);
