@@ -1,7 +1,7 @@
 /* Kyle on the stage: standing on the left, as big as the game says (he grows as Mookie gets
    closer to the key, or as the class sings louder). His clips are packed: each frame is Kyle on
    top and his cut-out underneath (white where he is, black where he isn't), and WebGL puts them
-   together so the garden shows around him. Until a clip is filmed, a drawn stand-in acts it out.
+   together so the garden shows around him. His last frame stays up between clips.
 
    const k = ClosetKyle.create(box)    box: the element he stands in
    k.size(s)        0.4 (far) to 1 (close); he glides there
@@ -11,7 +11,6 @@
 (function (root) {
   'use strict';
 
-  const BEAT = 0.6;
 
   /* Draws packed frames (Kyle above, his cut-out below) with the cut-out as see-through. */
   function packer(canvas) {
@@ -66,30 +65,18 @@
     };
   }
 
-  /* What the stand-in does in each clip. */
-  const POSES = { intro: 'talk', hideIntro: 'talk', wait: 'look', loop: 'play', banjo: 'nod', found: 'cheer', bye: 'wave', nudge: 'ear', warmup: 'loud' };
-
   function create(box) {
     const canvas = document.createElement('canvas');
     canvas.className = 'kvid';
     box.append(canvas);
-    const fig = document.createElement('div');
-    fig.className = 'kfigbox';
-    fig.innerHTML = root.ClosetArt.kyle();
-    box.append(fig);
     const label = document.createElement('div');
     label.className = 'klabel';
     box.append(label);
-    const q = (s) => fig.querySelector(s);
-    const parts = { body: q('.k-body'), armL: q('.k-arm.l'), armR: q('.k-arm.r'), banjo: q('.k-banjo'), head: q('.k-head'), mouth: q('.k-mouth ellipse'), eyes: q('.k-eyes') };
     const pack = packer(canvas);
     let clip = null;
-    let shown = false; // a filmed frame has been drawn
     let size = 0.7;
     let want = 0.7;
     let last = performance.now();
-    let armL = 12;
-    let armR = -12;
     const k = {
       debug: false,
       size(s) { want = Math.max(0.3, Math.min(1, s)); },
@@ -104,77 +91,12 @@
         last = now;
         size += (want - size) * (1 - Math.exp(-dt / 0.22));
         box.style.transform = `scale(${size.toFixed(4)})`;
+        // His last filmed frame stays up until the next clip is ready to draw.
         const v = clip?.video?.() || null;
-        const drawn = !!pack && !!v && pack.draw(v);
-        if (drawn) shown = true;
-        // A filmed clip that isn't ready yet (just started, or seeking) keeps his last frame up:
-        // the drawn stand-in is only for clips with no film, or when video can't play at all.
-        const filmed = !!pack && shown && !!clip?.spec?.file && !clip?.failed?.();
-        const real = drawn || filmed;
-        canvas.style.visibility = real ? 'visible' : 'hidden';
-        fig.style.visibility = real ? 'hidden' : 'visible';
-        if (!real) act(now / 1000, dt);
+        if (pack && v) pack.draw(v);
       },
     };
 
-    /* The stand-in's moves: arms (degrees from hanging down), head, mouth, the banjo. */
-    function act(t, dt) {
-      const name = clip?.name || 'wait';
-      let pose = POSES[name] || 'look';
-      const ct = clip?.t ? clip.t() : t;
-      if (name === 'warmup' && clip.spec?.soft && ct >= clip.spec.soft[0] - 1.4) pose = 'soft';
-      const beat = (ct / BEAT) % 1;
-      let L = 10;
-      let R = -10;
-      let mouth = 3;
-      let tilt = 0;
-      let jump = 0;
-      if (pose === 'talk') {
-        L = 14 + Math.sin(t * 3) * 8;
-        R = -18 - Math.sin(t * 2.4 + 1) * 16;
-        mouth = 3 + Math.abs(Math.sin(t * 11)) * 9;
-      } else if (pose === 'look') {
-        L = 8;
-        R = -168;
-        tilt = Math.sin(t * 0.9) * 8;
-      } else if (pose === 'play' || pose === 'nod') {
-        L = 58;
-        R = 34 + Math.sin(beat * Math.PI * 2) * 10;
-        tilt = Math.sin(beat * Math.PI * 2) * 3;
-        mouth = pose === 'play' ? 4 + Math.abs(Math.sin(ct * 5.2)) * 10 : 3;
-      } else if (pose === 'cheer') {
-        L = 160 + Math.sin(t * 9) * 10;
-        R = -160 - Math.sin(t * 9) * 10;
-        mouth = 14;
-        jump = Math.abs(Math.sin(t * 6)) * 30;
-      } else if (pose === 'wave') {
-        L = 10;
-        R = -150 + Math.sin(t * 9) * 18;
-        mouth = 3 + Math.abs(Math.sin(t * 8)) * 6;
-      } else if (pose === 'ear') {
-        L = 10;
-        R = -128;
-        tilt = 10;
-      } else if (pose === 'loud') {
-        L = 105 + Math.sin(t * 4) * 6;
-        R = -105 - Math.sin(t * 4) * 6;
-        mouth = 6 + Math.abs(Math.sin(ct * 5.2)) * 12;
-      } else if (pose === 'soft') {
-        L = 8;
-        R = -150;
-        mouth = 2;
-        tilt = -4;
-      }
-      const glide = 1 - Math.exp(-dt / 0.12);
-      armL += (L - armL) * glide;
-      armR += (R - armR) * glide;
-      parts.armL.setAttribute('transform', `translate(148 386) rotate(${armL.toFixed(1)})`);
-      parts.armR.setAttribute('transform', `translate(252 386) rotate(${armR.toFixed(1)})`);
-      parts.banjo.style.display = pose === 'play' || pose === 'nod' ? '' : 'none';
-      parts.head.setAttribute('transform', `rotate(${tilt.toFixed(1)} 200 320)`);
-      parts.mouth.setAttribute('ry', mouth.toFixed(1));
-      parts.body.setAttribute('transform', `translate(0 ${(-jump).toFixed(1)})`);
-    }
     return k;
   }
 

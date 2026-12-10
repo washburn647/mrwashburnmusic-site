@@ -24,9 +24,9 @@ the rest. After a round, Done plays the goodbye; the house button goes back to t
 - `maze.js`: the garden mazes and their hiding spots. Hide's gardens have more ways through, so
   Mookie can be sung along them.
 - `garden.js`: the garden on the stage, and Mookie walking and looking in spots.
-- `art.js`: the drawings (the spots, critters, Mookie, the key, the stand-in Kyle).
+- `art.js`: the drawings (the spots, critters, Mookie, the key).
 - `kyle.js`: Kyle on the stage, at his size, and his packed clips drawn with WebGL.
-- `sound.js`: Web Audio: Kyle's volume, the sound effects, and the stand-in song.
+- `sound.js`: Web Audio: Kyle's volume, the sound effects, and a made-up song the tests use.
 - `loud.js`: Hide mode's ears: how loud the class sings, and whether it just got louder or softer.
 - `seek.js`: Hide mode's Mookie: at a fork he tries a way, slowly, and listens. Louder: on he
   goes. Softer: back, and another way. He follows his nose a little, more as time goes on, so a
@@ -38,8 +38,9 @@ the rest. After a round, Done plays the goodbye; the house button goes back to t
 
 ## Kyle's clips
 
-All of them are filmed. A clip with no `file` in `song.js` would be acted out by the drawn
-stand-in, with a made-up banjo and tune (`sound.js`).
+All of them are filmed; the drawn stand-in Kyle is gone. Between clips, and while the next one
+loads, Kyle's last frame stays up. (A clip with no `file` in `song.js` only keeps time, with a
+made-up banjo and tune from `sound.js`: the tests use that.)
 
 They were cut from one green-screen take (`Closet Key.MP4` and the Zoom's `Closet Key.wav` in
 Kyle's Claude Files videos folder) by `tools/closet_key_clips.py`, which lists where in the take

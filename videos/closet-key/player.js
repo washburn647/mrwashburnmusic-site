@@ -62,7 +62,7 @@
   const listener = window.EchoListen.createListener();
 
   // ---- Kyle's clips. A loop has two videos, taking turns at its end. One not filmed yet (or
-  // that can't play) keeps time on a clock, and the stand-in acts it out.
+  // that can't play) keeps time on a clock; Kyle's last frame stays up.
   const STAND = { wait: 'banjo' };
   const all = [];
   function Clip(name, spec) {
