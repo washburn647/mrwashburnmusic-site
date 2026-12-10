@@ -95,7 +95,7 @@ async function workout(songs, grade) {
     return deckId === songs.id && m ? workoutMenu(deck, g, Number(m[1]), day) : null;
   };
   present(rec, -1, mediaUrl, () => $('#grades').focus(), null,
-    { grade, menu: workoutMenu(deck, grade, 0, day), menuFor, noTimings: true,
+    { grade, menu: workoutMenu(deck, grade, 0, day), menuFor, noTimings: true, subNotes: true,
       group: (i) => deck.slides[i] && deck.slides[i].subSong });
 }
 
@@ -126,7 +126,7 @@ function show() {
   };
   const first = Math.max(0, rec.deck.slides.findIndex((s) => !s.hidden));
   present(rec, first, mediaUrl, () => $('#go').focus(), findGoogle,
-    { grade, menuFor, openDeck, noTimings: true });
+    { grade, menuFor, openDeck, noTimings: true, subNotes: true });
 }
 
 $('#open').addEventListener('submit', (e) => {

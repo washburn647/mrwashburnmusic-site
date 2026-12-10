@@ -121,6 +121,14 @@ main.lib { max-width: 1200px; margin: 0 auto; padding: 24px 20px 64px; }
   background: rgba(255, 253, 247, .95); color: #222; border-radius: 12px; padding: 12px 14px;
   font-size: 16px; line-height: 1.4; white-space: pre-wrap; }
 
+.present .sub-q { position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; border-radius: 50%;
+  border: 3px solid #fff; background: rgba(20, 24, 20, .72); color: #fff; padding: 0;
+  font: 700 24px/1 "Fredoka", system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.present .sub-q:hover, .present .sub-q[aria-expanded="true"] { background: rgba(20, 24, 20, .92); }
+.present .sub-pop { position: absolute; right: 16px; top: 70px; width: min(360px, 80vw); max-height: 60vh; overflow: auto;
+  background: rgba(255, 253, 247, .97); color: #222; border-radius: 12px; padding: 12px 14px;
+  font: 17px/1.45 "Fredoka", system-ui, sans-serif; text-align: left; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+
 /* ---- editor ---- */
 body.editing-deck { overflow: hidden; }
 .editor { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--cream); }
@@ -188,6 +196,9 @@ body.editing-deck { overflow: hidden; }
   padding: calc(1px * var(--k)) calc(6px * var(--k)); }
 .ed-band { position: absolute; background: rgba(59, 130, 246, .12); outline: calc(1px * var(--k)) solid #3B82F6; }
 .ed-guide { position: absolute; outline: calc(1px * var(--k)) solid #EC4899; }
+.ed-notes-row { display: flex; gap: 12px; margin: 0 16px 12px; flex: none; }
+.ed-notes-row .ed-notes { flex: 1; min-width: 0; margin: 0; }
+.ed-notes-row .ed-subnote { flex: 0 1 34%; }
 .ed-notes { height: 96px; flex: none; margin: 0 16px 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
   font: 15px/1.4 "Fredoka", system-ui, sans-serif; color: var(--forest); background: var(--card); resize: vertical; }
 

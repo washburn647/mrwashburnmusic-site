@@ -202,8 +202,10 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   const canvas = el('div', { class: 'ed-canvas' });
   const box = el('div', { class: 'ed-stagebox' }, canvas);
   const notes = el('textarea', { class: 'ed-notes', placeholder: 'Speaker notes', 'aria-label': 'Speaker notes' });
+  const subNote = el('textarea', { class: 'ed-notes ed-subnote', placeholder: 'Sub note', 'aria-label': 'Sub note' });
   const root = el('div', { class: 'editor' }, top,
-    el('div', { class: 'ed-body' }, strip, el('section', { class: 'ed-main' }, box, notes)));
+    el('div', { class: 'ed-body' }, strip, el('section', { class: 'ed-main' }, box,
+      el('div', { class: 'ed-notes-row' }, notes, subNote))));
 
   // ---- drawing --------------------------------------------------------------
 
@@ -219,6 +221,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     fit();
     paintSel();
     if (document.activeElement !== notes) notes.value = cur().notes || '';
+    if (document.activeElement !== subNote) subNote.value = cur().subNote || '';
     tools();
   }
 
@@ -1330,6 +1333,12 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   notes.addEventListener('input', () => {
     begin('notes:' + index);
     ws().notes = notes.value;
+    commit({ redraw: false });
+  });
+
+  subNote.addEventListener('input', () => {
+    begin('subNote:' + index);
+    if (subNote.value) ws().subNote = subNote.value; else delete ws().subNote;
     commit({ redraw: false });
   });
 
