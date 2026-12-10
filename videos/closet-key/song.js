@@ -1,6 +1,6 @@
 /* Closet Key: Kyle's clips, and where things happen in them (seconds into each clip). Each is a
-   packed clip (Kyle on top, his cut-out underneath: see README.md). A clip with no file yet is
-   acted out by the drawn stand-in, its sound made in sound.js, for dur seconds.
+   packed clip (Kyle on top, his cut-out underneath: see README.md). A clip with no file keeps
+   time for dur seconds (tests).
    wait, loop, banjo: loops, from first to last. Each loop clip ends with a short blend back
    into its own start, so the jump from last to first doesn't show.
    loop:   Kyle sings it over and over with the banjo (Find: louder as Mookie gets closer).

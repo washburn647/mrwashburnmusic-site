@@ -11,9 +11,8 @@ button { font: inherit; padding: 0; cursor: pointer; }
 
 /* Kyle, on the left: he grows and shrinks from his feet */
 #kyle { position: absolute; left: 5%; bottom: 1%; width: 28%; height: 95%; z-index: 1; transform-origin: 50% 100%; pointer-events: none; will-change: transform; }
-#kyle .kvid, #kyle .kfigbox { position: absolute; inset: 0; width: 100%; height: 100%; }
+#kyle .kvid { position: absolute; inset: 0; width: 100%; height: 100%; }
 #kyle .kvid { object-fit: contain; object-position: 50% 100%; }
-#kyle .kfig { width: 100%; height: 100%; display: block; }
 #kyle .klabel { position: absolute; left: 0; right: 0; bottom: 2%; text-align: center; font: 700 1.6em ui-monospace, monospace; color: #fff; text-shadow: 0 1px 3px #000; }
 #kyle .klabel:empty { display: none; }
 

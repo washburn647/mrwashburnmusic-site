@@ -1,5 +1,5 @@
 /* Closet Key's drawings, as fixed SVG markup: the hiding spots, what's in them (the key, or a
-   critter), Mookie, the garden's bits and pieces, and the stand-in Kyle until he's filmed.
+   critter), Mookie, the garden's bits and pieces.
    Nothing anyone types goes in here.
 
    Each drawing stands on the ground at 0, 0 and goes up (negative y), in stage pixels
@@ -182,29 +182,6 @@
     return p(`M${-a} 0V-74A${a} ${a * 0.7} 0 0 1 ${a} -74V0`, 'none', '#fff', 9) + p(`M${-a} 0V-74A${a} ${a * 0.7} 0 0 1 ${a} -74V0`, 'none', '#D8CFC0', 3) + roses;
   }
 
-  // ---- the stand-in Kyle, until he's filmed: a drawn music teacher with a banjo -------------
-
-  const SKIN = '#F2C7A5';
-  const KYLE_FIG = `<svg viewBox="0 0 400 1000" class="kfig" preserveAspectRatio="xMidYMax meet">` +
-    e(200, 990, 120, 14, 'rgba(0,0,0,.18)', 'none', 0) +
-    `<g class="k-body">` +
-      r(146, 610, 50, 360, 22, '#3D5A80', '#1E2E45', 4) + r(204, 610, 50, 360, 22, '#3D5A80', '#1E2E45', 4) +
-      e(166, 972, 40, 18, '#4A3426', '#2A1A10', 4) + e(234, 972, 40, 18, '#4A3426', '#2A1A10', 4) +
-      p('M126 400q0 -60 74 -60q74 0 74 60l6 240h-160z', '#4CAF7D', '#24704A', 4) + p('M176 350l24 34l24 -34', 'none', '#24704A', 4) +
-      `<g class="k-arm l">${r(-24, -20, 48, 250, 24, '#4CAF7D', '#24704A', 4)}${c(0, 236, 24, SKIN, '#B07A50', 4)}</g>` +
-      `<g class="k-arm r">${r(-24, -20, 48, 250, 24, '#4CAF7D', '#24704A', 4)}${c(0, 236, 24, SKIN, '#B07A50', 4)}</g>` +
-      `<g class="k-banjo">${p('M60 470L300 360', 'none', '#6D4C41', 22)}${p('M60 470L300 360', 'none', '#A1887F', 10)}${r(286, 340, 40, 30, 6, '#5D4037', '#3E2723', 3, ' transform="rotate(-25 306 355)"')}` +
-        `${c(140, 520, 82, '#D7CCC8', '#5D4037', 10)}${c(140, 520, 66, '#FFF8E1', '#BCAAA4', 3)}${p('M84 540L300 362M90 548L302 370', 'none', '#9E9E9E', 1.5)}</g>` +
-      `<g class="k-head">` +
-        r(184, 300, 32, 50, 10, SKIN, '#B07A50', 4) + c(200, 240, 78, SKIN, '#B07A50', 4) +
-        p('M122 236q-6 -96 80 -96q84 0 76 96q-12 -50 -52 -56q-40 14 -104 56z', '#6D4C41', '#3E2723', 4) +
-        `<g class="k-eyes">${c(172, 246, 7, '#3E2723', 'none', 0)}${c(228, 246, 7, '#3E2723', 'none', 0)}</g>` +
-        p('M156 222q16 -10 30 -2M214 220q16 -8 30 2', 'none', '#3E2723', 5) +
-        `<g class="k-mouth">${e(200, 286, 18, 8, '#8C2F39', '#5A1A20', 3)}</g>` +
-        c(150, 270, 9, '#F4A6A0', 'none', 0, ' opacity=".6"') + c(250, 270, 9, '#F4A6A0', 'none', 0, ' opacity=".6"') +
-      `</g>` +
-    `</g></svg>`;
-
   // ---- the two ways to play, on their buttons ----------------------------------------------
 
   const FIND_ICON = `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(40 94) scale(.95)">${mookieFront('sit')}</g>` +
@@ -227,7 +204,6 @@
     decorCount: DECOR.length,
     room: (k) => (ROOM[k] || ROOM.fountain)(),
     gate,
-    kyle: () => KYLE_FIG,
     findIcon: FIND_ICON,
     hideIcon: HIDE_ICON,
     rose,

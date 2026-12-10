@@ -214,6 +214,15 @@ describe("Mookie's search (Hide mode)", () => {
   });
 });
 
+describe('Kyle on the stage', () => {
+  test('only Kyle\'s film: no drawn stand-in left to show between clips', () => {
+    for (const f of ['kyle.js', 'art.js', 'player.css']) {
+      const src = fs.readFileSync(new URL(f, DIR), 'utf8');
+      assert.doesNotMatch(src, /kfig|KYLE_FIG|k-arm|ClosetArt\.kyle/, f);
+    }
+  });
+});
+
 describe('privacy', () => {
   test('never records, keeps or sends what it hears, and opens the mic only through listen.js', () => {
     for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith('.js'))) {
