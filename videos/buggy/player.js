@@ -148,13 +148,14 @@
   const recent = [];
 
   function toIdle() {
+    if (endSoon) { toOutro(); return; }
     mode = 'idle';
     skipB.classList.add('hide');
     homeB.classList.add('hide');
     mi ^= 1;
     play(idle[mi], S.idle.first);
     startB.classList.remove('hide');
-    doneB.classList.toggle('hide', rounds === 0);
+    doneB.classList.remove('hide');
   }
 
   function nextBeat() {
@@ -418,6 +419,7 @@
     turn.warm();
     mode = 'intro';
     skipB.classList.remove('hide');
+    doneB.classList.remove('hide');
     play(intro, 0);
     openMic();
   });
@@ -426,7 +428,6 @@
     if (mode !== 'idle' || pending) return;
     ctx?.resume();
     startB.classList.add('hide');
-    doneB.classList.add('hide');
     song.prep(S.song.from);
     turn.prep(S.turn.from);
     heard = { song: [], turn: [], waits: [], parts: [], next: 0 };
@@ -435,18 +436,31 @@
     Object.values(reactions).forEach((c) => c.warm());
   });
   homeB.addEventListener('click', () => { if (mode === 'view') leaveView(); });
-  doneB.addEventListener('click', () => {
-    if (mode !== 'idle' || pending) return;
+  /* End: the outro now (in the intro, between rounds, at the menu or a view), or after this round. */
+  let endSoon = false;
+  function toOutro() {
+    endSoon = false;
+    doneB.classList.remove('armed');
     startB.classList.add('hide');
     doneB.classList.add('hide');
+    skipB.classList.add('hide');
+    homeB.classList.add('hide');
+    menu.classList.add('hide');
     listener.close();
     mode = 'outro';
     play(outro, 0);
+  }
+  doneB.addEventListener('click', () => {
+    if (mode === 'cover' || mode === 'outro' || mode === 'end') return;
+    if (mode === 'intro' || mode === 'menu' || (mode === 'idle' && !pending)) toOutro();
+    else if (mode === 'view') { endSoon = true; leaveView(); }
+    else { endSoon = true; doneB.classList.add('armed'); }
   });
   againB.addEventListener('click', () => {
     againB.classList.add('hide');
     ctx?.resume();
     rounds = 0;
+    endSoon = false;
     toIdle();
     openMic();
   });

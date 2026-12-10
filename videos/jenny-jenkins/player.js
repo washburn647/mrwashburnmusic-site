@@ -7,8 +7,7 @@ const COLORS=[['red','#e53935',['red1','red2','red3']],['orange','#fb8c00',['ora
  ['green','#43a047',['green1','green2','green3']],['blue','#1e88e5',['blue1','blue2','blue3']],['purple','#8e24aa',['purple1','purple2']],
  ['pink','#f06292',['pink1','pink2','pink3']],['white','#ffffff',['white1','white2','white3']],['black','#17171b',['black1','black2']]];
 const BAR_BEATS=4, LEAD=0.05;
-let VOL=1;try{VOL=+(localStorage.getItem('jjvol')??1)}catch(e){}
-const vol=document.getElementById('vol');vol.value=VOL;vol.oninput=()=>{VOL=+vol.value;try{localStorage.setItem('jjvol',VOL)}catch(e){};document.querySelectorAll('video').forEach(v=>{if(!v.paused)v.volume=VOL;});};
+const VOL=1; // the page's volume is the slider's (/videos/controls.js)
 const vids={}, box=document.getElementById('vids');
 for(const k in CLIPS){const v=document.createElement('video');v.preload=(k==='intro'||k==='music')?'auto':'none';v.src=CLIPS[k].file;v.playsInline=true;box.appendChild(v);vids[k]=v;}
 const bar=document.getElementById('bar'), play=document.getElementById('play'), skip=document.getElementById('skip'), endB=document.getElementById('end');
@@ -18,7 +17,7 @@ COLORS.forEach(([name,col,list])=>{const b=document.createElement('button');b.cl
   if(name==='white')b.style.borderColor='#cfd6e0';
   left[name]=[...list];b.onclick=()=>choose(name,list,b);btns[name]=b;bar.appendChild(b);});
 let ending=false;
-endB.onclick=()=>{if(ending)return;ending=true;endB.classList.add('hide');if(mode==='music'&&!pending)queue('ending');};
+endB.onclick=()=>{if(ending)return;ending=true;endB.classList.add('hide');if(mode==='intro')toMusic();else if(mode==='music'&&!pending)queue('ending');};
 
 function start(k, from){const v=vids[k];v.currentTime=from;v.volume=VOL;v.play().catch(()=>{});
   if(cur&&vids[cur]!==v){const o=vids[cur];fadeOut(o);o.classList.remove('on');}
@@ -52,6 +51,6 @@ function toMusic(){skip.classList.add('hide');start('music',Math.max(0,CLIPS.mus
 // iPads only let a video make sound after a tap: give every video its tap now
 function unlock(){box.querySelectorAll('video').forEach(v=>{const p=v.play();if(p)p.catch(()=>{});v.pause();});}
 play.onclick=()=>{play.classList.add('hide');unlock();COLORS.forEach(([n,c,l])=>{left[n]=[...l];btns[n].classList.remove('done');btns[n].disabled=false;});
-  ending=false;mode='intro';start('intro',Math.max(0,CLIPS.intro.first-0.6));skip.classList.remove('hide');};
+  ending=false;mode='intro';start('intro',Math.max(0,CLIPS.intro.first-0.6));skip.classList.remove('hide');endB.classList.remove('hide');};
 skip.onclick=()=>{if(mode==='intro')toMusic();};
 requestAnimationFrame(tick);

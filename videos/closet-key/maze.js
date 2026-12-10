@@ -32,6 +32,10 @@
      room's centre: nothing may stand on anything else. */
   const SPOT_AT = { n: [0, -8 / 124], s: [0, 56 / 124], e: [40 / 124, 4 / 124], w: [-40 / 124, 4 / 124] };
   const SPOT_BOX = [-0.41, -0.82, 0.44, 0.05];
+  // End's corner of the stage, in cells from the maze's bottom right (garden.js puts the maze's
+  // right edge 40 px and its bottom 44 px from the stage's, at 124 px a cell, on 1920 × 1080; End
+  // is 7.5% of the width, 2.5% and 4% in), with a little room
+  const END_BOX = (cols, rows) => [cols - 1.3, rows - 1.25, cols + 1, rows + 1];
   const ROOM_BOX = { fountain: [-0.43, -0.35, 0.43, 0.28], pond: [-0.47, -0.2, 0.47, 0.24], tree: [-0.43, -0.91, 0.43, 0.22] };
 
   const bits = (x) => (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1) + ((x >> 3) & 1);
@@ -165,7 +169,7 @@
 
     // Hiding spots: dead ends most of all, then corners, then along the paths; never at the gate
     // or beside it, never in a crossing open on all sides, nor in the top right corner (under the
-    // page's back button); spread out, and none standing on another or on the room's middle.
+    // page's back button) or under End, bottom right; spread out, and none standing on another or on the room's middle.
     const g = fromGate();
     const cand = [];
     for (let r = 0; r < rows; r++) {
@@ -198,6 +202,9 @@
       return [x + SPOT_BOX[0], y + SPOT_BOX[1], x + SPOT_BOX[2], y + SPOT_BOX[3]];
     };
     const taken = rm ? [ROOM_BOX[rm.kind].map((v, i) => v + (i % 2 ? rm.r : rm.c) + 1)] : [];
+    // the bottom right corner is under End (/videos/controls.css, there all through the song):
+    // no spot there, or a tap on it would end the song
+    taken.push(END_BOX(cols, rows));
     const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     while (chosen.length < spots && cand.length) {
       const w = cand.map((x) => x.weight * 0.45 ** chosen.filter((y) => near(x, y) <= 2).length);
@@ -226,5 +233,5 @@
     return pick(far.length ? far : any.length ? any : m.spots, rng);
   }
 
-  root.ClosetMaze = { make, dist, path, ways, hideKey, seeded, shuffle, bits, DIRS, KINDS, SPOT_AT, SPOT_BOX, ROOM_BOX, N, E, S, W };
+  root.ClosetMaze = { make, dist, path, ways, hideKey, seeded, shuffle, bits, DIRS, KINDS, SPOT_AT, SPOT_BOX, ROOM_BOX, END_BOX, N, E, S, W };
 })(typeof window !== 'undefined' ? window : globalThis);

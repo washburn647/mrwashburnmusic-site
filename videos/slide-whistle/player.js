@@ -3,7 +3,7 @@
    random (each one once before any comes again), and its line draws itself on the board as it
    sounds. Then it's the student's turn: they sing the slide back, and their voice draws its own
    line over the whistle's, live. Stars for how close the shape came (match.js), and on to the
-   next. After four slides End shows; End plays the outro.
+   next. End (there from Play) plays the outro.
 
    Privacy: the mic is measured in memory while the student sings (listen.js); nothing is
    recorded, kept or sent. It closes for the outro and when the page is left.
@@ -28,7 +28,6 @@
   const againB = $('again');
   const debug = new URLSearchParams(location.search).has('debug') ? $('debug') : null;
   const LEAD = 0.05; // seconds early to start the next clip
-  const END_AFTER = 4; // slides before End shows
   const WAIT = 4; // seconds to wait for the student to start singing
   const QUIET = 0.9; // seconds of quiet that end a turn, once they've sung most of it
   const IN = 0.35; // a slide starts this long before the whistle sounds (it's at his mouth)
@@ -332,7 +331,7 @@
   }
 
   function showDone() {
-    doneB.classList.toggle('hide', !(rounds >= END_AFTER && ['slide', 'turn', 'stars'].includes(mode)));
+    doneB.classList.toggle('hide', !['intro', 'ask', 'slide', 'turn', 'stars'].includes(mode));
   }
 
   // ---- the beginning and the end
@@ -364,6 +363,7 @@
     board.classList.add('hide');
     askEl.classList.add('hide');
     doneB.classList.add('hide');
+    skipB.classList.add('hide');
     round = null;
     mode = 'outro';
     play(outro);
@@ -405,12 +405,13 @@
     slides.forEach((c) => c.warm());
     mode = 'intro';
     skipB.classList.remove('hide');
+    doneB.classList.remove('hide');
     play(intro);
   });
   skipB.addEventListener('click', () => { if (mode === 'intro') toAsk(); });
   $('micOn').addEventListener('click', () => answer(true));
   $('noMic').addEventListener('click', () => answer(false));
-  doneB.addEventListener('click', () => { if (['slide', 'turn', 'stars'].includes(mode)) toOutro(); });
+  doneB.addEventListener('click', () => { if (['intro', 'ask', 'slide', 'turn', 'stars'].includes(mode)) toOutro(); });
   againB.addEventListener('click', () => {
     againB.classList.add('hide');
     rounds = 0;

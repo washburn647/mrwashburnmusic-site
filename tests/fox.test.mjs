@@ -243,18 +243,16 @@ describe('the player in Chromium', { concurrency: true }, () => {
     } finally { await browser.close(); }
   });
 
-  test('no mic: the rounds go on by time, End shows after four, and plays the outro', async () => {
+  test('no mic: the rounds go on by time, End is there all along, and plays the outro', async () => {
     const { browser, page, errors } = await open(null);
     try {
       await page.click('#play');
       await page.waitForSelector('#skip:not(.hide)');
-      assert.equal(await page.isVisible('#end'), false);
+      assert.equal(await page.isVisible('#end'), true);
       await page.click('#skip');
       assert.match(await judged(page), /^nomic/);
       assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'false');
-      assert.equal(await page.isVisible('#end'), false);
-      await page.waitForSelector('#end:not(.hide)', { timeout: 60000 });
-      assert.equal(await page.locator('#stars svg').count(), 4);
+      assert.equal(await page.isVisible('#end'), true);
       await page.click('#end');
       await page.waitForFunction(() => /^outro/.test(document.getElementById('debug').textContent));
       await page.evaluate(() => { const v = [...document.querySelectorAll('#vids video')].find((x) => /outro/.test(x.src)); v.currentTime = v.duration || 18.4; });

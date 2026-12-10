@@ -8,10 +8,7 @@ stage.addEventListener('scroll', () => { stage.scrollTop = 0; stage.scrollLeft =
 const tray = $('tray'), play = $('play'), again = $('again'), replay = $('replay'), skip = $('skip'), endB = $('end');
 
 // ---- volume
-let VOL = 1;
-try { VOL = +(localStorage.getItem('advol') ?? 1); } catch (e) {}
-$('vol').value = VOL;
-$('vol').oninput = () => { VOL = +$('vol').value; try { localStorage.setItem('advol', VOL); } catch (e) {} for (const c of all) c.vol(); };
+const VOL = 1; // the page's volume is the slider's (/videos/controls.js)
 
 // ---- clips: a video, or a stand-in that keeps time
 const fake = $('fake');
@@ -365,9 +362,11 @@ function toEnd() {
   finalPieces(); mode = 'music'; pending = null; queue('end');
 }
 endB.onclick = () => {
+  if (mode === 'replay') { finish(); return; }
   if (ending) return;
   ending = true; endB.classList.add('hide');
-  if (mode === 'music' || mode === 'drawing') toEnd();   // otherwise after this verse, or the chorus
+  if (mode === 'talk') { skip.classList.add('hide'); toMusic(); toEnd(); }   // in the intro: straight to the ending
+  else if (mode === 'music' || mode === 'drawing') toEnd();   // otherwise after this verse, or the chorus
 };
 function finish() {
   endB.classList.add('hide');
@@ -419,13 +418,13 @@ replay.onclick = () => {
   finalInk.style.display = 'none';
   queueList = [...picks, { clip: 'end' }];
   ending = true;   // the replay runs to its own end
-  showPart(null); mode = 'replay'; popAt = null; start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4));
+  showPart(null); mode = 'replay'; popAt = null; endB.classList.remove('hide'); start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4));
 };
 function toChorus() { skip.classList.add('hide'); endB.classList.remove('hide'); mode = 'chorus'; start(clips.chorus, Math.max(0, clips.chorus.c.first - 0.4)); }
 skip.onclick = () => { if (cur && cur.name === 'talk') toChorus(); };
 function begin(talk) {
   buildFigure(); showPart(null); dancing = 0; picks = []; step = 0; pending = null; popAt = null; ending = false; warmPart(0);
-  if (talk && clips.talk) { mode = 'talk'; start(clips.talk, 0); skip.classList.remove('hide'); }
+  if (talk && clips.talk) { mode = 'talk'; start(clips.talk, 0); skip.classList.remove('hide'); endB.classList.remove('hide'); }
   else toChorus();
 }
 buildFigure();

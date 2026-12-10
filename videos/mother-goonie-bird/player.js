@@ -2,7 +2,7 @@
 // Mother Goonie Bird: the intro (Kyle shows the motions, the chicks hatch and try each one), then
 // the song with the guitar: the seven chicks add a motion each verse, on the beat, and the hearts
 // keep the steady beat. Then Kyle asks "Do you want to do it again?": Again stands everyone up and
-// sings it again; All done (or End, any time after the intro) plays the outro: they fly away.
+// sings it again; All done (or End, any time) plays the outro: they fly away.
 const T = window.GOONIE, LEAD = 0.05, $ = (s) => document.getElementById(s);
 const stage = $('stage'), choice = $('choice'), skipB = $('skip'), endB = $('end'), playB = $('play');
 
@@ -10,13 +10,9 @@ const stage = $('stage'), choice = $('choice'), skipB = $('skip'), endB = $('end
 function fit() { stage.style.fontSize = (stage.getBoundingClientRect().width / 100) + 'px'; }
 addEventListener('resize', fit); fit();
 
-// ---- volume (iPads ignore a video's volume: there the slider is hidden and clips stop at once)
+// ---- volume (iPads ignore a video's volume: there clips stop at once)
 const CANVOL = (() => { const a = document.createElement('audio'); a.volume = 0.5; return a.volume === 0.5; })();
-let VOL = 1;
-try { VOL = +(localStorage.getItem('goonievol') ?? 1); } catch (e) {}
-$('vol').value = VOL;
-$('vol').oninput = () => { VOL = +$('vol').value; try { localStorage.setItem('goonievol', VOL); } catch (e) {} for (const c of all) c.vol(); };
-if (!CANVOL) $('vbox').classList.add('hide');
+const VOL = 1; // the page's volume is the slider's (/videos/controls.js)
 
 // ---- clips: one video each, started and stopped on cue
 const all = [];
@@ -60,7 +56,7 @@ function start(clip) {
 function toSong() { skipB.classList.add('hide'); endB.classList.remove('hide'); mode = 'song'; ask.prep(); outro.prep(); start(song); }
 function toAsk() { mode = 'ask'; for (const c of idle) c.prep(); again.prep(); start(ask); }
 function toIdle() { mode = 'idle'; ii ^= 1; start(idle[ii]); if (choice.classList.contains('hide')) showChoice(); }
-function showChoice() { endB.classList.add('hide'); for (const b of choice.children) b.classList.remove('pick'); choice.classList.remove('go', 'hide'); }
+function showChoice() { for (const b of choice.children) b.classList.remove('pick'); choice.classList.remove('go', 'hide'); }
 function hideChoice(b) {
   b.classList.add('pick'); choice.classList.add('go');
   setTimeout(() => choice.classList.add('hide'), 300);
@@ -108,12 +104,12 @@ function unlock() { for (const c of all) { const p = c.v.play(); if (p) p.catch(
 
 playB.onclick = () => {
   playB.classList.add('hide'); setTimeout(() => $('cover').classList.add('hide'), 300); unlock();
-  mode = 'intro'; skipB.classList.remove('hide');
+  mode = 'intro'; skipB.classList.remove('hide'); endB.classList.remove('hide');
   song.prep();
   start(intro);
 };
 skipB.onclick = () => { if (cur === intro) toSong(); };
-endB.onclick = () => { if (mode !== 'start' && mode !== 'intro' && mode !== 'outro') toOutro(); };
+endB.onclick = () => { if (mode !== 'start' && mode !== 'outro') toOutro(); };
 $('again').onclick = () => pick('again');
 $('stop').onclick = () => pick('stop');
 addEventListener('keydown', (e) => {

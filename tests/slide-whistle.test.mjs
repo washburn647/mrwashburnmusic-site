@@ -169,7 +169,7 @@ describe('the player in Chromium', { concurrency: true }, () => {
       const t = await scored(page);
       assert.match(t, /[123] stars/, t);
       assert.ok(await page.isVisible('#stars'), t);
-      assert.equal(await page.isVisible('#done'), false, 'End waits for four slides');
+      assert.equal(await page.isVisible('#done'), true, 'End is there all along (videos/CONTROLS.md)');
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
@@ -186,20 +186,20 @@ describe('the player in Chromium', { concurrency: true }, () => {
     } finally { await browser.close(); }
   });
 
-  test('no mic: four slides, then End plays the outro, and Again starts over', async () => {
+  test('no mic: the slides go on, End plays the outro, and Again starts over', async () => {
     const { browser, page, errors } = await open(null);
     try {
       await begin(page, false);
       assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'false');
-      const t = await scored(page, 4, 90000);
+      const t = await scored(page, 1, 30000);
       assert.match(t, /no mic/);
-      await page.waitForSelector('#done:not(.hide)', { timeout: 15000 });
+      assert.equal(await page.isVisible('#done'), true);
       await page.click('#done');
       await page.waitForSelector('#board.hide', { state: 'attached' });
       await page.waitForSelector('#again:not(.hide)', { timeout: 20000 });
       await page.click('#again');
       await page.waitForSelector('#board:not(.hide)');
-      assert.equal(await page.isVisible('#done'), false);
+      await page.waitForSelector('#done:not(.hide)');
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });

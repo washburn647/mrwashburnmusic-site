@@ -279,6 +279,7 @@
     unlock();
     newGarden('find');
     mode = 'intro';
+    show(B.done);
     kyle.size(0.85);
     skippable(clips.intro).then(() => { if (mode === 'intro') toMenu(); });
   });
@@ -295,7 +296,7 @@
     skipNow = null;
     hide(B.skip, B.menu, B.mic, B.again);
     show(B.find, B.hide);
-    B.done.classList.toggle('hide', rounds === 0);
+    show(B.done);
     play(clips.wait, S.wait.first, 0.6);
     kyle.size(0.8);
     B.find.focus({ preventScroll: true });
@@ -308,7 +309,7 @@
     sound?.resume();
     mode = 'find';
     hiding = false;
-    hide(B.find, B.hide, B.done);
+    hide(B.find, B.hide);
     show(B.menu);
     newGarden('find');
     play(clips.loop, S.loop.first, 0.15);
@@ -342,7 +343,7 @@
     sound?.resume();
     mode = 'hideIntro';
     hiding = true;
-    hide(B.find, B.hide, B.done);
+    hide(B.find, B.hide);
     const mic = openMic();
     if (!hidSeen) {
       hidSeen = true;
@@ -557,10 +558,12 @@
   }
 
   // ---- goodbye
+  // End, at any point: the round (or the intro) stops, the mic lets go, and Kyle says goodbye.
   B.done.addEventListener('click', async () => {
-    if (mode !== 'menu') return;
+    if (mode === 'cover' || mode === 'bye' || mode === 'end') return;
+    if (mode !== 'menu') toMenu();
     mode = 'bye';
-    hide(B.find, B.hide, B.done);
+    hide(B.find, B.hide, B.done, B.skip);
     kyle.size(0.9);
     await through(clips.bye);
     if (mode !== 'bye') return;

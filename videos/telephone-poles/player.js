@@ -9,13 +9,9 @@ const stage = $('stage'), nums = $('nums'), skipB = $('skip'), endB = $('end'), 
 function fit() { stage.style.fontSize = (stage.getBoundingClientRect().width / 100) + 'px'; }
 addEventListener('resize', fit); fit();
 
-// ---- volume (iPads ignore a video's volume: there the slider is hidden and clips stop at once)
+// ---- volume (iPads ignore a video's volume: there clips stop at once)
 const CANVOL = (() => { const a = document.createElement('audio'); a.volume = 0.5; return a.volume === 0.5; })();
-let VOL = 1;
-try { VOL = +(localStorage.getItem('polesvol') ?? 1); } catch (e) {}
-$('vol').value = VOL;
-$('vol').oninput = () => { VOL = +$('vol').value; try { localStorage.setItem('polesvol', VOL); } catch (e) {} for (const c of all) c.vol(); };
-if (!CANVOL) $('vbox').classList.add('hide');
+const VOL = 1; // the page's volume is the slider's (/videos/controls.js)
 
 // ---- clips: one video each, started and stopped on cue
 const all = [];
@@ -107,7 +103,7 @@ function unlock() { for (const c of all) { const p = c.v.play(); if (p) p.catch(
 
 playB.onclick = () => {
   playB.classList.add('hide'); setTimeout(() => $('cover').classList.add('hide'), 300); unlock();
-  mode = 'intro'; skipB.classList.remove('hide');
+  mode = 'intro'; skipB.classList.remove('hide'); endB.classList.remove('hide');
   main.prep();
   start(intro);
 };
@@ -115,7 +111,7 @@ skipB.onclick = () => { if (cur === intro) toMain(); };
 endB.onclick = () => {
   if (cur) cur.stop();
   cur = null; pending = null; mode = 'start';
-  endB.classList.add('hide'); nums.classList.add('hide');
+  endB.classList.add('hide'); skipB.classList.add('hide'); nums.classList.add('hide');
   clearTimeout(hideT); for (const c of all) c.v.classList.remove('on');
   $('cover').classList.remove('hide'); playB.classList.remove('hide');
   if (!done) { done = true; document.dispatchEvent(new Event('videos:done')); }

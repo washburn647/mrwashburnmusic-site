@@ -27,9 +27,9 @@ const screen = $('screen');
 const nextBtn = $('next');
 const ffBtn = $('ff');
 const endBtn = $('endv');
-/* Skip intro and End share the video's corner, as on every player page (controls.css): End once
-   the intro is past, or skipped. */
-function skipShown(on) { ffBtn.hidden = !on; endBtn.hidden = on; }
+/* Skip intro and End share the video's corner, as on every player page (controls.css): End all
+   the way through, Skip beside it while the intro plays. */
+function skipShown(on) { ffBtn.hidden = !on; endBtn.hidden = false; }
 const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to

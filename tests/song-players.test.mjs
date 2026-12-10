@@ -85,6 +85,7 @@ for (const d of PLAYERS) {
 
 /* Skip intro and End: the same buttons, the same icons, in the same corner, on every song. */
 const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox'];
+const MIC = ['charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox'];
 const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done', 'slide-whistle': 'done' };
 const button = (html, id) => (new RegExp(`<button id="${id}"[^>]*>.*?</button>`, 's').exec(html) || [''])[0];
 
@@ -117,21 +118,125 @@ for (const d of PLAYERS) {
     await page.goto(`${mock.base}/videos/${d}/`);
     await page.click('#play');
     await page.waitForSelector('#skip:not(.hide)');
-    assert.equal(await page.isVisible('#end'), false);
+    // End is there from Play, red, in the corner; Skip intro just left of it
+    assert.equal(await page.isVisible('#end'), true);
     const at = (sel) => page.evaluate((s) => {
       const b = document.querySelector(s).getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
       return [Math.round((st.right - b.right) / st.width * 1000), Math.round((st.bottom - b.bottom) / st.height * 1000), Math.round(b.width / st.width * 1000)];
     }, sel);
-    const skipAt = await at('#skip');
-    assert.deepEqual(skipAt, [25, 40, 75]);
+    const endAt = await at('#end');
+    assert.deepEqual(endAt, [25, 40, 75]);
+    assert.deepEqual(await at('#skip'), [115, 40, 75]);
+    assert.equal(await page.$eval('#end', (b) => getComputedStyle(b).backgroundColor), 'rgb(229, 57, 53)');
     await page.click('#skip');
-    await page.waitForSelector('#end:not(.hide)');
-    assert.equal(await page.isVisible('#skip'), false);
-    assert.deepEqual(await at('#end'), skipAt);
+    await page.waitForSelector('#skip.hide', { state: 'attached' });
+    assert.equal(await page.isVisible('#end'), true);
+    assert.deepEqual(await at('#end'), endAt);
     await page.click('#end');
     if (d === 'rooster') assert.equal(await page.locator('#end.armed').count(), 1);   // the next animal is the last
     else assert.equal(await page.isVisible('#end'), false);
     if (d === 'telephone-poles') assert.equal(await page.isVisible('#play'), true);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
+/* The rest of the standard (videos/CONTROLS.md): controls.js on every song, before the player's
+   own scripts; one volume slider (theirs gone); the mic button and its help on every song that listens. */
+test('every song loads controls.js first, with no volume slider or mic styles of its own', () => {
+  for (const d of SONGS) {
+    const html = fs.readFileSync(path.join(VIDEOS, d, 'index.html'), 'utf8');
+    const ctl = html.indexOf('<script src="/videos/controls.js"></script>');
+    assert.ok(ctl > 0, `${d}: controls.js`);
+    const own = [...html.matchAll(/<script src="(?!\/)[^"]+"/g)].map((m) => m.index);
+    assert.ok(own.length && own.every((i) => i > ctl), `${d}: controls.js before the player's scripts`);
+    assert.doesNotMatch(html, /id="(vol|vbox)"/, `${d}: its own volume slider`);
+    const css = [html, ...fs.readdirSync(path.join(VIDEOS, d)).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(VIDEOS, d, f), 'utf8'))].join('\n');
+    assert.doesNotMatch(css, /#mic\b[^{O]*\{/, `${d}: its own rule for the mic button`);
+    if (MIC.includes(d)) {
+      assert.match(html, /<button id="mic"[^>]*aria-label="Microphone"/, `${d}: the mic button`);
+      assert.match(html, /\/videos\/echo\/listen\.js/, `${d}: listens with listen.js`);
+    }
+  }
+});
+
+for (const d of SONGS) {
+  test(`${d}: the volume slider${MIC.includes(d) ? ', the mic with its level, and its help' : ''}`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${mock.base}/videos/${d}/`);
+    await page.waitForSelector('#stage .vc-bar .vc-vol input[type=range]');
+    const box = await page.$eval('.vc-bar', (b) => {
+      const r = b.getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
+      return { left: (r.left - st.left) / st.width, top: (r.top - st.top) / st.height };
+    });
+    assert.ok(box.left < 0.03 && box.top < 0.04, `${d}: top left`);
+    // the slider sets every video's real volume (the player's own volume times the slider)
+    const real = await page.evaluate(() => {
+      const v = document.createElement('video');
+      v.volume = 0.8;
+      const s = document.querySelector('.vc-vol input');
+      s.value = '0.5'; s.dispatchEvent(new Event('input'));
+      return { mine: v.volume, stored: localStorage.getItem('videos.volume') };
+    });
+    assert.equal(real.mine, 0.8);
+    assert.equal(real.stored, '0.5');
+    if (MIC.includes(d)) {
+      assert.equal(await page.locator('.vc-bar #mic.vc-mic').count(), 1, `${d}: the mic in the bar`);
+      await page.evaluate(() => {
+        const m = document.getElementById('mic');
+        m.classList.remove('hide', 'off');
+        window.EchoListen.live = { isOpen: true, level: 0.6 };
+      });
+      await page.waitForFunction(() => document.getElementById('mic').style.getPropertyValue('--vc-lv') === '0.6');
+      assert.equal(await page.isVisible('.vc-help'), true);
+      await page.click('.vc-help');
+      assert.equal(await page.isVisible('.vc-tips'), true);
+      assert.match(await page.innerText('.vc-tips'), /Allow/);
+      await page.click('.vc-tips .vc-x');
+      assert.equal(await page.isVisible('.vc-tips'), false);
+      await page.evaluate(() => document.getElementById('mic').classList.add('off'));
+      await page.waitForFunction(() => document.getElementById('mic').style.getPropertyValue('--vc-lv') === '0');
+    } else assert.equal(await page.locator('.vc-help').count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
+test('the volume reaches Web Audio sounds and stays on the device', async () => {
+  const page = await browser.newPage();
+  await page.goto(`${mock.base}/videos/rooster/`);
+  await page.waitForSelector('.vc-vol input');
+  const g = await page.evaluate(async () => {
+    const ctx = new OfflineAudioContext(1, 44100, 44100);
+    const o = ctx.createConstantSource();
+    o.connect(ctx.destination);
+    window.VideoControls.setVolume(0.25);
+    o.start();
+    const buf = await ctx.startRendering();
+    return buf.getChannelData(0)[40000];
+  });
+  assert.ok(Math.abs(g - 0.25) < 0.01, String(g));
+  await page.reload();
+  await page.waitForSelector('.vc-vol input');
+  assert.equal(await page.$eval('.vc-vol input', (i) => i.value), '0.25');
+  await page.close();
+});
+
+for (const d of MIC) {
+  test(`${d}: End is there from Play, red, in the corner`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${mock.base}/videos/${d}/`);
+    await page.waitForSelector('.vc-bar');
+    await page.click('#play');
+    const end = `#${END_ID[d] || 'end'}`;
+    await page.waitForSelector(`${end}:not(.hide)`, { timeout: 3000 });
+    assert.equal(await page.$eval(end, (b) => getComputedStyle(b).backgroundColor), 'rgb(229, 57, 53)');
+    await page.click(end);
+    await page.waitForSelector(`${end}.hide`, { state: 'attached', timeout: 3000 });
     assert.deepEqual(errors, []);
     await page.close();
   });

@@ -75,6 +75,13 @@ Class (one from each category, in class order). Read `videos/README.md` first.
 - Kyle adds videos in the studio (`/studio/videos/`), not in the repo. Student privacy: nothing
   on these pages is sent anywhere or tracked; YouTube plays only through the no-cookie player.
 - A player page under `/videos/` loads `/videos/back.js` (the way back, and on through Music Class).
+- **Every song video has the same controls** (Kyle's standard, `videos/CONTROLS.md`; read it before
+  making or editing any player): back top right, volume slider top left, on mic players the mic
+  button (live level) with a ? help beside it, and the red End bottom right from Play until the
+  ending (Skip intro beside it). All from `/videos/controls.css`, `/videos/controls.js` and
+  `/videos/back.js`; a player never makes its own volume slider or styles these itself.
+- When a new video goes onto the site, also add its card in the studio (`/studio/videos/`: right
+  category, link, cover picture) and Publish, rather than leaving that to Kyle.
 - Students pick their grade there, and videos whose songs that grade hasn't had yet this year on
   the Class planner are locked (README's "Locks"). The Worker sends the page only song names from
   the plan (`/api/videos/progress`), and the cards show each song's class icon

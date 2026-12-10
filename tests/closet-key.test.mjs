@@ -52,6 +52,8 @@ describe('the garden mazes', () => {
           assert.ok(M.KINDS.includes(s.kind));
         }
         const b = boxes(m);
+        // nothing to tap under End, bottom right (videos/CONTROLS.md: it's there all through the song)
+        for (const x of b.slice(0, m.spots.length)) assert.ok(!meets(x, M.END_BOX(m.cols, m.rows)), `seed ${seed}: a spot under End`);
         for (let i = 0; i < b.length; i++) {
           for (let j = i + 1; j < b.length; j++) assert.ok(!meets(b[i], b[j]), `seed ${seed}: one spot on another, or on the room's middle`);
         }
@@ -321,7 +323,7 @@ describe('the player in Chromium', { concurrency: true }, () => {
     const { browser, page, errors, away } = await open();
     try {
       await toMenu(page);
-      assert.ok(await page.locator('#done.hide').count(), 'no Done before a round');
+      assert.equal(await page.isVisible('#done'), true, 'End is there from Play (videos/CONTROLS.md)');
       await page.click('#find', { force: true });
       await until(page, /^find .*key \d+,\d+/);
       await page.waitForTimeout(800);

@@ -389,7 +389,7 @@ playB.onclick = async () => {
   playB.classList.add('hide'); cover.classList.add('gone');
   mode = 'intro';
   unlock(); musicReady();
-  skipB.classList.remove('hide');
+  skipB.classList.remove('hide'); endB.classList.remove('hide');
   newBalloon();
   upcoming().prep();
   try { await play(intro); } catch { return; }
@@ -397,9 +397,9 @@ playB.onclick = async () => {
 };
 skipB.onclick = () => { if (mode === 'intro') toGame(); };
 endB.onclick = async () => {
-  if (mode !== 'game') return;
+  if (mode !== 'game' && mode !== 'intro') return;
   reset(); mode = 'outro';
-  endB.classList.add('hide');
+  endB.classList.add('hide'); skipB.classList.add('hide');
   level(LEVEL.talk, 0.6);
   try { await play(outro); } catch { return; }
   finished();

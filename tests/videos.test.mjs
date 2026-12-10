@@ -276,15 +276,18 @@ test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play
   await p.goto(mock.base + '/videos/#/c/songtales/no');
   await p.waitForSelector('#screen video');
   assert.equal(await p.isVisible('#ff'), false);
-  // End shares ⏭'s corner: shown with no intro to skip, and it closes the video.
+  // End is in the corner all the way through, and it closes the video; ⏭ sits beside it in the intro.
   assert.equal(await p.isVisible('#endv'), true);
   await p.click('#endv');
   await p.waitForFunction(() => !document.querySelector('#screen video[src*="spaghetti"]'));
   await p.goto(mock.base + '/videos/#/c/songtales/ow/intro');
   await p.waitForSelector('#ff:not([hidden])');
-  assert.equal(await p.isVisible('#endv'), false);
+  assert.equal(await p.isVisible('#endv'), true);
+  const [ff, end] = await Promise.all(['#ff', '#endv'].map((s) => p.locator(s).boundingBox()));
+  assert.ok(ff.x + ff.width < end.x && Math.abs(ff.y - end.y) < 2, 'side by side');
   await p.click('#ff');
-  await p.waitForSelector('#endv:not([hidden])');
+  await p.waitForSelector('#ff[hidden]', { state: 'attached' });
+  assert.equal(await p.isVisible('#endv'), true);
   await p.close();
   assert.deepEqual(errors.splice(0), []);
 });

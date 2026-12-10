@@ -10,7 +10,7 @@
        the fox's own tune again: he shakes his head, and a bubble says "your own tune, not mine";
        talking, or one note only (not a tune): he cups his ear and bouncing notes ask for singing;
        nothing heard: he tilts his head with a "?", and sings another.
-   After four rounds End shows (the rounds keep going); End plays Kyle's outro (he fades in), the
+   End (there from Play) plays Kyle's outro (he fades in), the
    fox waves goodbye with him, and Kyle stays still at the end.
 
    Privacy: the mic is measured in memory while the student sings (/videos/echo/listen.js), and
@@ -33,7 +33,6 @@
   const starsEl = $('stars');
   const debug = new URLSearchParams(location.search).has('debug') ? $('debug') : null;
 
-  const ROUNDS = 4; // rounds before End shows
   const LISTEN = { max: 12, quiet: 1.3, nudge: 6, nomic: 6 }; // seconds
   const HOME = { x: 690, y: 975, s: 0.78 }; // in the bush, next to Kyle
   const OUT = { x: 1000, y: 1050, s: 1.12 }; // out front, for the rounds
@@ -265,7 +264,7 @@
     fox.set('hidden');
     world.classList.remove('fox-out');
     show(skipB, true);
-    show(endB, false);
+    show(endB, true);
     kyleC.classList.add('on');
     intro.start();
   }
@@ -276,6 +275,7 @@
     kyleOut();
     mode = 'rounds';
     show(skipB, false);
+    show(endB, true);
     if (!popped) { popped = true; SFX.pop(); }
     fox.set('idle');
     // out of the bush, to the front
@@ -337,7 +337,6 @@
     }
     if (!(await wait(res.outcome === 'copy' ? 2800 : 2300, my))) return;
     rounds++;
-    if (rounds >= ROUNDS) show(endB, true);
     fox.set('idle');
     if (!(await wait(500, my))) return;
     round(my);
@@ -353,6 +352,7 @@
 
   function startOutro() {
     gen++;
+    intro.stop();
     listening = false;
     listener.cancel();
     listener.close();
@@ -392,7 +392,7 @@
     startIntro();
   });
   skipB.addEventListener('click', () => { if (mode === 'intro') toRounds(); });
-  endB.addEventListener('click', () => { if (mode === 'rounds') startOutro(); });
+  endB.addEventListener('click', () => { if (mode === 'intro' || mode === 'rounds') startOutro(); });
   againB.addEventListener('click', () => {
     show(againB, false);
     kyleOut();

@@ -25,13 +25,9 @@
   }
   $('bar').style.transform = 'translateX(-28%)';
 
-  // ---- volume (iPads ignore a video's volume: there the slider is hidden)
+  // ---- volume (iPads ignore a video's volume)
   const CANVOL = (() => { const a = document.createElement('audio'); a.volume = 0.5; return a.volume === 0.5; })();
-  let VOL = 1;
-  try { VOL = +(localStorage.getItem('sailorvol') ?? 1); } catch (e) {}
-  $('vol').value = VOL;
-  $('vol').oninput = () => { VOL = +$('vol').value; try { localStorage.setItem('sailorvol', VOL); } catch (e) {} for (const c of all) c.vol(); };
-  if (!CANVOL) $('vbox').classList.add('hide');
+  const VOL = 1; // the page's volume is the slider's (/videos/controls.js)
 
   // ---- Kyle: packed clips (Kyle above, his cut-out below), drawn with WebGL so the ship shows round him
   function packer(canvas) {
@@ -252,12 +248,12 @@
 
   playB.onclick = () => {
     playB.classList.add('hide'); $('cover').classList.add('gone'); unlock();
-    last = null; skipB.classList.remove('hide');
+    last = null; skipB.classList.remove('hide'); endB.classList.remove('hide');
     C.step.warm();
     play('intro');
   };
   skipB.onclick = () => { if (mode === 'intro') after('intro'); };
-  endB.onclick = () => { if (mode !== 'outro' && mode !== 'done' && mode !== 'intro') toOutro(); };
+  endB.onclick = () => { if (mode !== 'outro' && mode !== 'done' && mode !== 'idle') toOutro(); };
   againB.onclick = () => {
     againB.classList.add('hide'); last = null;
     endB.classList.remove('hide');

@@ -8,11 +8,6 @@ video.on{opacity:1}
 #ring{position:absolute;left:50%;bottom:6%;width:9%;aspect-ratio:1;margin-left:-4.5%;border-radius:50%;border:.45vw solid #fff;opacity:0;transform:scale(calc(.85 + var(--lv,0)*.6));transition:opacity .2s,transform .06s linear;pointer-events:none;box-shadow:0 0 calc(var(--lv,0)*3vw) #ffd84d}
 #ring svg{width:56%;height:56%;margin:22%}
 .listening #ring{opacity:1}
-#mic{position:absolute;top:3%;left:2%;width:5.5%;min-width:40px;aspect-ratio:1;border-radius:50%;border:none;background:rgba(0,0,0,.35);cursor:pointer;padding:0;z-index:5}
-#mic svg{width:58%;height:58%}
-#mic .slash{display:none}
-#mic.off svg{opacity:.55}
-#mic.off .slash{display:inline}
 #play,#again{position:absolute;inset:0;margin:auto;width:16%;aspect-ratio:1;height:fit-content;border-radius:50%;border:none;background:rgba(255,255,255,.92);cursor:pointer;box-shadow:0 1vw 3vw rgba(0,0,0,.4)}
 #play svg,#again svg{width:50%;height:50%}
 #play svg{margin-left:8%}
