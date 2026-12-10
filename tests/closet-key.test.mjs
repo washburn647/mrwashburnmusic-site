@@ -52,6 +52,8 @@ describe('the garden mazes', () => {
           assert.ok(M.KINDS.includes(s.kind));
         }
         const b = boxes(m);
+        // nothing to tap under End, bottom right (videos/CONTROLS.md: it's there all through the song)
+        for (const x of b.slice(0, m.spots.length)) assert.ok(!meets(x, M.END_BOX(m.cols, m.rows)), `seed ${seed}: a spot under End`);
         for (let i = 0; i < b.length; i++) {
           for (let j = i + 1; j < b.length; j++) assert.ok(!meets(b[i], b[j]), `seed ${seed}: one spot on another, or on the room's middle`);
         }
