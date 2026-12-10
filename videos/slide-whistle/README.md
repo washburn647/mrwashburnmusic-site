@@ -15,9 +15,12 @@ came.
 - `slides.js`: the clips, and each slide's line: when the whistle sounds (`on`, `off`, seconds
   into its clip) and its pitch along the way (`line`, `[seconds, MIDI note]`).
 - `voice.js`: the student's line (below).
-- `match.js`: the stars. Only the shape counts: children sing far lower than the whistle, with a
-  smaller range, so a sung semitone counts as 1.8 of the whistle's (`STRETCH`), each line is
-  measured against its own middle, and the two are compared for rising and falling together.
+- `match.js`: the stars. Only the shape counts, not the key: children sing far lower than the
+  whistle and with a smaller range, so each line is measured against its own middle and spread,
+  and a sung semitone counts as 1.8 of the whistle's (`STRETCH`). A slide's shape is four things:
+  the two lines laid over each other, the ups and downs in the same places (16 pieces), moving at
+  least half as far (`RANGE`), and taking about as long. A child running a little ahead or behind
+  along the way is allowed for (`WARPS`). 3 stars at 0.78 (`THREE`), 2 at 0.55 (`TWO`), else 1.
   A held note (slide 18) is scored for holding steady.
 - `clips/`: Kyle's clips, keyed off the green screen onto the sky. They go through the Worker,
   for byte ranges (`run_worker_first` in `wrangler.jsonc`, kept in a comment until launch).
