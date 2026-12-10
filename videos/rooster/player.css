@@ -27,9 +27,6 @@ button { font: inherit; padding: 0; cursor: pointer; }
 #play, #again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 5; }
 #play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
 #play svg { margin-left: 8%; }
-#vbox { position: absolute; top: 2.5%; left: 1.5%; display: flex; align-items: center; gap: .6em; background: rgba(0,0,0,.35); padding: .5em .9em; border-radius: 2em; z-index: 5; }
-#vbox svg { width: 2em; height: 2em; min-width: 18px; min-height: 18px; }
-#vol { width: 11em; min-width: 90px; accent-color: #fff; }
 #list.party .ico { animation: bounce .7s ease-in-out infinite alternate; }
 #list.party .ico:nth-child(2n) { animation-delay: .35s; }
 @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-.8em) scale(1.08); } }

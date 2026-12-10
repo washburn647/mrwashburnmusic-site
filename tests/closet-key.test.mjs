@@ -312,7 +312,7 @@ describe('the player in Chromium', { concurrency: true }, () => {
     const { browser, page, errors, away } = await open();
     try {
       await toMenu(page);
-      assert.ok(await page.locator('#done.hide').count(), 'no Done before a round');
+      assert.equal(await page.isVisible('#done'), true, 'End is there from Play (videos/CONTROLS.md)');
       await page.click('#find', { force: true });
       await until(page, /^find .*key \d+,\d+/);
       await page.waitForTimeout(800);

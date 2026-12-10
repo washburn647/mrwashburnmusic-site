@@ -65,17 +65,21 @@ Music Class and 🎲) but in the editor, faded. **Always unlocked** keeps it ope
 whatever the planner says. The categories tab's **Rainbow colours** sets gray for the first
 category and the rainbow, in order, for the rest (Publish to make it live).
 
-## Skip intro and End
+## The controls (Skip intro, End, volume, mic)
 
-Every song has the same two buttons, from `controls.css`, in the bottom right corner of the video
-(right 2.5%, bottom 4%, 7.5% of its width), one at a time: **Skip intro** (⏭) while the intro
-plays, then **End** (a red square). End takes the song to its ending: the outro on Charlie, Balloon Dance,
-Closet Key, Talk to the Fox (after four rounds), Shake and Freeze, Riding in a Buggy (once there's been a round) and Mother Goonie Bird, the ending from the next bar on
-Aiken Drum and Jenny Jenkins, the outro on Slide Whistle (shown after four slides) and A Sailor Went to Sea, the next animal as the last on Rooster, and on Two Tall Telephone
-Poles (no outro) it stops and goes back to the start. On a plain video here the two sit in the
-same corner over it, clear of its own controls; End closes it, and in Music Class it counts.
-A new player uses the same markup (`tests/song-players.test.mjs` checks every one), and puts the
-feedback button bottom left (`data-at="bottom-left"`), out of their corner.
+Every song has the same controls in the same places: **`CONTROLS.md`** is the standard, and a new
+player keeps to it. In short: the way back top right (`back.js`); the volume slider top left, and
+on a player that listens the mic (filling green with what it hears) and a **?** with tips for
+getting it to work (`controls.js`); End, the red stop, bottom right from Play until the ending
+starts, with Skip intro just left of it during the intro (`controls.css`).
+
+End takes the song to its ending: the outro on Charlie, Balloon Dance, Closet Key, Talk to the
+Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Slide Whistle and A Sailor Went to
+Sea (Charlie and Buggy after the round that's going, End pulsing till then), the ending from the
+next bar on Aiken Drum and Jenny Jenkins, the next animal as the last on Rooster, and on Two Tall
+Telephone Poles (no outro) it stops and goes back to the start. On a plain video here End sits in
+the same corner all the way through and closes it; in Music Class it counts.
+`tests/song-players.test.mjs` checks every player.
 
 ## Interactive players
 

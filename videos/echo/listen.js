@@ -275,6 +275,8 @@
         timer = setInterval(tick, STEP * 1000);
         // A mic that is turned off or unplugged mid-song: carry on as with no mic.
         stream.getAudioTracks()[0]?.addEventListener('ended', () => this.close());
+        // the mic button's level meter (/videos/controls.js) reads the open one
+        if (root.EchoListen) root.EchoListen.live = this;
         return true;
       },
       get isOpen() { return !!stream; },
@@ -309,6 +311,7 @@
         if (ownCtx) ctx?.close().catch(() => {});
         stream = src = an = buf = scratch = ctx = null;
         level = 0;
+        if (root.EchoListen?.live === this) root.EchoListen.live = null;
       },
     };
   }

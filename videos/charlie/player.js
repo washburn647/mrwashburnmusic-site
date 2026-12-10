@@ -137,12 +137,13 @@
   const recent = []; // catches lately, not to come up again soon
 
   function toIdle() {
+    if (endSoon) { toOutro(); return; }
     mode = 'idle';
     skipB.classList.add('hide');
     mi ^= 1;
     play(idle[mi], S.idle.first);
     startB.classList.remove('hide');
-    doneB.classList.toggle('hide', rounds === 0);
+    doneB.classList.remove('hide');
   }
 
   /* The loop's next strum, at least a moment away. */
@@ -321,6 +322,7 @@
     verses.forEach((c) => c.warm());
     mode = 'intro';
     skipB.classList.remove('hide');
+    doneB.classList.remove('hide');
     play(intro, 0);
     openMic();
   });
@@ -329,7 +331,6 @@
     if (mode !== 'idle' || pending) return;
     ctx?.resume();
     startB.classList.add('hide');
-    doneB.classList.add('hide');
     const choices = [0, 1, 2, 3].filter((i) => i !== lastVerse);
     const i = choices[Math.floor(Math.random() * choices.length)];
     lastVerse = i;
@@ -338,19 +339,29 @@
     rounds++;
     Object.values(reactions).forEach((c) => c.warm());
   });
-  doneB.addEventListener('click', () => {
-    if (mode !== 'idle' || pending) return;
+  /* End: the outro now (in the intro, or between verses), or after this verse. */
+  let endSoon = false;
+  function toOutro() {
+    endSoon = false;
+    doneB.classList.remove('armed');
     startB.classList.add('hide');
     doneB.classList.add('hide');
+    skipB.classList.add('hide');
     listener.close(); // the mic's light goes off
     mode = 'outro';
     play(outro, 0);
+  }
+  doneB.addEventListener('click', () => {
+    if (mode === 'cover' || mode === 'outro' || mode === 'end') return;
+    if (mode === 'intro' || (mode === 'idle' && !pending)) toOutro();
+    else { endSoon = true; doneB.classList.add('armed'); }
   });
   againB.addEventListener('click', () => {
     againB.classList.add('hide');
     ctx?.resume();
     game.clear();
     rounds = 0;
+    endSoon = false;
     toIdle();
     openMic();
   });

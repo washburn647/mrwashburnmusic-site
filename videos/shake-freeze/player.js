@@ -209,11 +209,12 @@
   }
 
   async function finish() {
-    if (state === 'cover' || state === 'intro' || state === 'outro' || state === 'end') return;
+    if (state === 'cover' || state === 'outro' || state === 'end') return;
     const my = ++run;
     state = 'outro';
     stage.classList.remove('picking');
-    hide(B.rand, B.whole, B.finish, B.end, prompt);
+    hide(B.rand, B.whole, B.finish, B.end, B.skip, prompt);
+    B.rand.classList.remove('call');
     voice.stop();
     say(null);
     counter(0, 0);
@@ -258,7 +259,7 @@
   // ---- the intro: Kyle shows them Wiggles, and the ? button
   async function startIntro() {
     state = 'intro';
-    show(B.skip);
+    show(B.skip, B.end);
     fig.mode('idle');
     await through(intro, (t) => {
       if (state !== 'intro') return;

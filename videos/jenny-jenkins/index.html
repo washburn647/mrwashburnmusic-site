@@ -15,11 +15,9 @@ video.on{opacity:1}
 #play{position:absolute;inset:0;margin:auto;width:16%;aspect-ratio:1;border-radius:50%;border:none;background:rgba(255,255,255,.92);cursor:pointer;box-shadow:0 1vw 3vw rgba(0,0,0,.4)}
 #play svg{width:50%;height:50%;margin-left:8%}
 #play.hide{display:none}
-#vbox{position:absolute;top:2.5%;right:2%;display:flex;align-items:center;gap:.6vw;background:rgba(0,0,0,.35);padding:.5vw .9vw;border-radius:2vw}
-#vbox svg{width:2vw;height:2vw;min-width:18px;min-height:18px}
-#vol{width:12vw;min-width:90px;accent-color:#fff}
 </style>
 <link rel="stylesheet" href="/videos/controls.css">
+<script src="/videos/controls.js"></script>
   <link rel="manifest" href="/videos/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Song Videos">
@@ -29,7 +27,6 @@ video.on{opacity:1}
 <div id="stage">
   <div id="vids"></div>
   <div id="bar" class="hide"></div>
-  <label id="vbox" aria-label="volume"><svg viewBox="0 0 10 10"><path d="M1 3.5h2l2.5-2v7L3 6.5H1z" fill="#fff"/><path d="M7 3a3 3 0 0 1 0 4M8.2 2a4.5 4.5 0 0 1 0 6" stroke="#fff" stroke-width=".7" fill="none"/></svg><input id="vol" type="range" min="0" max="1" step="0.05"></label>
   <button id="skip" class="vc hide" aria-label="Skip intro"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 2l4 3-4 3zM5 2l3.2 3L5 8z" fill="#2F4A3A"/><rect x="8.1" y="2" width="1.1" height="6" fill="#2F4A3A"/></svg></button>
   <button id="end" class="vc hide" aria-label="End"><svg viewBox="0 0 10 10" aria-hidden="true"><rect class="vc-stop" x="2.2" y="2.2" width="5.6" height="5.6" rx="1.1" fill="#e53935"/></svg></button>
   <button id="play" aria-label="Play"><svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z" fill="#e53935"/></svg></button>
