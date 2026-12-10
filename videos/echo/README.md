@@ -52,9 +52,11 @@ straight through.
 ## Sung, not spoken
 
 `EchoListen.sungOf(frames)` says whether what was heard was a tune: at least two notes held
-steady (0.16 s or more each, within about a semitone), at least a semitone and a half apart, with half the voice or more on held
-notes. Speech slides between pitches, and a word said on one pitch (a monotone "lu") has no
-tune, so neither counts. For arioso players (Talk to the Fox), where the answer must be sung.
+steady (0.16 s or more each, within about a semitone), at least a semitone and a half apart, with
+three tenths of the voice or more on held notes. Speech slides between pitches, and a word said on
+one pitch (a monotone "lu") has no tune, so neither counts. Real singing scoops and slides more
+than you'd think: at half (the first setting), about 1 in 5 of Kyle's own fox phrases counted as
+spoken; at three tenths, about 1 in 20. For arioso players (Talk to the Fox), where the answer must be sung.
 
 ## Filming tips
 
