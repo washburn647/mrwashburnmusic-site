@@ -8,10 +8,12 @@
    Lining up: the take is moved earlier by the time sound takes to come out of the speakers
    and back in through the microphone (what the browser reports), and by the mp3's own delay
    (measured once), so a new layer sits where it was played. Nudge moves a layer by hand
-   (ms; later is more). Count-in clicks go before the take; Click keeps them going. */
+   (ms; later is more). Count-in clicks go before the take; Click keeps them going.
+   Beats caps a recording (0: no cap): a take stops on its own after that many beats and is
+   cut to exactly that length, and so is the recording when it plays, so it loops cleanly. */
 
 import { h, confirmButton } from '../dom.js';
-import { Mixer, decodeLayers, kindOf } from '/class/mixer.js';
+import { Mixer, decodeLayers, kindOf, capSeconds } from '/class/mixer.js';
 
 const API = '/studio/api/class/';
 const RATE = 44100;              // the mp3s' sample rate
@@ -242,7 +244,7 @@ async function mixerFor(t, except) {
   const layers = t.layers.filter((l) => l.media && !muted.has(l.id) && l.id !== except);
   if (!layers.length) return null;
   const c = await audio(null);
-  return new Mixer(await decodeLayers(layers, blobOf, c), c);
+  return new Mixer(await decodeLayers(layers, blobOf, c), c, { seconds: capSeconds(t) });
 }
 
 function stopPlay() {
@@ -320,8 +322,12 @@ async function record(t, layerId) {
   if (count) {
     for (let i = 0; i < count; i++) at(t0 + i * beat, () => say(String(count - i)));
   }
-  at(zero, () => { say('● Recording'); if (rec) { rec.phase = 'on'; } });
-  at(zero + MAX_SECONDS, () => finish(true));
+  const cap = t.beats > 0 ? t.beats : 0;
+  at(zero, () => { say(cap ? `● 1 / ${cap}` : '● Recording'); if (rec) { rec.phase = 'on'; } });
+  for (let i = 1; i < cap; i++) at(zero + i * beat, () => say(`● ${i + 1} / ${cap}`));
+  // Capped: on a little past the last beat, for the speakers' and microphone's delay; the take
+  // is cut to the beats exactly.
+  at(zero + (cap ? cap * beat + 0.5 : MAX_SECONDS), () => finish(true));
 
   let stopping = false;
   async function finish(keep) {
@@ -340,18 +346,18 @@ async function record(t, layerId) {
     say('Saving…');
     deps.render();
     try {
-      await keepTake(t, layerId, chunks, sr, zero, mic, c);
+      await keepTake(t, layerId, chunks, sr, zero, mic, c, cap * beat);
     } catch (e) {
       say(`Couldn't save the take: ${e.message}`, true);
     }
     deps.render();
   }
-  rec = { track: t.id, layer: layerId, stop: () => finish(true), phase: count ? 'count' : 'on' };
+  rec = { track: t.id, layer: layerId, stop: () => finish(true), phase: count ? 'count' : 'on', seconds: cap * beat };
   say(count ? 'Count-in' : '● Recording');
   deps.render();
 }
 
-async function keepTake(t, layerId, chunks, sr, zero, mic, c) {
+async function keepTake(t, layerId, chunks, sr, zero, mic, c, length = 0) {
   if (!chunks.length) throw new Error('nothing came from the microphone');
   const first = chunks[0].frame;
   const last = chunks[chunks.length - 1];
@@ -363,6 +369,11 @@ async function keepTake(t, layerId, chunks, sr, zero, mic, c) {
   let x;
   if (start >= 0) x = all.subarray(Math.min(start, all.length));
   else { x = new Float32Array(all.length - start); x.set(all, -start); }
+  if (length > 0) {
+    const n = Math.round(length * sr);
+    if (x.length >= n) x = x.subarray(0, n);
+    else { const y = new Float32Array(n); y.set(x); x = y; }
+  }
   let peak = 0;
   for (const v of x) peak = Math.max(peak, Math.abs(v));
   if (x.length < sr * 0.2 || peak < 0.003) { say('Too quiet, nothing saved. Check the microphone level.', true); return; }
@@ -472,6 +483,7 @@ function trackEditor(t) {
     row('Tempo',
       num(t.bpm || 100, 30, 240, (v) => edit(t, (x) => { x.bpm = v; })),
       h('label', {}, 'Count-in', num(t.countIn ?? 4, 0, 16, (v) => edit(t, (x) => { x.countIn = v; }))),
+      h('label', { class: 'cap' }, 'Beats', num(t.beats || 0, 0, 999, (v) => edit(t, (x) => { if (v) x.beats = v; else delete x.beats; }))),
       h('label', {}, h('input', { type: 'checkbox', checked: !!t.click, onchange: (e) => edit(t, (x) => { x.click = e.target.checked; }) }), 'Click')),
     h('div', { class: 'layers' }, t.layers.map((l, i) => h('div', { class: `layer${l.media ? '' : ' empty'}${recLayer === l.id ? ' live' : ''}` },
       h('input', { type: 'checkbox', title: 'Play', checked: !muted.has(l.id), disabled: !l.media, onchange: (e) => {

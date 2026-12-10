@@ -131,3 +131,5 @@ input.style-new { border: 0; border-radius: 10px; padding: 7px 10px; background:
 .session button { min-height: 46px; font-size: 17px; }
 .layer select.lkind { border: 0; border-radius: 10px; padding: 6px 8px; background: #fff; }
 .held { display: inline-flex; gap: 6px; }
+.card .spot-id, .stage .spot-id { font-size: 12px; color: #8A968C; }
+.stage .now.spot { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }

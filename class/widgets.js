@@ -24,7 +24,7 @@
    Everything set up in the editor lives on the element, so it saves with the
    slide and goes wherever the slide or element is copied. */
 
-import { Mixer, decodeLayers, audioContext, kindOf } from './mixer.js';
+import { Mixer, decodeLayers, audioContext, kindOf, capSeconds } from './mixer.js';
 
 export const KINDS = { timer: 'Timer', spinner: 'Spinner', video: 'Video', sound: 'Sound', spotify: 'Spotify', draw: 'Drawing box',
   thinkspeak: 'Think/speak', streetview: 'Street View', player: 'Recording' };
@@ -1149,7 +1149,7 @@ async function openPlayer(d, el) {
     if (!track) throw new Error('gone');
     const layers = await decodeLayers(track.layers, tracks.blob);
     if (!layers.length) throw new Error('empty');
-    mixer = new Mixer(layers, audioContext());
+    mixer = new Mixer(layers, audioContext(), { seconds: capSeconds(track) });
   } catch (e) {
     d.classList.remove('wg-loading');
     d.classList.add('wg-off');

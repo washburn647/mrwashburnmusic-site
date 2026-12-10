@@ -1,4 +1,4 @@
-/* Voice recorder: Kyle's own voice for the patterns of each Conversational Solfege unit,
+/* Recorder: Kyle's own voice for the patterns of each Conversational Solfege unit,
    a few takes of each at three speeds.
    A unit brings in rhythm cells in a meter, or tonal syllables (assets/patterns/patterns.js);
    its patterns are generated from them, then Kyle removes the ones he doesn't want and marks
@@ -21,6 +21,11 @@
    speed, it says the voice and speed when they change, counts in, records, saves and moves on.
    A take timing.js finds off the beat asks to be redone (Redo off-beat): a session says
    "Again" and goes again by itself, keeping the third try in a row (flagged ⚠).
+   Miscellaneous holds recordings for spots around the site (a welcome, a page's narration...):
+   spots Kyle names, each recorded like a narration line (one take, recording again replaces
+   it). A spot's id is made from its first name and stays when it's renamed: the site plays one
+   by it (assets/sounds/recordings.js). They publish with the cues, as misc/<id>, so they're
+   public once published.
    Slide audio (tracks.js) is the class app's: recordings in layers for its slides, kept
    privately with the class files, never published to the site. */
 
@@ -53,6 +58,7 @@ const STYLES = [
 const CUE_UNIT = 'cues'; // the Cue words list, shown in place of a unit
 const LINE_UNIT = 'lines'; // the Narration list, the same way
 const SLIDE_UNIT = 'slides'; // Slide audio (tracks.js)
+const MISC_UNIT = 'misc'; // Miscellaneous: recordings for spots around the site
 const LINE_MAX = 90; // seconds: a narration take stops on its own after this
 const CUE_SPEED = 'medium'; // cue words are recorded once, at this speed
 const ZIP_NAME = 'voice-kyle.zip';
@@ -61,7 +67,8 @@ const ZIP_NAME = 'voice-kyle.zip';
 
 // takes: { id, pattern, as, speed, bpm, key (sounding midi of do or la; null for rhythm), created, seconds, mp3 }
 //   as: 'syllables' (also when missing: takes from before "bum"), 'bum', or 'cue' (pattern is cue/<id>)
-// misc: 'units' (the unit list), 'folder' (where Save for site writes)
+// misc: 'units' (the unit list), 'folder' (where Save for site writes),
+//   'spots' (Miscellaneous: [{ id, name }]; their takes are cue/misc/<id>)
 // (lines is the first version's text list, kept so nothing recorded with it is lost.)
 let dbPromise = null;
 function db() {
@@ -306,6 +313,7 @@ async function playBlob(blob) {
 
 let takes = [];
 let units = [];
+let spots = [];
 let shown = [];
 let current = null;
 let recording = null;
@@ -318,10 +326,12 @@ let folder = null; // where Save for site writes, once picked
 const cuesShown = () => settings.unit === CUE_UNIT;
 const linesShown = () => settings.unit === LINE_UNIT;
 const slidesShown = () => settings.unit === SLIDE_UNIT;
-const listShown = () => cuesShown() || linesShown(); // a Musician Maker list, not a unit
+const miscShown = () => settings.unit === MISC_UNIT;
+const listShown = () => cuesShown() || linesShown() || miscShown(); // a list, not a unit
 const unitNow = () => units.find((u) => u.id === settings.unit) || units[0];
 const isCue = (id) => id?.startsWith('cue/');
 const isLine = (id) => id?.startsWith('cue/line/');
+const isMisc = (id) => id?.startsWith('cue/misc/');
 const takeAs = (t) => t.as || 'syllables';
 const asFor = (id) => (isCue(id) ? 'cue' : settings.as);
 const isRhythm = (id) => !!id?.startsWith('rhythm/');
@@ -340,7 +350,7 @@ const takesFor = (id, speed, style = settings.style) => takes.filter((t) => t.pa
 const flagged = (t) => t.timing !== undefined && offbeat(t.timing, t.bpm);
 const offbeatTakes = (id) => takes.filter((t) => t.pattern === id && takeAs(t) === asFor(id) && flagged(t));
 const unmeasured = () => takes.filter((t) => t.timing === undefined && !isCue(t.pattern));
-const wantOf = (id) => (isLine(id) ? 1 : settings.wantFor[id] ?? settings.want);
+const wantOf = (id) => (isLine(id) || isMisc(id) ? 1 : settings.wantFor[id] ?? settings.want);
 const done = (id, speed, style) => takesFor(id, speed, style ?? settings.style).length >= wantOf(id);
 // Every speed, in every voice wanted.
 const complete = (id) => Object.keys(SPEEDS).every((sp) => stylesOf(id).every((st) => done(id, sp, st ?? undefined)));
@@ -348,13 +358,17 @@ const complete = (id) => Object.keys(SPEEDS).every((sp) => stylesOf(id).every((s
 const cueItem = (c) => ({ id: `cue/${c.id}`, kind: 'cue', text: c.text });
 // A narration line: read at its own pace, no beats.
 const lineItem = (l) => ({ id: `cue/line/${l.id}`, kind: 'line', text: l.text, label: l.label, group: l.group });
+// A Miscellaneous spot: recorded like a narration line.
+const miscItem = (x) => ({ id: `cue/misc/${x.id}`, kind: 'line', misc: x.id, text: '', label: x.name });
 const itemById = (id) => {
+  if (isMisc(id)) { const x = spots.find((y) => y.id === id.slice(9)); return x ? miscItem(x) : null; }
   if (isLine(id)) return lineById(id.slice(9)) ? lineItem(lineById(id.slice(9))) : null;
   if (isCue(id)) return cueById(id.slice(4)) ? cueItem(cueById(id.slice(4))) : null;
   return patternById(id);
 };
 const tonicOf = (p) => (p.kind === 'tonal' ? settings.key[p.tonality] : null);
 const saveUnits = () => misc.put(units, 'units');
+const saveSpots = () => misc.put(spots, 'spots');
 
 /* Status line by the Record button. */
 function say(text, bad = false) {
@@ -367,7 +381,8 @@ function say(text, bad = false) {
 
 async function show() {
   try {
-    [takes, units] = await Promise.all([takeStore.all(), misc.get('units')]);
+    [takes, units, spots] = await Promise.all([takeStore.all(), misc.get('units'), misc.get('spots')]);
+    spots ||= [];
   } catch (e) {
     app.replaceChildren(h('p', { class: 'status bad' }, `Couldn't open the recordings on this device: ${e.message}`));
     return;
@@ -408,6 +423,7 @@ function render() {
   }
   if (cuesShown()) return renderCues();
   if (linesShown()) return renderLines();
+  if (miscShown()) return renderMisc();
   const u = unitNow();
   const all = u ? unitPatterns(u) : [];
   const kept = all.filter((p) => !u.removed.includes(p.id));
@@ -534,13 +550,76 @@ function renderLines() {
   app.querySelector('.card.on')?.scrollIntoView({ block: 'nearest' });
 }
 
+/* Miscellaneous: recordings for spots around the site, named by Kyle. */
+const slug = (name) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'spot';
+
+async function addSpot(name) {
+  name = name.trim();
+  if (!name || recording) return;
+  let id = slug(name);
+  for (let n = 2; spots.some((x) => x.id === id); n++) id = `${slug(name)}-${n}`;
+  spots.push({ id, name });
+  await saveSpots();
+  current = `cue/misc/${id}`;
+  render();
+}
+
+async function renameSpot(id, name) {
+  const x = spots.find((y) => y.id === id);
+  if (!x || !name.trim()) return render();
+  x.name = name.trim();
+  await saveSpots();
+  render();
+}
+
+async function removeSpot(id) {
+  if (recording) return;
+  for (const t of takes.filter((y) => y.pattern === `cue/misc/${id}`)) await takeStore.delete(t.id);
+  spots = spots.filter((y) => y.id !== id);
+  await saveSpots();
+  takes = await takeStore.all();
+  current = null;
+  render();
+}
+
+function renderMisc() {
+  shown = spots.map(miscItem);
+  if (!shown.some((c) => c.id === current)) current = shown[0]?.id || null;
+  const have = shown.filter((c) => done(c.id)).length;
+  const name = h('input', { class: 'name', placeholder: 'Name', onkeydown: (e) => { if (e.key === 'Enter') addSpot(name.value); } });
+  app.replaceChildren(
+    ...top(null),
+    h('div', { class: 'bar summary' },
+      h('h2', {}, 'Miscellaneous'),
+      h('span', { class: 'total' }, `${have} of ${shown.length} recorded`),
+      h('span', { class: 'grow' }),
+      name,
+      h('button', { onclick: () => addSpot(name.value) }, '+ Spot')),
+    h('div', { class: 'grid lines' }, shown.map((c) => {
+      const pick = () => { if (!recording) { current = c.id; render(); } };
+      return h('div', {
+        class: `card${c.id === current ? ' on' : ''}${done(c.id) ? ' complete' : ''}`,
+        tabindex: 0,
+        dataset: { id: c.id },
+        onclick: pick,
+        onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) pick(); },
+      },
+      h('b', { class: 'line-label' }, c.label),
+      h('code', { class: 'spot-id' }, c.misc),
+      h('span', { class: 'counts' }, h('span', { class: done(c.id) ? 'sp done' : 'sp' }, done(c.id) ? `✓ ${takesFor(c.id)[0].seconds.toFixed(1)} s` : 'Not yet')));
+    })),
+    stage(null),
+  );
+  app.querySelector('.card.on')?.scrollIntoView({ block: 'nearest' });
+}
+
 /* Title, microphone and the unit picker: the top of every view. */
 function top(u) {
   const restore = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: () => { restoreZip(restore.files[0]); restore.value = ''; } });
   const pickUnit = (id) => { if (recording || slideAudio.busy()) return; settings.unit = id; showRemoved = false; current = null; save(); render(); };
   return [
     h('div', { class: 'bar' },
-      h('h1', { class: 'grow' }, 'Voice recorder'),
+      h('h1', { class: 'grow' }, 'Recorder'),
       ...(slidesShown() ? [] : [
         h('button', { onclick: () => restore.click() }, 'Restore'),
         restore,
@@ -571,6 +650,10 @@ function top(u) {
         h('span', { class: 'label' }, 'Class'),
         h('span', { class: 'seg' }, h('button', { class: slidesShown() ? 'on' : '', onclick: () => pickUnit(SLIDE_UNIT) },
           h('b', {}, 'Slide audio'), h('small', {}, 'Layers')))),
+      h('div', { class: 'group' },
+        h('span', { class: 'label' }, 'Site'),
+        h('span', { class: 'seg' }, h('button', { class: miscShown() ? 'on' : '', onclick: () => pickUnit(MISC_UNIT) },
+          h('b', {}, 'Miscellaneous'), h('small', {}, `${spots.length} spots`)))),
     ),
   ];
 }
@@ -746,7 +829,12 @@ function stage(u) {
   const list = takesFor(p.id, settings.speed);
   let now;
   if (p.kind === 'cue') now = h('div', { class: 'now' }, h('span', { class: 'word' }, p.text));
-  else if (p.kind === 'line') now = h('div', { class: 'now line' }, h('small', {}, p.label), h('span', { class: 'script' }, p.text));
+  else if (p.misc) {
+    now = h('div', { class: 'now line spot' },
+      h('input', { class: 'name', value: p.label, disabled: !!recording, onchange: (e) => renameSpot(p.misc, e.target.value) }),
+      h('code', { class: 'spot-id' }, p.misc),
+      confirmButton('Delete spot', 'Delete?', () => removeSpot(p.misc)));
+  } else if (p.kind === 'line') now = h('div', { class: 'now line' }, h('small', {}, p.label), h('span', { class: 'script' }, p.text));
   else {
     const staff = h('span', { class: 'staff' });
     staff.innerHTML = notation(p, tonicOf(p));
@@ -761,7 +849,7 @@ function stage(u) {
     session ? sessionBanner() : null,
     now,
     h('div', { class: 'controls' },
-      p.kind === 'line' ? h('span', { class: 'label' }, 'Record, read it, then Stop')
+      p.misc ? null : p.kind === 'line' ? h('span', { class: 'label' }, 'Record, read it, then Stop')
       : p.kind === 'cue'
         ? h('span', { class: 'label' }, `${SPEEDS[CUE_SPEED]} ${settings.bpm[CUE_SPEED]} · ${list.length}`)
         : seg(Object.fromEntries(Object.entries(SPEEDS).map(([s, label]) => [s, `${label} ${settings.bpm[s]} · ${takesFor(p.id, s).length}${takesFor(p.id, s).some(flagged) ? ' ⚠' : ''}`])),
@@ -963,7 +1051,7 @@ function record(p) {
 /* A narration take: no count-in, as long as it takes; Stop keeps it. It replaces the line's
    earlier take. */
 function recordLine(p, recorder, parts, begun, btn) {
-  say('Go: read it, then tap Stop');
+  say(p.misc ? '● Recording' : 'Go: read it, then tap Stop');
   const cap = setTimeout(() => finish(true), LINE_MAX * 1000);
   let keep = true;
   function finish(kept) {
@@ -1027,7 +1115,7 @@ async function buildZip() {
     files.push({ name: file, data: new Uint8Array(await take.mp3.arrayBuffer()) });
     list.push({ pattern: take.pattern, as, ...(style ? { style } : {}), speed: take.speed, bpm: take.bpm, key: take.key, file, id: take.id, created: take.created, seconds: Math.round(take.seconds * 100) / 100, ...(take.timing !== undefined ? { timing: take.timing } : {}) });
   }
-  const json = { voice, label: 'Mr. Washburn', saved: new Date().toISOString(), takes: list, units: units.map(unitForSite) };
+  const json = { voice, label: 'Mr. Washburn', saved: new Date().toISOString(), takes: list, units: units.map(unitForSite), spots };
   files.unshift({ name: `voice/${voice}/takes.json`, data: new TextEncoder().encode(JSON.stringify(json, null, 1)) });
   return { blob: makeZip(files), count: list.length };
 }
@@ -1128,6 +1216,10 @@ async function restoreZip(file) {
     const jsonName = Object.keys(entries).find((n) => n.endsWith('/takes.json'));
     if (!jsonName) throw new Error('that zip has no takes.json');
     const json = JSON.parse(new TextDecoder().decode(entries[jsonName]));
+    for (const x of Array.isArray(json.spots) ? json.spots : []) {
+      if (x && typeof x.id === 'string' && !spots.some((y) => y.id === x.id)) spots.push({ id: x.id, name: String(x.name || x.id) });
+    }
+    if (json.spots?.length) await saveSpots();
     const have = new Set(takes.map((t) => t.id));
     let added = 0;
     for (const t of json.takes || []) {
