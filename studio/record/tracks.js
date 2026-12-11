@@ -74,8 +74,10 @@ const blank = (id) => ({ id, kind: 'audio', name: '', song: '', bpm: 100, countI
 /* A change to a recording as it is on the website now, one at a time (see the picture
    library's save). Resolves to the saved record. */
 let saving = Promise.resolve();
+let queued = 0;                            // saves waiting or running
 function change(id, fn) {
-  const run = saving.then(() => saveNow(id, fn));
+  queued++;
+  const run = saving.then(() => saveNow(id, fn)).finally(() => { queued--; });
   saving = run.catch(() => {});
   return run.catch((e) => { say(`Couldn't save: ${e.message}`, true); throw e; });
 }
@@ -93,8 +95,12 @@ async function saveNow(id, fn) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(now) });
     if (r.status === 409) { base = (await r.json().catch(() => ({}))).u || null; continue; }
     if (!r.ok) throw new Error(`the site said ${r.status}`);
+    // With more saves queued, the copy here already has their edits (edit() makes them at once):
+    // swapping in this older one would undo them on screen until the last save lands.
     const i = list.findIndex((t) => t.id === id);
-    if (i >= 0) list[i] = now; else list.push(now);
+    if (i < 0) list.push(now);
+    else if (queued <= 1) list[i] = now;
+    else list[i].updated = now.updated;
     return now;
   }
   throw new Error('it kept changing. Reload and try again');
@@ -425,7 +431,8 @@ const KINDS = { inst: 'Instrument', voice: 'Voice', other: 'Layer' };
 
 function edit(t, fn, after) {
   fn(t);
-  change(t.id, fn).then(() => { deps.render(); if (after) after(); }, () => {});
+  // Draw again only once the last save is in, so a box being typed in isn't redrawn under the typing.
+  change(t.id, fn).then(() => { if (!queued) deps.render(); if (after) after(); }, () => {});
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

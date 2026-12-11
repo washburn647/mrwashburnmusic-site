@@ -25,7 +25,8 @@ before(async () => {
   await context.grantPermissions(['microphone'], { origin: mock.base });
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  // The class files (Slide audio), as the Worker keeps them.
+  // The class files (Slide audio), as the Worker keeps them. Saves take a moment, as on the real
+  // site, so a save landing while the next box is being set is tested (it used to undo that box).
   await page.route('**/studio/api/class/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname.replace('/studio/api/class/', '');
@@ -33,7 +34,7 @@ before(async () => {
     if (p === 'state') return json({ library: Object.fromEntries([...library.keys()].map((id) => [id, {}])), plans: {} });
     if (p.startsWith('library/')) {
       const id = decodeURIComponent(p.slice(8));
-      if (req.method() === 'PUT') { library.set(id, JSON.parse(req.postData())); return json({ ok: true }); }
+      if (req.method() === 'PUT') { library.set(id, JSON.parse(req.postData())); await new Promise((r) => setTimeout(r, 120)); return json({ ok: true }); }
       return library.has(id) ? json(library.get(id)) : json({}, 404);
     }
     if (p.startsWith('media/')) {
