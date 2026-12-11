@@ -46,4 +46,10 @@ a copy).
 The mic is measured in memory only (`/videos/echo/listen.js`, with its `quiet` option to stop
 once the student has finished). Nothing is recorded, kept or sent; it closes for the outro and
 when the page is left. Open `/videos/fox/?debug` to see what each answer was judged as, its
-score against the fox's tune, and the notes heard. The bars to tune are at the top of `copy.js`.
+score against the fox's tune, how far its pitch line strays from his (`bend`, in semitones; at
+0.65 or less it's a copy), and the notes heard. The bars to tune are at the top of `copy.js`.
+
+Copies are judged on Kyle's own fox recordings too: each phrase cut from `clips/fox.mp4`, moved
+up or down and sped up or slowed with ffmpeg, measured as the listener would, and checked against
+its own phrase (a copy) and the other 51 (mostly not). Real singing slides from note to note, so
+the pitch line catches what a note-by-note match misses.

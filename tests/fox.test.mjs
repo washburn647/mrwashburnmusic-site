@@ -118,10 +118,36 @@ describe('a copy or their own', () => {
       n++;
       if (C.check(p, measure(sing(parts))).outcome === 'copy') caught++;
     }
-    assert.ok(caught / n >= 0.7, `${caught} of ${n}`);
+    assert.ok(caught / n >= 0.85, `${caught} of ${n}`);
   });
 
-  test('made-up tunes (a child wandering round a five-note scale): a copy about 1 time in 25 at most', () => {
+  test('the fox\'s tune sung back the way people really sing, sliding from note to note: a copy', () => {
+    // Kyle's playtest: real echoes scoop into each note and run them together, so the notes
+    // don't split neatly; these were mostly taken for an answer of the student's own.
+    seed = 3;
+    let caught = 0;
+    let n = 0;
+    for (const p of S.phrases) {
+      const fox = p.notes.filter((x) => x[2] >= 0.1);
+      const sh = [12, 0, 5, -3, 7][n % 5];
+      const k = 0.8 + rnd() * 0.5;
+      const parts = [[null, 0.3]];
+      let prev = fox[0][0] + sh - 2;
+      fox.forEach(([m, t, d], i) => {
+        const nx = fox[i + 1];
+        const len = Math.max(0.2, (nx ? nx[1] - t : d) * k);
+        const to = m + sh + (rnd() - 0.5) * 0.8;
+        parts.push([prev, 0.09, to], [to, len - 0.09, to + (rnd() - 0.5) * 0.6]);
+        prev = to;
+      });
+      parts.push([null, 0.4]);
+      n++;
+      if (C.check(p, measure(sing(parts))).outcome === 'copy') caught++;
+    }
+    assert.ok(caught / n >= 0.9, `${caught} of ${n}`);
+  });
+
+  test('made-up tunes (a child wandering round a five-note scale): a copy about 1 time in 50 at most', () => {
     const PENT = [0, 2, 4, 7, 9, 12, 14, 16];
     let wrong = 0;
     const N = 400;
@@ -136,7 +162,7 @@ describe('a copy or their own', () => {
       tune.push([null, 0.4]);
       if (C.check(S.phrases[k % S.phrases.length], measure(sing(tune))).outcome === 'copy') wrong++;
     }
-    assert.ok(wrong / N <= 0.04, `${wrong} of ${N}`);
+    assert.ok(wrong / N <= 0.02, `${wrong} of ${N}`);
   });
 
   test('talking, or a word on one pitch: spoken, not a tune of their own', () => {

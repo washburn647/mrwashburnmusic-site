@@ -314,7 +314,7 @@
       listening = false;
       res = { outcome: 'nomic', heard: 0, score: 0, sung: [] };
     }
-    if (debug) debug.textContent = `${res.outcome} · score ${res.score} · shape ${res.shape ?? '-'} · rhythm ${res.rhythm ?? '-'} · heard ${res.heard}s · fox ${p.notes.map((n) => Math.round(n[0])).join(' ')} · sung ${res.sung.map(Math.round).join(' ')}`;
+    if (debug) debug.textContent = `${res.outcome} · score ${res.score} · shape ${res.shape ?? '-'} · rhythm ${res.rhythm ?? '-'} · bend ${res.bend ?? '-'} · heard ${res.heard}s · fox ${p.notes.map((n) => Math.round(n[0])).join(' ')} · sung ${res.sung.map(Math.round).join(' ')}`;
     // the fox reacts
     if (res.outcome === 'own' || res.outcome === 'nomic') {
       fox.set('happy');
