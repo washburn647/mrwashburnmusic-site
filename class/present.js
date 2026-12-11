@@ -29,9 +29,10 @@ export const MENU = -1;                    // the index Present gives a grade's 
     deckName, index } or with menu (a built menu) to open on. opts.menuFor(deckId, grade, { only,
     title }): a built menu, for links to a deck's own menu slides. opts.strict: a grade shows
     only the slides tagged for it. opts.noTimings: keep no record of time on screen (the sub view).
-    opts.group(i): the next and previous keys stay among slides of the same group (a sub song's). */
+    opts.group(i): the next and previous keys stay among slides of the same group (a sub song's).
+    opts.subNotes: a slide's sub note (slide.subNote) shows behind a ? button (the sub view). */
 export function present(record, startAt, media, onClose, findGoogle, opts = {}) {
-  const { grade, menu, openDeck, menuFor, strict, noTimings, group } = opts;
+  const { grade, menu, openDeck, menuFor, strict, noTimings, group, subNotes } = opts;
   let deck = record.deck;
   let deckId = record.id;
   let deckName = record.name;
@@ -48,6 +49,27 @@ export function present(record, startAt, media, onClose, findGoogle, opts = {}) 
   notes.className = 'notes';
   notes.hidden = true;
   root.appendChild(notes);
+
+  // The sub note: a ? in a circle on slides that have one, opening the note over the slide.
+  const subBtn = document.createElement('button');
+  subBtn.className = 'sub-q';
+  subBtn.textContent = '?';
+  subBtn.title = 'Sub note';
+  subBtn.setAttribute('aria-label', 'Sub note');
+  subBtn.setAttribute('aria-expanded', 'false');
+  subBtn.hidden = true;
+  const subPop = document.createElement('div');
+  subPop.className = 'sub-pop';
+  subPop.setAttribute('role', 'dialog');
+  subPop.setAttribute('aria-label', 'Sub note');
+  subPop.hidden = true;
+  const toggleSub = (open = subPop.hidden) => {
+    subPop.hidden = !open || subBtn.hidden;
+    subBtn.setAttribute('aria-expanded', String(!subPop.hidden));
+  };
+  subBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleSub(); });
+  subPop.addEventListener('click', (e) => e.stopPropagation());
+  if (subNotes) root.append(subBtn, subPop);
 
   const bar = document.createElement('div');
   bar.className = 'bar';
@@ -157,6 +179,10 @@ export function present(record, startAt, media, onClose, findGoogle, opts = {}) 
     fit();
     num.textContent = index === MENU ? '▦' : (index + 1) + ' / ' + deck.slides.length;
     notes.textContent = slide.notes || 'No notes on this slide.';
+    const sub = subNotes && index !== MENU ? (slide.subNote || '').trim() : '';
+    subPop.textContent = sub;
+    subBtn.hidden = !sub;
+    toggleSub(false);
     backBtn.hidden = !trail.length;
     menuBtn.hidden = !curMenu();
   }
@@ -274,6 +300,7 @@ export function present(record, startAt, media, onClose, findGoogle, opts = {}) 
     else if (k === 'n' || k === 'N') toggleNotes();
     else if (k === 'b' || k === 'B') back();
     else if ((k === 'm' || k === 'M') && curMenu()) show(MENU);
+    else if (k === 'Escape' && !subPop.hidden) toggleSub(false);
     else if (k === 'Escape') { if (!document.fullscreenElement) close(); return; }
     else return;
     e.preventDefault();

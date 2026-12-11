@@ -166,7 +166,9 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   bucket, `/api/class/sub` for Kyle, `/api/sub/` for the sub; see subApi in `worker/index.js`).
   The sub gets the decks and a random key for their pictures only; a new code makes a new key.
   Wrong codes are rate limited. The sub view keeps nothing on the device (no IndexedDB, no
-  timings) and has no picture library. Edit the sub deck like any other; the sub sees the
+  timings) and has no picture library. A slide's sub note (`slide.subNote`, the box beside
+  Speaker notes in the editor) shows there behind a ? in the top right corner; Kyle's own
+  Present never shows it. Edit the sub deck like any other; the sub sees the
   synced copy.
 - `sync.js`: keeps decks, pictures, plans, the picture library and timings in step with the website's copy
   (`/api/class/`, `worker/index.js`), so home and school share one library. Signing in goes
@@ -214,7 +216,7 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
 
 ```
 deck = { w: 960, h: 540, googleId, gradesSet, songOrder: [key], warnings: [], slides: [slide] }
-slide = { bg: fill, els: [element], notes, title, gid, hidden, spinner, menu, grades: ['PK', 'K', '1'],
+slide = { bg: fill, els: [element], notes, subNote, title, gid, hidden, spinner, menu, grades: ['PK', 'K', '1'],
           song: { kind: 'song' | 'kidsChoice', name, icon, minutes, position, returns, spinner } }
 element = { t: 'sp' | 'pic', x, y, w, h, rot, flipH, flipV, geom, adj,
             fill, line, text, link, media, crop, alpha,
