@@ -1,5 +1,6 @@
-# Song Burner's tests, on every pull request and every push to main.
+# The site's tests, on every pull request and every push to main.
 # Run them yourself with: node --test tests/*.test.mjs  (needs Playwright and Chromium)
+# One part, as CI runs it: node --test --test-shard=2/4 tests/*.test.mjs
 name: Tests
 
 on:
@@ -11,14 +12,11 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  generated:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -26,11 +24,25 @@ jobs:
         run: |
           python tools/build_songburner.py
           git diff --exit-code -- songburner
+
+  # The test files split four ways, each part on its own machine: many browser tests at once on
+  # one machine starved its four cores, and tests that run in real time failed at random.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    name: test (${{ matrix.part }} of 4)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
-      # Node's default here is three files at once. Six was faster, but starved the runner's
-      # four cores, and a different real-time Chromium test failed on about a third of runs.
       - name: Tests
-        run: node --test tests/*.test.mjs
+        run: node --test --test-shard=${{ matrix.part }}/4 tests/*.test.mjs

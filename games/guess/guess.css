@@ -229,7 +229,9 @@ body.gw #app { flex: 1; display: flex; flex-direction: column; }
 }
 @media (orientation: landscape) and (max-height: 620px) {
   .gw-main { flex-direction: row; align-items: center; }
-  .gw-top, .gw-bottom { flex: 1; }
+  .gw-top, .gw-bottom { flex: 1; min-width: 0; }
+  /* Half the screen each side: a long word's letters shrink to fit theirs. */
+  .gw-slots { --sw: min(54px, calc((50vw - 36px) / var(--len, 6) - 6px)); }
   .gw-stage { height: clamp(110px, 34dvh, 190px); }
   .gw-key { min-height: clamp(36px, 9dvh, 52px); }
 }

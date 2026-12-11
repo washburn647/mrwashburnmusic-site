@@ -232,15 +232,30 @@ test('two open tabs settle down after a change (no sync loop)', async () => {
   const p2 = await ctx.newPage();
   await p2.goto(mock.base + '/songburner/');
   await p2.waitForFunction(() => window.google && google.script && google.script.run);
+  // Whether a tab is syncing, from its own sync events.
+  for (const p of [page, p2]) {
+    await p.evaluate(() => {
+      window.__syncing = false;
+      addEventListener('songburner:sync', (e) => { window.__syncing = e.detail.state === 'syncing'; });
+    });
+  }
   // Both tabs on a clock the test moves on, so the quiet-time sync (15 s) and a minute after it
   // take no real time.
   await ctx.clock.install();
   await addSong(page, 'One change');
   const sb = () => mock.state.log.filter((l) => l.p.startsWith('/api/songburner/')).length;
-  const settle = async () => { // let what a sync fetches come back
+  // Settled: no tab syncing, no answer still to come, and no new request for a moment. Not just
+  // the moment: on a slow machine a sync's next request can come well after the last one.
+  const settle = async () => {
     let n = -1;
-    while (n !== sb()) { n = sb(); await page.waitForTimeout(500); }
+    for (const end = Date.now() + 20000; Date.now() < end;) {   // a sync loop never settles: the check below says so
+      const syncing = (await Promise.all([page, p2].map((p) => p.evaluate(() => window.__syncing)))).some(Boolean);
+      if (!syncing && !mock.state.busy && n === sb()) return;
+      n = sb();
+      await page.waitForTimeout(300);
+    }
   };
+  await settle();                  // each tab's own sync as it opened
   const before = sb();
   await page.clock.runFor(17000); // the quiet-time sync fires at 15 s
   await settle();

@@ -245,7 +245,7 @@ const SONG = `window.CLOSET = {
   intro: { file: null, dur: 1.2 }, wait: { file: null, dur: 9.6, first: 0, last: 9.6 },
   loop: { file: null, dur: 9.6, first: 0, last: 9.6 },
   found: [{ file: null, dur: 1 }, { file: null, dur: 1 }, { file: null, dur: 1 }],
-  hideIntro: { file: null, dur: 1 }, warmup: { file: null, dur: 7, loud: [0.2, 3.4], soft: [3.6, 6.8] },
+  hideIntro: { file: null, dur: 1 }, warmup: { file: null, dur: 10, loud: [0.2, 4.8], soft: [5, 9.6] },
   banjo: { file: null, dur: 9.6, first: 0, last: 9.6 }, nudge: [{ file: null, dur: 1 }, { file: null, dur: 1 }],
   bye: { file: null, dur: 1 },
 };`;
