@@ -1215,6 +1215,28 @@ test('the word games fit a phone, a tablet and a phone on its side', async () =>
   assert.deepEqual(errors, []);
 });
 
+test('Guess the Word: the longest word fits a phone, upright and on its side', async () => {
+  const { WORDS } = await import('../games/words.js');
+  const longest = WORDS.reduce((a, x) => (x.w.length > a.length ? x.w : a), '');
+  for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    const { ctx, page } = await open('/games/guess/', { viewport });
+    await page.click('.gw-level[data-level="hard"]');
+    await page.waitForSelector('.gw-slot');
+    // The word on screen swapped for the longest, as guess.js lays a word out.
+    const out = await page.evaluate((w) => {
+      const slots = document.querySelector('.gw-slots');
+      slots.replaceChildren(...[...w].map(() => Object.assign(document.createElement('span'), { className: 'gw-slot' })));
+      slots.style.setProperty('--len', w.length);
+      return [...document.querySelectorAll('.gw-slot, .gw-key')].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+      }).map((x) => x.className);
+    }, longest);
+    assert.deepEqual(out, [], `${longest} at ${viewport.width}×${viewport.height}`);
+    await ctx.close();
+  }
+});
+
 /* Watches Copy Cat: each pattern Mookie plays, once the keys are the player's (window.turn), and
    whether any of the player's keys lit up as he played (window.hinted). */
 async function watchCopyCat(page) {

@@ -42,10 +42,12 @@ export function headersFor(pathname, text = fs.readFileSync(path.join(ROOT, '_he
 
 export function startMock({ headers = false } = {}) {
   const rules = headers ? fs.readFileSync(path.join(ROOT, '_headers'), 'utf8') : null;
-  const state = { libs: {}, who: 't@example.com', log: [], delay: 0, dashOn: false };
+  const state = { libs: {}, who: 't@example.com', log: [], delay: 0, dashOn: false, busy: 0 };
   const server = http.createServer((q, s) => {
     const u = new URL(q.url, 'http://x');
     if (u.pathname.startsWith('/api/')) {
+      state.busy++;                          // answers still to send (see settle in songburner.test.mjs)
+      s.on('close', () => { state.busy--; });
       let body = '';
       q.on('data', (d) => { body += d; });
       q.on('end', () => setTimeout(() => {
