@@ -128,7 +128,7 @@ export function cleanHome(data) {
   }
 
   const photos = [];
-  for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 8)) {
+  for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 12)) {
     if (!p || !(PHOTO.test(p.file) || LIVE_PIC.test(p.file))) return 'bad photo';
     photos.push({ file: p.file, y: Math.max(0, Math.min(100, Math.round(Number(p.y) || 0))) });
   }
