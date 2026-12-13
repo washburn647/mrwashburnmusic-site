@@ -212,6 +212,24 @@ function cleanCode(c) {
   };
 }
 
+/* Places added to the site after a homepage could have been published without them. Where the
+   published homepage (c) has none of these, the repo's (repo) stands in, on the same sides, at
+   the same spot. Taking one off a side's list keeps it off; deleting it brings it back. */
+export const NEW_PLACES = ['help'];
+export function addNewPlaces(c, repo) {
+  if (!c || !repo) return c;
+  for (const id of NEW_PLACES) {
+    const p = repo.places.find((x) => x.id === id);
+    if (!p || c.places.some((x) => x.id === id)) continue;
+    c.places.push(JSON.parse(JSON.stringify(p)));
+    for (const side of ['kids', 'grownups']) {
+      const at = repo[side].places.indexOf(id);
+      if (at >= 0 && !c[side].places.includes(id)) c[side].places.splice(Math.min(at, c[side].places.length), 0, id);
+    }
+  }
+  return c;
+}
+
 /* A post's picture: one uploaded from the studio (/api/live/pic/<id>.jpg) or one on this site;
    '' for none, null when it is neither. */
 export const LIVE_PIC = /^\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg$/;

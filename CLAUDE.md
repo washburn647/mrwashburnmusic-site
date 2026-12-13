@@ -25,10 +25,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options and Name That Tune have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options and Name That Tune's songs go straight to the live
+News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune and Help have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs and Help's how-tos and questions go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls.
 
 ## Song Burner (`songburner/`)
@@ -203,3 +203,14 @@ Tune (coming soon; Kyle adds its songs from MusicXML at `/studio/tunes/`). Read
   off or coming soon goes back to the games page. A new game, or a new choice in one, goes in `GAMES` in `games/options.js`.
 - Tests: `tests/games.test.mjs`. A new game page goes in the feedback test's `PAGES`, the apps
   test's `PARTS` and the prelaunch test's `SHUT`.
+
+## Help (`help/`, `studio/help/`)
+
+The grown-ups' Help page: how-tos (microphone, adding as an app, song videos…) and questions.
+The Help block is on the homepage's grown-ups side.
+
+- Kyle writes both at `/studio/help/` and publishes (`/api/live/help.json`); `help/clean.js` says
+  what they may hold (pictures on this site or uploaded, videos YouTube or on this site).
+- A homepage published before Help gets its block from the repo (`NEW_PLACES` in
+  `home/clean.js`); a later new place goes there too.
+- Tests: `tests/help.test.mjs`.
