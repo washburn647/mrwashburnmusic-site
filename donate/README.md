@@ -2,7 +2,8 @@
 
 `/donate/`: what the site costs this month, how much of that is covered, where each dollar goes,
 the funds, and past months. On the grown-ups side of the homepage, the place linking to
-`/donate/` shows this month's costs covered as a small bar (`donateMeter` in `home/home.js`).
+`/donate/` shows this month's costs covered as a small bar (`donateMeter` in `home/home.js`). A homepage
+published before it gets the place from the repo (`NEW_PLACES` in `home/clean.js`).
 
 ## Where the numbers come from
 

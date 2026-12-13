@@ -129,25 +129,8 @@ async function start() {
   if (at && at < Date.UTC(2027, 0, 1) && !site.tunes.length) {
     try { fill(draft, normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json())); } catch (e) {}
   }
-  if (at) await newPlaces(draft);
   keep();
   render();
-}
-
-/* A place added to the repo's homepage after the live one was published (the Donation Station)
-   comes into the draft once, on the sides the repo has it on, to publish. Removed, it stays out. */
-const OFFERED_KEY = 'studio-home-offered';
-async function newPlaces(d) {
-  let repo;
-  try { repo = normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json()); } catch (e) { return; }
-  let offered = [];
-  try { offered = JSON.parse(load(OFFERED_KEY) || '[]'); } catch (e) {}
-  const fresh = repo.places.filter((p) => !site.places.some((x) => x.id === p.id) && !offered.includes(p.id));
-  for (const p of fresh) {
-    if (!d.places.some((x) => x.id === p.id)) d.places.push(clone(p));
-    for (const k of ['kids', 'grownups']) if (repo[k].places.includes(p.id) && !d[k].places.includes(p.id)) d[k].places.push(p.id);
-  }
-  if (fresh.length) save(OFFERED_KEY, JSON.stringify([...offered, ...fresh.map((p) => p.id)]));
 }
 
 /* Tunes and place icons from another copy of the homepage, where this one has none. */
