@@ -26,6 +26,7 @@
      it (see feedbackPost and feedbackStudio).
    - /api/scores/ and /studio/api/scores/: the games' leaderboards (three initials and an icon per
      score), and Kyle's view of them to remove a score (see scoresApi).
+   - /api/version: which deploy is live, for /assets/update.js's refresh pop-up.
    - /api/me: whether the visitor is Kyle, signed in to the studio (kyleCookie), and nothing else.
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
@@ -67,6 +68,8 @@ export default {
         return reply({ error: String(err && err.message || err) }, 500);
       }
     }
+    // Which deploy is live (it changes with every deploy): /assets/update.js asks pages to refresh.
+    if (url.pathname === '/api/version') return reply({ v: env.CF_VERSION_METADATA?.id || '' });
     // Whether this is Kyle, signed in to the studio: the homepage shows him the way there.
     if (url.pathname === '/api/me') return reply({ kyle: await kyleCookie(request, env) });
     const box = /^\/(studio\/)?api\/s\/([^/]+)(\/r)?$/.exec(url.pathname);
@@ -711,6 +714,7 @@ export async function accessToken(request, env, aud, keys = accessKeys) {
    The studio and its API stay behind Access as before. To launch, empty PRELAUNCH. */
 const OPEN = [
   /^\/(index\.html|404\.html|favicon\.svg|robots\.txt)?$/,
+  /^\/api\/version$/,
   /^\/assets\//,
   /^\/(sub|class|lesson|songburner|studio)(\/|$)/,
   /^\/api\/(sub|s|songburner|class)\//, /^\/studio\/api\//,

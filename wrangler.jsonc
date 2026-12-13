@@ -37,6 +37,8 @@
     //    "/library/audio/*"]
     "run_worker_first": ["/*", "!/assets/*", "!/sub/*", "!/lesson/*", "!/class/*"]
   },
+  // Each deploy's id, for /api/version: pages ask visitors to refresh when it changes (/assets/update.js).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // Mails beta requests to Kyle (BETA_FROM below, BETA_TO a secret). Email Routing is on.
   "send_email": [
     { "name": "BETA_MAIL" }
