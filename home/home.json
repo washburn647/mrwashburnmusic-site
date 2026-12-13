@@ -413,8 +413,32 @@
    "y": 20
   },
   {
+   "file": "video-charlie.jpg",
+   "y": 15
+  },
+  {
    "file": "marimba.jpg",
    "y": 0
+  },
+  {
+   "file": "video-rooster.jpg",
+   "y": 15
+  },
+  {
+   "file": "video-telephone-poles.jpg",
+   "y": 15
+  },
+  {
+   "file": "video-old-woman.jpg",
+   "y": 30
+  },
+  {
+   "file": "video-jenny-jenkins.jpg",
+   "y": 45
+  },
+  {
+   "file": "video-spaghetti.jpg",
+   "y": 30
   }
  ],
  "tour": [
