@@ -1,7 +1,8 @@
 /* The lobby's floor plan: the museum as a cut-away dollhouse, seen from the front and a little
    above. Its six rooms stand in a ring round the rotunda, in the order a visitor walks them, each
-   with its instruments standing on its floor. An instrument opens it, a room's sign walks
-   through the room (gallery.js), and the desk in the rotunda starts the tour.
+   with its instruments standing on its floor. A room's sign, its floor or any instrument in it
+   walks into the room (gallery.js), where the instruments are played; the desk in the rotunda
+   starts the tour.
    It is laid out for the width it has, in CSS pixels: three columns of rooms on a wide screen,
    the keyboards, rotunda and entrance down the middle; two on a phone, the rotunda at the foot.
    Walls running across the page show the face that looks toward you; walls running up the page
@@ -357,7 +358,8 @@ function item(it, L, played) {
   }
   const top = y - s * ((BOX[ex.id][3] - BOX[ex.id][1]) / 120);
   const ring = `<rect class="ring" x="${f(x - Math.max(w, s * 0.8) / 2 - 4)}" y="${f(top - 4)}" width="${f(Math.max(w, s * 0.8) + 8)}" height="${f(py + h - top + 8)}" rx="8"/>`;
-  return `<a href="#${ex.id}" class="ex" aria-label="${esc(ex.name)}${played ? ' (played)' : ''}">${ring}<g class="fig">${g}</g>${p}</a>`;
+  // it walks into its room, as the room's floor and sign do (the sign is the one tab stop)
+  return `<a href="#room/${it.room}" class="ex" data-id="${ex.id}" tabindex="-1" aria-hidden="true">${ring}<g class="fig">${g}</g>${p}</a>`;
 }
 
 function splitName(name) {

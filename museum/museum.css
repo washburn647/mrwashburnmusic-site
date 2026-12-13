@@ -203,6 +203,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .back:hover, .info:hover { background: rgba(255, 255, 255, .16); }
 .back svg, .info svg { width: 24px; height: 24px; }
+/* an instrument's way back to its room, with the room's name, in the room's colour */
+.back.to-room {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 8px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--hue) 55%, transparent);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.back.to-room:hover { background: color-mix(in srgb, var(--hue) 75%, transparent); }
 .bar h2 {
   margin: 0;
   font-size: clamp(18px, 3.4vw, 24px);
@@ -408,6 +423,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (max-width: 480px) {
   .bar h2 { display: none; }
+  .back.to-room { gap: 1px; padding: 0 10px 0 4px; font-size: 14px; }
+  .back.to-room svg { width: 20px; height: 20px; }
   .tools { justify-content: flex-start; }
   .tool, .seg button { padding: 0 10px; }
   .tool[aria-label] { padding: 0 9px; }

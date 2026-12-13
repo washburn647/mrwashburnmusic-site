@@ -77,7 +77,7 @@ export function lineup(group, w, h, { labels = true } = {}) {
     if (!labels) { s += fig; continue; }
     const [us, metric] = sizeLines(it.ex.size);
     const figTop = floor - it.hcm * k;
-    s += `<a class="mem" href="#${it.id}" data-id="${it.id}" aria-label="${esc(it.ex.name)}, ${esc(sizeText(it.ex.size))}">`
+    s += `<a class="mem" href="#room/${it.ex.room}/${it.id}" data-id="${it.id}" aria-label="${esc(it.ex.name)}, ${esc(sizeText(it.ex.size))}">`
       + `<rect class="ring" x="${f(cx - slot / 2)}" y="${f(Math.min(figTop, floor - 30) - 6)}" width="${f(slot)}" height="${f(H - Math.min(figTop, floor - 30) + 4)}" rx="10"/>`
       + `<text class="ping" x="${f(cx)}" y="${f(figTop - 6)}" text-anchor="middle" aria-hidden="true">♪</text>`
       + fig
