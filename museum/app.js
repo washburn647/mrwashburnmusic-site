@@ -1,10 +1,13 @@
 /* The museum. Its places, by the address after the #:
      (nothing)       the lobby: the floor plan, the tour's ticket, the passport (lobby.js)
      room/strings    a walk through a room (gallery.js)
+     room/strings/cello  the same, standing in front of the cello
      tour/3          the tour's third stop: its room, with the docent's card (tour.js)
      quiz            the quiz at the end of the tour (quiz.js)
      compare/brass   a family side by side (compare.js)
-     piano, violin…  an exhibit, to play; its ⓘ opens the placard (placard.js) */
+     piano, violin…  an exhibit, to play; its ⓘ opens the placard (placard.js)
+   An instrument is reached through its room: the floor plan and a family side by side lead
+   into the room, and its Back button, which names the room, goes back there. */
 
 import { ROOMS, GROUPS, byId } from './data.js';
 import * as notes from './notes.js';
@@ -31,8 +34,12 @@ const tools = $('ex-tools');
 export function route(hash) {
   const h = decodeURIComponent(hash.replace(/^#/, ''));
   if (byId[h]) return { view: 'exhibit', ex: byId[h] };
-  const m = h.match(/^(room|tour|compare)\/([\w-]+)$/);
-  if (m?.[1] === 'room' && ROOMS.some((r) => r.id === m[2])) return { view: 'gallery', room: m[2] };
+  const m = h.match(/^(room|tour|compare)\/([\w-]+)(?:\/([\w-]+))?$/);
+  if (m?.[1] === 'room' && ROOMS.some((r) => r.id === m[2])) {
+    if (!m[3]) return { view: 'gallery', room: m[2] };
+    if (byId[m[3]]?.room === m[2]) return { view: 'gallery', room: m[2], at: m[3] };
+  }
+  if (m?.[3]) return { view: 'lobby' };
   if (m?.[1] === 'tour' && tour.STOPS[+m[2] - 1]) return { view: 'gallery', room: tour.STOPS[+m[2] - 1].room, stop: +m[2] };
   if (m?.[1] === 'compare' && GROUPS.some((g) => g.id === m[2])) return { view: 'compare', group: m[2] };
   if (h === 'quiz') return { view: 'quiz' };
@@ -189,8 +196,8 @@ async function show() {
     lobby.mount();
     // back from an exhibit, a room or a family: stand where you were on the plan; from the
     // tour or the quiz, at the ticket
-    const back = was.view === 'exhibit' ? `#${was.ex.id}` : was.view === 'gallery' && !was.stop ? `#room/${was.room}` : was.view === 'compare' ? `#compare/${was.group}` : null;
-    if (back) document.querySelector(`#hall a[href="${back}"]`)?.focus({ preventScroll: false });
+    const back = was.view === 'exhibit' ? `#room/${was.ex.room}` : was.view === 'gallery' && !was.stop ? `#room/${was.room}` : was.view === 'compare' ? `#compare/${was.group}` : null;
+    if (back) (document.querySelector(`#hall a.sign[href="${back}"]`) || document.querySelector(`#hall a[href="${back}"]`))?.focus({ preventScroll: false });
     else if (was.stop || was.view === 'quiz') $('ticket').querySelector('a')?.focus({ preventScroll: true });
     return;
   }
@@ -200,12 +207,12 @@ async function show() {
     let from = 'left';
     try { from = sessionStorage.getItem('museum-door') || 'left'; sessionStorage.removeItem('museum-door'); } catch { /* fine */ }
     // back from an exhibit in this room: stand in front of it again
-    const focus = to.stop ? tour.STOPS[to.stop - 1].id : was.view === 'exhibit' && was.ex.room === to.room ? was.ex.id : null;
+    const focus = to.stop ? tour.STOPS[to.stop - 1].id : to.at || (was.view === 'exhibit' && was.ex.room === to.room ? was.ex.id : null);
     const stopId = to.stop ? tour.STOPS[to.stop - 1].id : null;
     if (to.stop) tour.showCard(to.stop);
     else tour.hideCard();
     gallery.mount(to.room, { focus, from, stop: stopId, stopNo: to.stop, played: passport.played() });
-    if (focus && was.view === 'exhibit' && was.ex.id === focus) document.querySelector(`#track a[href="#${focus}"]`)?.focus({ preventScroll: true });
+    if (focus && (to.at || (was.view === 'exhibit' && was.ex.id === focus))) document.querySelector(`#track a[href="#${focus}"]`)?.focus({ preventScroll: true });
     // at a new stop, the docent's Hear it play is next for the keyboard
     if (to.stop && !galleryView.contains(document.activeElement)) $('docent').querySelector('.hear')?.focus({ preventScroll: true });
     return;
@@ -224,7 +231,12 @@ async function show() {
 
   const ex = to.ex;
   exhibit.dataset.room = ex.room;
-  exhibit.style.setProperty('--hue', ROOMS.find((r) => r.id === ex.room).hue);
+  const room = ROOMS.find((r) => r.id === ex.room);
+  exhibit.style.setProperty('--hue', room.hue);
+  const toRoom = $('ex-back');
+  toRoom.href = `#room/${room.id}`;
+  toRoom.setAttribute('aria-label', `Back to ${room.name}`);
+  toRoom.querySelector('span').textContent = room.name.replace('Around the world', 'World');
   $('ex-name').textContent = ex.name;
   document.title = `${ex.name} · ${custom.NAME}`;
   stage.dataset.play = ex.play;
@@ -249,21 +261,20 @@ async function show() {
 $('info').addEventListener('click', () => { const ex = byId[decodeURIComponent(location.hash.slice(1))]; if (ex) placard.open(ex); });
 $('placard-close').addEventListener('click', () => placard.close());
 $('placard').addEventListener('click', (e) => { if (e.target.id === 'placard') placard.close(); });
-/* Back. An exhibit goes back to where you came from in the museum (the plan, its room, a tour
-   stop, a family side by side), or up to its room if you came straight to it. A family side
-   by side goes back to where you came from too, or to the floor plan. A room and the quiz go
-   to the floor plan. The browser's own Back is used only when the page before is that place,
-   so this button never takes you out of the museum, and never round the rooms you walked
-   through. */
+/* Back. An exhibit goes back to its room (or its tour stop, which stands in the room). A family
+   side by side goes back to where you came from, or to the floor plan. A room goes back to the
+   family it was opened from, or up to the floor plan, and the quiz to the floor plan. The
+   browser's own Back is used only when the page before is that place, so this button never
+   takes you out of the museum, and never round the rooms you walked through. */
 for (const b of document.querySelectorAll('.back')) {
   b.addEventListener('click', (e) => {
     e.preventDefault();
     const from = cameFrom == null ? null : route(cameFrom);
     if (last.view === 'exhibit') {
-      if (from) history.back();
+      if (from?.view === 'gallery' && from.room === last.ex.room) history.back();
       else location.hash = `room/${last.ex.room}`;
     } else if (last.view === 'compare' && from) history.back();
-    else if (from?.view === 'lobby') history.back();
+    else if (from?.view === 'lobby' || (last.view === 'gallery' && from?.view === 'compare')) history.back();
     else location.hash = '';
   });
 }

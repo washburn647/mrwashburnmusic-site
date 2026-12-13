@@ -59,10 +59,8 @@ async function inLobby() {
 
 test('the floor plan shows every room and instrument, room by room as you walk round, with nothing hidden or overlapping', async () => {
   await visit({ played: ['violin', 'congas'], badges: {}, tour: 0 });
-  // each room's sign, then its instruments, round the building; then the tour desk
-  const order = [];
-  for (const r of ROOMS) order.push(`#room/${r.id}`, ...EXHIBITS.filter((e) => e.room === r.id).map((e) => `#${e.id}`));
-  order.push('#tour/1');
+  // each room's sign round the building, then the tour desk: an instrument is played in its room
+  const order = [...ROOMS.map((r) => `#room/${r.id}`), '#tour/1'];
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForFunction(() => document.querySelector('#plan svg')?.getAttribute('width') === String(Math.min(1180, Math.max(300, Math.floor(document.getElementById('plan').clientWidth)))));
@@ -81,16 +79,16 @@ test('the floor plan shows every room and instrument, room by room as you walk r
           if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5) out.push(`${tags[i][0]} and ${tags[j][0]} overlap`);
         }
       }
-      return { links: links.map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]), out, tags: tags.length };
+      const items = [...document.querySelectorAll('#plan a.ex')].map((a) => [a.dataset.id, a.getAttribute('href'), !!a.querySelector('.played')]);
+      return { links: links.map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]), out, tags: tags.length, items };
     });
     assert.deepEqual(got.links.map(([h]) => h), order, `the links, in order, at ${width}px`);
     assert.equal(got.tags, EXHIBITS.length + ROOMS.length, 'a plaque for each instrument and a sign for each room');
     assert.deepEqual(got.out, [], `at ${width}px`);
     const label = Object.fromEntries(got.links);
-    assert.equal(label['#violin'], 'Violin (played)');
-    assert.equal(label['#congas'], 'Congas (played)');
-    assert.equal(label['#piano'], 'Piano');
     assert.equal(label['#room/strings'], 'Strings: walk through the room');
+    assert.deepEqual(got.items.map(([id, href]) => [id, href]).sort(), EXHIBITS.map((e) => [e.id, `#room/${e.room}`]).sort(), 'each instrument walks into its room');
+    assert.deepEqual(got.items.filter(([, , p]) => p).map(([id]) => id).sort(), ['congas', 'violin']);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   // the passport: a stamp for each room played in
@@ -283,7 +281,7 @@ test('playing an instrument marks it in the passport and stamps its room', async
   assert.deepEqual((await passport()).played, ['congas']);
   await page.evaluate(() => { location.hash = ''; });
   await inLobby();
-  assert.equal(await page.getAttribute('#plan a[href="#congas"]', 'aria-label'), 'Congas (played)');
+  assert.equal(await page.locator('#plan a.ex[data-id="congas"] .played').count(), 1);
   assert.equal(await page.getAttribute('#passport .stamp:nth-child(6)', 'class'), 'stamp stamp');
   assert.deepEqual(errors, []);
 });
@@ -298,16 +296,26 @@ test('Back goes up to the floor plan, not back round the rooms you walked throug
   await page.click('#gallery .back');
   await inLobby();
   assert.equal(await focused(), '#room/percussion');
-  // an instrument from the plan, and Back: back to the plan (the page before), even after a reload
-  await page.click('#plan a.ex[href="#flute"]');
+  // an instrument on the plan walks into its room; played there, Back (named for the room) goes
+  // back to the room, even after a reload, standing in front of it; then to the plan
+  await page.click('#plan a.ex[data-id="flute"]', { force: true });
+  await inRoom('woodwinds');
+  assert.equal(await hash(), '#room/woodwinds');
+  await page.click('#track a.bay[href="#flute"]', { force: true });
   await atExhibit('flute');
+  assert.equal((await page.textContent('#exhibit .back')).trim(), 'Woodwinds');
+  assert.equal(await page.getAttribute('#exhibit .back', 'aria-label'), 'Back to Woodwinds');
   await page.reload();
   await atExhibit('flute');
   let n = await page.evaluate(() => history.length);
   await page.click('#exhibit .back');
-  await inLobby();
+  await inRoom('woodwinds');
   assert.equal(await page.evaluate(() => history.length), n, 'by going back, not on');
+  await page.waitForTimeout(100);
   assert.equal(await focused(), '#flute');
+  await page.click('#gallery .back');
+  await inLobby();
+  assert.equal(await focused(), '#room/woodwinds');
   // the quiz from the plan, and back
   await page.evaluate(() => { location.hash = 'quiz'; });
   await page.waitForSelector('#quiz:not([hidden]) .q');

@@ -504,10 +504,17 @@ test('Back from a family goes where you came from: the exhibit, the floor plan, 
   assert.deepEqual(await c.page.evaluate(() => [...document.querySelectorAll('#families a')].map((x) => x.getAttribute('href'))), GROUPS.map((g) => `#compare/${g.id}`));
   await c.page.click('#families a[href="#compare/keys"]');
   await comparing(c.page, 'keys');
+  // an instrument there walks into its room, standing in front of it, to be played there
+  const room = byId.marimba.room;
   await c.page.click('#cmp-line a.mem[data-id="marimba"]');
+  await c.page.waitForFunction((r) => location.hash === `#room/${r}/marimba` && !document.getElementById('gallery').hidden, room);
+  await c.page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#marimba');
+  await c.page.click('#track a.bay[href="#marimba"]', { force: true });
   await readyAt(c.page, 'marimba');
   const pages = await c.page.evaluate(() => history.length);
   await c.page.click('#exhibit .back');
+  await c.page.waitForFunction((r) => location.hash === `#room/${r}/marimba`, room);
+  await c.page.click('#gallery .back');
   await comparing(c.page, 'keys');
   await c.page.click('#compare .back');
   await c.page.waitForFunction(() => !document.getElementById('hall').hidden && location.hash === '');
