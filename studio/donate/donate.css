@@ -1,0 +1,54 @@
+/* Donation Station (donate.js). */
+.status { color: #5B6B5F; margin: -8px 0 16px; }
+.status.draft { color: #A8743A; }
+.status.bad { color: #A33B2B; }
+a.button { display: inline-block; text-decoration: none; color: inherit; border-radius: 12px; padding: 8px 14px; background: #fff; }
+a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+input { border: 0; border-radius: 10px; padding: 7px 10px; background: #F6F1E4; min-width: 0; }
+input:focus { outline: 2px solid #2F4A3A; }
+.grow { flex: 1; }
+.link-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; background: #fff; border-radius: 14px; padding: 10px 14px; }
+.link-row span { color: #5B6B5F; }
+.link-row input { min-width: 220px; }
+.add { margin-bottom: 14px; }
+.months { display: grid; gap: 16px; }
+.card { background: #fff; border-radius: 18px; padding: 14px 18px 16px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.month.now { box-shadow: 0 0 0 3px #9DB58C; }
+.m-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid #F0EADB; }
+.m-head h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.m-total { color: #5B6B5F; font-variant-numeric: tabular-nums; }
+.m-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 28px; }
+.m-col { display: flex; flex-direction: column; gap: 6px; }
+.m-col h3 { margin: 12px 0 2px; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.m-col .add { align-self: flex-start; margin: 0; }
+.cost { display: flex; align-items: center; gap: 8px; }
+.money { display: inline-flex; align-items: center; gap: 2px; color: #5B6B5F; }
+.money input { width: 7em; text-align: right; font-variant-numeric: tabular-nums; }
+.money.big input { font-size: 20px; font-weight: 600; width: 6em; }
+.money:not(.big) input[aria-label^="Add"] { width: 5em; }
+.wide { width: 100%; }
+.shares { display: grid; gap: 2px; margin-top: 8px; font-size: 15px; }
+.so { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid #F0EADB; font-variant-numeric: tabular-nums; }
+.so:last-child { border-bottom: 0; }
+.so b { font-weight: 600; }
+.so.ok b { color: #5E7D4F; }
+.so.short b { color: #A33B2B; }
+.so.fund b { color: #5E7D4F; }
+.so.charity b { color: #C46A5A; }
+.so.boat b { color: #4A7896; }
+@media (max-width: 700px) { .m-body { grid-template-columns: 1fr; } }
+.tabs { display: inline-flex; background: #EFE8D6; border-radius: 12px; padding: 3px; gap: 3px; margin-bottom: 16px; }
+.tabs button { background: transparent; box-shadow: none; padding: 6px 16px; border-radius: 9px; }
+.tabs button[aria-selected="true"] { background: #fff; font-weight: 600; box-shadow: 0 1px 0 rgba(47,74,58,.12); }
+.season.now { box-shadow: 0 0 0 3px #9DB58C; }
+.s-body { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; }
+.s-body input { min-width: 220px; }
+.m-total.charity { color: #C46A5A; font-weight: 600; }
+.about { display: block; }
+.about h3, .card > h3 { margin: 4px 0 6px; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.card > h3 { margin-top: 18px; }
+textarea { box-sizing: border-box; width: 100%; border: 0; border-radius: 10px; padding: 8px 10px; background: #F6F1E4; resize: vertical; line-height: 1.4; }
+textarea:focus { outline: 2px solid #2F4A3A; }
+.goal-rows { display: grid; gap: 6px; margin-bottom: 8px; }
+.goal-rows .reached input { background: #E3ECD9; }

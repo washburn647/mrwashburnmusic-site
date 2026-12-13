@@ -13,6 +13,7 @@ import { postCard } from './news.js';
 import { heard, newlyHeard, act } from './codes.js';
 import { setTour } from './tour.js';
 import * as samples from '/assets/sounds/samples.js';
+import { load as loadDonate, book, monthOf, money } from '/donate/ledger.js';
 
 let C = null;
 let N = { heading: '', posts: [] };
@@ -297,8 +298,26 @@ function grid(list) {
       main,
       ...(p.about ? [el('span', { class: 'place-about' }, p.about)] : []),
       ...(!open ? [el('span', { class: 'place-soon' }, 'Coming soon')] : []),
-      ...(p.extraHref && p.extraLabel ? [el('a', { class: 'place-extra', href: p.extraHref }, p.extraLabel)] : []));
+      ...(p.extraHref && p.extraLabel ? [el('a', { class: 'place-extra', href: p.extraHref }, p.extraLabel)] : []),
+      ...(open && p.href === DONATE ? [donateMeter()] : []));
   }));
+}
+
+/* The Donation Station's place shows this month at a glance: how much of its costs is covered. */
+const DONATE = '/donate/';
+let donateNow;   // this month's row of the book, null for none, undefined till asked
+function donateMeter() {
+  const box = el('span', { class: 'place-meter', hidden: '' }, el('span', { class: 'pm-bar' }, el('i')), el('span', { class: 'pm-fig' }));
+  const fill = (row) => {
+    if (!row) return;
+    const part = row.need > 0 ? Math.min(1, row.covered / row.need) : 1;
+    box.querySelector('i').style.width = `${Math.round(part * 100)}%`;
+    box.querySelector('.pm-fig').textContent = `${money(row.covered)} of ${money(row.need)}`;
+    box.hidden = false;
+  };
+  if (donateNow !== undefined) fill(donateNow);
+  else loadDonate().then((d) => { const rows = book(d); donateNow = rows.find((r) => r.month === monthOf()) || null; fill(donateNow); });
+  return box;
 }
 
 /* ---------- Photos, behind the top of the page ---------- */
