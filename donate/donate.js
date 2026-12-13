@@ -1,8 +1,9 @@
 /* The Donation Station (/donate/): this month's costs and how much of them is covered, the way
-   donations are shared out (ledger.js), the funds, and past months. Nothing here is sent anywhere;
-   the Donate button opens Kyle's donation page. ?preview shows the studio's unpublished draft,
-   kept in this browser. */
-import { load, clean, book, monthOf, monthName, money, heldForNext } from './ledger.js';
+   donations are shared out (ledger.js), the funds (with what the operating fund lets the site do
+   as it builds up), and what's been given so far. Nothing here is sent anywhere; the Donate
+   button opens Kyle's donation page. ?preview shows the studio's unpublished draft, kept in this
+   browser. */
+import { load, clean, book, monthOf, monthName, money, aboutOf, charityOf, seasonName, seasonTotals } from './ledger.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +34,7 @@ async function data() {
 const d = await data();
 const rows = book(d, monthOf());
 const now = rows.find((r) => r.month === monthOf()) || rows[rows.length - 1];
+const seasons = seasonTotals(rows, d);
 
 if (now) {
   $('now-month').textContent = monthName(now.month);
@@ -45,14 +47,20 @@ if (now) {
     return li;
   }));
 
-  meter($('flow-now'), now.covered, now.need, `${money(now.covered)} of ${money(now.need)}`);
-  $('flow-now-fig').textContent = `${money(now.covered)} of ${money(now.need)}`;
-  const held = heldForNext(now);
-  meter($('flow-next'), held, now.nextNeed, `${money(held)} of ${money(now.nextNeed)}`);
-  $('flow-next-fig').textContent = `${money(held)} of ${money(now.nextNeed)}`;
+  meter($('flow-cover'), now.held, now.both, `${money(now.held)} of ${money(now.both)}`);
+  $('flow-cover-fig').textContent = `${money(now.held)} of ${money(now.both)}`;
 
+  // The operating fund, and what it lets the site do as it builds up.
   $('fund-amt').textContent = money(now.fund);
-  const ch = now.charity;
+  $('fund-about').textContent = aboutOf(d, 'fund');
+  $('goals').replaceChildren(...d.goals.map((g) => {
+    const li = el('li', now.fund >= g.amount ? 'reached' : '');
+    li.append(el('span', 'goal-amt', money(g.amount)), el('span', 'goal-text', g.text));
+    return li;
+  }));
+
+  const ch = charityOf(d, now.season);
+  $('charity-season').textContent = seasonName(now.season);
   const who = $('charity-who');
   if (ch.name && ch.href) {
     const a = el('a', '', ch.name);
@@ -60,7 +68,8 @@ if (now) {
     a.rel = 'noopener';
     who.replaceChildren(a);
   } else who.textContent = ch.name || 'To be announced';
-  $('charity-amt').textContent = money(now.toCharity);
+  $('charity-amt').textContent = money(seasons.at(-1)?.given || 0);
+  $('charity-about').textContent = aboutOf(d, 'charity');
   $('boat-amt').textContent = money(now.toBoat);
 } else {
   document.querySelector('.now').hidden = true;
@@ -71,16 +80,16 @@ if (d.link) {
   $('give').hidden = false;
 }
 
+// What's been given: each past season's charity, and the months before this one.
+const pastSeasons = seasons.filter((s) => now && s.season !== now.season && s.given > 0).reverse();
 const past = rows.filter((r) => now && r.month < now.month).reverse();
 if (past.length) {
   $('past').hidden = false;
-  const given = past.reduce((s, r) => s + r.toCharity, 0);
-  $('given').textContent = given > 0 ? `${money(given)} given to charities so far` : '';
+  $('given').replaceChildren(...pastSeasons.map((s) => el('li', '', `${money(s.given)} to ${s.name || 'charity'} · ${seasonName(s.season)}`)));
   $('past-rows').replaceChildren(...past.map((r) => {
     const tr = el('tr');
-    const to = r.toCharity > 0 ? `${money(r.toCharity)}${r.charity.name ? ` · ${r.charity.name}` : ''}` : '—';
     tr.append(el('td', '', monthName(r.month, { month: 'short', year: 'numeric' })), el('td', 'amt', money(r.need)),
-      el('td', `amt${r.short > 0 ? ' short' : ''}`, money(r.covered)), el('td', '', to));
+      el('td', `amt${r.short > 0 ? ' short' : ''}`, money(r.covered)));
     return tr;
   }));
 }

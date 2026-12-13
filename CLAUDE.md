@@ -174,8 +174,9 @@ Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends i
 What the site costs each month and where donations go, on the grown-ups side (its place on the
 homepage shows this month at a glance). Read `donate/README.md` first.
 
-- Kyle enters each month's costs, charity and total donated in the studio; the share-out rules
-  are `book()` in `donate/ledger.js` (this month, next month set aside, then 45/45/10).
+- Kyle enters each month's costs and total donated, each season's charity, and the funds' words
+  and goals in the studio; the share-out rules are `book()` in `donate/ledger.js` (the operating
+  fund until this month and next are covered, then 45/45/10).
 - Never store or show who gave: only each month's total. Tests: `tests/donate.test.mjs`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)

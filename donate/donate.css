@@ -101,7 +101,7 @@ h3 { margin: 0; font-size: 19px; font-weight: 600; }
 .split span { display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 16px; min-width: 0; }
 .s-fund { background: var(--fund); }
 .s-charity { background: var(--charity); }
-.s-boat { background: var(--boat); font-size: 14px !important; }
+.s-boat { background: var(--boat); font-size: 13px !important; min-width: 46px !important; }
 .split-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; font-size: 15px; }
 .split-key li::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 4px; vertical-align: -1px; }
 .k-fund::before { background: var(--fund); }
@@ -110,19 +110,28 @@ h3 { margin: 0; font-size: 19px; font-weight: 600; }
 
 /* ---------- Funds ---------- */
 
-.funds { margin-top: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.funds { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 600px) { .funds { grid-template-columns: 1fr; } }
 .fund { padding: 18px 20px 20px; border-top: 8px solid var(--c); }
 .f-fund { --c: var(--fund); }
 .f-charity { --c: var(--charity); }
 .f-boat { --c: var(--boat); }
 .fund-amt { margin: 6px 0 0; font-size: 34px; font-weight: 600; color: var(--c); }
+.fund-season { margin: 0; font-size: 15px; color: var(--muted); }
 .fund-who { margin: 4px 0 0; font-size: 17px; }
-.fund-note { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.fund-about { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: var(--muted); white-space: pre-line; }
+.f-fund { grid-column: 1 / -1; }
+.goals { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.goals li { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border-radius: 12px; background: #F6F1E4; }
+.goals li::before { content: ""; flex: none; align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--sage); }
+.goals li.reached { background: color-mix(in srgb, var(--fund) 14%, #fff); }
+.goals li.reached::before { background: var(--fund); border-color: var(--fund); }
+.goal-amt { flex: none; min-width: 4.5em; font-weight: 600; color: var(--fund); }
 
 /* ---------- Past months ---------- */
 
 .past { margin-top: 40px; }
-.given { margin: 4px 0 0; color: var(--charity); font-weight: 600; }
+.given { list-style: none; margin: 8px 0 0; padding: 0; color: var(--charity); font-weight: 600; }
 .given:empty { display: none; }
 table { width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 0 6px; font-size: 16px; }
 th { text-align: left; font-weight: 500; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0 12px; }

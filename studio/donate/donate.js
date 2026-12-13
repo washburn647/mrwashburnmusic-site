@@ -1,20 +1,22 @@
-/* Donation Station (/studio/donate/): each month's costs, its charity, and what came in, and the
-   link the Donate button opens. The data holds no donor's name, only each month's total.
+/* Donation Station (/studio/donate/): each month's costs and what came in, each season's charity,
+   what the operating fund and the charity fund are for, the operating fund's goals, and the link
+   the Donate button opens. The data holds no donor's name, only each month's total.
    Changes stay on this device as a draft (/donate/?preview shows it) until "Publish to site"
    puts them on /api/live/donate.json (see worker/index.js). The share-out each month shows is
    donate/ledger.js's, the same as the page's. */
 
 import { h, confirmButton } from '../dom.js';
-import { clean, book, monthOf, monthName, nextMonth, money, total, heldForNext, SPLIT } from '/donate/ledger.js';
+import { clean, book, monthOf, monthName, nextMonth, money, total, SPLIT, ABOUT, seasonOf, seasonName, nextSeason, seasonTotals, charityOf } from '/donate/ledger.js';
 
+const copy = (o) => JSON.parse(JSON.stringify(o));
 const DRAFT = 'studio-donate-draft';   // /donate/?preview reads this too
 const app = document.getElementById('app');
-let site = { link: '', months: [] };
+const EMPTY = { link: '', about: { fund: '', charity: '' }, goals: [], seasons: [], months: [] };
+let site = copy(EMPTY);
 let draft = null;
 let status = '';
 
 const same = () => JSON.stringify(draft) === JSON.stringify(site);
-const copy = (o) => JSON.parse(JSON.stringify(o));
 
 function keep() {
   try {
@@ -38,7 +40,7 @@ async function fetchSite() {
       if (typeof d !== 'string') return d;
     } catch { /* next */ }
   }
-  return { link: '', months: [] };
+  return copy(EMPTY);
 }
 
 const num = (v) => {
@@ -61,12 +63,12 @@ function shareOut(r) {
   if (!r) return null;
   const line = (label, v, cls = '') => h('div', { class: `so ${cls}` }, h('span', {}, label), h('b', {}, money(v)));
   return h('div', { class: 'shares' },
-    line('Covered', r.covered, r.short > 0 ? 'short' : 'ok'),
-    r.short > 0 ? line('Still to cover', r.short, 'short') : null,
-    line(`Set aside for ${monthName(nextMonth(r.month), { month: 'long' })}`, heldForNext(r)),
+    line('Operating fund, to cover this month and next', r.toCover, 'fund'),
     line(`Operating fund (${SPLIT.fund}%)`, r.toFund, 'fund'),
     line(`Charity (${SPLIT.charity}%)`, r.toCharity, 'charity'),
     line(`Boat Fund (${SPLIT.boat}%)`, r.toBoat, 'boat'),
+    line(`${monthName(r.month, { month: 'long' })}'s costs paid`, r.covered, r.short > 0 ? 'short' : 'ok'),
+    r.short > 0 ? line('Still to cover', r.short, 'short') : null,
     line('Operating fund at month’s end', r.fund));
 }
 
@@ -90,12 +92,7 @@ function monthCard(m, row) {
       h('div', { class: 'm-col' },
         h('h3', {}, 'Costs'),
         m.costs.map((c, i) => costRow(m, c, i)),
-        h('button', { class: 'add', onclick: () => { m.costs.push({ name: '', amount: 0 }); changed(); } }, '+ Cost'),
-        h('h3', {}, 'Charity'),
-        h('input', { class: 'wide', value: m.charity.name, placeholder: 'Name', 'aria-label': `Charity, ${monthName(m.month)}`, maxlength: 80,
-          dataset: { k: `${m.month}.ch.name` }, onchange: (e) => { m.charity.name = e.target.value.trim(); changed(); } }),
-        h('input', { class: 'wide', value: m.charity.href, placeholder: 'https://', 'aria-label': `Charity's link, ${monthName(m.month)}`, spellcheck: false,
-          dataset: { k: `${m.month}.ch.href` }, onchange: (e) => { m.charity.href = e.target.value.trim(); changed(); } })),
+        h('button', { class: 'add', onclick: () => { m.costs.push({ name: '', amount: 0 }); changed(); } }, '+ Cost')),
       h('div', { class: 'm-col' },
         h('h3', {}, 'Donations'),
         h('div', { class: 'cost' },
@@ -111,7 +108,7 @@ function monthCard(m, row) {
 function addMonth() {
   const last = draft.months[draft.months.length - 1];
   const month = last ? nextMonth(last.month) : monthOf();
-  draft.months.push({ month, costs: copy(last?.costs || []), charity: last ? copy(last.charity) : { name: '', href: '' }, received: 0 });
+  draft.months.push({ month, costs: copy(last?.costs || []), received: 0 });
   changed();
 }
 
@@ -120,12 +117,76 @@ function problem() {
   return typeof c === 'string' ? c : '';
 }
 
+/* ---- Seasons: each one's charity, from the first month's season to the one after the last ---- */
+
+function seasonList() {
+  const first = draft.months[0]?.month || monthOf();
+  const last = draft.months[draft.months.length - 1]?.month || monthOf();
+  const list = [];
+  for (let x = seasonOf(first); list.length < 200; x = nextSeason(x)) {
+    list.push(x);
+    if (x === nextSeason(seasonOf(last > monthOf() ? last : monthOf()))) break;
+  }
+  return list.reverse();
+}
+
+function seasonsTab(rows) {
+  const given = new Map(seasonTotals(rows, draft).map((s) => [s.season, s.given]));
+  const set = (season, key, v) => {
+    let s = draft.seasons.find((x) => x.season === season);
+    if (!s) draft.seasons.push(s = { season, name: '', href: '' });
+    s[key] = v;
+    changed();
+  };
+  return h('div', { class: 'months' }, seasonList().map((season) => {
+    const c = charityOf(draft, season);
+    return h('section', { class: `card season${season === seasonOf(monthOf()) ? ' now' : ''}`, dataset: { season } },
+      h('div', { class: 'm-head' }, h('h2', {}, seasonName(season)), h('span', { class: 'grow' }),
+        h('span', { class: 'm-total charity' }, money(given.get(season) || 0))),
+      h('div', { class: 's-body' },
+        h('input', { class: 'grow', value: c.name, placeholder: 'Charity', 'aria-label': `Charity, ${seasonName(season)}`, maxlength: 80,
+          dataset: { k: `${season}.name` }, onchange: (e) => set(season, 'name', e.target.value.trim()) }),
+        h('input', { class: 'grow', value: c.href, placeholder: 'https://', 'aria-label': `Charity's link, ${seasonName(season)}`, spellcheck: false,
+          dataset: { k: `${season}.href` }, onchange: (e) => set(season, 'href', e.target.value.trim()) })));
+  }));
+}
+
+/* ---- Funds: what each is for, and the operating fund's goals ---- */
+
+function fundsTab(rows) {
+  const fund = rows.find((r) => r.month === monthOf())?.fund ?? rows.at(-1)?.fund ?? 0;
+  const about = (key, label) => h('label', { class: 'about' }, h('h3', {}, label),
+    h('textarea', { value: draft.about[key], placeholder: ABOUT[key], rows: 3, maxlength: 600, dataset: { k: `about.${key}` },
+      onchange: (e) => { draft.about[key] = e.target.value.trim(); changed(); } }));
+  return h('div', { class: 'months' },
+    h('section', { class: 'card' },
+      about('fund', 'Operating fund'),
+      h('h3', {}, `Goals · the fund holds ${money(fund)}`),
+      h('div', { class: 'goal-rows' }, draft.goals.map((g, i) => h('div', { class: `cost${fund >= g.amount ? ' reached' : ''}` },
+        h('label', { class: 'money' }, '$', h('input', { value: String(g.amount), inputmode: 'decimal', 'aria-label': `Goal ${i + 1} amount`,
+          dataset: { k: `goal${i}.amt` }, onchange: (e) => { g.amount = num(e.target.value); changed(); } })),
+        h('input', { class: 'grow', value: g.text, placeholder: 'What the site can do', 'aria-label': `Goal ${i + 1}`, maxlength: 120,
+          dataset: { k: `goal${i}.text` }, onchange: (e) => { g.text = e.target.value.trim(); changed(); } }),
+        h('button', { class: 'icon', 'aria-label': `Remove goal ${i + 1}`, onclick: () => { draft.goals.splice(i, 1); changed(); } }, '✕')))),
+      h('button', { class: 'add', onclick: () => { draft.goals.push({ amount: 0, text: '' }); changed(); } }, '+ Goal')),
+    h('section', { class: 'card' }, about('charity', 'Charity fund')));
+}
+
+/* ---- The page ---- */
+
+const TABS = [['months', 'Months'], ['seasons', 'Seasons'], ['funds', 'Funds']];
+let tab = 'months';
+
 function draw() {
   const k = document.activeElement?.dataset?.k;
-  const rows = new Map(book(draft, monthOf()).map((r) => [r.month, r]));
+  const rows = book(draft, monthOf());
+  const byMonth = new Map(rows.map((r) => [r.month, r]));
   const bad = problem();
   const draftNow = !same();
   const last = draft.months[draft.months.length - 1];
+  const body = tab === 'seasons' ? seasonsTab(rows) : tab === 'funds' ? fundsTab(rows) : h('div', {},
+    h('button', { class: 'add', onclick: addMonth }, last ? `+ ${monthName(nextMonth(last.month))}` : `+ ${monthName(monthOf())}`),
+    h('div', { class: 'months' }, [...draft.months].reverse().map((m) => monthCard(m, byMonth.get(m.month)))));
   app.replaceChildren(
     h('div', { class: 'bar' },
       h('h1', { class: 'grow' }, 'Donation Station'),
@@ -136,8 +197,9 @@ function draw() {
     h('label', { class: 'link-row' }, h('span', {}, 'Donate button opens'),
       h('input', { class: 'grow', value: draft.link, placeholder: 'https://ko-fi.com/…', spellcheck: false, dataset: { k: 'link' },
         onchange: (e) => { draft.link = e.target.value.trim(); changed(); } })),
-    h('button', { class: 'add', onclick: addMonth }, last ? `+ ${monthName(nextMonth(last.month))}` : `+ ${monthName(monthOf())}`),
-    h('div', { class: 'months' }, [...draft.months].reverse().map((m) => monthCard(m, rows.get(m.month)))));
+    h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([id, name]) => h('button', { role: 'tab', 'aria-selected': String(id === tab), dataset: { tab: id },
+      onclick: () => { tab = id; draw(); } }, name))),
+    body);
   if (k) app.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus();
 }
 
@@ -165,7 +227,10 @@ async function start() {
   site = await fetchSite();
   let mine = null;
   try { mine = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { /* none */ }
-  draft = mine && Array.isArray(mine.months) ? mine : copy(site);
+  draft = { ...copy(EMPTY), ...(mine && Array.isArray(mine.months) ? mine : copy(site)) };
+  draft.about = { ...EMPTY.about, ...draft.about };
+  for (const k of ['goals', 'seasons']) if (!Array.isArray(draft[k])) draft[k] = [];
+  for (const m of draft.months) delete m.charity;
   draft.months.sort((a, b) => a.month.localeCompare(b.month));
   draw();
 }

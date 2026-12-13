@@ -36,30 +36,22 @@
         <li class="step">
           <span class="step-n">1</span>
           <div class="step-body">
-            <h3>This month’s costs</h3>
-            <div class="meter small" id="flow-now" role="img"><i></i></div>
-            <p class="step-fig" id="flow-now-fig"></p>
+            <h3>Operating fund</h3>
+            <p class="step-note">Until this month and next are covered</p>
+            <div class="meter small" id="flow-cover" role="img"><i></i></div>
+            <p class="step-fig" id="flow-cover-fig"></p>
           </div>
         </li>
         <li class="step">
           <span class="step-n">2</span>
           <div class="step-body">
-            <h3>Next month’s costs</h3>
-            <p class="step-note">Set aside in the operating fund</p>
-            <div class="meter small" id="flow-next" role="img"><i></i></div>
-            <p class="step-fig" id="flow-next-fig"></p>
-          </div>
-        </li>
-        <li class="step">
-          <span class="step-n">3</span>
-          <div class="step-body">
-            <h3>Everything after that</h3>
-            <div class="split" role="img" aria-label="45% operating fund, 45% charity of the month, 10% Mr. Washburn Boat Fund">
+            <h3>Then the split</h3>
+            <div class="split" role="img" aria-label="45% operating fund, 45% charity of the season, 10% Mr. Washburn Boat Fund">
               <span class="s-fund" style="flex:45">45%</span><span class="s-charity" style="flex:45">45%</span><span class="s-boat" style="flex:10">10%</span>
             </div>
             <ul class="split-key">
               <li class="k-fund">Operating fund</li>
-              <li class="k-charity">Charity of the month</li>
+              <li class="k-charity">Charity of the season</li>
               <li class="k-boat">Mr. Washburn Boat Fund</li>
             </ul>
           </div>
@@ -71,12 +63,15 @@
       <div class="fund card f-fund">
         <h3>Operating fund</h3>
         <p class="fund-amt" id="fund-amt"></p>
+        <p class="fund-about" id="fund-about"></p>
+        <ol class="goals" id="goals"></ol>
       </div>
       <div class="fund card f-charity">
-        <h3>Charity of the month</h3>
+        <h3>Charity of the season</h3>
+        <p class="fund-season" id="charity-season"></p>
         <p class="fund-who" id="charity-who"></p>
         <p class="fund-amt" id="charity-amt"></p>
-        <p class="fund-note">Given at the end of the month</p>
+        <p class="fund-about" id="charity-about"></p>
       </div>
       <div class="fund card f-boat">
         <h3>Mr. Washburn Boat Fund</h3>
@@ -85,10 +80,10 @@
     </section>
 
     <section class="past" id="past" aria-labelledby="past-title" hidden>
-      <h2 id="past-title">Past months</h2>
-      <p class="given" id="given"></p>
+      <h2 id="past-title">So far</h2>
+      <ul class="given" id="given"></ul>
       <table>
-        <thead><tr><th>Month</th><th>Costs</th><th>Covered</th><th>To charity</th></tr></thead>
+        <thead><tr><th>Month</th><th>Costs</th><th>Covered</th></tr></thead>
         <tbody id="past-rows"></tbody>
       </table>
     </section>
