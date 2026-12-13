@@ -18,6 +18,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
   sign-in. A new page is hidden automatically; a new code-locked page that must stay open
   goes in `OPEN`. To launch: empty `PRELAUNCH` and put back the launch list of
   `run_worker_first`.
+- Every page loads `<script src="/assets/update.js" defer></script>` in its `<head>`: after a
+  deploy, an open page (or a home-screen app) pops up "A new version is ready" with Refresh.
+  It compares `/api/version` (the Worker's deploy id), so nothing needs bumping.
+  `tests/update.test.mjs` fails for a page without it.
 - `/studio/` is private (Cloudflare Access). Don't link to it from public pages. A new studio
   tool goes in `studio/sections.js` (the hub and each tool's section bar read it), and its page
   loads `../nav.js`.

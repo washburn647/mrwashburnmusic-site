@@ -61,7 +61,8 @@ HEAD_EXTRA = (
     '<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">\n'
     '<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">\n'
     '<link rel="apple-touch-icon" href="icons/icon-180.png">\n'
-    '<meta name="description" content="Learn song lyrics by heart, one burner at a time.">')
+    '<meta name="description" content="Learn song lyrics by heart, one burner at a time.">\n'
+    '<script src="/assets/update.js" defer></script>')
 PATCHES = [
     ('page', FONTS, HEAD_EXTRA),
     # Settings links "the data sheet"; on the web that is the backup page
