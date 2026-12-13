@@ -479,3 +479,9 @@ footer { padding: 8px 0 32px; text-align: center; color: var(--muted); font-size
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* The Donation Station's place: this month's costs covered, at a glance. */
+.place-meter { align-self: stretch; display: grid; gap: 4px; margin-top: auto; padding-top: 6px; }
+.pm-bar { position: relative; height: 12px; border-radius: 999px; background: #EFE8D6; overflow: hidden; }
+.pm-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--moss); transition: width 0.8s cubic-bezier(.3, 1.2, .5, 1); }
+.pm-fig { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }

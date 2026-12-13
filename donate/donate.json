@@ -1,0 +1,15 @@
+{
+ "link": "",
+ "months": [
+  {
+   "month": "2026-12",
+   "costs": [
+    { "name": "Claude", "amount": 20 },
+    { "name": "Cloudflare", "amount": 5 },
+    { "name": "Domain name", "amount": 0.87 }
+   ],
+   "charity": { "name": "", "href": "" },
+   "received": 0
+  }
+ ]
+}

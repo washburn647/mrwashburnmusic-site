@@ -110,6 +110,13 @@
    "about": "Lessons with Mr. Washburn.",
    "extraHref": "/lesson/",
    "extraLabel": "Student sign-in"
+  },
+  {
+   "id": "donate",
+   "name": "Donation Station",
+   "icon": "🫙",
+   "about": "This month’s costs",
+   "href": "/donate/"
   }
  ],
  "kids": {
@@ -141,7 +148,8 @@
    "fame",
    "library",
    "courses",
-   "lessons"
+   "lessons",
+   "donate"
   ]
  },
  "tunes": [

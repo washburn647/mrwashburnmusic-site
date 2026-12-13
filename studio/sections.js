@@ -41,6 +41,7 @@ export const SECTIONS = [
     tools: [
       { id: 'home', name: 'Homepage', icon: '🏠' },
       { id: 'news', name: 'News posts', icon: '📰' },
+      { id: 'donate', name: 'Donation Station', icon: '🫙' },
     ],
   },
   {

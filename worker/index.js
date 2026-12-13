@@ -44,6 +44,7 @@ import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
+import { clean as cleanDonate } from '../donate/ledger.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -808,6 +809,7 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
    GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
+   GET  /api/live/donate.json               the Donation Station's months: costs, charity, what came in (donate/ledger.js)
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
    GET  /api/live/voice/:voice.json         a voice's takes (index.json "voices" entry's shape)
@@ -827,6 +829,7 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/museum             publish the museum's changes (checked by cleanMuseum in museum/clean.js)  (Kyle)
    PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post, the homepage's photos or a
                                             museum placard (a JPEG without camera data)  (Kyle)
+   PUT  /studio/api/live/donate             publish the Donation Station (checked by clean in donate/ledger.js)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    PUT  /studio/api/live/library/:id.mp3    upload a recording for the Music Library  (Kyle)
@@ -894,6 +897,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'news.json') return live.text('news');
     if (path === 'museum.json') return live.text('museum');
     if (path === 'library.json') return live.text('library');
+    if (path === 'donate.json') return live.text('donate');
     if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
@@ -947,6 +951,15 @@ async function liveApi(request, env, studio, path) {
     const clean = cleanTunes(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putText('tunes', JSON.stringify(clean));
+  }
+  if (path === 'donate' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 256 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanDonate(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putText('donate', JSON.stringify(clean));
   }
   if (path === 'songburner' && method === 'PUT') {
     const text = await request.text();
@@ -2163,6 +2176,7 @@ const FB_ID = /^[0-9a-z]{8,40}$/;
 /* The site part a page belongs to: the studio's section ids (studio/sections.js). */
 const FB_PARTS = [
   [/^\/(home\/)?(index\.html)?$/, 'homepage'],
+  [/^\/donate\//, 'homepage'],
   [/^\/musician-maker\//, 'musician-maker'],
   [/^\/videos\//, 'song-videos'],
   [/^\/radio\//, 'radio'],

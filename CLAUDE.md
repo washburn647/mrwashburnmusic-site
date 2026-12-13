@@ -25,10 +25,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options and Name That Tune have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options and Name That Tune's songs go straight to the live
+News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune and the Donation Station have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs and the Donation Station's months go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `donate/donate.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls.
 
 ## Song Burner (`songburner/`)
@@ -168,6 +168,15 @@ Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends i
 - Ask only for an email and, optionally, a name. Buttondown sends the confirming link (double
   opt-in) and the unsubscribe link; no open or click tracking.
 - Tests: `tests/bulletin.test.mjs`.
+
+## Donation Station (`donate/`, `studio/donate/`)
+
+What the site costs each month and where donations go, on the grown-ups side (its place on the
+homepage shows this month at a glance). Read `donate/README.md` first.
+
+- Kyle enters each month's costs, charity and total donated in the studio; the share-out rules
+  are `book()` in `donate/ledger.js` (this month, next month set aside, then 45/45/10).
+- Never store or show who gave: only each month's total. Tests: `tests/donate.test.mjs`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)
 

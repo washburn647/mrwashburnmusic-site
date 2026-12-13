@@ -3,7 +3,7 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options' and the Name That Tune tool's "Publish to site" put grooves, the workshop's options,
+the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options', the Name That Tune tool's and the Donation Station's "Publish to site" put grooves, the workshop's options,
 the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options and Name That Tune's songs on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
@@ -22,6 +22,7 @@ is live and the repo stays a full copy:
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
   - the games page's options → games/options.json
   - Name That Tune's songs → games/name-that-tune/tunes.json
+  - the Donation Station's months → donate/donate.json
 Anything not published is left as it is.
 """
 
@@ -95,6 +96,15 @@ def main():
         print('name that tune: games/name-that-tune/tunes.json')
     else:
         print('name that tune: none published')
+
+    donate = get(base, '/api/live/donate.json')
+    if donate:
+        with open(os.path.join(ROOT, 'donate', 'donate.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(json.loads(donate), f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('donation station: donate/donate.json')
+    else:
+        print('donation station: none published')
 
     videos = get(base, '/api/live/videos.json')
     if videos:
