@@ -26,6 +26,7 @@
      it (see feedbackPost and feedbackStudio).
    - /api/scores/ and /studio/api/scores/: the games' leaderboards (three initials and an icon per
      score), and Kyle's view of them to remove a score (see scoresApi).
+   - /api/version: which deploy is live, for /assets/update.js's refresh pop-up.
    - /api/me: whether the visitor is Kyle, signed in to the studio (kyleCookie), and nothing else.
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
      prelaunchGate.
@@ -40,6 +41,7 @@ import { reached, yearOf, songIcons } from '../videos/reached.js';
 import { normName } from '../class/plans.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
+import { cleanHelp, helpPics } from '../help/clean.js';
 import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
@@ -68,6 +70,8 @@ export default {
         return reply({ error: String(err && err.message || err) }, 500);
       }
     }
+    // Which deploy is live (it changes with every deploy): /assets/update.js asks pages to refresh.
+    if (url.pathname === '/api/version') return reply({ v: env.CF_VERSION_METADATA?.id || '' });
     // Whether this is Kyle, signed in to the studio: the homepage shows him the way there.
     if (url.pathname === '/api/me') return reply({ kyle: await kyleCookie(request, env) });
     const box = /^\/(studio\/)?api\/s\/([^/]+)(\/r)?$/.exec(url.pathname);
@@ -712,6 +716,7 @@ export async function accessToken(request, env, aud, keys = accessKeys) {
    The studio and its API stay behind Access as before. To launch, empty PRELAUNCH. */
 const OPEN = [
   /^\/(index\.html|404\.html|favicon\.svg|robots\.txt)?$/,
+  /^\/api\/version$/,
   /^\/assets\//,
   /^\/(sub|class|lesson|songburner|studio)(\/|$)/,
   /^\/api\/(sub|s|songburner|class)\//, /^\/studio\/api\//,
@@ -805,7 +810,8 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/home.json                 the homepage's words, places, tunes, secret codes and photos (home/home.json's shape)
    GET  /api/live/news.json                 the homepage's news posts (home/news.json's shape)
    GET  /api/live/museum.json               Kyle's changes to the Instrument Museum (museum/museum.json's shape)
-   GET  /api/live/pic/:id.jpg               a picture in a news post or on a museum placard
+   GET  /api/live/help.json                 the Help page's how-tos and questions (help/help.json's shape)
+   GET  /api/live/pic/:id.jpg               a picture in a news post, on a museum placard or in a how-to
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
    GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
@@ -827,8 +833,9 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             pictures neither the news, the homepage nor the museum shows,
                                             uploaded over a week ago, are deleted  (Kyle)
    PUT  /studio/api/live/museum             publish the museum's changes (checked by cleanMuseum in museum/clean.js)  (Kyle)
-   PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post, the homepage's photos or a
-                                            museum placard (a JPEG without camera data)  (Kyle)
+   PUT  /studio/api/live/help               publish the Help page (checked by cleanHelp in help/clean.js)  (Kyle)
+   PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post, the homepage's photos, a
+                                            museum placard or a how-to (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/donate             publish the Donation Station (checked by clean in donate/ledger.js)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
@@ -896,6 +903,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'videos.json') return live.text('videos');
     if (path === 'news.json') return live.text('news');
     if (path === 'museum.json') return live.text('museum');
+    if (path === 'help.json') return live.text('help');
     if (path === 'library.json') return live.text('library');
     if (path === 'donate.json') return live.text('donate');
     if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
@@ -1007,6 +1015,15 @@ async function liveApi(request, env, studio, path) {
     const clean = cleanMuseum(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putMuseum(JSON.stringify(clean), museumPics(clean));
+  }
+  if (path === 'help' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 512 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanHelp(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putWithPics('help', JSON.stringify(clean), helpPics(clean));
   }
   if ((m = PIC.exec(path)) && method === 'PUT') {
     const bytes = await request.arrayBuffer();
@@ -1403,7 +1420,7 @@ export class Live extends DurableObject {
     return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
   }
 
-  /* The news, the homepage or the museum (name), once every picture it shows (used) is
+  /* The news, the homepage, the museum or Help (name), once every picture it shows (used) is
      uploaded. A picture none shows goes a week after it was uploaded (something still being
      written elsewhere may be about to use it). */
   async putMuseum(text, used) { return this.putWithPics('museum', text, used); }
@@ -1413,7 +1430,7 @@ export class Live extends DurableObject {
     if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
     const res = await this.putText(name, text);
     const shown = new Set(used);
-    for (const other of ['home', 'news', 'museum']) {
+    for (const other of ['home', 'news', 'museum', 'help']) {
       if (other === name) continue;
       for (const m of (await this.raw(other)).matchAll(/\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg/g)) shown.add(m[1]);
     }
@@ -2176,6 +2193,7 @@ const FB_ID = /^[0-9a-z]{8,40}$/;
 /* The site part a page belongs to: the studio's section ids (studio/sections.js). */
 const FB_PARTS = [
   [/^\/(home\/)?(index\.html)?$/, 'homepage'],
+  [/^\/help\//, 'homepage'],
   [/^\/donate\//, 'homepage'],
   [/^\/musician-maker\//, 'musician-maker'],
   [/^\/videos\//, 'song-videos'],

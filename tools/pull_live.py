@@ -3,8 +3,8 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options', the Name That Tune tool's and the Donation Station's "Publish to site" put grooves, the workshop's options,
-the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options and Name That Tune's songs on the live site
+the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options', the Name That Tune tool's, the Help tool's and the Donation Station's "Publish to site" put grooves, the workshop's options,
+the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options, Name That Tune's songs, Help and the Donation Station on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
@@ -20,6 +20,7 @@ is live and the repo stays a full copy:
     library/audio/<track id>.mp3; a file in library/audio/ it no longer plays is deleted (git
     keeps it). Add each new recording's row to library/README.md by hand.
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
+  - Help → help/help.json, each how-to's picture → help/pics/<id>.jpg
   - the games page's options → games/options.json
   - Name That Tune's songs → games/name-that-tune/tunes.json
   - the Donation Station's months → donate/donate.json
@@ -225,6 +226,31 @@ def main():
         print('museum: museum/museum.json')
     else:
         print('museum: none published')
+
+    help_ = get(base, '/api/live/help.json')
+    if help_:
+        data = json.loads(help_)
+        pics = os.path.join(ROOT, 'help', 'pics')
+        for g in data.get('guides', []):
+            for part in g.get('parts', []):
+                m = PIC.match(part.get('pic', ''))
+                if not m:
+                    continue
+                path = os.path.join(pics, m.group(1) + '.jpg')
+                if not os.path.exists(path):
+                    pic = get(base, part['pic'])
+                    if pic is None:
+                        raise SystemExit(f'Missing {part["pic"]}')
+                    os.makedirs(pics, exist_ok=True)
+                    with open(path, 'wb') as f:
+                        f.write(pic)
+                part['pic'] = f'/help/pics/{m.group(1)}.jpg'
+        with open(os.path.join(ROOT, 'help', 'help.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('help: help/help.json')
+    else:
+        print('help: none published')
 
     units = get(base, '/api/live/units.json')
     if units:

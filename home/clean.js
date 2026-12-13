@@ -128,7 +128,7 @@ export function cleanHome(data) {
   }
 
   const photos = [];
-  for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 8)) {
+  for (const p of (Array.isArray(data.photos) ? data.photos : []).slice(0, 12)) {
     if (!p || !(PHOTO.test(p.file) || LIVE_PIC.test(p.file))) return 'bad photo';
     photos.push({ file: p.file, y: Math.max(0, Math.min(100, Math.round(Number(p.y) || 0))) });
   }
@@ -210,6 +210,24 @@ function cleanCode(c) {
       : x.kind === 'tune' ? { kind: x.kind, tune: x.tune }
       : x.kind === 'go' ? { kind: x.kind, href: pageLink(x.href) } : { kind: x.kind }))
   };
+}
+
+/* Places added to the site after a homepage could have been published without them. Where the
+   published homepage (c) has none of these, the repo's (repo) stands in, on the same sides, at
+   the same spot. Taking one off a side's list keeps it off; deleting it brings it back. */
+export const NEW_PLACES = ['help'];
+export function addNewPlaces(c, repo) {
+  if (!c || !repo) return c;
+  for (const id of NEW_PLACES) {
+    const p = repo.places.find((x) => x.id === id);
+    if (!p || c.places.some((x) => x.id === id)) continue;
+    c.places.push(JSON.parse(JSON.stringify(p)));
+    for (const side of ['kids', 'grownups']) {
+      const at = repo[side].places.indexOf(id);
+      if (at >= 0 && !c[side].places.includes(id)) c[side].places.splice(Math.min(at, c[side].places.length), 0, id);
+    }
+  }
+  return c;
 }
 
 /* A post's picture: one uploaded from the studio (/api/live/pic/<id>.jpg) or one on this site;

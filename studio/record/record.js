@@ -36,8 +36,13 @@ import { notation } from '/assets/patterns/notation.js';
 import { h, confirmButton } from '../dom.js';
 import { makeZip, readZip } from './zip.js';
 import { CUES, cueById } from '/musician-maker/cues.js';
-import { LINES, lineById } from '/musician-maker/narration.js';
+import { LINES as GAME_LINES } from '/musician-maker/narration.js';
+import { NOTE_LINES } from '/lesson/coach.js';
 import * as slideAudio from './tracks.js';
+
+// Narration: Musician Maker's 🔊 spots, then the lesson page's note cards (lesson/coach.js).
+const LINES = [...GAME_LINES, ...NOTE_LINES];
+const lineById = (id) => LINES.find((l) => l.id === id);
 
 const app = document.getElementById('app');
 const SPEEDS = { slow: 'Slow', medium: 'Medium', fast: 'Fast' };
@@ -528,7 +533,7 @@ function renderLines() {
       h('h2', {}, 'Narration'),
       h('span', { class: 'total' }, `${have} of ${shown.length} recorded`),
     ),
-    h('p', { class: 'hint' }, 'What the 🔊 buttons in Musician Maker say. Pick one, tap Record, read it your way, then Stop. Recording again replaces it. Publish to site and the game plays yours; anything not recorded is read by the device\'s voice.'),
+    h('p', { class: 'hint' }, 'What the 🔊 buttons in Musician Maker say, and what you say beside a student\'s note cards. Pick one, tap Record, read it your way, then Stop. Recording again replaces it. Publish to site and they play yours; Musician Maker reads anything not recorded with the device\'s voice.'),
     ...groups.flatMap((g) => [
       h('h3', { class: 'group-head' }, g),
       h('div', { class: 'grid lines' }, shown.filter((c) => c.group === g).map((c) => {

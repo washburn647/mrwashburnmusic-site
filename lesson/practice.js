@@ -8,6 +8,8 @@ import * as C from './cards.js';
 import * as snd from './sound.js';
 import { keyboard } from './keyboard.js';
 import { confetti } from './fun.js';
+import { coach } from './coach.js';
+import { letterName } from './score.js';
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -48,6 +50,8 @@ export function openPractice(host, deck, { title = '', history = {}, onEnd, onCl
   host.append(root);
   document.body.classList.add('playing-piece');
   C.prepare(deck).catch(() => {});
+  // Mr. Washburn beside note cards (coach.js).
+  const face = deck.k === 'n' ? coach() : null;
 
   let token = 0;   // bumps when a session ends, so its pending steps stop
   let s = null;    // the session under way
@@ -55,6 +59,7 @@ export function openPractice(host, deck, { title = '', history = {}, onEnd, onCl
   function close() {
     if (s?.n && !s.ended) report();
     token++;
+    face?.stop();
     root.remove();
     document.body.classList.remove('playing-piece');
     if (onClose) onClose();
@@ -64,6 +69,7 @@ export function openPractice(host, deck, { title = '', history = {}, onEnd, onCl
 
   function start() {
     token++;
+    face?.stop();
     s = null;
     count.textContent = '';
     streakEl.textContent = '';
@@ -129,18 +135,23 @@ export function openPractice(host, deck, { title = '', history = {}, onEnd, onCl
   async function card(my) {
     const id = pick();
     s.last = id;
-    const face = el('div', { class: 'gstaff' });
-    face.innerHTML = await C.cardSVG(deck, id);
+    const staff = el('div', { class: 'gstaff' });
+    staff.innerHTML = await C.cardSVG(deck, id);
     if (my !== token) return;
-    const cardEl = el('div', { class: 'gcard in' }, face, deck.k === 't' || s.mode === 'solfa' ? tag() : null);
+    const cardEl = el('div', { class: 'gcard in' }, staff, deck.k === 't' || s.mode === 'solfa' ? tag() : null);
     const under = el('div', { class: 'gunder' });
     const answer = el('div', { class: 'ganswer' });
-    body.replaceChildren(track, cardEl, under, answer);
+    body.replaceChildren(track, face ? el('div', { class: 'gplay' }, cardEl, face.el) : cardEl, under, answer);
+    face?.card();
 
     const t0 = performance.now();
     const ok = await MODE[s.mode]({ id, cardEl, under, answer, my });
     if (my !== token || ok == null) return;
     score(id, ok, performance.now() - t0, cardEl);
+    if (face) {
+      const p = C.parsePitch(id);
+      face.answer(ok, { name: s.mode === 'solfa' ? '' : letterName(p.letter, p.alter), goal: goal && s.n === goal });
+    }
     await wait(ok ? 650 : 1500);
     if (my !== token) return;
     cardEl.classList.add(ok ? 'out' : 'outx');
@@ -359,6 +370,7 @@ export function openPractice(host, deck, { title = '', history = {}, onEnd, onCl
   async function finish() {
     if (!s || !s.n) { close(); return; }
     token++;
+    face?.stop();
     if (!s.ended) report();
     doneBtn.hidden = true;
     const weak = Object.entries(s.items)

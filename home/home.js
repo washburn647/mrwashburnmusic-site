@@ -7,7 +7,7 @@
    published from the studio (/studio/home/ and /studio/news/, /api/live/home.json and
    news.json), which comes first; clean.js says what they may hold. ?preview shows the studio's
    unpublished drafts, kept in this browser. */
-import { cleanHome, cleanNotes, cleanNews } from './clean.js';
+import { cleanHome, cleanNotes, cleanNews, addNewPlaces, NEW_PLACES } from './clean.js';
 import { TuneMaker, COLORS } from './tune.js';
 import { postCard } from './news.js';
 import { heard, newlyHeard, act } from './codes.js';
@@ -364,6 +364,10 @@ bigNote.addEventListener('click', () => {
 /* ---------- Start ---------- */
 
 [C, N] = await Promise.all([load('home', cleanHome), load('news', cleanNews).then((n) => n || N)]);
+// A homepage published before a new place (Help) has none: the repo's stands in.
+if (C && NEW_PLACES.some((id) => !C.places.some((p) => p.id === id))) {
+  try { addNewPlaces(C, cleanHome(await (await fetch('home.json', { cache: 'no-cache' })).json())); } catch { /* none */ }
+}
 if (C) {
   PLACES = Object.fromEntries(C.places.map((p) => [p.id, p]));
   if (C.question) $('gate-q').textContent = C.question;

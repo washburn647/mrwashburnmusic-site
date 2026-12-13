@@ -20,7 +20,7 @@
    and "Download" saves home.json, the same file tools/pull_live.py writes to home/home.json. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanHome, pageLink, codeProblem, tourProblem, WHO, TAGS, CODE_STEPS, TOUR_STOPS, TOUR_PICS, LIVE_PIC } from '/home/clean.js';
+import { cleanHome, pageLink, codeProblem, tourProblem, addNewPlaces, NEW_PLACES, WHO, TAGS, CODE_STEPS, TOUR_STOPS, TOUR_PICS, LIVE_PIC } from '/home/clean.js';
 import { TuneMaker } from '/home/tune.js';
 import { heard } from '/home/codes.js';
 import { uploadPicture } from '../pics.js';
@@ -31,7 +31,7 @@ const TAB_KEY = 'studio-home-tab';
 const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['tour', 'Tour'], ['question', 'Question']];
 const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
 const DOES = { message: 'Words pop up', party: 'Notes fly everywhere', tune: 'A tune plays', go: 'Go to a page' };
-const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/library/', '/videos/', '/games/', '/lesson/', '/donate/'];
+const PAGES = ['/songburner/', '/radio/', '/musician-maker/', '/museum/', '/library/', '/videos/', '/games/', '/lesson/', '/help/', '/donate/'];
 const SEMITONES = [0, 1, 3, 5, 7, 8, 10];
 const mod7 = (n) => ((n % 7) + 7) % 7;
 
@@ -105,6 +105,12 @@ async function start() {
     try { site.tour = normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json()).tour; } catch (e) {}
     site.tour ||= [];
   }
+  // A homepage published before a new place (Help) has none: the homepage shows the repo's, and
+  // so does this, until it is published with it.
+  let added = null;
+  if (NEW_PLACES.some((id) => !site.places.some((p) => p.id === id))) {
+    try { added = normal(await (await fetch('/home/home.json', { cache: 'no-store' })).json()); } catch (e) {}
+  }
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
   // Posts written here before the news had a tool of its own wait for News posts, which takes them.
@@ -113,6 +119,7 @@ async function start() {
   // A draft from before the tune maker has no tunes or icons: it keeps the site's.
   if (mine && Array.isArray(mine.places) && !Array.isArray(mine.tunes)) fill(draft, site);
   if (!draft.tour) draft.tour = clone(site.tour);
+  if (added) addNewPlaces(draft, added);
   // A draft from before the tags takes the site's.
   if (mine && Array.isArray(mine.places) && !mine.places.some((p) => p && 'tag' in p)) {
     for (const p of draft.places) p.tag = site.places.find((x) => x.id === p.id)?.tag || '';
@@ -448,9 +455,9 @@ function photosTab() {
         h('div', { class: 'row' },
           p ? arrows(shown, i, file) : null,
           p ? h('button', { onclick: () => { shown.splice(i, 1); changed(); } }, added ? 'Remove' : 'Hide')
-            : h('button', { disabled: shown.length >= 8, onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
+            : h('button', { disabled: shown.length >= 12, onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
     })),
-    h('button', { class: 'add', disabled: shown.length >= 8, onclick: () => upload.click() }, '+ Add a photo'),
+    h('button', { class: 'add', disabled: shown.length >= 12, onclick: () => upload.click() }, '+ Add a photo'),
     upload
   ];
 }

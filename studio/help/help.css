@@ -1,0 +1,20 @@
+/* The Help editor (radio.css gives it the status line, tabs and buttons). */
+.cards { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 12px; max-width: 820px; }
+.cards > li { display: grid; gap: 8px; background: #fff; border-radius: 14px; padding: 10px 12px; }
+.cards .bar { margin: 0; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cards .grow { flex: 1; min-width: 180px; }
+.cards input, .cards textarea, .cards select { font: inherit; font-size: 16px; border: 0; border-radius: 8px; padding: 7px 8px; background: #F6F1E4; color: #2F4A3A; }
+.cards input.big { font-size: 18px; font-weight: 600; }
+.cards input.icon-in { width: 3em; text-align: center; font-size: 20px; }
+.cards textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; line-height: 1.4; }
+.cards label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
+.cards label select, .cards label input { text-transform: none; letter-spacing: 0; }
+.cards label.wide { flex: 1; min-width: 240px; }
+.cards label.wide input { flex: 1; }
+.cards :focus { outline: 2px solid #2F4A3A; }
+.parts { list-style: none; margin: 0; padding: 0 0 0 14px; display: grid; gap: 8px; border-left: 3px solid #EFE8D6; }
+.parts > li { display: grid; gap: 6px; padding: 8px 0; }
+.parts > li.bad, .cards > li.bad { background: #FBEDE8; border-radius: 10px; padding: 8px; }
+.parts .add { justify-self: start; }
+.thumb { max-width: 280px; width: 100%; border-radius: 10px; background: #F6F1E4; }
+.why { color: #B5483A; }
