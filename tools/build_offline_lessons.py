@@ -23,6 +23,7 @@ export const QR_SRC = 'vendor/qrcode.js';
 export const LOGO = 'logo.svg';
 export const LESSON_PAGE = 'https://mrwashburnmusic.com/lesson/';
 export const LOCAL_PAGE = 'lesson.html';
+export const FACES = 'faces/';
 export const VEXFLOW_SRC = 'vendor/vexflow-bravura.js';
 export const API = null;
 """
@@ -149,6 +150,7 @@ def main():
     (out / 'vendor' / 'sounds.js').write_text(sounds_js(), encoding='utf-8')
     shutil.copy(ROOT / 'assets' / 'fonts' / 'fredoka-latin.woff2', out / 'fonts')
     shutil.copy(ROOT / 'assets' / 'logo' / 'option-f-notes-badge-icon.svg', out / 'logo.svg')
+    shutil.copytree(ROOT / 'lesson' / 'faces', out / 'faces')
     for src, name in [('studio/tools.css', 'tools.css'), ('studio/lessons/lessons.css', 'lessons.css'),
                       ('lesson/lesson.css', 'lesson.css'), ('lesson/player.css', 'player.css')]:
         css = (ROOT / src).read_text(encoding='utf-8').replace('/assets/fonts/', 'fonts/')
