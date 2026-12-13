@@ -110,6 +110,13 @@
    "about": "Lessons with Mr. Washburn.",
    "extraHref": "/lesson/",
    "extraLabel": "Student sign-in"
+  },
+  {
+   "id": "help",
+   "name": "Help",
+   "icon": "❓",
+   "about": "How-tos and questions.",
+   "href": "/help/"
   }
  ],
  "kids": {
@@ -141,7 +148,8 @@
    "fame",
    "library",
    "courses",
-   "lessons"
+   "lessons",
+   "help"
   ]
  },
  "tunes": [

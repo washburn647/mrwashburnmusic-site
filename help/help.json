@@ -1,0 +1,86 @@
+{
+ "guides": [
+  {
+   "id": "mic",
+   "icon": "🎙️",
+   "title": "Microphone",
+   "parts": [
+    {
+     "text": "Some song videos listen for singing. When the browser asks to use the microphone, choose Allow. What it hears is checked on this device as it happens, and never recorded or sent."
+    },
+    {
+     "title": "Blocked before?",
+     "text": "Tap the lock or settings icon by the web address, set Microphone to Allow, then reload the page."
+    },
+    {
+     "title": "iPhone or iPad",
+     "text": "Settings › Apps › Safari › Microphone (Settings › Safari on older iPads). Pick Ask or Allow, then reload."
+    },
+    {
+     "title": "Chromebook or computer",
+     "text": "In the sound settings, check that the right microphone is picked and that it isn’t muted."
+    },
+    {
+     "title": "Still nothing?",
+     "text": "Close other tabs and apps that use the microphone, like video calls, then try again. On a song video, the mic button fills up green when it hears you."
+    }
+   ]
+  },
+  {
+   "id": "apps",
+   "icon": "📲",
+   "title": "Add as an app",
+   "parts": [
+    {
+     "text": "Add the whole site from the homepage, or any one part, like Radio, from its own page."
+    },
+    {
+     "title": "iPhone or iPad",
+     "text": "In Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
+     "pic": "/home/tour/install-iphone.svg"
+    },
+    {
+     "title": "Android",
+     "text": "In Chrome, tap ⋮, then Add to home screen, then Install.",
+     "pic": "/home/tour/install-android.svg"
+    },
+    {
+     "title": "Computer or Chromebook",
+     "text": "In Chrome or Edge, click the install icon at the right end of the address bar.",
+     "pic": "/home/tour/install-computer.svg"
+    }
+   ]
+  },
+  {
+   "id": "videos",
+   "icon": "📺",
+   "title": "Song Videos",
+   "parts": [
+    {
+     "text": "Sing and move along with Mr. Washburn. Music Class plays one video from each kind, in class order."
+    },
+    {
+     "title": "On every video",
+     "text": "- Volume: top left\n- Microphone and ?: beside it, on videos that listen\n- End: bottom right\n- ⏭ Skip intro: beside End\n- Back: top right"
+    }
+   ]
+  }
+ ],
+ "faq": [
+  {
+   "id": "recorded",
+   "q": "Is my child’s voice recorded?",
+   "a": "No. Videos that listen check the microphone on this device as it happens. Nothing is recorded, kept or sent."
+  },
+  {
+   "id": "account",
+   "q": "Do we need an account?",
+   "a": "No. Songs, videos and games need no account or sign-in."
+  },
+  {
+   "id": "scores",
+   "q": "Where are scores kept?",
+   "a": "Best scores and stars stay on your device. Leaderboards show only three initials and an icon."
+  }
+ ]
+}

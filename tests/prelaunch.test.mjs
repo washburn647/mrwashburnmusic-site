@@ -33,7 +33,7 @@ const OPEN = ['/', '/index.html', '/favicon.svg', '/robots.txt', '/assets/fonts/
 const SHUT = ['/home/', '/videos/', '/videos/charlie/clips/a.mp4', '/museum/', '/musician-maker/', '/radio/',
   '/games/', '/games/copy-cat/', '/games/memory/', '/games/word-search/', '/games/guess/', '/games/trivia/', '/games/name-that-tune/', '/api/scores/copy-cat-easy',
   '/api/live/home.json', '/api/live/news.json', '/api/live/videos.json', '/api/live/game-options.json', '/games/options.json',
-  '/api/live/tunes.json', '/games/name-that-tune/tunes.json', '/subway/', '/lessons/'];
+  '/api/live/tunes.json', '/games/name-that-tune/tunes.json', '/subway/', '/lessons/', '/help/', '/api/live/help.json'];
 
 test('before launch, the coming soon page and the code-locked pages stay open', async () => {
   for (const p of OPEN) assert.equal(await gate(p), null, p);
