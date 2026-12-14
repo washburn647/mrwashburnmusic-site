@@ -286,6 +286,33 @@ test('playing an instrument marks it in the passport and stamps its room', async
   assert.deepEqual(errors, []);
 });
 
+test('on the floor plan, pointing at an instrument lights its whole room to enter, and nothing moves', async () => {
+  await visit();
+  const lit = () => page.evaluate(() => [...document.querySelectorAll('#plan .glow.on')].map((g) => g.dataset.room));
+  assert.deepEqual(await lit(), []);
+  const cello = page.locator('#plan a.ex[data-id="cello"]');
+  await cello.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => document.querySelector('#plan a.ex[data-id="cello"] .fig').getBoundingClientRect().toJSON());
+  await cello.hover({ force: true });
+  await page.waitForTimeout(250);
+  assert.deepEqual(await lit(), ['strings']);
+  assert.match(await page.textContent('#plan .glow.on'), /Enter the room/);
+  assert.deepEqual(await page.evaluate(() => document.querySelector('#plan a.ex[data-id="cello"] .fig').getBoundingClientRect().toJSON()), before, 'the instrument stays put');
+  // the glow never takes a click: the click walks into the room
+  await page.hover('#plan a.sign[href="#room/world"]');
+  assert.deepEqual(await lit(), ['world']);
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => !document.querySelector('#plan .glow.on'));
+  await page.click('#plan a.ex[data-id="cello"]', { force: true });
+  await inRoom('strings');
+  // in the room, a button named Lobby goes back to the lobby
+  assert.equal((await page.textContent('#gallery .back')).trim(), 'Lobby');
+  assert.equal(await page.getAttribute('#gallery .back', 'aria-label'), 'Back to the lobby');
+  await page.click('#gallery .back');
+  await inLobby();
+  assert.deepEqual(errors, []);
+});
+
 test('Back goes up to the floor plan, not back round the rooms you walked through, and never out of the museum', async () => {
   // a room, and the next one through its door: Back goes to the plan, by the room you were in
   await visit();

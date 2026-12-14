@@ -205,6 +205,7 @@ export function plan(width, { played = new Set() } = {}) {
     s += `<g class="room" data-room="${r.id}">${g}</g>`;
   }
   s += L.bars.map((b) => bar(b, L)).join('');
+  s += L.rooms.filter((r) => ROOMS.some((m) => m.id === r.id)).map((r) => glow(r, L)).join('');
   s += facade(L);
   s += outside(L);
   const label = 'Floor plan of the museum. Six rooms in a ring round the rotunda.';
@@ -255,6 +256,26 @@ function floor(r, L) {
   // a room's floor walks through it, as its sign does (one tab stop is enough: the sign)
   if (walk) s = `<a href="#room/${r.id}" tabindex="-1" aria-hidden="true" class="floor">${s}</a>`;
   return s;
+}
+
+/* A room lit up as a whole while the pointer is anywhere in it (lobby.js turns it on), with
+   "Enter the room" in the middle: on the plan a room is walked into, never one instrument. */
+function glow(r, L) {
+  const { Hw } = L;
+  const [x, y, w, h] = [r.x0, r.y0 - Hw, r.x1 - r.x0, r.y1 - r.y0 + Hw];
+  const fs = clamp(L.font * 1.25, 13, 16);
+  const text = 'Enter the room';
+  const cw = text.length * fs * 0.55 + fs * 2.6;
+  const ch = fs + 14;
+  const cx = x + w / 2;
+  const cy = r.y0 + (r.y1 - r.y0) / 2;
+  return `<g class="glow" data-room="${r.id}" aria-hidden="true">`
+    + `<rect class="lit" x="${f(x + 2)}" y="${f(y + 2)}" width="${f(w - 4)}" height="${f(h - 4)}" rx="4"/>`
+    + `<g class="chip"><rect x="${f(cx - cw / 2)}" y="${f(cy - ch / 2 + 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(ch / 2)}" fill="#000" opacity=".3"/>`
+    + `<rect x="${f(cx - cw / 2)}" y="${f(cy - ch / 2)}" width="${f(cw)}" height="${f(ch)}" rx="${f(ch / 2)}" fill="${INK}" stroke="#F6DB8C" stroke-width="2"/>`
+    + `<text x="${f(cx - fs * 0.55)}" y="${f(cy + fs * 0.36)}" text-anchor="middle" font-size="${f(fs)}" font-weight="600" fill="${CREAM}">${text}</text>`
+    + `<path d="M${f(cx + cw / 2 - fs * 1.35)} ${f(cy - fs * 0.32)}l${f(fs * 0.34)} ${f(fs * 0.32)}l${f(-fs * 0.34)} ${f(fs * 0.32)}" fill="none" stroke="${CREAM}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    + '</g>';
 }
 
 /* A room's back wall, the face of it toward you, with its doors and its sign. */
