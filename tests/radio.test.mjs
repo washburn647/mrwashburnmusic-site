@@ -74,6 +74,34 @@ test('Reset to Kyle’s picks takes the spots published since the dial was opene
   await ctx.close();
 });
 
+test('before launch, Kyle’s signed-in radio gets his published picks, and Reset puts them all back', async () => {
+  // the Worker's prelaunch gate: the library is only for a request carrying Kyle's login
+  const live = { ...lib, picks: [...lib.picks.filter((id) => id !== 'kexp'), 'kexp'] };
+  const { ctx, page, errors } = await open('/404.html');
+  await ctx.addCookies([{ name: 'CF_Authorization', value: 'kyle', url: mock.base }]);
+  const gated = (body) => async (r) => {
+    if (!/CF_Authorization=kyle/.test((await r.request().allHeaders()).cookie || '')) return r.fulfill({ status: 404, body: 'Not found' });
+    if (body) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+    return r.continue();
+  };
+  await page.route('**/api/live/radio.json', gated(live));
+  await page.route('**/radio/stations.json', gated(null));
+  // a dial from before KEXP was a pick: an old pick on it, nothing else
+  await page.evaluate(() => localStorage.setItem('mwm-radio', JSON.stringify({ seed: 3, seen: ['groovesalad'], stations: [
+    { id: 'c:groovesalad', cat: 'groovesalad', name: 'Groove Salad', url: 'https://ice2.somafm.com/groovesalad-128-mp3', freq: 88.5 },
+  ] })));
+  await page.goto(mock.base + '/radio/');
+  await page.click('#open');
+  await page.waitForSelector('#reset:not([hidden])');
+  await page.click('#stations li .rm');
+  await page.click('#reset'); await page.click('#reset');
+  const want = live.picks.map((id) => lib.stations.find((s) => s.id === id).name).sort();
+  assert.deepEqual(await names(page), want);
+  assert.ok(want.includes('KEXP'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('the studio publishes the spots Kyle moved on his radio', async () => {
   const { ctx, page, errors } = await open('/radio/');
   await page.click('#open');
