@@ -136,9 +136,11 @@
   <ellipse cx="606" cy="600" rx="22" ry="30" fill="#3e2414"/><ellipse cx="606" cy="606" rx="13" ry="20" fill="#24140b"/>
 </g>
 <g class="sway" style="--d:7s;--a:.6deg;transform-origin:1710px 300px"><g transform="translate(1110 -70)">
+  <circle cx="900" cy="210" r="150" fill="#2b7f3e"/><circle cx="560" cy="290" r="120" fill="#2b7f3e"/><circle cx="740" cy="300" r="140" fill="#2f8a43"/>
   <circle cx="380" cy="120" r="210" fill="#2f8a43"/><circle cx="640" cy="60" r="220" fill="#358f47"/><circle cx="160" cy="40" r="200" fill="#2b7f3e"/><circle cx="860" cy="-10" r="180" fill="#2f8a43"/>
   <circle cx="470" cy="180" r="120" fill="#3fa052"/><circle cx="720" cy="150" r="110" fill="#45a857"/><circle cx="260" cy="170" r="110" fill="#3a9a4d"/>
   <circle cx="420" cy="120" r="60" fill="#5cbd63" opacity=".8"/><circle cx="700" cy="90" r="55" fill="#5cbd63" opacity=".8"/>
+  <circle cx="780" cy="250" r="80" fill="#3fa052"/><circle cx="600" cy="260" r="65" fill="#3a9a4d"/><circle cx="800" cy="230" r="40" fill="#5cbd63" opacity=".8"/>
 </g></g>
 <g class="leaves">`;
     for (let i = 0; i < 9; i++) s += `<path class="leaf" d="M0 0 q10 -14 22 0 q-10 14 -22 0 Z" fill="${['#e9a23b', '#d9682b', '#9ccc4a'][i % 3]}" style="--x:${f(200 + rnd() * 1600)}px;--d:${(9 + rnd() * 7).toFixed(1)}s;--o:-${(rnd() * 14).toFixed(1)}s"/>`;

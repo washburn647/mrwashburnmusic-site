@@ -146,7 +146,7 @@
      and holds few of them; a word said (or sung) on one pitch, like "lu", has no tune.
      frames as listen() measures them. Answers { sung, notes (held, in order), held (share of the
      voice spent on held notes, 0-1), range (semitones between the lowest and highest) }. */
-  const SUNG = { minNote: 0.16, steady: 0.9, notes: 2, range: 1.5, held: 0.5 };
+  const SUNG = { minNote: 0.16, steady: 0.9, notes: 2, range: 1.5, held: 0.3 };
   function sungOf(frames, o = SUNG) {
     const voiced = frames.filter((f) => f.midi != null && f.db > NOISE_DB);
     // runs of voice without a break or a jump, and of those the notes: long enough, and steady
