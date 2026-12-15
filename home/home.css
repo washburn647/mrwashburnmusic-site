@@ -221,6 +221,16 @@ body[data-who="kids"] .stage { --lift: 1.05; }
   gap: 10px;
   padding-block: 14px;
 }
+/* A band of the panel's colour behind the top, the full width of the page, so the buttons stand
+   clear of the photos. */
+.top::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--panel-ink) 18%, transparent);
+}
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 21px; text-decoration: none; }
 .brand img { width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel-ink); }
 .top-right { display: flex; gap: 8px; }

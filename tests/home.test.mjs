@@ -223,6 +223,9 @@ test('secret codes: a publish keeps only what the page reads, and says what is w
   assert.deepEqual(cleanHome(ph).photos, ph.photos);
   ph.photos = [{ file: 'https://example.com/a.jpg', y: 30 }];
   assert.match(cleanHome(ph), /bad photo/);
+  // Shuffle is kept only when on.
+  assert.equal(cleanHome({ ...clone(REPO), shuffle: true }).shuffle, true);
+  assert.equal(cleanHome({ ...clone(REPO), shuffle: 'yes' }).shuffle, undefined);
 });
 
 /* ---------- In Chromium ---------- */
