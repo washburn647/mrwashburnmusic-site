@@ -28,7 +28,7 @@ const PARTS = [
   ['/games/name-that-tune/', '/games/manifest.webmanifest', null],
   ['/radio/', '/radio/manifest.webmanifest', null],
   ['/radio/kids/', '/radio/kids/manifest.webmanifest', null],
-  ['/museum/', '/museum/manifest.webmanifest', '/home/'],
+  ['/museum/', '/museum/manifest.webmanifest', null],
   ['/musician-maker/', '/musician-maker/manifest.webmanifest', '/home/'],
   ['/lesson/', '/lesson/manifest.webmanifest', '/home/']
 ];

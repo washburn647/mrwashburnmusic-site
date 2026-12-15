@@ -474,7 +474,7 @@ test('Hear each one plays the family in turn, lighting each, and Stop stops it',
   assert.deepEqual(errors, []);
 });
 
-test('Back from a family goes where you came from: the exhibit, the floor plan, or the family again from one of its instruments', async () => {
+test('Back from a family goes where you came from: the exhibit or the floor plan, and a room it led to goes on to the lobby', async () => {
   // from a placard; another family is in place of this one, so Back still goes to the exhibit
   const a = await visit('#violin');
   await readyAt(a.page, 'violin');
@@ -514,11 +514,10 @@ test('Back from a family goes where you came from: the exhibit, the floor plan, 
   const pages = await c.page.evaluate(() => history.length);
   await c.page.click('#exhibit .back');
   await c.page.waitForFunction((r) => location.hash === `#room/${r}/marimba`, room);
+  // the room's Lobby button goes to the lobby, even when the room was opened from a family
   await c.page.click('#gallery .back');
-  await comparing(c.page, 'keys');
-  await c.page.click('#compare .back');
   await c.page.waitForFunction(() => !document.getElementById('hall').hidden && location.hash === '');
-  assert.equal(await c.page.evaluate(() => history.length), pages, 'Back went forward, to a new page');
+  assert.equal(await c.page.evaluate(() => history.length), pages, 'Back went forward, to a new page (in place of the instrument)');
   for (const v of [a, b, c]) assert.deepEqual(v.errors, []);
 });
 

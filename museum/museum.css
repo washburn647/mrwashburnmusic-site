@@ -218,6 +218,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-decoration: none;
 }
 .back.to-room:hover { background: color-mix(in srgb, var(--hue) 75%, transparent); }
+/* a room's way back to the lobby, in words */
+.back.to-lobby { width: auto; display: flex; align-items: center; gap: 4px; padding: 0 14px 0 8px; border-radius: 22px; font-size: 16px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 .bar h2 {
   margin: 0;
   font-size: clamp(18px, 3.4vw, 24px);
@@ -423,8 +425,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 @media (max-width: 480px) {
   .bar h2 { display: none; }
-  .back.to-room { gap: 1px; padding: 0 10px 0 4px; font-size: 14px; }
-  .back.to-room svg { width: 20px; height: 20px; }
+  .back.to-room, .back.to-lobby { gap: 1px; padding: 0 10px 0 4px; font-size: 14px; }
+  .back.to-room svg, .back.to-lobby svg { width: 20px; height: 20px; }
   .tools { justify-content: flex-start; }
   .tool, .seg button { padding: 0 10px; }
   .tool[aria-label] { padding: 0 9px; }
@@ -596,11 +598,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the ring round each link is its tap target too, so a tap near an instrument opens it */
 .plan-svg .ring { fill: none; stroke: none; pointer-events: all; }
 .plan-svg a:focus-visible .ring { fill: rgba(246, 219, 140, .22); stroke: var(--wheat); stroke-width: 3; }
-.plan-svg .fig { transition: transform .18s ease; transform-box: fill-box; transform-origin: 50% 100%; }
-.plan-svg .ex:hover .fig, .plan-svg .ex:focus-visible .fig { transform: translateY(-3px) scale(1.05); }
-.plan-svg .sign:hover, .plan-svg .desk:hover { filter: brightness(1.12); }
+/* a room is entered as a whole: pointing anywhere in it lights the room (lobby.js), never one instrument */
+.plan-svg .glow { pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+.plan-svg .glow.on { opacity: 1; }
+.plan-svg .glow .lit { fill: rgba(246, 219, 140, .16); stroke: #F6DB8C; stroke-width: 4; }
+.plan-svg .desk:hover { filter: brightness(1.12); }
 @media (prefers-reduced-motion: reduce) {
-  .plan-svg .fig { transition: none; }
+  .plan-svg .glow { transition: none; }
 }
 
 /* ---------- a room to walk through (gallery.js) ---------- */

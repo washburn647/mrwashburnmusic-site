@@ -262,8 +262,8 @@ $('info').addEventListener('click', () => { const ex = byId[decodeURIComponent(l
 $('placard-close').addEventListener('click', () => placard.close());
 $('placard').addEventListener('click', (e) => { if (e.target.id === 'placard') placard.close(); });
 /* Back. An exhibit goes back to its room (or its tour stop, which stands in the room). A family
-   side by side goes back to where you came from, or to the floor plan. A room goes back to the
-   family it was opened from, or up to the floor plan, and the quiz to the floor plan. The
+   side by side goes back to where you came from, or to the floor plan. A room's button, named
+   Lobby, always goes up to the floor plan, and so does the quiz's. The
    browser's own Back is used only when the page before is that place, so this button never
    takes you out of the museum, and never round the rooms you walked through. */
 for (const b of document.querySelectorAll('.back')) {
@@ -274,7 +274,7 @@ for (const b of document.querySelectorAll('.back')) {
       if (from?.view === 'gallery' && from.room === last.ex.room) history.back();
       else location.hash = `room/${last.ex.room}`;
     } else if (last.view === 'compare' && from) history.back();
-    else if (from?.view === 'lobby' || (last.view === 'gallery' && from?.view === 'compare')) history.back();
+    else if (from?.view === 'lobby') history.back();
     else location.hash = '';
   });
 }

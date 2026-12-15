@@ -27,6 +27,21 @@ export function mount() {
     ro = new ResizeObserver(() => draw());
     ro.observe($('plan'));
   }
+  if (!lit) {
+    lit = true;
+    const box = $('plan');
+    box.addEventListener('pointerover', (e) => light(e.target));
+    box.addEventListener('pointerleave', () => light(null));
+    box.addEventListener('focusin', (e) => light(e.target));
+    box.addEventListener('focusout', () => light(null));
+  }
+}
+
+/* The pointer (or the keyboard) on anything in a room lights the whole room, and nothing else. */
+let lit = false;
+function light(el) {
+  const room = el?.closest?.('a[href^="#room/"]')?.getAttribute('href').slice(6) || null;
+  for (const g of $('plan').querySelectorAll('.glow')) g.classList.toggle('on', g.dataset.room === room);
 }
 
 export function unmount() {
