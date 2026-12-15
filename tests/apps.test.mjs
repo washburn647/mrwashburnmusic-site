@@ -14,7 +14,7 @@ const ROOT = new URL('../', import.meta.url);
 
 // page: its manifest, and whether an installed app gives it a home button (and where to)
 const PARTS = [
-  ['/home/', '/home/manifest.webmanifest', null],
+  ['/', '/home/manifest.webmanifest', null],
   ['/videos/', '/videos/manifest.webmanifest', null],
   ['/videos/charlie/', '/videos/manifest.webmanifest', '/videos/'],
   ['/videos/shake-freeze/', '/videos/manifest.webmanifest', '/videos/'],
@@ -29,8 +29,8 @@ const PARTS = [
   ['/radio/', '/radio/manifest.webmanifest', null],
   ['/radio/kids/', '/radio/kids/manifest.webmanifest', null],
   ['/museum/', '/museum/manifest.webmanifest', null],
-  ['/musician-maker/', '/musician-maker/manifest.webmanifest', '/home/'],
-  ['/lesson/', '/lesson/manifest.webmanifest', '/home/']
+  ['/musician-maker/', '/musician-maker/manifest.webmanifest', '/'],
+  ['/lesson/', '/lesson/manifest.webmanifest', '/']
 ];
 
 /* Nothing published, except Name That Tune switched on: coming soon, its page goes back to the games page. */

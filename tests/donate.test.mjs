@@ -152,14 +152,14 @@ test('with nothing published, the repo’s book shows and there is no Donate but
 });
 
 test('the grown-ups’ homepage shows the Donation Station with this month at a glance', async () => {
-  const { ctx, p } = await open('/home/#grownups');
+  const { ctx, p } = await open('/#grownups');
   const place = p.locator('.place[data-place="donate"]');
   await place.locator('.place-meter:not([hidden])').waitFor();
   const now = L.book(L.clean(BOOK), NOW).at(-1);
   assert.equal(await place.locator('.pm-fig').textContent(), `${L.money(now.covered)} of $26`);
   assert.equal(await place.locator('a.place-link').getAttribute('href'), '/donate/');
   await ctx.close();
-  const kids = await open('/home/#kids');
+  const kids = await open('/#kids');
   await kids.p.locator('.place').first().waitFor();
   assert.equal(await kids.p.locator('.place[data-place="donate"]').count(), 0);
   await kids.ctx.close();
