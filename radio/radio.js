@@ -701,8 +701,9 @@
     changed();
   }
   async function loadCatalog() {
+    // with Kyle's studio login: before launch the Worker shows the library only to him
     const get = async (u) => {
-      const r = await fetch(u, { cache: 'no-cache', credentials: 'omit' });
+      const r = await fetch(u, { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
       const j = await r.json();
       if (!j || !Array.isArray(j.stations) || !Array.isArray(j.picks)) throw new Error('shape');
