@@ -16,7 +16,7 @@ import { postCard, day } from '/home/news.js';
 import { uploadPicture } from '../pics.js';
 
 const app = document.getElementById('app');
-const DRAFT_KEY = 'studio-news-draft';   // /home/?preview reads this too
+const DRAFT_KEY = 'studio-news-draft';   // /?preview reads this too
 const PICK_KEY = 'studio-news-pick';
 const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
 
@@ -170,7 +170,7 @@ function actions() {
   const p = draft.posts.find((x) => x.id === pick);
   return h('div', { class: 'bar nw-actions' },
     h('button', { class: 'primary', disabled: !pending || bad > 0, onclick: publish }, 'Publish to site'),
-    pending ? h('a', { class: 'back', href: `/home/?preview#${p?.who === 'kids' ? 'kids' : 'grownups'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
+    pending ? h('a', { class: 'back', href: `/?preview#${p?.who === 'kids' ? 'kids' : 'grownups'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
     pending ? h('button', { onclick: () => { draft = clone(site); if (!draft.posts.some((x) => x.id === pick)) choose(newestFirst(draft.posts)[0]?.id || null); changed(); } }, 'Discard changes') : null,
     h('button', { onclick: download }, 'Download'));
 }
@@ -245,7 +245,7 @@ function render() {
   const focus = active && active.getAttribute('aria-label');
   const caret = active && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
   const top = h('div', { class: 'bar' }, h('h1', {}, 'News posts'),
-    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/home/', target: '_blank', rel: 'noopener' }, 'Open the homepage ↗'));
+    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/', target: '_blank', rel: 'noopener' }, 'Open the homepage ↗'));
   if (!draft) { app.replaceChildren(top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const p = draft.posts.find((x) => x.id === pick);

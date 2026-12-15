@@ -12,12 +12,9 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 - Never put passwords, API keys or personal data in this repo. It is public, and so is the site.
 - `_headers` sets a strict Content-Security-Policy: no inline `<script>`, no external scripts,
   fonts or stylesheets. Self-host anything a page needs.
-- **Not launched yet.** `PRELAUNCH` in `wrangler.jsonc` shows visitors only the coming soon
-  page; Kyle, signed in to the studio, sees everything (`prelaunchGate` in `worker/index.js`).
-  The sub view, Class, lesson pages and Song Burner stay open, since each needs a code or
-  sign-in. A new page is hidden automatically; a new code-locked page that must stay open
-  goes in `OPEN`. To launch: empty `PRELAUNCH` and put back the launch list of
-  `run_worker_first`.
+- **Launched.** The homepage is `/` (`index.html`; its files stay in `home/`, and `/home/`
+  redirects to `/` in `_redirects`). `PRELAUNCH` in `wrangler.jsonc` is empty; `prelaunchGate`
+  in `worker/index.js` only locks the site while it is set.
 - Every page loads `<script src="/assets/update.js" defer></script>` in its `<head>`: after a
   deploy, an open page (or a home-screen app) pops up "A new version is ready" with Refresh.
   It compares `/api/version` (the Worker's deploy id), so nothing needs bumping.
@@ -108,7 +105,7 @@ Kyle's copy-back song with a fishing game. Read `videos/charlie/README.md` first
   checks its code too).
 - Its clips go through the Worker for byte ranges (iPads play video no other way). Another
   player with clips adds its `clips/` path to the launch list of `run_worker_first` in
-  `wrangler.jsonc` (kept in a comment until launch, while `/*` covers every path).
+  `wrangler.jsonc`.
 
 ## Closet Key (`videos/closet-key/`)
 

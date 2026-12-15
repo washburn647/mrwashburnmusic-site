@@ -26,7 +26,7 @@ async function load(name, clean) {
       if (typeof d !== 'string') return d;
     } catch { /* none */ }
   }
-  for (const u of [`/api/live/${name}.json`, `${name}.json`]) {
+  for (const u of [`/api/live/${name}.json`, `/home/${name}.json`]) {
     try {
       const r = await fetch(u, { cache: 'no-cache' });
       if (!r.ok) continue;
@@ -134,7 +134,7 @@ soundBtn.addEventListener('click', () => {
 showSound();
 
 const voiceBtns = VOICES.map((v) => el('button', { class: 'voice', type: 'button', 'aria-label': v.name, onclick: () => pickVoice(v) },
-  el('img', { src: `instruments/${v.id}.svg`, alt: '', draggable: 'false' })));
+  el('img', { src: `/home/instruments/${v.id}.svg`, alt: '', draggable: 'false' })));
 function showVoice() { VOICES.forEach((v, i) => voiceBtns[i].setAttribute('aria-pressed', String(v === voice))); }
 async function pickVoice(v) {
   voice = v;
@@ -340,7 +340,7 @@ function runSlides() {
 }
 function photos(list) {
   slides = list.map((p) => {
-    const img = el('img', { src: p.file.startsWith('/') ? p.file : `photos/${p.file}`, alt: '' });
+    const img = el('img', { src: p.file.startsWith('/') ? p.file : `/home/photos/${p.file}`, alt: '' });
     img.style.objectPosition = `50% ${p.y}%`;
     return el('div', { class: 'slide' }, img);
   });
@@ -366,7 +366,7 @@ bigNote.addEventListener('click', () => {
 [C, N] = await Promise.all([load('home', cleanHome), load('news', cleanNews).then((n) => n || N)]);
 // A homepage published before a new place (Help) has none: the repo's stands in.
 if (C && NEW_PLACES.some((id) => !C.places.some((p) => p.id === id))) {
-  try { addNewPlaces(C, cleanHome(await (await fetch('home.json', { cache: 'no-cache' })).json())); } catch { /* none */ }
+  try { addNewPlaces(C, cleanHome(await (await fetch('/home/home.json', { cache: 'no-cache' })).json())); } catch { /* none */ }
 }
 if (C) {
   PLACES = Object.fromEntries(C.places.map((p) => [p.id, p]));
@@ -379,7 +379,7 @@ if (C) {
   tunes(C.tunes);
   // A homepage published before the tour has none: the repo's stops stand in.
   let tour = C.tour;
-  if (!tour) try { tour = cleanHome(await (await fetch('home.json', { cache: 'no-cache' })).json()).tour; } catch { /* none */ }
+  if (!tour) try { tour = cleanHome(await (await fetch('/home/home.json', { cache: 'no-cache' })).json()).tour; } catch { /* none */ }
   setTour(tour);
 }
 const asked = location.hash.slice(1);
