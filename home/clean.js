@@ -11,7 +11,7 @@
    - tunes: the tune maker's songs. A note's n is its place on the staff (0 the bottom line, 1 the
      space above it, and so on, from middle C at -2 to the A at 10); beats is its length.
    - photos: which show behind the top (one in /home/photos/, or one uploaded from the studio), and
-     which part of each stays in view.
+     which part of each stays in view. shuffle: true shows them in a new order on each visit.
    - tour: the grown-ups' tour (tour.js), its stops in order. Each has a title and words (a blank
      line starts a new paragraph), may point at something on the page (at: a place, the Kids
      button, Sound, Email updates, or nothing), and may show a picture (one of the drawings in
@@ -166,6 +166,7 @@ export function cleanHome(data) {
     question: str(data.question, 80), kidButton: str(data.kidButton, 30), grownButton: str(data.grownButton, 30),
     sign: str(data.sign, 40), places, kids, grownups, tunes, codes, photos
   };
+  if (data.shuffle === true) out.shuffle = true;
   if (tour) out.tour = tour;
   return out;
 }

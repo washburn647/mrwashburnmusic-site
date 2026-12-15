@@ -8,7 +8,7 @@
    - Tunes: the songs the tune maker offers, written on its own staff.
    - Secret codes: notes that, written or played on the homepage's staff, set off words, notes
      flying, a tune or another page (/home/codes.js), on both sides or one.
-   - Photos: which photos show behind the top, in order, and which part of each stays in view:
+   - Photos: which photos show behind the top, in order (or shuffled), and which part of each stays in view:
      those in /home/photos/, and any added from this device (drawn afresh without what the camera
      kept, then uploaded: ../pics.js).
    - Tour: the grown-ups' tour (/home/tour.js), its stops in order: a title, words, what it points
@@ -157,6 +157,7 @@ function normal(c) {
       do: (x.do || []).map((y) => ({ kind: y.kind, text: y.text || '', tune: y.tune || '', href: y.href || '' }))
     })),
     photos: (c.photos || []).map((p) => ({ file: p.file, y: Number(p.y) || 0 })),
+    shuffle: c.shuffle === true,
     tour: Array.isArray(c.tour) ? c.tour.map((t) => ({ id: t.id, title: t.title || '', text: t.text || '', at: t.at || '', pic: t.pic || '' })) : null
   };
 }
@@ -416,6 +417,8 @@ function photosTab() {
   const all = [...shown.map((p) => p.file), ...files.filter((f) => !shown.some((p) => p.file === f))];
   return [
     h('p', { class: 'hint' }, 'Photos show behind the top of the homepage, one at a time, in this order.'),
+    h('label', { class: 'check shuffle' },
+      h('input', { type: 'checkbox', checked: draft.shuffle, onchange: (e) => { draft.shuffle = e.target.checked; changed(); } }), 'Shuffle'),
     h('ul', { class: 'photos' }, all.map((file) => {
       const i = shown.findIndex((p) => p.file === file);
       const p = shown[i];
