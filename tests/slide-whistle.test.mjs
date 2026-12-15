@@ -61,6 +61,26 @@ describe('the stars', () => {
       assert.equal(M.score(s.line, follow(s.line, () => 60)).stars, 1, s.file);
     }
   });
+  test('near the shape but loose gets 2 stars, not 3; sloppy gets 1 or 2', () => {
+    // smoothed (the turns rounded off), wobbly, and only a little range
+    const loose = (line, smooth, noise, range) => {
+      const pts = line.flat();
+      let sm = null;
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+      return pts.map(([t, m]) => {
+        const v = 57 + ((m - 80) / M.STRETCH) * range;
+        sm = sm == null ? v : sm + (v - sm) / smooth;
+        return { t: t - pts[0][0], db: -30, midi: sm + rnd() * noise * 2 };
+      });
+    };
+    const moving = S.slides.filter((s) => { const m = s.line.flat().map((p) => p[1]); return Math.max(...m) - Math.min(...m) >= 8; });
+    const near = moving.map((s) => M.score(s.line, loose(s.line, 6, 0.8, 0.65)).stars);
+    const sloppy = moving.map((s) => M.score(s.line, loose(s.line, 12, 1.2, 0.5)).stars);
+    assert.ok(near.filter((n) => n === 2).length >= moving.length / 3, `near: ${near.join('')}`);
+    assert.ok(near.filter((n) => n === 3).length <= moving.length / 2, `near: ${near.join('')}`);
+    assert.ok(sloppy.filter((n) => n === 3).length <= moving.length / 6, `sloppy: ${sloppy.join('')}`);
+  });
   test('nothing heard: no stars', () => {
     const s = S.slides[0];
     assert.equal(M.score(s.line, []).stars, 0);

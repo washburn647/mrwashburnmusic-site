@@ -49,29 +49,79 @@
     return Math.sqrt(mean(a.map((x) => (x - m) ** 2)));
   };
 
-  /* { stars 0-3, sung (s), shape (0-1) }. 0 stars: not heard. */
+  const z = (a) => {
+    const m = mean(a);
+    const sd = spread(a) || 1;
+    return a.map((x) => (x - m) / sd);
+  };
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+
+  /* How much of the whistle's ups and downs the voice made, in the same places: the line in
+     SEGS pieces; where the whistle moves clearly, the voice must move the same way. */
+  function turns(w, v, ws) {
+    const SEGS = 16;
+    const at = (a, k) => a[Math.round((k * (N - 1)) / SEGS)];
+    let n = 0;
+    let ok = 0;
+    for (let k = 0; k < SEGS; k++) {
+      const dw = at(w, k + 1) - at(w, k);
+      if (Math.abs(dw) < ws * 0.15) continue;
+      n++;
+      const dv = at(v, k + 1) - at(v, k);
+      if (Math.sign(dv) === Math.sign(dw) && Math.abs(dv) > Math.abs(dw) * 0.2) ok++;
+    }
+    return n ? ok / n : 1;
+  }
+
+  /* { stars 0-3, sung (s), shape (0-1) }. 0 stars: not heard.
+     A slide's shape is four things: the voice's line laid over the whistle's (each against its
+     own middle and spread), its ups and downs in the same places, moving far enough
+     (RANGE of the whistle's spread, sung semitones counted STRETCH times), and taking about
+     as long. 3 stars at THREE or more, 2 at TWO. */
+  const THREE = 0.78;
+  const TWO = 0.55;
+  const RANGE = 0.5;
+  const WARPS = [1, 0.8, 0.9, 1.12, 1.25];
+  /* pts resampled with their time bent: u -> u^g across their own span */
+  function warp(pts, g) {
+    const t0 = pts[0][0];
+    const len = pts[pts.length - 1][0] - t0 || 1;
+    return resample(pts.map(([t, y]) => [t0 + len * ((t - t0) / len) ** (1 / g), y]));
+  }
   function score(line, frames) {
     const voice = voiceOf(frames);
     const sung = voice.length * 0.04;
     if (sung < MIN_SUNG) return { stars: 0, sung: +sung.toFixed(2), shape: 0 };
-    const w = resample(pointsOf(line));
-    const v = resample(voice.map((f) => [f.t, f.midi * STRETCH]));
+    const wp = pointsOf(line);
+    const w = resample(wp);
+    const vp = voice.map((f) => [f.t, f.midi * STRETCH]);
+    const v = resample(vp);
     const ws = spread(w);
     const vs = spread(v);
+    const long = (voice[voice.length - 1].t - voice[0].t) / (wp[wp.length - 1][0] - wp[0][0]);
+    const time = long < 0.5 ? long / 0.5 : long > 1.8 ? clamp(1.8 / long) : 1;
     let shape;
     if (ws < FLAT) {
       // a held note: hold it steady
-      shape = Math.max(0, 1 - Math.max(0, vs - 1.5) / 6);
+      shape = clamp(1 - Math.max(0, vs - 1) / 4) * time;
     } else {
-      // a slide: the two lines rise and fall together (correlation), and the voice moved too
-      const wm = mean(w);
-      const vm = mean(v);
-      let c = 0;
-      for (let i = 0; i < N; i++) c += (w[i] - wm) * (v[i] - vm);
-      const r = vs > 0.3 ? c / (N * ws * vs) : 0;
-      shape = Math.max(0, r) * Math.min(1, vs / (ws * 0.35));
+      // children run a little ahead or behind along the way: the best of a few even stretches
+      const zw = z(w);
+      const moved = clamp(vs / (ws * RANGE));
+      let best = 0;
+      for (const g of WARPS) {
+        const vg = g === 1 ? v : warp(vp, g);
+        const zv = z(vg);
+        let c = 0;
+        let d = 0;
+        for (let i = 0; i < N; i++) { c += zw[i] * zv[i]; d += (zw[i] - zv[i]) ** 2; }
+        const r = clamp(c / N);
+        const fit = clamp(1 - Math.sqrt(d / N) / 1.1);
+        best = Math.max(best, 0.45 * fit + 0.35 * turns(w, vg, ws) + 0.2 * r);
+      }
+      shape = best * moved * time;
     }
-    const stars = shape >= 0.55 ? 3 : shape >= 0.25 ? 2 : 1;
+    const stars = shape >= THREE ? 3 : shape >= TWO ? 2 : 1;
     return { stars, sung: +sung.toFixed(2), shape: +shape.toFixed(2) };
   }
 
