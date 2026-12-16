@@ -21,7 +21,8 @@ came.
   the two lines laid over each other, the ups and downs in the same places (16 pieces), moving at
   least half as far (`RANGE`), and taking about as long. A child running a little ahead or behind
   along the way is allowed for (`WARPS`). 3 stars at 0.78 (`THREE`), 2 at 0.55 (`TWO`), else 1.
-  A held note (slide 18) is scored for holding steady.
+  A held note (slide 18) is scored for holding steady. Spectrogram uses it too, with
+  `{ stretch: 1 }` (its patterns are in the children's range).
 - `clips/`: Kyle's clips, keyed off the green screen onto the sky. They go through the Worker,
   for byte ranges (`run_worker_first` in `wrangler.jsonc`, kept in a comment until launch).
 - `pics/cover.jpg`: behind Play, and the picture for the Song Videos card.

@@ -88,13 +88,16 @@
     const len = pts[pts.length - 1][0] - t0 || 1;
     return resample(pts.map(([t, y]) => [t0 + len * ((t - t0) / len) ** (1 / g), y]));
   }
-  function score(line, frames) {
+  /* o.stretch: how many of the line's semitones one sung semitone counts as (STRETCH, for the
+     whistle; 1 for a line in the children's own range, as Spectrogram's are). */
+  function score(line, frames, o = {}) {
+    const k = o.stretch ?? STRETCH;
     const voice = voiceOf(frames);
     const sung = voice.length * 0.04;
     if (sung < MIN_SUNG) return { stars: 0, sung: +sung.toFixed(2), shape: 0 };
     const wp = pointsOf(line);
     const w = resample(wp);
-    const vp = voice.map((f) => [f.t, f.midi * STRETCH]);
+    const vp = voice.map((f) => [f.t, f.midi * k]);
     const v = resample(vp);
     const ws = spread(w);
     const vs = spread(v);
