@@ -7,10 +7,19 @@ video.on { opacity: 1; }
 button { font: inherit; padding: 0; cursor: pointer; }
 .hide { display: none !important; }
 
-/* the class's turn to echo: the ring by Kyle fills with what the mic hears */
+/* the words of the line, up top; gold while the class echoes it */
+#words { position: absolute; left: 63%; top: 4.5%; transform: translateX(-50%); max-width: 58%; box-sizing: border-box; padding: .35em .9em .4em; border-radius: 1.2em; background: rgba(255, 255, 255, .92); color: #3b2a20; font: 800 3.6em/1.15 system-ui, sans-serif; text-align: center; white-space: nowrap; box-shadow: 0 .12em .5em rgba(0, 0, 0, .18); z-index: 3; pointer-events: none; transition: background .2s, opacity .2s; }
+#words.echo { background: #ffd84d; }
+#words.gone { opacity: 0; }
+#words.pop { animation: wpop .3s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes wpop { from { transform: translateX(-50%) scale(.85); } }
+
+/* the class's turn to echo: the ring by Kyle (bouncing on its own, filling with what the mic hears) */
 #ring { position: absolute; left: 37%; top: 25%; width: 8em; aspect-ratio: 1; margin: -4em 0 0 -4em; box-sizing: border-box; border-radius: 50%; border: .45em solid #fff; background: rgba(60, 120, 60, .35); opacity: 0; transform: scale(calc(.85 + var(--lv, 0) * .6)); transition: opacity .2s, transform .06s linear, background .2s; box-shadow: 0 0 calc(var(--lv, 0) * 3em) #ffd84d; pointer-events: none; z-index: 3; }
 #ring svg { display: block; width: 56%; height: 56%; margin: 22%; }
-.listening #ring { opacity: 1; }
+.turn #ring { opacity: 1; animation: turn .84s ease-in-out infinite; }
+.listening #ring { animation: none; }
+@keyframes turn { 50% { transform: scale(1.12); } }
 #ring.heard { background: rgba(255, 200, 40, .7); }
 
 /* heard them: a few stars pop out of the ring */
@@ -28,7 +37,7 @@ button { font: inherit; padding: 0; cursor: pointer; }
 #choice.go button:not(.pick) { opacity: 0; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 3em); } }
 @keyframes nudge { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.08); } 90% { transform: scale(.97); } }
-@media (prefers-reduced-motion: reduce) { #again { animation: none; } #yay i { animation-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { #again, .turn #ring, #words.pop { animation: none; } #yay i { animation-duration: .01s; } }
 
 #play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 5; }
 #play svg { width: 50%; height: 50%; vertical-align: middle; margin-left: 8%; }

@@ -31,12 +31,18 @@ Then Kyle asks for another go and two buttons come up: **Again** (green, ↻) si
 **All done** (red ■) plays the outro, where the pie peeks out of the basket. End goes to the outro
 from anywhere. After the outro the page comes back to Play.
 
+## The words and the class's turn
+
+The words of each line go up top (`#words`) from when Kyle starts singing it until its echo is
+over, and turn gold for the echo. In every echo the ring by Kyle's head bounces on the beat: their
+turn, mic or not. The words and timings are `song.lines` in `clips.js` (`at`: Kyle starts the line,
+with its pickup; `echo`: the gap).
+
 ## The mic
 
 The mic opens on Play (the tap lets the browser ask) and is listened to only in the 18 echo gaps
-(`song.echoes` in `clips.js`), for loudness only, since a whole class sings together:
-`/videos/echo/listen.js` with `pitch: false`. In each gap the ring by Kyle's head fills with what
-it hears; when the echo was loud enough (`minDb`, -40 dB) five stars pop out of it. With the mic
+(`song.lines[].echo` in `clips.js`), for loudness only, since a whole class sings together:
+`/videos/echo/listen.js` with `pitch: false`. In each gap the ring glows with what it hears; when the echo was loud enough (`minDb`, -40 dB) five stars pop out of it. With the mic
 off, refused or quiet, the song plays straight through just the same. Open
 `/videos/no-more-pie/?debug` to see each echo's result.
 
@@ -44,7 +50,7 @@ Privacy, as for every echo video: measured in memory on the device, every 40 ms;
 recorded, kept or sent. The mic closes at the outro and when the page is left.
 
 - `index.html`, `player.css`, `player.js`: the player (Mother Goonie Bird's, plus the echoes).
-- `clips.js`: the clips, where each ends, the echo gaps, and `ask.at` (when the buttons come up).
+- `clips.js`: the clips, where each ends, each line's words and echo gap, and `ask.at` (when the buttons come up).
 - `clips/`: `intro`, `song`, `ask`, `idle` (loops while they choose), `outro`.
 - `pics/`: `cover.jpg` (the card and behind Play), `icon.png` (the tab's icon).
 
@@ -55,6 +61,8 @@ and the H4n recording (`No More Pie.wav`), in Kyle's `MrWashburnMusic\Videos\No 
 The take has intro take 1, song takes 1 and 2 (take 1 stops partway; take 2 is used), Again? take 1
 and outro take 1.
 
+- Each clip is cut close to where Kyle starts and stops talking or playing (`CLIPS` in `render.py`,
+  wav seconds).
 - Sound is the H4n's, lined up with the camera (the camera runs 2.75 s behind, steady through the
   take), each clip evened to about -16 LUFS.
 - Kyle is keyed as Mother Goonie Bird was, at full size, then scaled down and set at the left.

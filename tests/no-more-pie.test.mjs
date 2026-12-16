@@ -16,12 +16,15 @@ const T = globalThis.NO_MORE_PIE;
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-test('the 18 echoes: in order, in the song, each long enough to sing back', () => {
-  const e = T.song.echoes;
-  assert.equal(e.length, 18);
-  e.forEach(([a, b], i) => {
-    assert.ok(b - a >= 1, `echo ${i + 1}: ${a}-${b}`);
-    if (i) assert.ok(a - e[i - 1][1] >= 2, `echo ${i + 1} after the line`);
+test('the 18 lines: words, then the echo, in order, each echo long enough to sing back', () => {
+  const L = T.song.lines;
+  assert.equal(L.length, 18);
+  const e = L.map((l) => l.echo);
+  L.forEach((l, i) => {
+    assert.ok(l.words.length > 3, `line ${i + 1}`);
+    assert.ok(l.echo[0] - l.at >= 1.5, `line ${i + 1}: sung before its echo`);
+    assert.ok(l.echo[1] - l.echo[0] >= 1, `echo ${i + 1}: ${l.echo}`);
+    if (i) assert.ok(l.at >= e[i - 1][1], `line ${i + 1} after the last echo`);
   });
   assert.ok(e[17][1] < T.song.last);
   assert.ok(T.ask.at < T.ask.last);
@@ -77,9 +80,9 @@ describe('the player in Chromium', { concurrency: true }, () => {
   const debug = (page, re, timeout = 20000) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById('debug').textContent), re.source, { timeout });
 
   test('the class sings the first echo back: the ring listens, and stars pop', async () => {
-    // the fake mic starts its file when the mic opens (Play); the first echo is about 7.4 s
+    // the fake mic starts its file when the mic opens (Play); the first echo is about 5.6 s
     // into the song, which Skip starts at once
-    const voice = wav(path.join(dir, 'sing.wav'), sing([[0, 6.6], [392, 1.2], [330, 1.2], [0, 6]]));
+    const voice = wav(path.join(dir, 'sing.wav'), sing([[0, 4.9], [392, 1.2], [330, 1.2], [0, 6]]));
     const { browser, page, errors } = await open(voice);
     try {
       await page.click('#play');
@@ -112,12 +115,21 @@ describe('the player in Chromium', { concurrency: true }, () => {
       await page.click('#play');
       await page.click('#skip');
       await debug(page, /^song/);
-      await seek(T.song.echoes[0][0] - 0.3);
+      const L = T.song.lines;
+      await seek(L[0].at + 0.3);
+      await page.waitForFunction((w) => document.getElementById('words').textContent === w, L[0].words);
+      assert.equal(await page.evaluate(() => document.getElementById('words').className), 'pop');
+      await seek(L[0].echo[0] - 0.3);
       await debug(page, /^echo 1 · nomic/);
+      // their turn, mic or not: the ring shows and the words go gold
+      assert.equal(await page.evaluate(() => document.getElementById('stage').classList.contains('turn')), true);
+      assert.equal(await page.isVisible('#ring'), true);
+      assert.match(await page.getAttribute('#words', 'class'), /echo/);
       assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'false');
       assert.equal(await page.isVisible('#end'), true);
       await seek(T.song.last - 0.5);
       await debug(page, /^ask/);
+      assert.match(await page.getAttribute('#words', 'class'), /gone/);
       await seek(T.ask.at - 0.2);
       await page.waitForSelector('#choice:not(.hide)');
       await page.click('#again');

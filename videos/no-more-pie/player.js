@@ -3,14 +3,16 @@
 // class echoes it in the gap after; each line's food or thing does what he sings (drawn into the
 // clips). With the mic on, the ring by Kyle fills with the class's echo, and stars pop when it
 // hears them. Then Kyle asks for another go: Again sings it again; All done (or End, any time)
-// plays the outro.
+// plays the outro. The words of each line go up top while Kyle sings it and the class echoes it,
+// and in each echo the ring by Kyle says it's their turn (mic or not).
 //
 // Privacy: the mic is measured in memory while each echo is sung (/videos/echo/listen.js): how
 // loud, every 40 ms. Nothing is recorded, kept or sent; it closes at the outro and when the page goes.
 (() => {
   const T = window.NO_MORE_PIE, LEAD = 0.05, $ = (s) => document.getElementById(s);
   const stage = $('stage'), choice = $('choice'), skipB = $('skip'), endB = $('end'), playB = $('play');
-  const micB = $('mic'), ring = $('ring'), yay = $('yay');
+  const micB = $('mic'), ring = $('ring'), yay = $('yay'), wordsEl = $('words');
+  const LINES = T.song.lines;
   const debugEl = /[?&]debug\b/.test(location.search) ? $('debug') : null;
   if (debugEl) debugEl.classList.remove('hide');
   const note = (s) => { if (debugEl) debugEl.textContent = s; };
@@ -77,6 +79,7 @@
   function closeMic() { listener.close(); listening(false); }
   function listening(on) {
     const show = on && listener.isOpen;
+    stage.classList.toggle('turn', on);
     stage.classList.toggle('listening', show);
     ring.classList.remove('heard');
     clearInterval(meter);
@@ -103,17 +106,33 @@
   });
   addEventListener('pagehide', () => listener.close());
 
-  // ---- each echo: listen while the class sings it back (loudness only: a whole class at once)
+  // ---- the words: each line from when Kyle starts it until its echo is over
+  let lineAt = -1;
+  function wordsTick(t) {
+    const i = LINES.findIndex((l) => t >= l.at - 0.15 && t < l.echo[1]);
+    if (i >= 0) wordsEl.classList.toggle('echo', t >= LINES[i].echo[0]);
+    if (i === lineAt) return;
+    lineAt = i;
+    if (i < 0) { wordsEl.classList.add('gone'); return; }
+    wordsEl.textContent = LINES[i].words;
+    wordsEl.classList.remove('gone', 'echo', 'pop');
+    void wordsEl.offsetWidth;
+    wordsEl.classList.add('pop');
+  }
+  function wordsOff() { lineAt = -1; wordsEl.classList.add('gone'); wordsEl.classList.remove('echo'); }
+
+  // ---- each echo: their turn (the ring shows), and with the mic, listen while the class sings
+  // it back (loudness only: a whole class at once)
   let echoAt = -1;
   function echoTick(t) {
-    const i = T.song.echoes.findIndex(([a, b]) => t >= a && t < b);
+    const i = LINES.findIndex((l) => t >= l.echo[0] && t < l.echo[1]);
     if (i === echoAt) return;
     if (echoAt >= 0) { listener.cancel(); listening(false); }
     echoAt = i;
     if (i < 0) return;
-    const [a, b] = T.song.echoes[i];
-    if (!listener.isOpen) { note(`echo ${i + 1} · nomic`); return; }
+    const b = LINES[i].echo[1];
     listening(true);
+    if (!listener.isOpen) { note(`echo ${i + 1} · nomic`); return; }
     note(`echo ${i + 1} · listening`);
     listener.listen({ pitch: false, for: Math.max(0.3, b - t - 0.15), minDb: T.minDb }).then((r) => {
       if (!r || echoAt !== i) return;
@@ -121,7 +140,7 @@
       if (r.outcome === 'great') { heard++; stars(); }
     });
   }
-  function echoStop() { if (echoAt >= 0) { listener.cancel(); listening(false); } echoAt = -1; }
+  function echoStop() { if (echoAt >= 0) { listener.cancel(); listening(false); } echoAt = -1; wordsOff(); }
 
   // ---- playing
   let cur = null, mode = 'start', ii = 0, Z = 1, hideT = 0, done = false, pending = null;
@@ -134,6 +153,7 @@
     hideT = setTimeout(() => { for (const c of all) if (c !== cur) c.v.classList.remove('on'); }, 250);
   }
   function toSong() {
+    echoStop();
     skipB.classList.add('hide'); endB.classList.remove('hide');
     mode = 'song'; note('song'); ask.prep(); outro.prep(); start(song);
   }
@@ -172,7 +192,7 @@
     if (cur) {
       const t = cur.t();
       if (cur === intro) { if (t >= intro.last - LEAD) toSong(); }
-      else if (cur === song) { if (t >= song.last - LEAD) toAsk(); else echoTick(t); }
+      else if (cur === song) { if (t >= song.last - LEAD) toAsk(); else { wordsTick(t); echoTick(t); } }
       else if (cur === ask) {
         if (t >= T.ask.at && choice.classList.contains('hide') && !pending) showChoice();
         if (t >= ask.last - LEAD) { if (pending) go(); else toIdle(); }
