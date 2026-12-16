@@ -58,7 +58,7 @@
 
   // ---------- elements ----------
   const radio = $('radio'), scale = $('scale'), needle = $('needle'), dial = $('dial');
-  const freqEl = $('freq'), nameEl = $('name'), meter = $('meter');
+  const freqEl = $('freq'), nameEl = $('name'), nowEl = $('now'), meter = $('meter');
   const powerBtn = $('power'), scanBtn = $('scan'), tuneKnob = $('tune'), volKnob = $('vol');
   const bars = [...meter.querySelectorAll('i')];
   // the number on the needle (Options: off, while tuning, always)
@@ -366,7 +366,45 @@
       name = failedUrls.has(st.url) ? 'No signal' : st.name;
     }
     if (nameEl.textContent !== name) nameEl.textContent = name;
-    if (here !== mediaFor) { mediaFor = here; setMedia(here); }
+    if (here !== mediaFor) { mediaFor = here; watchNow(here); }
+  }
+
+  // ---------- what's on: the song, its artist and album, when the station says ----------
+  // (/api/radio/now, worker/index.js; radio/now.js says what may be shown)
+  let song = null, nowTimer = 0;
+  function watchNow(st) {
+    clearTimeout(nowTimer);
+    showNow(null, st);
+    if (!st || failedUrls.has(st.url)) return;
+    const ask = async () => {
+      let j = null;
+      if (!document.hidden) {
+        try {
+          const r = await fetch('/api/radio/now?u=' + encodeURIComponent(st.url));
+          if (r.ok) j = await r.json();
+        } catch (e) { /* offline: keep what's shown */ }
+      }
+      if (mediaFor !== st) return;
+      if (j) showNow(j, st);
+      nowTimer = setTimeout(ask, 20000);
+    };
+    nowTimer = setTimeout(ask, 600);   // a scan or a seek passing by doesn't ask
+  }
+  function showNow(j, st) {
+    const same = (v) => v && st && v.toLowerCase() === st.name.toLowerCase();
+    song = j && j.title && !same(j.title) ? j : null;
+    const parts = song ? [song.title, song.artist, song.album].filter(Boolean) : [];
+    const text = parts.join(' · ');
+    if (nowEl.title !== text) {
+      nowEl.textContent = '';
+      parts.forEach((t, i) => {
+        const b = document.createElement(i ? 'span' : 'b');
+        b.textContent = t;
+        nowEl.appendChild(b);
+      });
+      nowEl.title = text;
+    }
+    setMedia(st);
   }
   function paint() {
     const f = state.freq;
@@ -582,7 +620,9 @@
     if (!('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.metadata = st && window.MediaMetadata
-        ? new MediaMetadata({ title: st.name, artist: fmt(st.freq) + ' FM' }) : null;
+        ? new MediaMetadata(song
+          ? { title: song.title, artist: song.artist || st.name, album: song.album || st.name + ' · ' + fmt(st.freq) + ' FM' }
+          : { title: st.name, artist: fmt(st.freq) + ' FM' }) : null;
     } catch (e) { /* ignore */ }
   }
   if ('mediaSession' in navigator) {
