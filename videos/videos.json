@@ -4,7 +4,8 @@
    {"id": "slide-whistle", "title": "Slide Whistle", "link": "/videos/slide-whistle/", "pic": "/videos/slide-whistle/pics/cover.jpg"}
   ] },
   {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#DC3B30", "items": [
-   {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"}
+   {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"},
+   {"id": "no-more-pie", "title": "No More Pie", "link": "/videos/no-more-pie/", "pic": "/videos/no-more-pie/pics/cover.jpg"}
   ] },
   {"id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#EC7F1A", "items": [] },
   {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#E0A800", "items": [
