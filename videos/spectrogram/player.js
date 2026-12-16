@@ -36,6 +36,8 @@
   const WAIT = 4; // seconds to wait for the student to start singing
   const QUIET = 0.9; // seconds of quiet that end a turn, once they've sung most of it
   const CARD = 4.5; // seconds of title card, in place of an intro or outro not filmed yet
+  // a little easier than the Slide Whistle's stars (0.78 and 0.55): 3 stars at 0.68, 2 at 0.48
+  const GRADE = { stretch: 1, three: 0.68, two: 0.48 };
   const UP = ['intro', 'ask', 'begin', 'demo', 'turn', 'stars', 'draw', 'play']; // End is up for these
 
   function fit() { stage.style.fontSize = `${stage.getBoundingClientRect().width / 100}px`; sizeCanvas(); }
@@ -383,7 +385,7 @@
     stage.classList.remove('hearing');
     say(null);
     rounds++;
-    const res = listener.isOpen ? M.score(P.asLine(r.pat), r.trace.heard, { stretch: 1 }) : null;
+    const res = listener.isOpen ? M.score(P.asLine(r.pat), r.trace.heard, GRADE) : null;
     if (res) sfx(res.stars);
     if (debug) {
       debug.textContent = `${r.label}` + (res ? ` · ${res.stars} stars, shape ${res.shape}, sung ${res.sung} s` : ' · no mic');

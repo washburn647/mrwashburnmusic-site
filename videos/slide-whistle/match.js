@@ -88,7 +88,8 @@
     const len = pts[pts.length - 1][0] - t0 || 1;
     return resample(pts.map(([t, y]) => [t0 + len * ((t - t0) / len) ** (1 / g), y]));
   }
-  /* o.stretch: how many of the line's semitones one sung semitone counts as (STRETCH, for the
+  /* o.three, o.two: the shape needed for 3 and 2 stars (THREE, TWO by default).
+     o.stretch: how many of the line's semitones one sung semitone counts as (STRETCH, for the
      whistle; 1 for a line in the children's own range, as Spectrogram's are). */
   function score(line, frames, o = {}) {
     const k = o.stretch ?? STRETCH;
@@ -124,7 +125,7 @@
       }
       shape = best * moved * time;
     }
-    const stars = shape >= THREE ? 3 : shape >= TWO ? 2 : 1;
+    const stars = shape >= (o.three ?? THREE) ? 3 : shape >= (o.two ?? TWO) ? 2 : 1;
     return { stars, sung: +sung.toFixed(2), shape: +shape.toFixed(2) };
   }
 

@@ -20,7 +20,8 @@ with Chrome Music Lab's spectrogram: a pattern is drawn on a spectrogram, and th
 - `pattern.js`: a preset or a drawing as a pattern: one point every 40 ms, smoothed so a wobbly
   finger sings as one slide.
 - The stars are the Slide Whistle's (`/videos/slide-whistle/match.js`, with `stretch: 1`, since
-  these patterns are in the children's own range, G3 to G5), and the voice's line is its
+  these patterns are in the children's own range, B3 to B5), a little easier: 3 stars at 0.68 of
+  the shape and 2 at 0.48 (`GRADE` in `player.js`; the Slide Whistle's are 0.78 and 0.55). And the voice's line is its
   `voice.js`: only the shape counts, not the key.
 - `clips/`: Kyle's intro and outro. They go through the Worker, for byte ranges
   (`run_worker_first` in `wrangler.jsonc`, kept in a comment until launch).
