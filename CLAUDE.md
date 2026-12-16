@@ -129,6 +129,15 @@ and their voice draws its own line, for stars. Read `videos/slide-whistle/README
   same mic rules (`tests/slide-whistle.test.mjs` checks its code too).
 - Each slide's line in `slides.js` was traced from Kyle's recording; a new slide needs one.
 
+## Spectrogram (`videos/spectrogram/`)
+
+Kyle's vocal warm-up after Chrome Music Lab's spectrogram: the board plays two patterns, then
+the students draw their own; each is sung back for the Slide Whistle's stars. Read
+`videos/spectrogram/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/spectrogram.test.mjs`
+  checks its code too). It uses `slide-whistle/match.js` and `voice.js`: a change there reaches both.
+
 ## Talk to the Fox (`videos/fox/`)
 
 Kyle's arioso (vocal improvisation) player: the fox sings, the student sings back an answer of
