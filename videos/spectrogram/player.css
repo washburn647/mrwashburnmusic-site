@@ -14,7 +14,7 @@ button { font: inherit; padding: 0; cursor: pointer; }
 @keyframes drift { 50% { transform: translate(6em, 4em) scale(1.15); } 100% { transform: translate(-5em, 2em) scale(.9); } }
 
 #vids { position: absolute; inset: 0; z-index: 1; }
-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
 video.on { opacity: 1; }
 #cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 5; }
 
@@ -39,6 +39,9 @@ video.on { opacity: 1; }
 
 /* the board: a spectrogram, dark, with the sound glowing on it */
 #board { position: absolute; left: 13em; top: 12.5em; width: 74em; height: 39em; box-sizing: border-box; border-radius: 2.4em; border: .45em solid rgba(255,255,255,.85); background: #090416; box-shadow: 0 0 0 .3em rgba(255,79,163,.25), 0 1.4em 4em rgba(0,0,0,.5), 0 0 6em rgba(160,80,255,.35); z-index: 3; animation: pop .45s cubic-bezier(.3,1.5,.5,1); }
+/* through the intro: beside Kyle, smaller, then it glides into place for the warm-up */
+#board { transition: left .7s ease, top .7s ease, width .7s ease, height .7s ease; }
+.side #board { left: 38em; top: 13em; width: 54em; height: 34em; }
 #spec { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 2em; touch-action: none; }
 .drawing #spec { cursor: crosshair; }
 .drawing #board { box-shadow: 0 0 0 .3em rgba(255,211,110,.55), 0 1.4em 4em rgba(0,0,0,.5), 0 0 6em rgba(255,176,46,.4); }

@@ -24,6 +24,20 @@ const { chromium } = require('playwright');
 const sing = (pat, how = (m) => 64 + (m - 66) * 0.8) => pat.line.map(([t, m]) => ({ t, db: -30, midi: how(m) + (Math.random() - 0.5) * 0.6 }));
 const score = (pat, frames) => M.score(P.asLine(pat), frames, { stretch: 1 });
 
+describe('the clips', () => {
+  test('the intro and outro are there, under 25 MiB, and Kyle\'s voice spans the intro', () => {
+    for (const c of [S.intro, S.outro]) {
+      const f = new URL(c.file, new URL('../videos/spectrogram/', import.meta.url));
+      assert.ok(fs.existsSync(f), c.file);
+      assert.ok(fs.statSync(f).size <= 25 * 1024 * 1024, c.file);
+    }
+    const v = S.voice.split(',');
+    assert.ok(Math.abs(v.length * 0.04 - S.intro.dur) < 0.5, String(v.length));
+    const ms = v.filter(Boolean).map(Number);
+    assert.ok(ms.length > 200 && ms.every((m) => m > 36 && m < 80));
+  });
+});
+
 describe('the patterns', () => {
   test('each fits on the board, in the children\'s range, a few seconds long', () => {
     assert.ok(S.patterns.filter((p) => p.easy).length >= 2);
@@ -130,7 +144,13 @@ describe('the player in Chromium', { concurrency: true }, () => {
   test('sung back: the demos get stars, then a drawing plays and gets stars too', async () => {
     const { browser, page, errors } = await open(wav(path.join(dir, 'siren.wav'), siren(12)));
     try {
-      await begin(page, true);
+      await page.click('#play');
+      // through the intro the board is beside Kyle, drawing his voice; then it glides into place
+      assert.equal(await page.isVisible('#board'), true);
+      assert.equal(await page.locator('#stage.side').count(), 1);
+      await page.click('#skip');
+      assert.equal(await page.locator('#stage.side').count(), 0);
+      await page.click('#micOn');
       assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'true');
       const t = await scored(page);
       assert.match(t, /[123] stars/, t);

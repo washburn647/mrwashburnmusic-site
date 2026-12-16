@@ -5,7 +5,7 @@
    (the Slide Whistle's stars, /videos/slide-whistle/match.js). Then "Now you draw!": they draw a
    pattern of their own with a finger (a few seconds at most: the board is SPAN seconds wide),
    it plays, they sing it, stars, and again, as many as they like. End (there from Play) plays
-   the outro.
+   the outro. Through the intro, Kyle's own voice draws itself on the board beside him.
 
    Privacy: the mic is measured in memory while the student sings (listen.js); nothing is
    recorded, kept or sent. It closes for the outro and when the page is left.
@@ -123,7 +123,9 @@
   const PX = 0.05;
   const PY = 0.1;
   const xOf = (k) => W * (PX + (1 - 2 * PX) * k); // k: 0-1 across the board (SPAN seconds)
-  const yOf = (m) => H * (1 - PY - (1 - 2 * PY) * ((m - LO) / (HI - LO)));
+  let lo = LO; // the board's range: the children's, or (beside Kyle in the intro) his speaking voice's
+  let hi = HI;
+  const yOf = (m) => H * (1 - PY - (1 - 2 * PY) * ((m - lo) / (hi - lo)));
   const kOfX = (x) => (x / W - PX) / (1 - 2 * PX);
   const mOfY = (y) => Math.max(LO, Math.min(HI, LO + ((1 - PY - y / H) / (1 - 2 * PY)) * (HI - LO)));
 
@@ -155,7 +157,7 @@
     b.globalAlpha = 1;
     b.lineWidth = Math.max(1, H * 0.003);
     b.strokeStyle = 'rgba(180,140,255,.12)';
-    for (let m = LO + 5; m < HI; m += 12) { // the Cs
+    for (let m = Math.ceil(lo / 12) * 12; m < hi; m += 12) { // the Cs
       b.beginPath(); b.moveTo(W * 0.03, yOf(m)); b.lineTo(W * 0.97, yOf(m)); b.stroke();
     }
     bg = c;
@@ -192,12 +194,43 @@
   let stroke = null; // [[k, midi]] while a finger draws
   let drawIdle = 0; // when the board started waiting for a drawing
 
+  // The intro: Kyle's own voice on the board beside him as he talks, scrolling by
+  const KYLE = (S.voice || '').split(',').map((x) => (x ? +x : null));
+  // short gaps between syllables bridged, so a phrase reads as one line
+  for (let i = 1, j; i < KYLE.length; i = j + 1) {
+    for (j = i; j < KYLE.length && KYLE[j] == null; j++);
+    if (KYLE[i - 1] != null && j < KYLE.length && j > i && j - i <= 4 && Math.abs(KYLE[j] - KYLE[i - 1]) < 5) {
+      for (let k = i; k < j; k++) KYLE[k] = KYLE[i - 1] + ((KYLE[j] - KYLE[i - 1]) * (k - i + 1)) / (j - i + 1);
+    }
+  }
+  const WIN = 6; // seconds across the board
+  function drawIntro() {
+    const t = cur?.t?.() ?? 0;
+    const now0 = Math.floor(t / 0.04);
+    const pts = [];
+    for (let i = Math.max(0, now0 - WIN / 0.04); i <= now0 && i < KYLE.length; i++) {
+      const m = KYLE[i];
+      pts.push(m == null ? null : [xOf(0.9 - (t - i * 0.04) / WIN), m]);
+    }
+    glow(pts, WARM, 1);
+    const x = xOf(0.9);
+    const lg = g.createLinearGradient(0, 0, 0, H);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, 'rgba(255,255,255,.4)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg;
+    g.fillRect(x - H * 0.004, 0, H * 0.008, H);
+  }
+
   function draw() {
     if (!W || Math.abs(canvas.getBoundingClientRect().width * dpr - W) > 2) sizeCanvas();
     if (!W) return;
+    const side = mode === 'intro';
+    if ((side ? 40 : LO) !== lo) { lo = side ? 40 : LO; hi = side ? 70 : HI; bg = null; }
     if (!bg) background();
     g.clearRect(0, 0, W, H);
     g.drawImage(bg, 0, 0);
+    if (side) { drawIntro(); return; }
     const sounding = mode === 'demo' || mode === 'play';
     if (round) {
       const { pat } = round;
@@ -464,6 +497,7 @@
   // ---- the beginning and the end
   function toAsk() {
     skipB.classList.add('hide');
+    stage.classList.remove('side');
     play(null);
     board.classList.remove('hide');
     if (listener.isOpen) { begin(); return; }
@@ -493,7 +527,7 @@
     clearTimeout(turnT);
     hush();
     listener.close(); // the mic's light goes off
-    stage.classList.remove('hearing', 'drawing');
+    stage.classList.remove('hearing', 'drawing', 'side');
     board.classList.add('hide');
     askEl.classList.add('hide');
     endB.classList.add('hide');
@@ -533,6 +567,7 @@
     skipB.classList.remove('hide');
     endB.classList.remove('hide');
     play(intro);
+    if (S.voice && S.intro) { stage.classList.add('side'); board.classList.remove('hide'); }
   });
   skipB.addEventListener('click', () => { if (mode === 'intro') toAsk(); });
   $('micOn').addEventListener('click', () => answer(true));

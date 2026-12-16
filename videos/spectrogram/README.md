@@ -22,7 +22,9 @@ with Chrome Music Lab's spectrogram: a pattern is drawn on a spectrogram, and th
 - The stars are the Slide Whistle's (`/videos/slide-whistle/match.js`, with `stretch: 1`, since
   these patterns are in the children's own range, G3 to G5), and the voice's line is its
   `voice.js`: only the shape counts, not the key.
-- `pics/cover.jpg`: behind Play, and the picture for the Song Videos card.
+- `clips/`: Kyle's intro and outro. They go through the Worker, for byte ranges
+  (`run_worker_first` in `wrangler.jsonc`, kept in a comment until launch).
+- `pics/cover.jpg`: behind Play, and the picture for the Song Videos card (a frame of the intro).
 
 ## The look
 
@@ -38,10 +40,29 @@ the stars' bells are the Slide Whistle's. No sound files.
 
 ## The intro and outro
 
-Not filmed yet: until they are, `intro` and `outro` in `song.js` are `null` and a title card
-("Spectrogram" with dancing bars) plays for 4.5 s in each place. When Kyle's footage is cut, put
-the clips in `clips/` as `{ file, dur }` and add `clips/` to the launch list of `run_worker_first`
-in `wrangler.jsonc`.
+From `Spectrogram.MP4` (the camera, on its side) and `Spectrogram.wav` (the H4n, 2.595 s ahead of
+the camera for the intro, 2.607 s for the outro, from the claps): one take of each. Each is keyed
+off the green screen onto the board's sky (`#sky`, still), 1280 × 720: the intro with Kyle at the
+left (x 60), the outro with him in the middle (x 472).
+
+```
+ffmpeg -ss <camera s> -t <len> -i Spectrogram.MP4 -ss <camera s + offset> -t <len> -i Spectrogram.wav \
+  -loop 1 -framerate 30000/1001 -t <len> -i sky.png -filter_complex \
+  "[0:v]setpts=PTS-STARTPTS,transpose=1,crop=720:1500:180:330,scale=336:700,format=gbrap,\
+geq=r='r(X,Y)':b='b(X,Y)':g='min(g(X,Y),max(r(X,Y),b(X,Y))+4)':a='255-clip((g(X,Y)-max(r(X,Y),b(X,Y))-14)*13,0,255)'[k];\
+[2:v]setpts=PTS-STARTPTS[s];[s][k]overlay=<x>:20:shortest=1,format=yuv420p[v];\
+[1:a]highpass=f=80,volume=<gain>dB,alimiter=limit=0.89,afade=t=in:d=0.15,afade=t=out:st=<len - 0.3>:d=0.3[a]" \
+  -map "[v]" -map "[a]" -c:a aac -b:a 128k -ac 1 -c:v libx264 -crf 23 -g 48 -movflags +faststart clips/<name>.mp4
+```
+
+Intro: camera 14.0 s for 53.3 s, +16 dB. Outro: camera 96.8 s for 4.4 s, +15 dB. `sky.png` is a
+screenshot of the stage with only `#sky` showing, its animation paused.
+
+Through the intro the board sits beside Kyle (`.side`), smaller, and his own speaking voice
+draws itself on it as he talks, scrolling by (`voice` in `song.js`: his pitch every 40 ms,
+measured from the clip's sound with a YIN pitch finder, strays and blips left out; short gaps
+between syllables are bridged in the player). When the intro ends, the board glides into place.
+`intro` or `outro` set to `null` plays a title card in its place instead.
 
 ## Listening
 
@@ -55,8 +76,8 @@ voice was heard.
 
 ## Tests
 
-`tests/spectrogram.test.mjs`: every pattern fits the board, sung back gets 2 or 3 stars (3 on
+`tests/spectrogram.test.mjs`: the clips and Kyle's voice line; every pattern fits the board, sung back gets 2 or 3 stars (3 on
 most), the wrong way up or one held note 1, nothing heard none; a drawing (going back ignored,
-smoothed, too short refused); the player in Chromium with a fake mic (the demos get stars, a
+smoothed, too short refused); the player in Chromium with a fake mic (the board beside Kyle through the intro, the demos get stars, a
 drawing plays and gets stars, a silent mic none, no mic plays on, End, the outro and Again); and
 the privacy check.
