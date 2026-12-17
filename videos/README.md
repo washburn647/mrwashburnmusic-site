@@ -74,7 +74,7 @@ getting it to work (`controls.js`); End, the red stop, bottom right from Play un
 starts, with Skip intro just left of it during the intro (`controls.css`).
 
 End takes the song to its ending: the outro on Charlie, Balloon Dance, Closet Key, Talk to the
-Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, Slide Whistle, Spectrogram and A Sailor Went to
+Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, No More Pie, Slide Whistle, Spectrogram and A Sailor Went to
 Sea (Charlie and Buggy after the round that's going, End pulsing till then), the ending from the
 next bar on Aiken Drum and Jenny Jenkins, the next animal as the last on Rooster, and on Two Tall
 Telephone Poles (no outro) it stops and goes back to the start. On a plain video here End sits in
@@ -105,6 +105,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | `slide-whistle/` | Slide Whistle | Vocal Warmup | player: Kyle plays a slide, its line draws; the student sings it back and their voice draws its line, for stars (its own README) |
 | `spectrogram/` | Spectrogram | Vocal Warmup | player: patterns glow on a spectrogram as they sound; the student sings them back for stars, then draws their own (its own README) |
 | `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
+| `no-more-pie/` | No More Pie | Song Fragments | player: an echo song at a picnic; each line's food or thing does what Kyle sings, the mic listens to each echo for stars; Again or All done (its own README) |
 | `closet-key/` | Closet Key | Simple Songs | player: Mookie looks for the key in a garden maze, by Kyle's singing or the class's (its own README) |
 | `balloon-dance/` | Balloon Dance | Movement Exploration | player: Kyle's balloons in a shuffled order, big and little pumps, then pop (fall down) or let go (fly around) (its own README) |
 | `fox/` | Talk to the Fox | Arioso | player: the fox sings, the student makes up an answer (not a copy) (its own README) |

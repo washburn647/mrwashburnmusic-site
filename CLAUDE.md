@@ -162,6 +162,14 @@ then pop (fall down) or let go (fly around). Read `videos/balloon-dance/README.m
 Its clips are packed like Closet Key's, keyed with our own key (the pump stick is green too; the
 README says how). Tests: `tests/balloon-dance.test.mjs`.
 
+## No More Pie (`videos/no-more-pie/`)
+
+Kyle's echo song at a picnic: each line's food or thing does what he sings, and the mic listens
+to each echo (loudness only) for stars. Read `videos/no-more-pie/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/no-more-pie.test.mjs`
+  checks its code too). With the mic off or quiet the song plays straight through.
+
 ## A Sailor Went to Sea (`videos/sailor/`)
 
 Kyle's form and expression song on a ship's deck: the motions step by step, then the class picks
