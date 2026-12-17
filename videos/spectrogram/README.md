@@ -20,7 +20,8 @@ with Chrome Music Lab's spectrogram: a pattern is drawn on a spectrogram, and th
 - `pattern.js`: a preset or a drawing as a pattern: one point every 40 ms, smoothed so a wobbly
   finger sings as one slide.
 - The stars are the Slide Whistle's (`/videos/slide-whistle/match.js`, with `stretch: 1`, since
-  these patterns are in the children's own range, G3 to G5), and the voice's line is its
+  these patterns are in the children's own range, B3 to B5), a little easier: 3 stars at 0.68 of
+  the shape and 2 at 0.48 (`GRADE` in `player.js`; the Slide Whistle's are 0.78 and 0.55). And the voice's line is its
   `voice.js`: only the shape counts, not the key.
 - `clips/`: Kyle's intro and outro. They go through the Worker, for byte ranges
   (`run_worker_first` in `wrangler.jsonc`, kept in a comment until launch).
@@ -60,8 +61,9 @@ screenshot of the stage with only `#sky` showing, its animation paused.
 
 Through the intro the board sits beside Kyle (`.side`), smaller, and his own speaking voice
 draws itself on it as he talks, scrolling by (`voice` in `song.js`: his pitch every 40 ms,
-measured from the clip's sound with a YIN pitch finder, strays and blips left out; short gaps
-between syllables are bridged in the player). When the intro ends, the board glides into place.
+measured from the clip's sound with a YIN pitch finder kept loose for speech, octave slips and
+strays left out, and gaps of up to half a second filled in while he's still talking, so the line
+only breaks where he pauses). When the intro ends, the board glides into place.
 `intro` or `outro` set to `null` plays a title card in its place instead.
 
 ## Listening

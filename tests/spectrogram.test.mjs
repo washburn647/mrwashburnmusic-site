@@ -21,8 +21,9 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 /* A child singing a pattern: a few semitones off key, a little less range, a little wobble. */
-const sing = (pat, how = (m) => 64 + (m - 66) * 0.8) => pat.line.map(([t, m]) => ({ t, db: -30, midi: how(m) + (Math.random() - 0.5) * 0.6 }));
-const score = (pat, frames) => M.score(P.asLine(pat), frames, { stretch: 1 });
+const sing = (pat, how = (m) => 64 + (m - 70) * 0.8) => pat.line.map(([t, m]) => ({ t, db: -30, midi: how(m) + (Math.random() - 0.5) * 0.6 }));
+const GRADE = { stretch: 1, three: 0.68, two: 0.48 }; // as player.js grades
+const score = (pat, frames) => M.score(P.asLine(pat), frames, GRADE);
 
 describe('the clips', () => {
   test('the intro and outro are there, under 25 MiB, and Kyle\'s voice spans the intro', () => {
@@ -53,9 +54,24 @@ describe('the patterns', () => {
     assert.ok(stars.every((n) => n >= 2), stars.join());
     assert.ok(stars.filter((n) => n === 3).length >= pats.length * 0.75, stars.join());
     for (const p of pats) {
-      assert.equal(score(p, sing(p, (m) => 130 - m)).stars, 1, p.name);
+      assert.equal(score(p, sing(p, (m) => 138 - m)).stars, 1, p.name);
       assert.equal(score(p, sing(p, () => 64)).stars, 1, p.name);
     }
+  });
+  test('the player grades as these tests do', () => {
+    const src = fs.readFileSync(new URL('../videos/spectrogram/player.js', import.meta.url), 'utf8');
+    assert.match(src, /GRADE = \{ stretch: 1, three: 0\.68, two: 0\.48 \}/);
+  });
+  test('a little easier than the Slide Whistle: a loose copy gets 3 here more often', () => {
+    const pats = S.patterns.map((p) => P.fromPreset(p, S.SPAN));
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    const loose = (p) => { let sm = null; return p.line.map(([t, m]) => { const v = 62 + (m - 70) * 0.5; sm = sm == null ? v : sm + (v - sm) / 7; return { t, db: -30, midi: sm + rnd() * 2 }; }); };
+    const fr = pats.map(loose);
+    const here = fr.map((f, i) => score(pats[i], f).stars);
+    const strict = fr.map((f, i) => M.score(P.asLine(pats[i]), f, { stretch: 1 }).stars);
+    assert.ok(here.every((n, i) => n >= strict[i]), `${here} ${strict}`);
+    assert.ok(here.filter((n) => n === 3).length > strict.filter((n) => n === 3).length, `${here} ${strict}`);
   });
   test('nothing heard: no stars', () => {
     const p = P.fromPreset(S.patterns[0], S.SPAN);
