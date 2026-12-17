@@ -74,7 +74,7 @@ getting it to work (`controls.js`); End, the red stop, bottom right from Play un
 starts, with Skip intro just left of it during the intro (`controls.css`).
 
 End takes the song to its ending: the outro on Charlie, Balloon Dance, Closet Key, Talk to the
-Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, No More Pie, Slide Whistle, Spectrogram and A Sailor Went to
+Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, No More Pie, Slide Whistle, Spectrogram and A Sailor Went to
 Sea (Charlie and Buggy after the round that's going, End pulsing till then), the ending from the
 next bar on Aiken Drum and Jenny Jenkins, the next animal as the last on Rooster, and on Two Tall
 Telephone Poles (no outro) it stops and goes back to the start. On a plain video here End sits in
@@ -113,6 +113,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | `telephone-poles/` | Two Tall Telephone Poles | Form and Expression | player: pick 0 to 10, the birds swing that many times |
 | `aiken-drum/` | Aiken Drum | Beat Motions | player: pick or draw each part of the moon man, then he dances |
 | `mother-goonie-bird/` | Mother Goonie Bird | Beat Motions | player: the chicks add a motion each verse on the beat; Again or All done (its own README) |
+| `miss-white/` | Miss White | Beat Motions | player: say every line, then move pictures down to the think line and those lines go quiet (thought, not said); Go or All done (its own README) |
 | `rooster/` | I Had a Little Rooster | Songtales | player: pick each next animal; End makes the next one the last |
 | `jenny-jenkins/` | Jenny Jenkins | Songtales | player: pick a color, a take not heard yet plays; End plays the ending |
 | `old-woman/` | There Was an Old Woman Who Swallowed a Fly | Songtales | one video (`clips/old-woman.mp4`) |

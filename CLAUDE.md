@@ -179,6 +179,16 @@ Fast or Jumble, and again, the other one, or Goodbye. Read `videos/sailor/README
   with his guitar laid under the sung verses, by `tools/sailor_clips.py`, which also writes
   `song.js` (don't edit that by hand).
 
+## Miss White (`videos/miss-white/`)
+
+Kyle's inner hearing rhyme: say every line, then the class moves pictures down to the think line
+and those lines of his verse go silent, for them to think. Read `videos/miss-white/README.md` first.
+
+- Its clips are packed like Closet Key's, cut from Kyle's green-screen take by
+  `tools/miss_white_clips.py`, which also writes `song.js` (each take's beat and where each line
+  starts; don't edit that by hand). The player mutes a line with its Web Audio gain, on the beat.
+  Tests: `tests/miss-white.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
