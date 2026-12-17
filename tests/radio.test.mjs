@@ -353,3 +353,72 @@ test('the radios show what’s on under the station, and nothing for a station t
     await ctx.close();
   }
 });
+
+/* Profiles: a dial kept under a name, loaded again later, and shared as a link that puts it in
+   another device's list. The kids' radio takes only its own library's stations from a link. */
+test('a profile is saved, loaded back, and shared as a link to another device', async () => {
+  const { ctx, page, errors } = await open('/radio/');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: mock.base });
+  await page.click('#open');
+  await page.waitForSelector('#reset:not([hidden])');
+  // a link of my own on the dial, then the dial saved as "Morning"
+  await page.click('details.own summary');
+  await page.fill('#add input[name=url]', 'https://station.test/');
+  await page.fill('#add input[name=freq]', '101.1');
+  await page.click('#add .pill');
+  await page.click('[data-skin="eighties"]');
+  await page.click('#open');
+  const morning = (await names(page));
+  await page.fill('#saveProf input', 'Morning');
+  await page.click('#saveProf .pill');
+  assert.deepEqual(await page.$$eval('#profiles b', (l) => l.map((b) => b.textContent)), ['Morning']);
+  // change the dial, then Load puts it back, look and all
+  await page.click('#reset'); await page.click('#reset');
+  assert.notDeepEqual(await names(page), morning);
+  await page.click('#profiles .load');
+  assert.deepEqual(await names(page), morning);
+  assert.equal(await page.getAttribute('body', 'data-skin'), 'eighties');
+  // Share copies a link
+  await page.click('#profiles .share');
+  await page.waitForFunction(() => document.querySelector('#profiles .share').textContent === 'Copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(link, /\/radio\/#p=[\w-]+$/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  // another device: the link puts Morning in its list, and Load gives the same dial
+  const other = await open('/radio/');
+  await other.page.goto(link.replace(/^https?:\/\/[^/]+/, mock.base));
+  await other.page.waitForSelector('#profiles li.new');
+  assert.equal(await other.page.evaluate(() => location.hash), '');
+  await other.page.click('#profiles .load');
+  assert.deepEqual(await names(other.page), morning);
+  const own = await other.page.waitForFunction(() => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || [])
+    .find((s) => s.name === 'Station Test')).then((h) => h.jsonValue());
+  assert.equal(own.url, 'https://stream.station.test/live.mp3');
+  assert.equal(own.freq, 101.1);
+  assert.deepEqual(other.errors, []);
+  await other.ctx.close();
+});
+
+test('a link on the kids’ radio loads only stations from the kids’ library', async () => {
+  const live = { genres: ['Classical'], picks: ['a'], stations: [
+    { id: 'a', name: 'Kid Classical', genre: 'Classical', url: 'https://a.test/s', kids: true },
+    { id: 'b', name: 'Grown Jazz', genre: 'Classical', url: 'https://b.test/s' },
+  ] };
+  const p = { n: 'Ours', k: 'atomic', s: [{ f: 92.1, c: 'a', n: 'Renamed', u: 'https://evil.test/s' }, { f: 94.1, c: 'b' }, { f: 96.1, u: 'https://own.test/s', n: 'Own' }] };
+  const t = 'j' + Buffer.from(JSON.stringify(p)).toString('base64url');
+  const { ctx, page, errors } = await open('/radio/kids/', { live });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('mwm-radio-kids') || '{}').seen);
+  await page.goto(mock.base + '/radio/kids/#p=' + t);
+  await page.waitForSelector('#profiles li.new');
+  await page.click('#profiles .load');
+  const st = await page.waitForFunction(() => {
+    const l = JSON.parse(localStorage.getItem('mwm-radio-kids')).stations;
+    return l.some((s) => s.freq === 92.1) && l;
+  }).then((h) => h.jsonValue());
+  assert.deepEqual(st.map((s) => [s.name, s.url, s.freq]), [['Kid Classical', 'https://a.test/s', 92.1]]);
+  assert.equal(await page.getAttribute('body', 'data-skin'), 'atomic');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

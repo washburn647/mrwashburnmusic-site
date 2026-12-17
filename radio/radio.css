@@ -861,3 +861,36 @@ body[data-skin="modern"] {
 @media (prefers-reduced-motion: reduce) {
   [data-skin="eighties"] .radio.on .spk { animation: none; }
 }
+
+/* ---------- profiles ---------- */
+#profiles { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+#profiles li { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; border-radius: 12px; }
+#profiles li:hover { background: #F6F1E4; }
+#profiles li.new { background: #E3EBD8; }
+#profiles li div { flex: 1; min-width: 0; display: grid; }
+#profiles b { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profiles small { font-size: 13px; color: #5B6B5F; }
+#profiles .load, #profiles .share {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#profiles .load { background: #2F4A3A; color: #F6F1E4; }
+#profiles .share { background: #F1EBDC; }
+.prof-save { display: flex; gap: 8px; margin: 0 0 22px; }
+.prof-save input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 14px;
+  border: 1.5px solid #D6CDB6;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+}
+.prof-save .pill { background: #2F4A3A; color: #F6F1E4; padding: 8px 18px; }
