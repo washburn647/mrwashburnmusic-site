@@ -61,8 +61,9 @@ screenshot of the stage with only `#sky` showing, its animation paused.
 
 Through the intro the board sits beside Kyle (`.side`), smaller, and his own speaking voice
 draws itself on it as he talks, scrolling by (`voice` in `song.js`: his pitch every 40 ms,
-measured from the clip's sound with a YIN pitch finder, strays and blips left out; short gaps
-between syllables are bridged in the player). When the intro ends, the board glides into place.
+measured from the clip's sound with a YIN pitch finder kept loose for speech, octave slips and
+strays left out, and gaps of up to half a second filled in while he's still talking, so the line
+only breaks where he pauses). When the intro ends, the board glides into place.
 `intro` or `outro` set to `null` plays a title card in its place instead.
 
 ## Listening

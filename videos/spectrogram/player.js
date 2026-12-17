@@ -228,7 +228,7 @@
     if (!W || Math.abs(canvas.getBoundingClientRect().width * dpr - W) > 2) sizeCanvas();
     if (!W) return;
     const side = mode === 'intro';
-    if ((side ? 40 : LO) !== lo) { lo = side ? 40 : LO; hi = side ? 70 : HI; bg = null; }
+    if ((side ? 37 : LO) !== lo) { lo = side ? 37 : LO; hi = side ? 67 : HI; bg = null; }
     if (!bg) background();
     g.clearRect(0, 0, W, H);
     g.drawImage(bg, 0, 0);
