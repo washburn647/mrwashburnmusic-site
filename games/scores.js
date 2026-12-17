@@ -74,6 +74,9 @@ export function blocked(s) {
   return out;
 }
 
+/** Whether one whole word (capitals) is on either list. */
+export const rude = (w) => NOPE.has(shift(w)) || NOPE_LONG.has(shift(w));
+
 /** Three initials, as they'll show (capitals), or null when they can't be used. */
 export function initials(v) {
   const s = typeof v === 'string' ? v.trim().toUpperCase() : '';

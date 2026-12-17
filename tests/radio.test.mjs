@@ -268,3 +268,157 @@ test('radioSearch leaves out adult stations and other listeners’ ids', async (
   const out = await W.radioSearch('jazz', f);
   assert.deepEqual(out.map((s) => s.url), ['https://j.test/s', 'https://l.test/s'], 'adult contemporary is just soft pop');
 });
+
+/* What's on: the song, its artist and album, when the station says (radioNow in worker/index.js,
+   radio/now.js), and nothing a student shouldn't read. */
+const Now = await import('../radio/now.js');
+
+// an Icecast stream that puts its title after every `every` bytes of sound
+function icy(title, every = 32) {
+  const meta = new TextEncoder().encode(`StreamTitle='${title}';`);
+  const blocks = Math.ceil(meta.length / 16);
+  const body = new Uint8Array(every + 1 + blocks * 16 + 50);
+  body[every] = blocks;
+  body.set(meta, every + 1);
+  return { headers: { 'Content-Type': 'audio/mpeg', 'icy-metaint': String(every) }, body };
+}
+
+test('radioNow reads a stream’s title, and a station’s own list for the album', async () => {
+  const f = net({
+    'https://ice.test/live': icy('Becky Buller - A Hazy Shade of Winter'),
+    'https://ice.test/plain': icy('Ludwig van Beethoven - Für Elise'),
+    'https://ice.test/ad': icy('Radio Swiss Jazz - www.radioswissjazz.ch'),
+    'https://ice.test/quiet': { headers: { 'Content-Type': 'audio/mpeg' } },
+    'https://somafm.com/songs/groovesalad.json': { body: JSON.stringify({ songs: [{ title: 'Almseemorgen', artist: 'Thomas Lemmer', album: 'Tiefschneegipfel' }] }) },
+    'https://api.radioparadise.com/api/now_playing?chan=1': { body: JSON.stringify({ artist: 'Pink Floyd', title: 'If', album: 'Atom Heart Mother', cover: 'x' }) },
+    'https://api.kexp.org/v2/plays/?limit=1': { body: JSON.stringify({ results: [{ play_type: 'airbreak' }] }) },
+  });
+  assert.deepEqual(await W.radioNow('https://ice.test/live', f), { title: 'A Hazy Shade of Winter', artist: 'Becky Buller' });
+  assert.deepEqual(await W.radioNow('http://ice.test/plain', f), { title: 'Für Elise', artist: 'Ludwig van Beethoven' });
+  assert.deepEqual(await W.radioNow('https://ice.test/ad', f), {}, 'the station’s web address is no song');
+  assert.deepEqual(await W.radioNow('https://ice.test/quiet', f), {});
+  assert.deepEqual(await W.radioNow('https://ice2.somafm.com/groovesalad-128-mp3', f), { title: 'Almseemorgen', artist: 'Thomas Lemmer', album: 'Tiefschneegipfel' });
+  assert.deepEqual(await W.radioNow('https://stream.radioparadise.com/mellow-128', f), { title: 'If', artist: 'Pink Floyd', album: 'Atom Heart Mother' });
+  assert.deepEqual(await W.radioNow('https://kexp.streamguys1.com/kexp160.aac', f), {}, 'the DJ between songs');
+  assert.deepEqual(await W.radioNow('javascript:alert(1)', f), {});
+});
+
+test('a song with a rude word, an explicit mark or a starred-out word shows nothing', () => {
+  const rot = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 66 + 26) % 26) + 65));
+  for (const t of ['GVDL', 'TIJUUZ', 'NPUIFSGVDLFS', 'CJUDIFT']) {
+    const word = rot(t).toLowerCase();
+    assert.deepEqual(Now.cleanNow({ title: 'Song ' + word, artist: 'Band' }), {}, t);
+    assert.deepEqual(Now.cleanNow({ title: 'Song', artist: 'The ' + word + ' band' }), {}, t);
+    assert.deepEqual(Now.cleanNow({ title: 'Song', artist: 'Band', album: word.toUpperCase() }), {}, t);
+  }
+  assert.deepEqual(Now.cleanNow({ title: 'Song (Explicit)', artist: 'Band' }), {});
+  assert.deepEqual(Now.cleanNow({ title: 'F**k It', artist: 'Band' }), {});
+  // and the words that only look like one stay
+  for (const t of ['Passacaglia in C minor', 'Push It', 'Class of ’59', 'Hoedown', 'Classical Gas']) {
+    assert.equal(Now.cleanNow({ title: t, artist: 'Band' }).title, t);
+  }
+});
+
+test('the radios show what’s on under the station, and nothing for a station that says nothing', async () => {
+  const mp3 = fs.readFileSync(new URL('../library/audio/bach-goldberg-var-5.mp3', import.meta.url));
+  for (const path of ['/radio/', '/radio/kids/']) {
+    const live = { genres: ['Classical'], picks: ['a', 'b'], stations: [
+      { id: 'a', name: 'Kid Classical', genre: 'Classical', url: 'https://a.test/s', freq: 90.1, kids: true },
+      { id: 'b', name: 'Quiet Classical', genre: 'Classical', url: 'https://b.test/s', freq: 95.1, kids: true },
+    ] };
+    const { ctx, page, errors } = await open(path, { live });
+    await page.route(/^https:\/\/[ab]\.test\//, (r) => r.fulfill({ contentType: 'audio/mpeg', body: mp3, headers: { 'Access-Control-Allow-Origin': '*' } }));
+    const asked = [];
+    await page.route('**/api/radio/now?*', (r) => {
+      const u = new URL(r.request().url()).searchParams.get('u');
+      asked.push(u);
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(u === 'https://a.test/s'
+        ? { title: 'Spring', artist: 'Antonio Vivaldi', album: 'The Four Seasons' } : { title: 'Quiet Classical' }) });
+    });
+    await page.click('#power');
+    await page.click('#open');
+    await page.click('#stations li:nth-child(1) .go');
+    await page.waitForFunction(() => document.getElementById('now').title);
+    assert.equal(await page.getAttribute('#now', 'title'), 'Spring · Antonio Vivaldi · The Four Seasons');
+    assert.equal(await page.textContent('#now b'), 'Spring');
+    assert.deepEqual(asked, ['https://a.test/s']);
+    // the next station gives only its own name: that's no song
+    await page.click('#up');
+    await page.waitForFunction(() => document.getElementById('name').textContent === 'Quiet Classical');
+    await page.waitForFunction(() => document.getElementById('now').title === '');
+    await page.waitForFunction(() => document.getElementById('now').textContent === '');
+    await page.click('#power');
+    assert.equal(await page.textContent('#now'), '');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+/* Profiles: a dial kept under a name, loaded again later, and shared as a link that puts it in
+   another device's list. The kids' radio takes only its own library's stations from a link. */
+test('a profile is saved, loaded back, and shared as a link to another device', async () => {
+  const { ctx, page, errors } = await open('/radio/');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: mock.base });
+  await page.click('#open');
+  await page.waitForSelector('#reset:not([hidden])');
+  // a link of my own on the dial, then the dial saved as "Morning"
+  await page.click('details.own summary');
+  await page.fill('#add input[name=url]', 'https://station.test/');
+  await page.fill('#add input[name=freq]', '101.1');
+  await page.click('#add .pill');
+  await page.click('[data-skin="eighties"]');
+  await page.click('#open');
+  const morning = (await names(page));
+  await page.fill('#saveProf input', 'Morning');
+  await page.click('#saveProf .pill');
+  assert.deepEqual(await page.$$eval('#profiles b', (l) => l.map((b) => b.textContent)), ['Morning']);
+  // change the dial, then Load puts it back, look and all
+  await page.click('#reset'); await page.click('#reset');
+  assert.notDeepEqual(await names(page), morning);
+  await page.click('#profiles .load');
+  assert.deepEqual(await names(page), morning);
+  assert.equal(await page.getAttribute('body', 'data-skin'), 'eighties');
+  // Share copies a link
+  await page.click('#profiles .share');
+  await page.waitForFunction(() => document.querySelector('#profiles .share').textContent === 'Copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(link, /\/radio\/#p=[\w-]+$/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+
+  // another device: the link puts Morning in its list, and Load gives the same dial
+  const other = await open('/radio/');
+  await other.page.goto(link.replace(/^https?:\/\/[^/]+/, mock.base));
+  await other.page.waitForSelector('#profiles li.new');
+  assert.equal(await other.page.evaluate(() => location.hash), '');
+  await other.page.click('#profiles .load');
+  assert.deepEqual(await names(other.page), morning);
+  const own = await other.page.waitForFunction(() => (JSON.parse(localStorage.getItem('mwm-radio') || '{}').stations || [])
+    .find((s) => s.name === 'Station Test')).then((h) => h.jsonValue());
+  assert.equal(own.url, 'https://stream.station.test/live.mp3');
+  assert.equal(own.freq, 101.1);
+  assert.deepEqual(other.errors, []);
+  await other.ctx.close();
+});
+
+test('a link on the kids’ radio loads only stations from the kids’ library', async () => {
+  const live = { genres: ['Classical'], picks: ['a'], stations: [
+    { id: 'a', name: 'Kid Classical', genre: 'Classical', url: 'https://a.test/s', kids: true },
+    { id: 'b', name: 'Grown Jazz', genre: 'Classical', url: 'https://b.test/s' },
+  ] };
+  const p = { n: 'Ours', k: 'atomic', s: [{ f: 92.1, c: 'a', n: 'Renamed', u: 'https://evil.test/s' }, { f: 94.1, c: 'b' }, { f: 96.1, u: 'https://own.test/s', n: 'Own' }] };
+  const t = 'j' + Buffer.from(JSON.stringify(p)).toString('base64url');
+  const { ctx, page, errors } = await open('/radio/kids/', { live });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('mwm-radio-kids') || '{}').seen);
+  await page.goto(mock.base + '/radio/kids/#p=' + t);
+  await page.waitForSelector('#profiles li.new');
+  await page.click('#profiles .load');
+  const st = await page.waitForFunction(() => {
+    const l = JSON.parse(localStorage.getItem('mwm-radio-kids')).stations;
+    return l.some((s) => s.freq === 92.1) && l;
+  }).then((h) => h.jsonValue());
+  assert.deepEqual(st.map((s) => [s.name, s.url, s.freq]), [['Kid Classical', 'https://a.test/s', 92.1]]);
+  assert.equal(await page.getAttribute('body', 'data-skin'), 'atomic');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
