@@ -273,7 +273,7 @@ const head = async (p, i) => {
 const ts = (p) => p.evaluate(() => parseFloat(getComputedStyle(document.getElementById('staff')).getPropertyValue('--ts')));
 
 test('the tune maker: a tune on the staff under the photos; another picked plays', async () => {
-  const { p, ctx, errors } = await open('/home/#grownups');
+  const { p, ctx, errors } = await open('/#grownups');
   await p.waitForSelector('.tn');
   assert.deepEqual(await labels(p), ['G, quarter note', 'A, quarter note', 'B, quarter note']);
   assert.equal(await p.getAttribute('.chip:text-is("Three")', 'aria-pressed'), 'true');
@@ -295,7 +295,7 @@ test('the tune maker: a tune on the staff under the photos; another picked plays
 });
 
 test('the instruments: a picture picks who plays the notes, its recorded notes load, and it is kept', async () => {
-  const { p, ctx, errors } = await open('/home/#kids');
+  const { p, ctx, errors } = await open('/#kids');
   await p.waitForSelector('.tn');
   const pressed = () => p.locator('.voice').evaluateAll((els) => els.map((e) => `${e.getAttribute('aria-label')} ${e.getAttribute('aria-pressed')}`));
   assert.deepEqual(await pressed(), ['Marimba true', 'Piano false', 'Guitar false', 'Trumpet false']);
@@ -315,7 +315,7 @@ test('the instruments: a picture picks who plays the notes, its recorded notes l
 });
 
 test('drag a note up and along, tap the staff to add one, change a length, take one out, keys', async () => {
-  const { p, ctx, errors } = await open('/home/#kids');
+  const { p, ctx, errors } = await open('/#kids');
   await p.waitForSelector('.tn');
   const t = await ts(p);
   // Up two spaces: G to D.
@@ -376,7 +376,7 @@ test('news: each side sees its posts; a YouTube video asks nothing of YouTube un
     { id: 'b', date: '2026-11-20', who: 'kids', title: 'For kids', text: 'Hi!', pic: '/home/photos/guitar.jpg' },
     { id: 'c', date: '2026-11-10', who: 'grownups', title: 'For grown-ups', text: 'Openings.' }
   ] };
-  const { p, ctx, errors, asked } = await open('/home/#kids', { news });
+  const { p, ctx, errors, asked } = await open('/#kids', { news });
   await p.waitForSelector('.post');
   assert.equal(await p.locator('#news-title').innerText(), 'What’s new');
   assert.deepEqual(await p.locator('.post h3').allInnerTexts(), ['Winter concert', 'For kids']);
@@ -395,7 +395,7 @@ test('news: each side sees its posts; a YouTube video asks nothing of YouTube un
 
 test('news: four posts, then the older ones on a press; none, and the places take the row', async () => {
   const news = { heading: 'News', posts: [1, 2, 3, 4, 5, 6].map((i) => ({ id: `p${i}`, date: `2026-11-0${i}`, who: 'all', title: `Post ${i}`, text: '' })) };
-  const { p, ctx } = await open('/home/#grownups', { news });
+  const { p, ctx } = await open('/#grownups', { news });
   await p.waitForSelector('.post');
   assert.equal(await p.locator('.post').count(), 4);
   assert.equal(await p.locator('.post h3').first().innerText(), 'Post 6');
@@ -403,7 +403,7 @@ test('news: four posts, then the older ones on a press; none, and the places tak
   assert.equal(await p.locator('.post').count(), 6);
   assert.equal(await p.isVisible('#older'), false);
   await ctx.close();
-  const none = await open('/home/#grownups');
+  const none = await open('/#grownups');
   await none.p.waitForSelector('.place');
   assert.equal(await none.p.isVisible('#news'), false);
   assert.equal(await none.p.locator('#places.wide').count(), 1);
@@ -411,7 +411,7 @@ test('news: four posts, then the older ones on a press; none, and the places tak
 });
 
 test('the places: open ones are links, the rest say Coming soon, in each side’s order', async () => {
-  const { p, ctx, errors } = await open('/home/#grownups');
+  const { p, ctx, errors } = await open('/#grownups');
   await p.waitForSelector('.place');
   const byId = Object.fromEntries(REPO.places.map((x) => [x.id, x]));
   assert.deepEqual(await p.locator('.place-name').allInnerTexts(), REPO.grownups.places.map((id) => byId[id].name));
@@ -431,14 +431,14 @@ test('the places: open ones are links, the rest say Coming soon, in each side’
 });
 
 test('Kyle, signed in to the studio, gets a way there and opens places tagged Coming soon; visitors neither', async () => {
-  const visitor = await open('/home/#grownups');
+  const visitor = await open('/#grownups');
   await visitor.p.waitForSelector('.place');
   await visitor.p.waitForLoadState('networkidle');
   assert.equal(await visitor.p.locator('.studio-link').count(), 0);
   assert.equal(await visitor.p.locator('.place.soon .place-link').count(), 0);
   await visitor.ctx.close();
 
-  const { p, ctx, errors } = await open('/home/#grownups');
+  const { p, ctx, errors } = await open('/#grownups');
   await p.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: '{"kyle":true}' }));
   await p.reload();
   await p.waitForSelector('.studio-link');
@@ -471,7 +471,7 @@ test('tour stops: a publish keeps only what the page reads, and says what is wro
 });
 
 test('the grown-ups\' tour: only on that side, only when asked, each stop with its words and picture, and away', async () => {
-  const { p, ctx, errors, asked } = await open('/home/#grownups');
+  const { p, ctx, errors, asked } = await open('/#grownups');
   await p.waitForSelector('.place');
   await p.waitForSelector('#tour:not([hidden])');
   assert.equal(await p.locator('.tour-card').isVisible(), false, 'it never opens by itself');
@@ -506,7 +506,7 @@ test('the tour: a stop whose thing is not on the page is passed by; a homepage f
   const home = clone(REPO);
   home.grownups.places = home.grownups.places.filter((id) => id !== 'museum');
   home.tour = [{ id: 'a', title: 'One', text: 'Hi' }, { id: 'b', title: 'Museum', text: '', at: 'place:museum' }, { id: 'c', title: 'Two', text: '', at: 'sound' }];
-  let { p, ctx, errors } = await open('/home/#grownups', { home });
+  let { p, ctx, errors } = await open('/#grownups', { home });
   await p.click('#tour');
   assert.equal(await p.textContent('.tour-count'), '1 of 2');
   await p.click('.tour-next');
@@ -515,7 +515,7 @@ test('the tour: a stop whose thing is not on the page is passed by; a homepage f
   await ctx.close();
   const old = clone(REPO);
   delete old.tour;
-  ({ p, ctx, errors } = await open('/home/#grownups', { home: old }));
+  ({ p, ctx, errors } = await open('/#grownups', { home: old }));
   await p.click('#tour');
   assert.equal(await p.textContent('.tour-title'), REPO.tour[0].title);
   assert.deepEqual(errors, []);
@@ -550,7 +550,7 @@ test('the studio’s homepage editor: the tour’s words, what a stop points at,
 });
 
 test('on a phone: nothing runs off the side, the staff wraps, and a tap adds a note', async () => {
-  const { p, ctx, errors } = await open('/home/#kids', { width: 360, height: 740, touch: true });
+  const { p, ctx, errors } = await open('/#kids', { width: 360, height: 740, touch: true });
   await p.waitForSelector('.tn');
   await p.tap('.chip:text-is("Hot Cross Buns")');
   assert.equal(await p.locator('.tn').count(), 17);
@@ -559,7 +559,7 @@ test('on a phone: nothing runs off the side, the staff wraps, and a tap adds a n
   assert.ok(tops.size >= 2, 'two lines of music');
   assert.ok((await p.locator('#staff').boundingBox()).height > t * 9.4 * 1.5);
   for (const side of ['#kids', '#grownups']) {
-    await p.goto(mock.base + '/home/' + side);
+    await p.goto(mock.base + '/' + side);
     await p.waitForSelector('.place');
     assert.equal(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true, side);
   }
@@ -589,7 +589,7 @@ test('the studio’s homepage editor: write a tune, see the draft, publish what 
 
   // The draft shows on the homepage, in this browser only.
   const preview = await ctx.newPage();
-  await preview.goto(mock.base + '/home/?preview#kids');
+  await preview.goto(mock.base + '/?preview#kids');
   await preview.waitForSelector('.chip');
   assert.ok(await preview.locator('.chip:text-is("Mine")').count());
   await preview.close();
@@ -751,7 +751,7 @@ test('News posts in the studio: write one, add a picture, see it as the homepage
   // The draft shows on the homepage, in this browser only.
   const preview = await ctx.newPage();
   await preview.route(/\/api\/live\/pic\//, (r) => r.fulfill({ contentType: 'image/jpeg', body: ups[0].body }));
-  await preview.goto(mock.base + '/home/?preview#kids');
+  await preview.goto(mock.base + '/?preview#kids');
   await preview.waitForSelector('.post');
   assert.deepEqual(await preview.locator('.post h3').allInnerTexts(), ['Winter concert']);
   assert.equal(await preview.locator('.post img.post-pic').getAttribute('src'), `/api/live/pic/${id}.jpg`);
@@ -780,7 +780,7 @@ test('secret codes on the homepage: as written, as played, on one side, and off 
     { id: 'played', name: 'Played', who: 'grownups', when: 'played', rhythm: false, anyKey: false, notes: B3, do: [{ kind: 'party' }, { kind: 'tune', tune: 'three' }] },
     { id: 'away', name: 'Away', who: 'kids', when: 'written', rhythm: false, anyKey: false, notes: N(4, 4, 4, 4), do: [{ kind: 'go', href: '/radio/' }] }
   ];
-  const { p, ctx, errors } = await open('/home/#grownups', { home });
+  const { p, ctx, errors } = await open('/#grownups', { home });
   await p.waitForSelector('.tn');
   const addB = async () => { await p.focus('.tune-add'); await p.keyboard.press('Enter'); };
   await p.click('.chip-new');
@@ -795,7 +795,7 @@ test('secret codes on the homepage: as written, as played, on one side, and off 
   await p.waitForSelector('.code-party', { timeout: 5000 });
   assert.match(p.url(), /#grownups$/);
   // Back with the same tune kept: nothing new is written, so nothing goes off; one more B does.
-  await p.goto(mock.base + '/home/?again#kids');
+  await p.goto(mock.base + '/?again#kids');
   await p.waitForSelector('.tn');
   assert.equal(await p.locator('.tn').count(), 3);
   assert.equal(await p.locator('.code-msg').count(), 0);
@@ -851,7 +851,7 @@ test('the studio’s homepage editor: a secret code, and a photo from this devic
   // The draft on the homepage: the photo behind the top, the code on the kids' side.
   const preview = await ctx.newPage();
   await preview.route(/\/api\/live\/pic\//, (r) => r.fulfill({ contentType: 'image/jpeg', body: ups[0].body }));
-  await preview.goto(mock.base + '/home/?preview#kids');
+  await preview.goto(mock.base + '/?preview#kids');
   await preview.waitForSelector('.tn');
   assert.ok(await preview.locator(`.slide img[src="/api/live/pic/${id}.jpg"]`).count());
   await preview.click('.chip-new');

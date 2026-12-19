@@ -26,7 +26,7 @@ import { heard } from '/home/codes.js';
 import { uploadPicture } from '../pics.js';
 
 const app = document.getElementById('app');
-const DRAFT_KEY = 'studio-home-draft';   // /home/?preview reads this too
+const DRAFT_KEY = 'studio-home-draft';   // /?preview reads this too
 const TAB_KEY = 'studio-home-tab';
 const TABS = [['kids', 'Kids'], ['grownups', 'Grown-ups'], ['places', 'Places'], ['tunes', 'Tunes'], ['codes', 'Secret codes'], ['photos', 'Photos'], ['tour', 'Tour'], ['question', 'Question']];
 const WHO_NAMES = { all: 'Both sides', kids: 'Kids', grownups: 'Grown-ups' };
@@ -521,7 +521,7 @@ function render() {
   const active = document.activeElement;
   const focus = active && active.getAttribute('aria-label');
   const top = [h('div', { class: 'bar' }, h('h1', {}, 'Homepage'),
-    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/home/', target: '_blank', rel: 'noopener' }, 'Open the homepage ↗'))];
+    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/', target: '_blank', rel: 'noopener' }, 'Open the homepage ↗'))];
   if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
 
   const pending = !same(draft, site);
@@ -534,7 +534,7 @@ function render() {
   app.replaceChildren(...top,
     h('div', { class: 'bar' },
       h('button', { class: 'primary', disabled: !pending || bad > 0 || typeof whole === 'string', onclick: publish }, 'Publish to site'),
-      pending ? h('a', { class: 'back', href: `/home/?preview#${tab === 'grownups' || tab === 'tour' ? 'grownups' : 'kids'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
+      pending ? h('a', { class: 'back', href: `/?preview#${tab === 'grownups' || tab === 'tour' ? 'grownups' : 'kids'}`, target: '_blank', rel: 'noopener' }, 'Preview draft ↗') : null,
       pending ? h('button', { onclick: () => { draft = clone(site); changed(); } }, 'Discard changes') : null,
       h('button', { onclick: download }, 'Download')),
     h('p', { class: 'status' + (pending ? ' draft' : '') + (bad || typeof whole === 'string' ? ' bad' : '') },

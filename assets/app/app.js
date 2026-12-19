@@ -3,7 +3,7 @@
    - In an installed app there is no back button or address bar, so a page with no way home of
      its own asks for one with data-home on this script, and gets a small round button, top
      left, there only (not when a Song Videos player already shows its way back, /videos/back.js):
-       <script src="/assets/app/app.js" data-home="/home/" defer></script>
+       <script src="/assets/app/app.js" data-home="/" defer></script>
    data-home-at="right" puts it top right instead (the video players, whose own buttons are on the left).
    Nothing is kept or sent. */
 (() => {

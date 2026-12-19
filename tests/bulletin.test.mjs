@@ -139,10 +139,10 @@ test('the homepage form shows on the grown-ups side only, and signs up', async (
     sent = JSON.parse(r.request().postData());
     await r.fulfill({ contentType: 'application/json', body: sent.email === 'taken@x.co' ? '{"error":"busy"}' : '{"ok":true}', status: sent.email === 'taken@x.co' ? 429 : 200 });
   });
-  await p.goto(mock.base + '/home/#kids');
+  await p.goto(mock.base + '/#kids');
   await p.waitForSelector('#site:not([hidden])');
   assert.equal(await p.isVisible('#bulletin'), false);
-  await p.goto(mock.base + '/home/#grownups');
+  await p.goto(mock.base + '/#grownups');
   await p.waitForSelector('#bulletin:not([hidden])');
   await p.fill('#bulletin-form [name=email]', 'oops');
   await p.click('#bulletin-form button');

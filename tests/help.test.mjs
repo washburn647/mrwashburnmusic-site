@@ -204,7 +204,7 @@ test('the homepage: the Help block on the grown-ups side, also when published be
   const old = cleanHome(HOME);
   old.places = old.places.filter((p) => p.id !== 'help');
   old.grownups.places = old.grownups.places.filter((id) => id !== 'help');
-  const { p, ctx, errors } = await open('/home/#grownups', { home: old });
+  const { p, ctx, errors } = await open('/#grownups', { home: old });
   await p.waitForSelector('[data-place="help"] a[href="/help/"]');
   await p.click('#switch');
   await p.waitForSelector('[data-place="maker"]');

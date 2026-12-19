@@ -1,8 +1,8 @@
 {
-  "id": "/home/",
+  "id": "/",
   "name": "Mr. Washburn Music",
   "short_name": "Mr. Washburn",
-  "start_url": "/home/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#2F4A3A",
