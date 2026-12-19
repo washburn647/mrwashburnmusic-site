@@ -14,7 +14,7 @@
  *   5. Open the /exec URL, hit "Import from Doc" on first run.
  */
 
-var BUILD    = 'beta 1.12';
+var BUILD    = 'beta 1.13';
 var APP_NAME = 'Song Burner';
 
 /* NOTHING IN HERE IDENTIFIES A PARTICULAR PERSON ANY MORE - 1.60.
@@ -4527,6 +4527,14 @@ button { font-family: inherit; }
 }
 
 .empty-state { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+.empty-actions { display: grid; gap: 10px; }
+/* A short screen (a phone on its side, a page zoomed in): what to do shows above the tab bar. */
+@media (max-height: 500px) {
+  .topbar { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
+  .app { padding-top: 10px; }
+  .empty-state { padding: 10px 20px 14px; }
+}
+@media (max-height: 500px) and (min-width: 520px) { .empty-actions { grid-template-columns: 1fr 1fr; } }
 .empty-state .eyebrow-mark {
   font-family: var(--font-display); font-size: 22px; color: var(--ink);
   display: block; margin-bottom: 6px; letter-spacing: 0.04em;
@@ -9084,15 +9092,16 @@ body {
         if (ON_WEB) {
           wrap.innerHTML += '<div class="empty-state"><span class="eyebrow-mark">Nothing here yet</span>' +
             'Add your first song to get started.</div>';
+          var acts = el('div', 'empty-actions');
           var add1 = el('button', 'btn btn-gold btn-block', 'Add a song');
           add1.addEventListener('click', function () { resetTo('add'); });
-          wrap.appendChild(add1);
+          acts.appendChild(add1);
           var rest = el('a', 'btn btn-outline btn-block', 'Restore a backup');
           rest.href = 'backup/';
-          rest.style.marginTop = '10px';
           rest.style.textAlign = 'center';
           rest.style.textDecoration = 'none';
-          wrap.appendChild(rest);
+          acts.appendChild(rest);
+          wrap.appendChild(acts);
         } else {
           wrap.innerHTML += '<div class="empty-state"><span class="eyebrow-mark">Nothing here yet</span>' +
             'Import your songbook from Google Docs to get started.</div>';

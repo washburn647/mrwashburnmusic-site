@@ -2,6 +2,7 @@
    studio, gets everything; the sub view, Class, lesson pages and Song Burner stay as they were. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { register } from 'node:module';
 
 register('./cf-loader.mjs', import.meta.url);
@@ -83,4 +84,10 @@ test('/api/me says only whether this is Kyle, signed in to the studio', async ()
   assert.deepEqual(await (await me(old)).json(), { kyle: false });
   assert.equal(await W.kyleCookie(new Request('https://x/', { headers: { Cookie: 'CF_Authorization=' + tok } }), env, keys), true);
   assert.equal((await me()).headers.get('Cache-Control'), 'no-store');
+});
+
+test('at launch, wrangler’s local files are neither kept in the repo nor served', () => {
+  const lines = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').split('\n').map((x) => x.trim());
+  assert.ok(lines('.gitignore').includes('.wrangler/'));
+  for (const x of ['.wrangler', 'node_modules', '.git', 'worker', 'tests', 'tools']) assert.ok(lines('.assetsignore').includes(x), x);
 });

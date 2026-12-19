@@ -1215,6 +1215,57 @@ test('the word games fit a phone, a tablet and a phone on its side', async () =>
   assert.deepEqual(errors, []);
 });
 
+test('Word Search: every word shows whole, Mookie covers none, on phones, iPads, Chromebooks and zoomed-in laptops', async () => {
+  // The eight longest words a hard game can have, all at once, found (a song's title shows then).
+  const longest = (kind) => WD.wordsOf(kind, { max: 10 }).filter((x) => x.level >= 2).sort((a, b) => b.w.length - a.w.length).slice(0, 8);
+  const SCREENS = [
+    [390, 844], [375, 667], [360, 800], // phones
+    [820, 1180], [1180, 820], // an iPad
+    [1366, 768], [1093, 614], // a Chromebook, and at 125%
+    [853, 533], [640, 400], // a laptop at 150% and 200%
+    [844, 390], [667, 375], // phones on their side
+  ];
+  for (const [width, height] of SCREENS) {
+    for (const kind of Object.keys(WD.KINDS)) {
+      const at = `${kind} at ${width}×${height}`;
+      const { ctx, page } = await open('/games/word-search/', { viewport: { width, height } });
+      await page.click(`.ws-kind[data-kind="${kind}"]`);
+      await page.click('.ws-size[data-size="hard"]');
+      await page.waitForSelector('.ws-cell');
+      const r = await page.evaluate(async (words) => {
+        document.querySelectorAll('.ws-word').forEach((li, k) => {
+          li.querySelector('.ws-letters-of').textContent = words[k].w;
+          li.querySelector('.ws-title')?.replaceChildren(words[k].song || '');
+          li.classList.add('found');
+        });
+        await new Promise((go) => setTimeout(go, 700));
+        const box = (x) => x.getBoundingClientRect();
+        const list = document.querySelector('.ws-list');
+        const chips = [...document.querySelectorAll('.ws-word button')];
+        const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+        const cat = document.querySelector('.ws-cat');
+        const c = cat.getClientRects().length ? box(cat) : null;
+        return {
+          cut: chips.filter((b) => { const t = b.querySelector('.ws-letters-of'); return t.scrollWidth > t.clientWidth + 1 || box(t).right > box(b).right; }).map((b) => b.textContent),
+          hidden: chips.filter((b) => !inside(box(b), box(list)) || !inside(box(b), { left: 0, top: 0, right: innerWidth, bottom: innerHeight })).map((b) => b.textContent),
+          scrolls: list.scrollHeight > list.clientHeight + 1,
+          covered: c ? chips.filter((b) => { const k = box(b); return k.left < c.right && k.right > c.left && k.top < c.bottom && k.bottom > c.top; }).map((b) => b.textContent) : [],
+          dotRows: new Set([...document.querySelectorAll('.ws-dots i')].map((i) => Math.round(box(i).top))).size,
+          board: box(document.querySelector('.ws-board')).width,
+        };
+      }, longest(kind));
+      assert.deepEqual(r.cut, [], `${at}: a word cut off`);
+      assert.deepEqual(r.hidden, [], `${at}: a word out of sight`);
+      assert.equal(r.scrolls, false, `${at}: the words scroll`);
+      assert.deepEqual(r.covered, [], `${at}: Mookie over a word`);
+      assert.equal(r.dotRows, 1, `${at}: the dots on one row`);
+      assert.ok(r.board >= 280, `${at}: the letters ${r.board}px across`);
+      await ctx.close();
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('Guess the Word: the longest word fits a phone, upright and on its side', async () => {
   const { WORDS } = await import('../games/words.js');
   const longest = WORDS.reduce((a, x) => (x.w.length > a.length ? x.w : a), '');

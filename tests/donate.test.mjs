@@ -143,6 +143,22 @@ test('the page shows this month, the share-out, the funds and past months', asyn
   await ctx.close();
 });
 
+test('on a phone, a long word or a pasted link in any of Kyle’s words wraps instead of running off', async () => {
+  const long = (n) => 'https://example.org/' + 'averyveryverylongword'.repeat(10).slice(0, n - 20);
+  const book = { ...BOOK, about: { fund: long(600), charity: long(600) }, goals: [{ amount: 50, text: long(120) }],
+    seasons: [{ season: L.seasonOf(NOW), name: long(80), href: 'https://example.org/' }],
+    months: [{ month: NOW, costs: [{ name: long(60), amount: 20 }], received: 13 }] };
+  assert.deepEqual(L.clean(book).months[0].costs[0].name, long(60), 'Kyle could publish these');
+  const { ctx, p } = await open('/donate/', { book, width: 360, height: 740 });
+  await p.locator('#now-covered').filter({ hasText: '$' }).waitFor();
+  assert.equal(await p.textContent('#costs li .amt'), '$20');
+  const out = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((x) => x.getBoundingClientRect().right > innerWidth + 1)
+    .map((x) => x.id || x.className || x.tagName));
+  assert.deepEqual(out, []);
+  assert.ok(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth));
+  await ctx.close();
+});
+
 test('with nothing published, the repo’s book shows and there is no Donate button yet', async () => {
   const { ctx, p } = await open('/donate/', { book: null });
   await p.locator('#now-need').filter({ hasText: '$' }).waitFor();

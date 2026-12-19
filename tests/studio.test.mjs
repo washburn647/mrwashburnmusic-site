@@ -77,3 +77,18 @@ test("a tool's bar: the hub, its section, the section's tools with this one mark
   assert.equal(await page.locator('.studio-nav').count(), 1);
   assert.deepEqual(errors.splice(0), []);
 });
+
+test('the bar rings the link the keyboard is on, this tool’s too', async () => {
+  await page.goto(mock.base + '/studio/shop/');
+  await page.waitForSelector('.studio-nav .sn-apps a');
+  const rings = [];
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    rings.push(await page.evaluate(() => {
+      const a = document.activeElement;
+      return a.closest('.studio-nav') ? [a.getAttribute('href'), getComputedStyle(a).boxShadow] : [];
+    }));
+  }
+  assert.deepEqual(rings.map(([href]) => href), ['/studio/', '/studio/#musician-maker', '/studio/games/', '/studio/groove/', '/studio/shop/', '/musician-maker/']);
+  for (const [href, ring] of rings) assert.match(ring, /rgb\(47, 74, 58\) 0px 0px 0px 3px inset/, href);
+});

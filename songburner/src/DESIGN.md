@@ -3471,6 +3471,12 @@ if the generated files differ. Each fix from here on adds its test.
 links on the song page only when they start with http:// or https://. A backup
 or a synced library can carry anything in those cells.
 
+**A short screen still shows what to do first — beta 1.13.** On a phone on its
+side, or a page zoomed to 200%, an empty library's **Add a song** and **Restore
+a backup** sat under the tab bar until you scrolled, so the first screen showed
+nothing to press. Under 500px tall the header and the empty note take less room,
+and with the width for it the two buttons sit side by side.
+
 ## Working on the code
 
 The page lives in one template literal at the bottom. Three characters must

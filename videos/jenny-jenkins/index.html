@@ -7,14 +7,16 @@ html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:syste
 #stage{position:relative;width:100vw;height:100vh;max-height:56.25vw;max-width:177.78vh;margin:auto;top:50%;transform:translateY(-50%)}
 video{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .25s linear;pointer-events:none}
 video.on{opacity:1}
-#bar{position:absolute;left:0;right:0;bottom:2%;display:flex;justify-content:center;gap:1.8%;transition:opacity .3s,transform .3s}
+#bar{position:absolute;left:10%;right:10%;bottom:2%;display:flex;justify-content:center;gap:2.25%;transition:opacity .3s,transform .3s}
 #bar.hide{opacity:0;transform:translateY(30%);pointer-events:none}
-.c{width:5.6%;aspect-ratio:1;border-radius:50%;border:.35vw solid rgba(255,255,255,.95);box-shadow:0 .4vw 1vw rgba(0,0,0,.35);cursor:pointer;padding:0;transition:transform .15s}
+.c{flex:0 1 auto;width:max(7%,34px);aspect-ratio:1;border-radius:50%;border:.35vw solid rgba(255,255,255,.95);box-shadow:0 .4vw 1vw rgba(0,0,0,.35);cursor:pointer;padding:0;transition:transform .15s}
 .c:active,.c.pick{transform:scale(1.18)}
 .c.done{filter:grayscale(1) brightness(.75);opacity:.45;cursor:default;box-shadow:none}
 #play{position:absolute;inset:0;margin:auto;width:16%;aspect-ratio:1;border-radius:50%;border:none;background:rgba(255,255,255,.92);cursor:pointer;box-shadow:0 1vw 3vw rgba(0,0,0,.4)}
 #play svg{width:50%;height:50%;margin-left:8%}
 #play.hide{display:none}
+/* A phone: bigger colors, closer together, and clear of End (at least 48px, controls.css). */
+@media (max-width:600px){#bar{left:2.5%;right:calc(2.5% + 54px);gap:3px}}
 </style>
 <link rel="stylesheet" href="/videos/controls.css">
 <script src="/videos/controls.js"></script>

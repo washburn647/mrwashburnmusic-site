@@ -74,7 +74,7 @@ export const LESSONS = {
   xylophone: {
     home: 'C4',
     tune: {
-      name: 'The Entertainer', by: 'Scott Joplin, 1902: ragtime, a favourite of xylophone players', bpm: 76,
+      name: 'The Entertainer', by: 'Scott Joplin, 1902: ragtime, a favorite of xylophone players', bpm: 76,
       voices: 'D5// D#5// E5// C6/ E5// C6/ E5// C6- r/ C6// D6// D#6// E6// C6// D6// E6/ B5// D6/ C6-- r/ D5// D#5// E5// C6/ E5// C6/ E5// C6--',
     },
     tasks: [
