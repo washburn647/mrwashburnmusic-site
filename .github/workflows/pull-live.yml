@@ -1,0 +1,41 @@
+# Each night, copy what Kyle published from the studio (/api/live/) into the repo, so the repo
+# stays a full backup of the site. Commits to main only when something changed. Run it by hand
+# from the Actions tab (Run workflow) to back up straight away.
+name: Back up the studio's publishes
+
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 3 AM in Vermont (4 AM in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pull-live
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pull from the live site
+        run: python tools/pull_live.py
+      - name: Commit what changed
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new was published."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Nightly backup: what was published in the studio"
+          git push origin HEAD:main

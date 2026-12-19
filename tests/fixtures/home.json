@@ -1,0 +1,515 @@
+{
+ "question": "Who’s making music today?",
+ "kidButton": "I’m a kid",
+ "grownButton": "I’m a grown-up",
+ "sign": "More coming soon!",
+ "places": [
+  {
+   "id": "burner",
+   "name": "Song Burner",
+   "icon": "🔥",
+   "about": "Memorize lyrics, one line at a time.",
+   "href": "/songburner/",
+   "tag": "alpha"
+  },
+  {
+   "id": "radio",
+   "name": "Radio",
+   "icon": "📻",
+   "about": "Turn the dial and find a station.",
+   "href": "/radio/",
+   "tag": "alpha"
+  },
+  {
+   "id": "kidradio",
+   "name": "Radio",
+   "icon": "📻",
+   "about": "Turn the dial and find a station.",
+   "href": "/radio/kids/",
+   "tag": "alpha"
+  },
+  {
+   "id": "maker",
+   "name": "Musician Maker",
+   "icon": "🎵",
+   "about": "Rhythm and melody games, one after another.",
+   "tag": "soon",
+   "href": "/musician-maker/"
+  },
+  {
+   "id": "videos",
+   "name": "Song Videos",
+   "icon": "📺",
+   "about": "Sing and move along with Mr. Washburn.",
+   "tag": "soon",
+   "href": "/videos/"
+  },
+  {
+   "id": "games",
+   "name": "Games",
+   "icon": "🎮",
+   "about": "Quick games for ears, eyes and voices.",
+   "href": "/games/",
+   "tag": "alpha"
+  },
+  {
+   "id": "museum",
+   "name": "Instrument Museum",
+   "icon": "🎻",
+   "about": "Play every instrument in the hall.",
+   "tag": "soon",
+   "href": "/museum/"
+  },
+  {
+   "id": "oldtime",
+   "name": "Old Time Corner",
+   "icon": "🪕",
+   "about": "Old time tunes to play along with, one part at a time or all together.",
+   "tag": "alpha"
+  },
+  {
+   "id": "family",
+   "name": "Parent & Child Corner",
+   "icon": "🧸",
+   "about": "Music to make at home with babies and young kids.",
+   "tag": "alpha"
+  },
+  {
+   "id": "fame",
+   "name": "Hall of Fame",
+   "icon": "🏆",
+   "about": "Each year’s honored composers, people and more.",
+   "tag": "alpha"
+  },
+  {
+   "id": "library",
+   "name": "Music Library",
+   "icon": "🎧",
+   "about": "Recordings to listen to.",
+   "tag": "soon",
+   "href": "/library/"
+  },
+  {
+   "id": "courses",
+   "name": "Instrument Courses",
+   "icon": "🎹",
+   "about": "First steps on an instrument.",
+   "tag": "alpha"
+  },
+  {
+   "id": "mylesson",
+   "name": "My Lesson",
+   "icon": "📒",
+   "about": "Sign in to your lesson page.",
+   "href": "/lesson/"
+  },
+  {
+   "id": "lessons",
+   "name": "Private Lessons",
+   "icon": "🎼",
+   "about": "Lessons with Mr. Washburn.",
+   "extraHref": "/lesson/",
+   "extraLabel": "Student sign-in"
+  },
+  {
+   "id": "help",
+   "name": "Help",
+   "icon": "❓",
+   "about": "How-tos and questions.",
+   "href": "/help/"
+  },
+  {
+   "id": "donate",
+   "name": "Donation Station",
+   "icon": "🫙",
+   "about": "This month’s costs",
+   "href": "/donate/"
+  }
+ ],
+ "kids": {
+  "headline": "Let’s make music!",
+  "lede": "",
+  "switch": "Grown-ups (Boring)",
+  "places": [
+   "maker",
+   "videos",
+   "games",
+   "museum",
+   "mylesson",
+   "kidradio"
+  ]
+ },
+ "grownups": {
+  "headline": "Music for all ages.",
+  "lede": "Songs, games and lessons from Mr. Washburn.",
+  "switch": "Kids",
+  "places": [
+   "burner",
+   "radio",
+   "maker",
+   "videos",
+   "games",
+   "museum",
+   "oldtime",
+   "family",
+   "fame",
+   "library",
+   "courses",
+   "lessons",
+   "help",
+   "donate"
+  ]
+ },
+ "tunes": [
+  {
+   "id": "twinkle",
+   "name": "Twinkle Twinkle",
+   "notes": [
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": 6,
+     "beats": 1
+    },
+    {
+     "n": 6,
+     "beats": 1
+    },
+    {
+     "n": 7,
+     "beats": 1
+    },
+    {
+     "n": 7,
+     "beats": 1
+    },
+    {
+     "n": 6,
+     "beats": 2
+    },
+    {
+     "n": 5,
+     "beats": 1
+    },
+    {
+     "n": 5,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 2
+    }
+   ]
+  },
+  {
+   "id": "ode-to-joy",
+   "name": "Ode to Joy",
+   "notes": [
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 5,
+     "beats": 1
+    },
+    {
+     "n": 6,
+     "beats": 1
+    },
+    {
+     "n": 6,
+     "beats": 1
+    },
+    {
+     "n": 5,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1.5
+    },
+    {
+     "n": 2,
+     "beats": 0.5
+    },
+    {
+     "n": 2,
+     "beats": 2
+    }
+   ]
+  },
+  {
+   "id": "hot-cross-buns",
+   "name": "Hot Cross Buns",
+   "notes": [
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 2
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 2
+    },
+    {
+     "n": 2,
+     "beats": 0.5
+    },
+    {
+     "n": 2,
+     "beats": 0.5
+    },
+    {
+     "n": 2,
+     "beats": 0.5
+    },
+    {
+     "n": 2,
+     "beats": 0.5
+    },
+    {
+     "n": 3,
+     "beats": 0.5
+    },
+    {
+     "n": 3,
+     "beats": 0.5
+    },
+    {
+     "n": 3,
+     "beats": 0.5
+    },
+    {
+     "n": 3,
+     "beats": 0.5
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 2
+    }
+   ]
+  },
+  {
+   "id": "mary",
+   "name": "Mary Had a Little Lamb",
+   "notes": [
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 4,
+     "beats": 1
+    },
+    {
+     "n": 3,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 2
+    }
+   ]
+  }
+ ],
+ "codes": [],
+ "photos": [
+  {
+   "file": "guitar.jpg",
+   "y": 20
+  },
+  {
+   "file": "video-charlie.jpg",
+   "y": 15
+  },
+  {
+   "file": "marimba.jpg",
+   "y": 0
+  },
+  {
+   "file": "video-rooster.jpg",
+   "y": 15
+  },
+  {
+   "file": "video-telephone-poles.jpg",
+   "y": 15
+  },
+  {
+   "file": "video-old-woman.jpg",
+   "y": 30
+  },
+  {
+   "file": "video-jenny-jenkins.jpg",
+   "y": 45
+  },
+  {
+   "file": "video-spaghetti.jpg",
+   "y": 30
+  }
+ ],
+ "tour": [
+  {
+   "id": "videos",
+   "title": "Song Videos",
+   "text": "Sing and move along with Mr. Washburn. Some videos listen for your child to sing back.",
+   "at": "place:videos"
+  },
+  {
+   "id": "mic",
+   "title": "Microphone",
+   "text": "When the browser asks to use the microphone, choose Allow. The singing is checked on this device as it happens, and never sent anywhere.\n\nChose Don’t Allow? Click the icon at the left of the address bar to change it. On iPhone or iPad: Settings › Apps › Safari › Microphone."
+  },
+  {
+   "id": "radio",
+   "title": "Radio",
+   "text": "Turn the dial to find a station, or add your own. The kids side’s radio plays only stations picked for kids.",
+   "at": "place:radio"
+  },
+  {
+   "id": "museum",
+   "title": "Instrument Museum",
+   "text": "Play every instrument in the hall, or take the audio tour together.",
+   "at": "place:museum"
+  },
+  {
+   "id": "app-iphone",
+   "title": "As an app: iPhone or iPad",
+   "text": "Add this page for the whole site, or any one part, like Radio, from its own page. In Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
+   "pic": "/home/tour/install-iphone.svg"
+  },
+  {
+   "id": "app-android",
+   "title": "As an app: Android",
+   "text": "In Chrome, tap ⋮, then Add to home screen, then Install.",
+   "pic": "/home/tour/install-android.svg"
+  },
+  {
+   "id": "app-computer",
+   "title": "As an app: computer or Chromebook",
+   "text": "In Chrome or Edge, click the install icon at the right end of the address bar.",
+   "pic": "/home/tour/install-computer.svg"
+  },
+  {
+   "id": "kids",
+   "title": "Kids side",
+   "text": "Your child’s own page, with their games, videos and radio.",
+   "at": "switch"
+  },
+  {
+   "id": "email",
+   "title": "Email updates",
+   "text": "News from Mr. Washburn. Every email has a link to unsubscribe.",
+   "at": "bulletin"
+  }
+ ]
+}

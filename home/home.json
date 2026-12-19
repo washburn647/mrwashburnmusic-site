@@ -8,47 +8,39 @@
    "id": "burner",
    "name": "Song Burner",
    "icon": "🔥",
-   "about": "Memorize lyrics, one line at a time.",
+   "about": "A tool to burn song lyrics into your brain.",
    "href": "/songburner/",
-   "tag": "alpha"
+   "tag": "beta"
   },
   {
    "id": "radio",
    "name": "Radio",
    "icon": "📻",
-   "about": "Turn the dial and find a station.",
+   "about": "A one-stop online radio tool.  Add stations you like and scan the airwaves.",
    "href": "/radio/",
-   "tag": "alpha"
-  },
-  {
-   "id": "kidradio",
-   "name": "Radio",
-   "icon": "📻",
-   "about": "Turn the dial and find a station.",
-   "href": "/radio/kids/",
    "tag": "alpha"
   },
   {
    "id": "maker",
    "name": "Musician Maker",
    "icon": "🎵",
-   "about": "Rhythm and melody games, one after another.",
-   "tag": "soon",
-   "href": "/musician-maker/"
+   "about": "A complete music education in one place!  Play little mini games while steadily growing rhythm and melody skills.",
+   "href": "/musician-maker/",
+   "tag": "soon"
   },
   {
    "id": "videos",
    "name": "Song Videos",
    "icon": "📺",
-   "about": "Sing and move along with Mr. Washburn.",
-   "tag": "soon",
-   "href": "/videos/"
+   "about": "Music class at home!",
+   "href": "/videos/",
+   "tag": "alpha"
   },
   {
    "id": "games",
    "name": "Games",
    "icon": "🎮",
-   "about": "Quick games for ears, eyes and voices.",
+   "about": "Music and music themed games, just for fun!",
    "href": "/games/",
    "tag": "alpha"
   },
@@ -56,45 +48,45 @@
    "id": "museum",
    "name": "Instrument Museum",
    "icon": "🎻",
-   "about": "Play every instrument in the hall.",
-   "tag": "soon",
-   "href": "/museum/"
+   "about": "Online, interactive versions of every instrument for you to play.",
+   "href": "/museum/",
+   "tag": "alpha"
   },
   {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",
-   "about": "Old time tunes to play along with, one part at a time or all together.",
-   "tag": "alpha"
+   "about": "Resources for old-time fiddle music.  Listen, read, play a long!",
+   "tag": "soon"
   },
   {
    "id": "family",
    "name": "Parent & Child Corner",
    "icon": "🧸",
-   "about": "Music to make at home with babies and young kids.",
-   "tag": "alpha"
+   "about": "Videos and resources for parents of young children to make music at home.",
+   "tag": "soon"
   },
   {
    "id": "fame",
    "name": "Hall of Fame",
    "icon": "🏆",
-   "about": "Each year’s honored composers, people and more.",
-   "tag": "alpha"
+   "about": "Mr. Washburn's yearly enshrined picks of venerated composers, people, and more.",
+   "tag": "soon"
   },
   {
    "id": "library",
    "name": "Music Library",
    "icon": "🎧",
-   "about": "Recordings to listen to.",
-   "tag": "soon",
-   "href": "/library/"
+   "about": "Free music to enjoy whenever.",
+   "href": "/library/",
+   "tag": "soon"
   },
   {
    "id": "courses",
    "name": "Instrument Courses",
    "icon": "🎹",
-   "about": "First steps on an instrument.",
-   "tag": "alpha"
+   "about": "Online beginner instrument lessons, for free!",
+   "tag": "soon"
   },
   {
    "id": "mylesson",
@@ -109,7 +101,8 @@
    "icon": "🎼",
    "about": "Lessons with Mr. Washburn.",
    "extraHref": "/lesson/",
-   "extraLabel": "Student sign-in"
+   "extraLabel": "Student sign-in",
+   "tag": "soon"
   },
   {
    "id": "help",
@@ -123,7 +116,8 @@
    "name": "Donation Station",
    "icon": "🫙",
    "about": "This month’s costs",
-   "href": "/donate/"
+   "href": "/donate/",
+   "tag": "alpha"
   }
  ],
  "kids": {
@@ -131,12 +125,12 @@
   "lede": "",
   "switch": "Grown-ups (Boring)",
   "places": [
-   "maker",
    "videos",
    "games",
    "museum",
-   "mylesson",
-   "kidradio"
+   "library",
+   "maker",
+   "mylesson"
   ]
  },
  "grownups": {
@@ -146,15 +140,15 @@
   "places": [
    "burner",
    "radio",
-   "maker",
    "videos",
-   "games",
    "museum",
+   "games",
+   "fame",
+   "maker",
+   "courses",
    "oldtime",
    "family",
-   "fame",
    "library",
-   "courses",
    "lessons",
    "help",
    "donate"
@@ -369,11 +363,11 @@
    "notes": [
     {
      "n": 4,
-     "beats": 1
+     "beats": 1.5
     },
     {
      "n": 3,
-     "beats": 1
+     "beats": 0.5
     },
     {
      "n": 2,
@@ -422,14 +416,74 @@
    ]
   }
  ],
- "codes": [],
+ "codes": [
+  {
+   "id": "cmxda8eq7",
+   "name": "Jingle Bells",
+   "who": "all",
+   "when": "played",
+   "rhythm": false,
+   "anyKey": false,
+   "notes": [
+    {
+     "n": 0,
+     "beats": 1
+    },
+    {
+     "n": 0,
+     "beats": 1
+    },
+    {
+     "n": 0,
+     "beats": 2
+    },
+    {
+     "n": 0,
+     "beats": 1
+    },
+    {
+     "n": 0,
+     "beats": 1
+    },
+    {
+     "n": 0,
+     "beats": 2
+    },
+    {
+     "n": 0,
+     "beats": 1
+    },
+    {
+     "n": 2,
+     "beats": 1
+    },
+    {
+     "n": -2,
+     "beats": 1
+    },
+    {
+     "n": -1,
+     "beats": 1
+    },
+    {
+     "n": 0,
+     "beats": 2
+    }
+   ],
+   "do": [
+    {
+     "kind": "message",
+     "text": "HO HO HO!"
+    },
+    {
+     "kind": "party"
+    }
+   ]
+  }
+ ],
  "photos": [
   {
-   "file": "guitar.jpg",
-   "y": 20
-  },
-  {
-   "file": "video-charlie.jpg",
+   "file": "video-rooster.jpg",
    "y": 15
   },
   {
@@ -437,26 +491,31 @@
    "y": 0
   },
   {
-   "file": "video-rooster.jpg",
-   "y": 15
-  },
-  {
-   "file": "video-telephone-poles.jpg",
-   "y": 15
-  },
-  {
    "file": "video-old-woman.jpg",
-   "y": 30
+   "y": 25
+  },
+  {
+   "file": "guitar.jpg",
+   "y": 20
   },
   {
    "file": "video-jenny-jenkins.jpg",
-   "y": 45
+   "y": 55
+  },
+  {
+   "file": "video-telephone-poles.jpg",
+   "y": 0
   },
   {
    "file": "video-spaghetti.jpg",
-   "y": 30
+   "y": 25
+  },
+  {
+   "file": "video-charlie.jpg",
+   "y": 20
   }
  ],
+ "shuffle": true,
  "tour": [
   {
    "id": "videos",
