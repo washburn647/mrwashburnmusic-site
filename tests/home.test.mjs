@@ -17,8 +17,13 @@ const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const REPO = JSON.parse(fs.readFileSync(new URL('../home/home.json', import.meta.url), 'utf8'));
-const NEWS = JSON.parse(fs.readFileSync(new URL('../home/news.json', import.meta.url), 'utf8'));
+/* The homepage's own files as these tests know them: a fixed copy, so what Kyle publishes and
+   pulls into home/home.json and home/news.json (tools/pull_live.py) never changes a test. The
+   browser gets the same copies in place of those two files (see open). */
+const REPO_TEXT = fs.readFileSync(new URL('./fixtures/home.json', import.meta.url), 'utf8');
+const NEWS_TEXT = fs.readFileSync(new URL('./fixtures/news.json', import.meta.url), 'utf8');
+const REPO = JSON.parse(REPO_TEXT);
+const NEWS = JSON.parse(NEWS_TEXT);
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const YT = 'dQw4w9WgXcQ';
 
@@ -36,6 +41,11 @@ test('the homepage editor suggests every public page as a link', () => {
 test("the repo's files pass their own checks, with the tunes, icons and both sides' places", () => {
   assert.deepEqual(cleanHome(REPO), REPO);
   assert.deepEqual(cleanNews(NEWS), NEWS);
+  // What was pulled from the live site into home/ passes the same checks.
+  for (const [file, clean] of [['../home/home.json', cleanHome], ['../home/news.json', cleanNews]]) {
+    const pulled = JSON.parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
+    assert.deepEqual(clean(pulled), pulled, file);
+  }
   assert.ok(REPO.places.every((p) => p.icon), 'icons');
   assert.deepEqual(REPO.tunes.map((t) => t.name), ['Twinkle Twinkle', 'Ode to Joy', 'Hot Cross Buns', 'Mary Had a Little Lamb']);
   for (const t of REPO.tunes) {
@@ -250,6 +260,8 @@ after(async () => {
 async function open(path, { home = FIX, news = null, published = '', storage = null, width = 1280, height = 900, touch = false } = {}) {
   // Without motion, so the notes stand still where they land to be measured.
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+  await ctx.route('**/home/home.json', (r) => r.fulfill({ contentType: 'application/json', body: REPO_TEXT }));
+  await ctx.route('**/home/news.json', (r) => r.fulfill({ contentType: 'application/json', body: NEWS_TEXT }));
   // What this browser kept from before, put there once.
   if (storage) await ctx.addInitScript((s) => { if (!localStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('seeded', '1'); } }, storage);
   const p = await ctx.newPage();
