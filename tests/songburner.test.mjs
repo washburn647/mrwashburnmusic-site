@@ -353,3 +353,22 @@ test('a first open on a phone on its side or a zoomed-in page shows Add a song a
     await ctx.close();
   }
 });
+
+test('a way back to the main site: the home button on the tab screens, the back arrow in its spot elsewhere', async () => {
+  const { ctx, page, errors } = await open({ signedIn: false });
+  assert.equal(await page.locator('#homeBtn').getAttribute('href'), '/');
+  assert.ok(await page.locator('#homeBtn').isVisible());
+  assert.ok(!(await page.locator('#backBtn').isVisible()));
+  await page.click('#settingsBtn');
+  await page.waitForTimeout(300);
+  assert.ok(!(await page.locator('#homeBtn').isVisible()));
+  assert.ok(await page.locator('#backBtn').isVisible());
+  await page.click('#backBtn');
+  await page.waitForTimeout(300);
+  assert.ok(await page.locator('#homeBtn').isVisible());
+  // The gate links home too.
+  await page.goto(mock.base + '/songburner/gate/');
+  assert.equal(await page.locator('.links a').first().getAttribute('href'), '/');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

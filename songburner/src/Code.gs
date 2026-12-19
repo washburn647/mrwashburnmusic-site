@@ -14,7 +14,7 @@
  *   5. Open the /exec URL, hit "Import from Doc" on first run.
  */
 
-var BUILD    = 'beta 1.13';
+var BUILD    = 'beta 1.14';
 var APP_NAME = 'Song Burner';
 
 /* NOTHING IN HERE IDENTIFIES A PARTICULAR PERSON ANY MORE - 1.60.
@@ -4362,6 +4362,9 @@ button { font-family: inherit; }
 }
 .icon-btn:hover { background: rgba(239,234,224,0.1); }
 .icon-btn[hidden] { visibility: hidden; display: flex; }
+/* The way to the main site shares the back arrow's spot: on the tab screens, where there's no back. */
+#homeBtn[hidden], #homeBtn:not([hidden]) + #backBtn { display: none; }
+#homeBtn img { background: var(--paper); border-radius: 50%; }
 
 .app { flex: 1; max-width: 680px; width: 100%; margin: 0 auto;
   padding: 18px 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
@@ -6487,6 +6490,7 @@ body {
 <div id="toast" class="toast" aria-live="polite"></div>
 
 <header class="topbar">
+  <a class="icon-btn" id="homeBtn" href="/" aria-label="Mr. Washburn Music"><img src="/assets/logo/option-f-notes-badge-icon.svg" alt="" width="30" height="30"></a>
   <button class="icon-btn" id="backBtn" aria-label="Back" hidden>&#8592;</button>
   <h1 class="brand" id="pageTitle">Song Burner</h1>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings">&#9881;</button>
@@ -8015,6 +8019,7 @@ body {
   var appEl = document.getElementById('app');
   var titleEl = document.getElementById('pageTitle');
   var backBtn = document.getElementById('backBtn');
+  var homeBtn = document.getElementById('homeBtn');
   var tabbar = document.getElementById('tabbar');
   // Settings is reached by the gear in the header, not the tab bar.
   var TABS = ['front', 'back', 'library', 'add', 'insights'];
@@ -8669,6 +8674,7 @@ body {
     // a single entry, which used to leave you on the song sheet with no tab bar
     // and no way out; back() falls through to the front burner in that case.
     backBtn.hidden = isTab;
+    homeBtn.hidden = !isTab;
     tabbar.style.display = isTab ? 'flex' : 'none';
     for (var i = 0; i < tabBtns.length; i++) {
       var on = tabBtns[i].getAttribute('data-view') === r.view;

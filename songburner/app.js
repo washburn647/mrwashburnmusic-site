@@ -1495,6 +1495,7 @@
   var appEl = document.getElementById('app');
   var titleEl = document.getElementById('pageTitle');
   var backBtn = document.getElementById('backBtn');
+  var homeBtn = document.getElementById('homeBtn');
   var tabbar = document.getElementById('tabbar');
   // Settings is reached by the gear in the header, not the tab bar.
   var TABS = ['front', 'back', 'library', 'add', 'insights'];
@@ -2149,6 +2150,7 @@
     // a single entry, which used to leave you on the song sheet with no tab bar
     // and no way out; back() falls through to the front burner in that case.
     backBtn.hidden = isTab;
+    homeBtn.hidden = !isTab;
     tabbar.style.display = isTab ? 'flex' : 'none';
     for (var i = 0; i < tabBtns.length; i++) {
       var on = tabBtns[i].getAttribute('data-view') === r.view;

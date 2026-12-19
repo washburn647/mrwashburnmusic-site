@@ -68,6 +68,9 @@ button { font-family: inherit; }
 }
 .icon-btn:hover { background: rgba(239,234,224,0.1); }
 .icon-btn[hidden] { visibility: hidden; display: flex; }
+/* The way to the main site shares the back arrow's spot: on the tab screens, where there's no back. */
+#homeBtn[hidden], #homeBtn:not([hidden]) + #backBtn { display: none; }
+#homeBtn img { background: var(--paper); border-radius: 50%; }
 
 .app { flex: 1; max-width: 680px; width: 100%; margin: 0 auto;
   padding: 18px 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
@@ -2193,6 +2196,7 @@ body {
 <div id="toast" class="toast" aria-live="polite"></div>
 
 <header class="topbar">
+  <a class="icon-btn" id="homeBtn" href="/" aria-label="Mr. Washburn Music"><img src="/assets/logo/option-f-notes-badge-icon.svg" alt="" width="30" height="30"></a>
   <button class="icon-btn" id="backBtn" aria-label="Back" hidden>&#8592;</button>
   <h1 class="brand" id="pageTitle">Song Burner</h1>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings">&#9881;</button>
