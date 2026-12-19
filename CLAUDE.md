@@ -30,7 +30,7 @@ News posts, the Song Videos editor, the Music Library tool, the Museum tool, Gam
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
 `assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
-pulls.
+pulls. `.github/workflows/pull-live.yml` also does this each night, committing to `main` when something changed.
 
 ## Song Burner (`songburner/`)
 
