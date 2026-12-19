@@ -9,3 +9,5 @@ CLAUDE.md
 worker
 tests
 .github
+.wrangler
+node_modules

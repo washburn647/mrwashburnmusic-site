@@ -1655,7 +1655,7 @@ export class Live extends DurableObject {
 
   /* Page feedback (feedbackPost, feedbackStudio), in the object named "feedback":
      fb:<id> → { id, at, path, part, message, name, who, read }; ids sort by time.
-     fbwho:<who> → { times: [recent sends], until: blocked until (Infinity: for good) }
+     fbwho:<who> → { times: [the last day's sends], until: blocked until (Infinity: for good) }
      fbkey → the key the senders' IPs are hashed with. */
   async fbWho(ip) {
     let key = await this.ctx.storage.get('fbkey');
@@ -1670,11 +1670,11 @@ export class Live extends DurableObject {
     const who = await this.fbWho(ip);
     const seen = (await this.ctx.storage.get(`fbwho:${who}`)) || { times: [], until: 0 };
     if (seen.until > now) return false;
-    seen.times = seen.times.filter((t) => now - t < FB_WINDOW);
+    // The day's sends are kept through a pause, so a pause doesn't start the day's count again.
+    seen.times = seen.times.filter((t) => now - t < DAY);
     seen.times.push(now);
-    if (seen.times.length > FB_MAX) {
+    if (seen.times.length > FB_DAY_MAX || seen.times.filter((t) => now - t < FB_WINDOW).length > FB_MAX) {
       seen.until = now + FB_BLOCK;
-      seen.times = [];
       await this.ctx.storage.put(`fbwho:${who}`, seen);
       return false;
     }
@@ -1696,8 +1696,8 @@ export class Live extends DurableObject {
     const items = (await this.fbItems()).reverse().map(({ who, ...item }) => item);
     const senders = await this.ctx.storage.list({ prefix: 'fbwho:' });
     const blocked = [...senders.values()].filter((s) => s.until > now).length;
-    // A sender who is neither blocked nor sending lately needn't be remembered.
-    await this.fbDrop([...senders].filter(([, s]) => s.until <= now && !s.times.some((t) => now - t < FB_WINDOW)).map(([k]) => k));
+    // A sender who is neither blocked nor sent anything today needn't be remembered.
+    await this.fbDrop([...senders].filter(([, s]) => s.until <= now && !s.times.some((t) => now - t < DAY)).map(([k]) => k));
     return { items, blocked };
   }
 
@@ -2254,9 +2254,10 @@ export async function bulletinStudio(request, env, path, me) {
    Durable Object, and never leaves it), so the studio can block a spammer without anyone seeing
    where they are. The site part is worked out here from the page, not taken from the sender.
 
-   Too many from one sender (FB_MAX in FB_WINDOW) blocks them for FB_BLOCK. A whole class on
-   one school network shares one IP, so the limit is generous. Kyle can block a sender for good
-   from a message, and unblock everyone.
+   Too many from one sender (FB_MAX in FB_WINDOW, or FB_DAY_MAX in a day) pauses them for
+   FB_BLOCK. A whole class on one school network shares one IP, so a class sending at once gets
+   through, and a pause is short; the day's limit keeps one sender from flooding the inbox. Kyle
+   can block a sender for good from a message, and unblock everyone.
 
    POST   /api/feedback                        { page, message, name? }   anyone
    GET    /studio/api/feedback/all             every message, newest first, and how many are blocked
@@ -2268,9 +2269,10 @@ export async function bulletinStudio(request, env, path, me) {
 
    It is kept in the LIVE namespace's object named "feedback" (Live's fb* methods), so the
    Worker needs no new Durable Object namespace. */
-export const FB_MAX = 10;
+export const FB_MAX = 40;
 export const FB_WINDOW = 10 * 60e3;
-export const FB_BLOCK = 24 * 3600e3;
+export const FB_DAY_MAX = 200;
+export const FB_BLOCK = 3600e3;
 const FB_KEEP = 3000;
 const MAX_FB = 2000;
 const FB_ID = /^[0-9a-z]{8,40}$/;

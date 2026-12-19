@@ -73,14 +73,16 @@ const LOCK = '<rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="current
 const PERSON = '<circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/>';
 const STAR = '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5-4.9-4.6 6.6-.8z" fill="currentColor"/>';
 
-function recall(store, key) { try { return store.getItem(key); } catch { return null; } }
-function remember(store, key, value) { try { if (value == null) store.removeItem(key); else store.setItem(key, value); } catch { /* private window */ } }
+/* store: 'localStorage' or 'sessionStorage', looked up inside the try: a browser that blocks site
+   data (Safari's Block All Cookies) throws on the lookup itself, and the page must still work. */
+function recall(store, key) { try { return window[store].getItem(key); } catch { return null; } }
+function remember(store, key, value) { try { if (value == null) window[store].removeItem(key); else window[store].setItem(key, value); } catch { /* private window, blocked storage */ } }
 
 /* ---------- What the page lists ---------- */
 
 async function content() {
   if (new URLSearchParams(location.search).has('preview')) {
-    try { const d = JSON.parse(recall(localStorage, 'studio-videos-draft') || 'null'); if (d && d.categories) return d; } catch { /* none */ }
+    try { const d = JSON.parse(recall('localStorage', 'studio-videos-draft') || 'null'); if (d && d.categories) return d; } catch { /* none */ }
   }
   for (const u of ['/api/live/videos.json', 'videos.json']) {
     try {
@@ -110,9 +112,9 @@ async function progress() {
 /* ---------- Who's watching: a student's grade locks what it hasn't had yet ---------- */
 
 function who() {
-  const w = recall(localStorage, WHO_KEY);
+  const w = recall('localStorage', WHO_KEY);
   if (w === 'guest' || GRADES.some(([g]) => g === w)) return w;
-  return recall(localStorage, 'mwm-home-who') === 'grownups' ? 'guest' : '';
+  return recall('localStorage', 'mwm-home-who') === 'grownups' ? 'guest' : '';
 }
 const locked = (cat, item) => item.open !== true && lockedFor(PROGRESS, who(), cat.name, item);
 const openItems = (cat) => cat.items.filter((it) => !locked(cat, it));
@@ -129,7 +131,7 @@ let asking = null;
 function ask() {
   asking?.remove();
   const pick = (w) => {
-    remember(localStorage, WHO_KEY, w);
+    remember('localStorage', WHO_KEY, w);
     asking.remove();
     asking = null;
     showWho();
@@ -160,7 +162,7 @@ function ask() {
 /* ---------- Sound: a soft mallet note, each category a step up the scale ---------- */
 
 let audio = null;
-let soundOn = recall(localStorage, 'mwm-home-sound') !== 'off';
+let soundOn = recall('localStorage', 'mwm-home-sound') !== 'off';
 function ctx() {
   if (!soundOn) return null;
   try {
@@ -195,7 +197,7 @@ const soundBtn = $('sound');
 function showSound() { soundBtn.setAttribute('aria-pressed', String(soundOn)); }
 soundBtn.addEventListener('click', () => {
   soundOn = !soundOn;
-  remember(localStorage, 'mwm-home-sound', soundOn ? 'on' : 'off');
+  remember('localStorage', 'mwm-home-sound', soundOn ? 'on' : 'off');
   showSound();
   if (soundOn) tune([0, 2, 4]);
 });
@@ -206,11 +208,11 @@ showSound();
 const head = (cat, extra = '') => el('i', { class: 'head ' + extra, style: `--c:${cat.color};--i:${cat.n}` }, el('i', { class: 'face' }));
 const glyph = (cat) => el('span', { class: 'glyph', 'aria-hidden': 'true' }, cat.icon);
 
-function seenList() { try { const a = JSON.parse(recall(localStorage, SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function seenList() { try { const a = JSON.parse(recall('localStorage', SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
 const seen = (item) => seenList().includes(item.id);
 function markSeen(item) {
   const a = seenList();
-  if (!a.includes(item.id)) remember(localStorage, SEEN_KEY, JSON.stringify([...a, item.id].slice(-300)));
+  if (!a.includes(item.id)) remember('localStorage', SEEN_KEY, JSON.stringify([...a, item.id].slice(-300)));
 }
 function showIntros() {
   for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
@@ -342,8 +344,8 @@ function sleeping(cat) {
 
 /* ---------- Music Class ---------- */
 
-function loadClass() { try { return JSON.parse(recall(sessionStorage, CLASS_KEY) || 'null'); } catch { return null; } }
-function saveClass(s) { remember(sessionStorage, CLASS_KEY, s ? JSON.stringify(s) : null); }
+function loadClass() { try { return JSON.parse(recall('sessionStorage', CLASS_KEY) || 'null'); } catch { return null; } }
+function saveClass(s) { remember('sessionStorage', CLASS_KEY, s ? JSON.stringify(s) : null); }
 
 function startClass() {
   const order = CATS.filter((c) => openItems(c).length).map((c) => c.id);
@@ -451,7 +453,7 @@ let pushed = false;     // the video's address was added to this tab's history b
 /* A tap on a video: a page of its own opens; anything else plays over the page. */
 function open(cat, item, inClass, intro = false) {
   if (item.play.kind === 'page') {
-    remember(sessionStorage, FROM_KEY, location.pathname + location.search + location.hash);
+    remember('sessionStorage', FROM_KEY, location.pathname + location.search + location.hash);
     location.assign(item.play.href);
     return;
   }

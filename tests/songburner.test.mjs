@@ -334,3 +334,22 @@ test('a first open with a slow engine file still starts (iPhone home screen)', a
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a first open on a phone on its side or a zoomed-in page shows Add a song and Restore a backup above the tab bar', async () => {
+  for (const [width, height] of [[844, 390], [667, 375], [640, 400], [740, 360], [390, 844]]) {
+    mock.reset();
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(mock.base + '/songburner/');
+    await page.waitForSelector('.empty-actions .btn');
+    const r = await page.evaluate(() => {
+      const tab = document.querySelector('.tabbar').getBoundingClientRect();
+      return [...document.querySelectorAll('.empty-actions .btn')].map((b) => [b.textContent, b.getBoundingClientRect().bottom <= tab.top]);
+    });
+    assert.deepEqual(r, [['Add a song', true], ['Restore a backup', true]], `${width}×${height}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});

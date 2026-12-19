@@ -221,6 +221,27 @@ test('on a phone, nothing runs off the side', async () => {
   await p.close();
 });
 
+test('with site data blocked (Safari’s Block All Cookies), the page still asks, and shows the categories', async () => {
+  const p = await browser.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  // Such a browser throws on the lookup itself, not on getItem.
+  await p.addInitScript(() => {
+    const no = () => { throw new DOMException('The operation is insecure.', 'SecurityError'); };
+    Object.defineProperty(window, 'localStorage', { get: no, configurable: true });
+    Object.defineProperty(window, 'sessionStorage', { get: no, configurable: true });
+  });
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(FIX) }));
+  await p.goto(mock.base + '/videos/');
+  await p.click('.ask-btn.no');
+  await p.waitForSelector('.tile');
+  assert.deepEqual(await p.locator('.tile-name').allInnerTexts(), ['Vocal Warmup', 'Song Fragments', 'Arioso', 'Songtales']);
+  await p.click('.tile:not(.empty)');
+  await p.waitForSelector('.card');
+  assert.deepEqual(errs, []);
+  await p.close();
+});
+
 test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play intro brings it back', async () => {
   const p = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   await guest(p);

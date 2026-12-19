@@ -76,8 +76,9 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
 .ws-clock-icon, .ws-final-icon { display: grid; color: var(--c); }
 .ws-clock-icon svg { width: 28px; height: 28px; }
 .ws-final-icon svg { width: 64px; height: 64px; }
-.ws-dots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 40vw; }
-.ws-dots i { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--c) 45%, #fff); }
+.ws-dots { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; max-width: 40vw; }
+/* One row: on a narrow phone the dots get smaller rather than wrap. */
+.ws-dots i { flex: 0 1 auto; width: 18px; min-width: 8px; aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--c) 45%, #fff); }
 .ws-dots i.on { background: var(--gold); box-shadow: inset 0 0 0 2.5px #c99600; animation: ws-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes ws-pop { 40% { transform: scale(1.4); } }
 
@@ -112,7 +113,7 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
 .ws-board.cheer .ws-cell { animation: ws-wave .6s cubic-bezier(.3, 1.6, .5, 1) calc((var(--j, 0) * 40ms) + (var(--d, 0) * 1ms)) 2; }
 
 /* The words to find. */
-.ws-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ws-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; container-type: inline-size; }
 .ws-list { list-style: none; margin: 0; padding: 4px 4px 8px; display: grid; align-content: start; gap: 8px; overflow-y: auto; }
 .ws-word button {
   position: relative;
@@ -162,30 +163,44 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
   box-shadow: 0 2px 0 color-mix(in srgb, var(--w) 60%, #000);
 }
 
-.ws-cat-box { position: relative; flex: none; }
-.ws-cat-box::before {
+/* Mookie: as tall as his box, never wider than it (222/200 is his drawing), and gone when the
+   words leave him too little room. */
+.ws-cat-box { position: relative; flex: none; container-type: size; }
+.ws-cat-box .ws-cat { left: 50%; bottom: 8px; height: 92%; height: min(92cqh, 111cqw); transform: translateX(-50%); }
+.ws-cat-box .ws-cat::before {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 4px;
-  width: 64%;
+  bottom: -4px;
+  z-index: -1;
+  width: 110%;
   height: 14px;
   transform: translateX(-50%);
   border-radius: 50%;
   background: rgba(47, 74, 58, .14);
 }
-.ws-cat-box .ws-cat { left: 50%; bottom: 8px; height: 92%; transform: translateX(-50%); }
+@container (max-height: 79px) { .ws-cat-box .ws-cat { display: none; } }
 
+/* On its side: every word shows, Mookie gets the room left under them. */
 @media (orientation: landscape) {
-  .ws-side { width: clamp(210px, 30vw, 340px); }
-  .ws-list { flex: 1; }
-  .ws-cat-box { height: clamp(110px, 26dvh, 220px); }
+  .ws-side { width: clamp(210px, 30vw, 340px); gap: 0; }
+  .ws-list { flex: 0 1 auto; }
+  .ws-cat-box { flex: 1 1 0; min-height: 0; max-height: clamp(110px, 26dvh, 220px); margin-top: auto; }
+  /* 7.2: TAMBOURINE, the widest word a game can have, is 7.2 times as wide as its letters are tall. */
+  .ws-letters-of { font-size: min(22px, calc((100cqi - 86px) / 7.2)); }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  .ws-list { gap: 6px; }
+  .ws-word button { min-height: 48px; padding-block: 3px; }
+  .ws-pic { width: 38px; height: 38px; }
+  .ws-emoji { font-size: 30px; }
+  .ws-word.found .ws-title { display: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .ws-cat-box { display: none; }
   .ws-main { justify-content: center; }
   .ws-area { flex: 0 1 calc(100dvh - 72px); }
-  .ws-side { flex: 1; width: auto; max-width: 500px; }
+  .ws-side { flex: 1; width: auto; max-width: 500px; container-name: ws-short; }
   .ws-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; }
   .ws-word.found .ws-title { display: none; }
   .ws-word button { min-height: 46px; padding-block: 3px; }
@@ -193,11 +208,20 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
   .ws-emoji { font-size: 28px; }
   .ws-letters-of { font-size: 19px; }
 }
+/* Two columns too narrow for a picture beside its word: the picture goes on top. */
+@container ws-short (max-width: 423px) {
+  .ws-word button { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; }
+  .ws-text { justify-items: center; }
+  .ws-pic { width: 30px; height: 30px; }
+  .ws-emoji { font-size: 24px; }
+  .ws-letters-of { font-size: min(17px, calc((50cqi - 20px) / 6.8)); letter-spacing: .06em; }
+}
 @media (orientation: portrait) {
   .ws-main { flex-direction: column; }
   .ws-side { order: -1; flex-direction: row; align-items: center; }
-  .ws-dots { gap: 4px; }
-  .ws-dots i { width: 13px; height: 13px; }
+  .ws-hud { gap: 6px; }
+  .ws-dots { gap: 3px; }
+  .ws-dots i { width: 13px; min-width: 6px; }
   .ws-list { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 2px; overflow: visible; }
   .ws-word button { min-height: 48px; padding: 4px 12px 4px 6px; gap: 6px; }
   .ws-pic { width: 36px; height: 36px; }
@@ -205,6 +229,13 @@ body.ws #app { flex: 1; display: flex; flex-direction: column; }
   .ws-letters-of { font-size: 19px; }
   .ws-word.found .ws-title { display: none; }
   .ws-cat-box { width: clamp(64px, 16vw, 110px); align-self: stretch; min-height: 84px; }
+}
+/* A phone: smaller words, so more fit on a row and the letters stay big. */
+@media (orientation: portrait) and (max-width: 500px) {
+  .ws-word button { min-height: 42px; padding: 3px 9px 3px 4px; gap: 4px; }
+  .ws-pic { width: 30px; height: 30px; }
+  .ws-emoji { font-size: 24px; }
+  .ws-letters-of { font-size: 16px; letter-spacing: .05em; }
 }
 
 @media (max-width: 560px) {

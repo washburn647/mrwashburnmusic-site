@@ -22,6 +22,8 @@ h1 { font-weight: 600; margin: 0; }
 .studio-nav::-webkit-scrollbar { display: none; }
 .studio-nav a { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px; border-radius: 999px; color: #5B6B5F; text-decoration: none; }
 .studio-nav a:hover, .studio-nav a:focus-visible { background: #EFE8D6; color: #2F4A3A; outline: none; }
+/* Inside, since the bar scrolls sideways and would cut a ring outside. */
+.studio-nav a:focus-visible, .studio-nav .sn-tools a[aria-current="page"]:focus-visible { box-shadow: inset 0 0 0 3px #2F4A3A; }
 .studio-nav img { width: 22px; height: 22px; border-radius: 6px; }
 .studio-nav .sn-home { padding-left: 4px; }
 .studio-nav .sn-sec { font-weight: 600; color: var(--tint); }
