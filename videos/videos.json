@@ -1,35 +1,172 @@
 {
  "categories": [
-  {"id": "vocal-warmup", "name": "Vocal Warmup", "icon": "🎤", "color": "#7D8783", "items": [
-   {"id": "slide-whistle", "title": "Slide Whistle", "link": "/videos/slide-whistle/", "pic": "/videos/slide-whistle/pics/cover.jpg"},
-   {"id": "spectrogram", "title": "Spectrogram", "link": "/videos/spectrogram/", "pic": "/videos/spectrogram/pics/cover.jpg"}
-  ] },
-  {"id": "song-fragments", "name": "Song Fragments", "icon": "🧩", "color": "#DC3B30", "items": [
-   {"id": "charlie", "title": "Charlie Over the Ocean", "link": "/videos/charlie/", "pic": "/videos/charlie/pics/cover.jpg"},
-   {"id": "no-more-pie", "title": "No More Pie", "link": "/videos/no-more-pie/", "pic": "/videos/no-more-pie/pics/cover.jpg"}
-  ] },
-  {"id": "simple-songs", "name": "Simple Songs", "icon": "🎵", "color": "#EC7F1A", "items": [] },
-  {"id": "arioso", "name": "Arioso", "icon": "💬", "color": "#E0A800", "items": [
-   {"id": "fox", "title": "Talk to the Fox", "link": "/videos/fox/", "pic": "/videos/fox/pics/cover.jpg"}
-  ] },
-  {"id": "movement-exploration", "name": "Movement Exploration", "icon": "🦋", "color": "#4E9A35", "items": [
-   {"id": "balloon-dance", "title": "Balloon Dance", "link": "/videos/balloon-dance/", "pic": "/videos/balloon-dance/pics/cover.jpg"},
-   {"id": "shake-freeze", "title": "Shake and Freeze", "link": "/videos/shake-freeze/", "pic": "/videos/shake-freeze/pics/cover.jpg"}
-  ] },
-  {"id": "form-and-expression", "name": "Form and Expression", "icon": "🎭", "color": "#3F7FD0", "items": [
-   {"id": "telephone-poles", "title": "Two Tall Telephone Poles", "link": "/videos/telephone-poles/", "pic": "/videos/telephone-poles/pics/cover.jpg"},
-   {"id": "sailor", "title": "A Sailor Went to Sea", "link": "/videos/sailor/", "pic": "/videos/sailor/pics/cover.jpg"}
-  ] },
-  {"id": "beat-motions", "name": "Beat Motions", "icon": "👏", "color": "#4B4FB0", "items": [
-   {"id": "aiken-drum", "title": "Aiken Drum", "link": "/videos/aiken-drum/", "pic": "/videos/aiken-drum/pics/cover.jpg"},
-   {"id": "mother-goonie-bird", "title": "Mother Goonie Bird", "link": "/videos/mother-goonie-bird/", "pic": "/videos/mother-goonie-bird/pics/cover.jpg"},
-   {"id": "miss-white", "title": "Miss White", "link": "/videos/miss-white/", "pic": "/videos/miss-white/pics/cover.jpg"}
-  ] },
-  {"id": "songtales", "name": "Songtales", "icon": "📖", "color": "#8E44AD", "items": [
-   {"id": "rooster", "title": "Had a Little Rooster", "link": "/videos/rooster/", "pic": "/videos/rooster/pics/cover.jpg"},
-   {"id": "jenny-jenkins", "title": "Jenny Jenkins", "link": "/videos/jenny-jenkins/", "pic": "/videos/jenny-jenkins/pics/cover.jpg"},
-   {"id": "old-woman", "title": "There Was an Old Woman Who Swallowed a Fly", "link": "/videos/old-woman/clips/old-woman.mp4", "pic": "/videos/old-woman/pics/cover.jpg", "skip": 21},
-   {"id": "spaghetti", "title": "On Top of Spaghetti", "link": "/videos/spaghetti/clips/spaghetti.mp4", "pic": "/videos/spaghetti/pics/cover.jpg", "skip": 28}
-  ] }
+  {
+   "id": "vocal-warmup",
+   "name": "Vocal Warmup",
+   "icon": "🎤",
+   "color": "#7D8783",
+   "items": [
+    {
+     "id": "vmxf8wsyr5wh",
+     "title": "Slide Whistle",
+     "link": "/videos/slide-whistle/",
+     "pic": "/videos/slide-whistle/pics/cover.jpg"
+    },
+    {
+     "id": "spectrogram",
+     "title": "Spectrogram",
+     "link": "/videos/spectrogram/",
+     "pic": "/videos/spectrogram/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "song-fragments",
+   "name": "Song Fragments",
+   "icon": "🧩",
+   "color": "#DC3B30",
+   "items": [
+    {
+     "id": "charlie",
+     "title": "Charlie Over the Ocean",
+     "link": "/videos/charlie/",
+     "pic": "/videos/charlie/pics/cover.jpg"
+    },
+    {
+     "id": "no-more-pie",
+     "title": "No More Pie",
+     "link": "/videos/no-more-pie/",
+     "pic": "/videos/no-more-pie/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "simple-songs",
+   "name": "Simple Songs",
+   "icon": "🎵",
+   "color": "#EC7F1A",
+   "items": [
+    {
+     "id": "vmxfi5x22mru",
+     "title": "Closet Key",
+     "link": "/videos/closet-key/",
+     "pic": "/videos/closet-key/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "arioso",
+   "name": "Arioso",
+   "icon": "💬",
+   "color": "#E0A800",
+   "items": [
+    {
+     "id": "fox",
+     "title": "Talk to the Fox",
+     "link": "/videos/fox/",
+     "pic": "/videos/fox/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "movement-exploration",
+   "name": "Movement Exploration",
+   "icon": "🦋",
+   "color": "#4E9A35",
+   "items": [
+    {
+     "id": "balloon-dance",
+     "title": "Balloon Dance",
+     "link": "/videos/balloon-dance/",
+     "pic": "/videos/balloon-dance/pics/cover.jpg"
+    },
+    {
+     "id": "shake-freeze",
+     "title": "Shake and Freeze",
+     "link": "/videos/shake-freeze/",
+     "pic": "/videos/shake-freeze/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "form-and-expression",
+   "name": "Form and Expression",
+   "icon": "🎭",
+   "color": "#3F7FD0",
+   "items": [
+    {
+     "id": "telephone-poles",
+     "title": "Two Tall Telephone Poles",
+     "link": "/videos/telephone-poles/",
+     "pic": "/videos/telephone-poles/pics/cover.jpg"
+    },
+    {
+     "id": "sailor",
+     "title": "A Sailor Went to Sea",
+     "link": "/videos/sailor/",
+     "pic": "/videos/sailor/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "beat-motions",
+   "name": "Beat Motions",
+   "icon": "👏",
+   "color": "#4B4FB0",
+   "items": [
+    {
+     "id": "aiken-drum",
+     "title": "Aiken Drum",
+     "link": "/videos/aiken-drum/",
+     "pic": "/videos/aiken-drum/pics/cover.jpg"
+    },
+    {
+     "id": "mother-goonie-bird",
+     "title": "Mother Goonie Bird",
+     "link": "/videos/mother-goonie-bird/",
+     "pic": "/videos/mother-goonie-bird/pics/cover.jpg"
+    },
+    {
+     "id": "miss-white",
+     "title": "Miss White",
+     "link": "/videos/miss-white/",
+     "pic": "/videos/miss-white/pics/cover.jpg"
+    }
+   ]
+  },
+  {
+   "id": "songtales",
+   "name": "Songtales",
+   "icon": "📖",
+   "color": "#8E44AD",
+   "items": [
+    {
+     "id": "rooster",
+     "title": "Had a Little Rooster",
+     "link": "/videos/rooster/",
+     "pic": "/videos/rooster/pics/cover.jpg"
+    },
+    {
+     "id": "jenny-jenkins",
+     "title": "Jenny Jenkins",
+     "link": "/videos/jenny-jenkins/",
+     "pic": "/videos/jenny-jenkins/pics/cover.jpg"
+    },
+    {
+     "id": "old-woman",
+     "title": "There Was an Old Woman Who Swallowed a Fly",
+     "link": "/videos/old-woman/clips/old-woman.mp4",
+     "pic": "/videos/old-woman/pics/cover.jpg",
+     "skip": 21
+    },
+    {
+     "id": "spaghetti",
+     "title": "On Top of Spaghetti",
+     "link": "/videos/spaghetti/clips/spaghetti.mp4",
+     "pic": "/videos/spaghetti/pics/cover.jpg",
+     "skip": 28
+    }
+   ]
+  }
  ]
 }
