@@ -3477,6 +3477,13 @@ a backup** sat under the tab bar until you scrolled, so the first screen showed
 nothing to press. Under 500px tall the header and the empty note take less room,
 and with the width for it the two buttons sit side by side.
 
+## The way to the main site — beta 1.14
+
+Song Burner lives on mrwashburnmusic.com, and once the site launched there had to be a
+way back to it. The site's badge sits in the header's left corner on the tab screens and
+goes to `/`. Every other screen already has its back arrow there, so the two take turns in
+the one spot instead of crowding the title. The sign-in gate links home beside Privacy and Terms.
+
 ## Working on the code
 
 The page lives in one template literal at the bottom. Three characters must
