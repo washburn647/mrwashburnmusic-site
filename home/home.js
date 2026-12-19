@@ -338,6 +338,14 @@ function runSlides() {
   clearInterval(slideTimer);
   if (!still.matches) slideTimer = setInterval(() => { if (!document.hidden && !site.hidden) showSlide(slide + 1); }, 5000);
 }
+function shuffled(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 function photos(list) {
   slides = list.map((p) => {
     const img = el('img', { src: p.file.startsWith('/') ? p.file : `/home/photos/${p.file}`, alt: '' });
@@ -375,7 +383,7 @@ if (C) {
   if (C.grownButton) gate.querySelector('.door-grown .door-name').textContent = C.grownButton;
   $('sign').textContent = C.sign;
   $('sign').hidden = !C.sign;
-  photos(C.photos);
+  photos(C.shuffle ? shuffled(C.photos) : C.photos);
   tunes(C.tunes);
   // A homepage published before the tour has none: the repo's stops stand in.
   let tour = C.tour;

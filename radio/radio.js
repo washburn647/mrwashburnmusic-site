@@ -58,7 +58,7 @@
 
   // ---------- elements ----------
   const radio = $('radio'), scale = $('scale'), needle = $('needle'), dial = $('dial');
-  const freqEl = $('freq'), nameEl = $('name'), meter = $('meter');
+  const freqEl = $('freq'), nameEl = $('name'), nowEl = $('now'), meter = $('meter');
   const powerBtn = $('power'), scanBtn = $('scan'), tuneKnob = $('tune'), volKnob = $('vol');
   const bars = [...meter.querySelectorAll('i')];
   // the number on the needle (Options: off, while tuning, always)
@@ -366,7 +366,45 @@
       name = failedUrls.has(st.url) ? 'No signal' : st.name;
     }
     if (nameEl.textContent !== name) nameEl.textContent = name;
-    if (here !== mediaFor) { mediaFor = here; setMedia(here); }
+    if (here !== mediaFor) { mediaFor = here; watchNow(here); }
+  }
+
+  // ---------- what's on: the song, its artist and album, when the station says ----------
+  // (/api/radio/now, worker/index.js; radio/now.js says what may be shown)
+  let song = null, nowTimer = 0;
+  function watchNow(st) {
+    clearTimeout(nowTimer);
+    showNow(null, st);
+    if (!st || failedUrls.has(st.url)) return;
+    const ask = async () => {
+      let j = null;
+      if (!document.hidden) {
+        try {
+          const r = await fetch('/api/radio/now?u=' + encodeURIComponent(st.url));
+          if (r.ok) j = await r.json();
+        } catch (e) { /* offline: keep what's shown */ }
+      }
+      if (mediaFor !== st) return;
+      if (j) showNow(j, st);
+      nowTimer = setTimeout(ask, 20000);
+    };
+    nowTimer = setTimeout(ask, 600);   // a scan or a seek passing by doesn't ask
+  }
+  function showNow(j, st) {
+    const same = (v) => v && st && v.toLowerCase() === st.name.toLowerCase();
+    song = j && j.title && !same(j.title) ? j : null;
+    const parts = song ? [song.title, song.artist, song.album].filter(Boolean) : [];
+    const text = parts.join(' · ');
+    if (nowEl.title !== text) {
+      nowEl.textContent = '';
+      parts.forEach((t, i) => {
+        const b = document.createElement(i ? 'span' : 'b');
+        b.textContent = t;
+        nowEl.appendChild(b);
+      });
+      nowEl.title = text;
+    }
+    setMedia(st);
   }
   function paint() {
     const f = state.freq;
@@ -582,7 +620,9 @@
     if (!('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.metadata = st && window.MediaMetadata
-        ? new MediaMetadata({ title: st.name, artist: fmt(st.freq) + ' FM' }) : null;
+        ? new MediaMetadata(song
+          ? { title: song.title, artist: song.artist || st.name, album: song.album || st.name + ' · ' + fmt(st.freq) + ' FM' }
+          : { title: st.name, artist: fmt(st.freq) + ' FM' }) : null;
     } catch (e) { /* ignore */ }
   }
   if ('mediaSession' in navigator) {
@@ -980,6 +1020,181 @@
     glideTo(freq);
   });
 
+  // ---------- profiles ----------
+  // A profile is a dial (its stations and where they sit), with its look and options, kept on
+  // this device under a name. Share sends it as a link (the profile rides in the link's #, so it
+  // never reaches the site); opening the link on another device puts it in that radio's list.
+  // The kids' radio takes only stations from its own library, whatever a link holds.
+  const profUl = $('profiles'), profForm = $('saveProf');
+  const PROF_MAX = 20, PROF_STATIONS = 60;
+  if (!Array.isArray(state.profiles)) state.profiles = [];
+  let newProf = '';
+
+  function httpsLink(raw) {
+    let u;
+    try { u = new URL(String(raw)); } catch (e) { return ''; }
+    if (u.protocol === 'http:') u.protocol = 'https:';
+    if (u.protocol !== 'https:' || u.username || u.password || !u.hostname.includes('.')) return '';
+    return u.href.slice(0, 500);
+  }
+  // only the fields a profile has, each in range; null when there's nothing to keep
+  function cleanProfile(p) {
+    if (!p || typeof p !== 'object') return null;
+    const n = String(p.n || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!n || !Array.isArray(p.s)) return null;
+    const s = [];
+    for (const x of p.s.slice(0, PROF_STATIONS)) {
+      if (!x || typeof x !== 'object' || !isFinite(+x.f)) continue;
+      const o = { f: r1(clamp(+x.f, LO, HI)) };
+      if (typeof x.c === 'string' && /^[\w:.-]{1,60}$/.test(x.c)) o.c = x.c;
+      if (!KIDS) {
+        const u = x.u && httpsLink(x.u);
+        if (u) o.u = u;
+        const nm = String(x.n || '').trim().slice(0, 40);
+        if (nm) o.n = nm;
+      }
+      if (o.c || o.u) s.push(o);
+    }
+    if (!s.length) return null;
+    const out = { n, s };
+    if (SKINS[p.k]) out.k = p.k;
+    const po = p.o && typeof p.o === 'object' ? p.o : {};
+    const o = {};
+    if (['knob', 'across', 'updown'].includes(po.tuner)) o.tuner = po.tuner;
+    if (['off', 'tuning', 'always'].includes(po.tag)) o.tag = po.tag;
+    if (isFinite(+po.static) && po.static !== null && po.static !== '') o.static = clamp(+po.static, 0, 1);
+    if (typeof po.chatter === 'boolean') o.chatter = po.chatter;
+    if ([4, 7, 15].includes(po.scanWait)) o.scanWait = po.scanWait;
+    if (typeof po.ahead === 'boolean') o.ahead = po.ahead;
+    if (Object.keys(o).length) out.o = o;
+    return out;
+  }
+  function currentProfile(name) {
+    const s = [...state.stations].sort((a, b) => a.freq - b.freq).map((d) => {
+      const known = d.cat && catalog && catalog.stations.some((c) => c.id === d.cat);
+      const o = { f: d.freq };
+      if (d.cat) o.c = d.cat;
+      if (!KIDS) { o.n = d.name; if (!known) o.u = d.url; }
+      return o;
+    });
+    const o = {};
+    for (const k of Object.keys(OPTS)) o[k] = opts[k];
+    return cleanProfile({ n: name, k: state.skin, o, s });
+  }
+  function keepProfile(p) {
+    const at = state.profiles.findIndex((q) => q.n.toLowerCase() === p.n.toLowerCase());
+    if (at >= 0) state.profiles.splice(at, 1);
+    state.profiles.unshift(p);
+    state.profiles.length = Math.min(state.profiles.length, PROF_MAX);
+    save();
+  }
+  function loadProfile(p) {
+    const byId = new Map((catalog ? catalog.stations : []).map((c) => [c.id, c]));
+    const list = [];
+    p.s.forEach((x, i) => {
+      const c = x.c ? byId.get(x.c) : null;
+      if (KIDS && !c) return;
+      const url = c ? c.url : x.u;
+      if (!url || list.some((d) => d.url === url)) return;
+      let name = KIDS ? c.name : x.n || (c && c.name);
+      if (!name) { try { name = new URL(url).hostname.replace(/^www\./, '').split('.')[0]; } catch (e) { name = 'Station'; } }
+      const d = { id: c ? 'c:' + c.id : 'u' + Date.now().toString(36) + i, name, url, freq: x.f };
+      if (c) d.cat = c.id;
+      list.push(d);
+    });
+    if (!list.length) return;
+    userTouch();
+    dropAll();
+    state.stations = list;
+    list.forEach((d) => failedUrls.delete(d.url));
+    if (p.k) setSkin(p.k);
+    if (p.o) { Object.assign(opts, p.o); setTuner(); showTag(); }
+    changed(); renderList(); renderLibrary();
+  }
+
+  // the link: the profile as JSON, squeezed (deflate) where the browser can, in base64url
+  const b64u = (bytes) => { let t = ''; for (const b of bytes) t += String.fromCharCode(b); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  async function pack(p) {
+    const raw = new TextEncoder().encode(JSON.stringify(p));
+    if (window.CompressionStream) { try { return 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* plain */ } }
+    return 'j' + b64u(raw);
+  }
+  async function unpack(t) {
+    if (!t || t.length > 20000) return null;
+    try {
+      let bytes = unb64u(t.slice(1));
+      if (t[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+      else if (t[0] !== 'j') return null;
+      if (bytes.length > 100000) return null;
+      return cleanProfile(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch (e) { return null; }
+  }
+  async function shareProfile(p, btn) {
+    const url = location.origin + location.pathname + '#p=' + await pack(p);
+    if (navigator.share) {
+      try { await navigator.share({ title: p.n, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Share'; }, 1600);
+    } catch (e) { window.prompt('', url); }
+  }
+
+  function renderProfiles() {
+    profUl.textContent = '';
+    for (const p of state.profiles) {
+      const li = document.createElement('li');
+      li.classList.toggle('new', p.n === newProf);
+      const info = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = p.n;
+      const sm = document.createElement('small');
+      sm.textContent = p.s.length + (p.s.length === 1 ? ' station' : ' stations');
+      info.append(b, sm);
+      const load = document.createElement('button');
+      load.type = 'button'; load.className = 'load'; load.textContent = 'Load';
+      load.setAttribute('aria-label', 'Load ' + p.n);
+      load.addEventListener('click', () => { newProf = ''; loadProfile(p); renderProfiles(); });
+      const share = document.createElement('button');
+      share.type = 'button'; share.className = 'share'; share.textContent = 'Share';
+      share.setAttribute('aria-label', 'Share ' + p.n);
+      share.addEventListener('click', () => shareProfile(p, share));
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'rm'; rm.textContent = '✕';
+      rm.setAttribute('aria-label', 'Remove ' + p.n);
+      rm.addEventListener('click', () => { state.profiles = state.profiles.filter((q) => q !== p); save(); renderProfiles(); });
+      li.append(info, load, share, rm);
+      profUl.appendChild(li);
+    }
+  }
+  $('open').addEventListener('click', renderProfiles);
+  profForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = currentProfile(profForm.elements.name.value);
+    if (!p) return;
+    newProf = '';
+    keepProfile(p);
+    profForm.reset();
+    renderProfiles();
+  });
+  // a shared link: its profile joins this radio's list, ready to load
+  async function takeLink() {
+    const m = /^#p=([\w-]+)$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const p = await unpack(m[1]);
+    if (!p) return;
+    // a name from someone else's device, on the kids' radio, goes through the same check as song titles
+    if (KIDS) { try { if ((await import('/radio/now.js')).unfit(p.n)) p.n = 'Profile'; } catch (e) { p.n = 'Profile'; } }
+    keepProfile(p);
+    newProf = p.n;
+    renderList(); renderLibrary(); renderProfiles();
+    if (!dlg.open) dlg.showModal();
+  }
+  addEventListener('hashchange', takeLink);
+
   // ---------- start ----------
   setSkin(state.skin);
   drawMarks();
@@ -987,4 +1202,5 @@
   paint();
   paintSignal();
   loadCatalog();
+  takeLink();
 })();

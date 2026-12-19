@@ -187,11 +187,13 @@ body[data-who="grownups"] {
   --big: clamp(84px, 15vw, 200px);     /* the big note head's width */
   --tune-ink: var(--panel-ink);
   --tune-paper: var(--panel);
+  --top-h: 64px;                       /* the band at the top; the photos start under it */
 }
 /* The photos fill a window between the text and the big note, and fade into the page at its edges. */
 .slides {
   position: absolute;
-  top: 0; bottom: 0; left: 34%; right: 7%;
+  top: var(--top-h); bottom: 0; left: 34%; right: 7%;
+  overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 36%, #000 80%, transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 36%, #000 80%, transparent 100%);
 }
@@ -219,7 +221,17 @@ body[data-who="kids"] .stage { --lift: 1.05; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-block: 14px;
+  height: var(--top-h);
+}
+/* A band of the panel's colour behind the top, the full width of the page, so the buttons stand
+   clear of the photos. */
+.top::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: var(--panel);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--panel-ink) 18%, transparent);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 21px; text-decoration: none; }
 .brand img { width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel-ink); }
@@ -309,7 +321,7 @@ body[data-who="kids"] .bighead .face::after { right: 29%; }
   .hero-text { max-width: 100%; }
   .bignote { bottom: 0; }
   .slides {
-    top: 22%; left: 0; right: 0;
+    top: max(22%, var(--top-h)); left: 0; right: 0;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
   }
 }

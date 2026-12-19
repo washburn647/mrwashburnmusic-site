@@ -30,6 +30,7 @@
       <div class="readout" aria-live="polite">
         <span class="freq"><span id="freq">99.3</span><small>FM</small></span>
         <span class="name" id="name"></span>
+        <span class="now" id="now"></span>
       </div>
 
       <div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -107,6 +108,13 @@
       </header>
       <ul id="stations"></ul>
       <button class="reset" id="reset" type="button" hidden>Reset to Kyle’s picks</button>
+
+      <h3 class="lib-h">Profiles</h3>
+      <ul id="profiles"></ul>
+      <form class="prof-save" id="saveProf" autocomplete="off">
+        <input name="name" maxlength="30" required placeholder="Name" aria-label="Profile name" spellcheck="false">
+        <button class="pill" type="submit">Save</button>
+      </form>
 
       <h3 class="lib-h">Add stations</h3>
       <input class="search" id="q" type="search" placeholder="Search all stations" aria-label="Search all stations" autocomplete="off" spellcheck="false">

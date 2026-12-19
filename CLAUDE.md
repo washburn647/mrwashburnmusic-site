@@ -126,6 +126,15 @@ and their voice draws its own line, for stars. Read `videos/slide-whistle/README
   same mic rules (`tests/slide-whistle.test.mjs` checks its code too).
 - Each slide's line in `slides.js` was traced from Kyle's recording; a new slide needs one.
 
+## Spectrogram (`videos/spectrogram/`)
+
+Kyle's vocal warm-up after Chrome Music Lab's spectrogram: the board plays two patterns, then
+the students draw their own; each is sung back for the Slide Whistle's stars. Read
+`videos/spectrogram/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/spectrogram.test.mjs`
+  checks its code too). It uses `slide-whistle/match.js` and `voice.js`: a change there reaches both.
+
 ## Talk to the Fox (`videos/fox/`)
 
 Kyle's arioso (vocal improvisation) player: the fox sings, the student sings back an answer of
@@ -150,6 +159,14 @@ then pop (fall down) or let go (fly around). Read `videos/balloon-dance/README.m
 Its clips are packed like Closet Key's, keyed with our own key (the pump stick is green too; the
 README says how). Tests: `tests/balloon-dance.test.mjs`.
 
+## No More Pie (`videos/no-more-pie/`)
+
+Kyle's echo song at a picnic: each line's food or thing does what he sings, and the mic listens
+to each echo (loudness only) for stars. Read `videos/no-more-pie/README.md` first.
+
+- It listens with `videos/echo/listen.js`, under the same mic rules (`tests/no-more-pie.test.mjs`
+  checks its code too). With the mic off or quiet the song plays straight through.
+
 ## A Sailor Went to Sea (`videos/sailor/`)
 
 Kyle's form and expression song on a ship's deck: the motions step by step, then the class picks
@@ -158,6 +175,16 @@ Fast or Jumble, and again, the other one, or Goodbye. Read `videos/sailor/README
 - Its clips are packed (Kyle on top, his cut-out underneath), cut from Kyle's green-screen take,
   with his guitar laid under the sung verses, by `tools/sailor_clips.py`, which also writes
   `song.js` (don't edit that by hand).
+
+## Miss White (`videos/miss-white/`)
+
+Kyle's inner hearing rhyme: say every line, then the class moves pictures down to the think line
+and those lines of his verse go silent, for them to think. Read `videos/miss-white/README.md` first.
+
+- Its clips are packed like Closet Key's, cut from Kyle's green-screen take by
+  `tools/miss_white_clips.py`, which also writes `song.js` (each take's beat and where each line
+  starts; don't edit that by hand). The player mutes a line with its Web Audio gain, on the beat.
+  Tests: `tests/miss-white.test.mjs`.
 
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 

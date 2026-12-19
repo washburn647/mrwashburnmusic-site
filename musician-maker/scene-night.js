@@ -72,7 +72,7 @@ function seeded(seed) {
 
 const GAGS = {
   win: { choir: 'The alley choir sings it back in harmony', conga: 'A conga line along the fence', fish: 'A new friend brings a fish skeleton', rose: 'A rose from a balcony', pyramid: 'A cat pyramid howls, and the moon winks', drums: 'A trash-can drum circle' },
-  fail: { gang: 'The tomcat gang, a poof, and up a tree', trashcan: 'Into a trash can, and the lid clangs shut', biker: 'A biker revs, and he faints legs-up', balloon: 'Red eyes everywhere, and he floats away', boot: 'The neighbour throws a boot', diss: 'Out-yowled by a terrible diss song' },
+  fail: { gang: 'The tomcat gang, a poof, and up a tree', trashcan: 'Into a trash can, and the lid clangs shut', biker: 'A biker revs, and he faints legs-up', balloon: 'Red eyes everywhere, and he floats away', boot: 'The neighbor throws a boot', diss: 'Out-yowled by a terrible diss song' },
 };
 const winGag = gagDeck(['choir', 'choir', 'conga', 'fish', 'rose', 'pyramid', 'drums'], () => nightCalls.gagsOn?.win);
 const failGag = gagDeck(['gang', 'gang', 'trashcan', 'biker', 'balloon', 'boot', 'diss'], () => nightCalls.gagsOn?.fail);
@@ -1241,7 +1241,7 @@ export const nightCalls = {
         cat.pose({ l: 60, r: -60 });
         hearts(rigPt(100, 70), 6);
         toon('purr', undefined, { vol: 0.8 });
-        comic('MY FAVOURITE!', rigPt(100, 0), 'big');
+        comic('MY FAVORITE!', rigPt(100, 0), 'big');
       });
       at(2.7, () => {
         const f = fx.querySelector('.nc-fishbone');

@@ -29,6 +29,8 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid var(--wheat); outline-offset: 3px; }
 
 .top, main, footer { max-width: 920px; margin: 0 auto; padding-inline: 16px; }
+/* A long word or a pasted link in Kyle's words breaks rather than run off a phone. */
+main { overflow-wrap: anywhere; }
 .top { padding-block: 14px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 21px; text-decoration: none; }
 .brand img { width: 46px; height: 46px; border-radius: 50%; }

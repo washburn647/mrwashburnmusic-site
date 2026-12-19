@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIDEOS = path.join(ROOT, 'videos');
 const REPO = JSON.parse(fs.readFileSync(path.join(VIDEOS, 'videos.json'), 'utf8'));
-const PLAYERS = ['aiken-drum', 'balloon-dance', 'jenny-jenkins', 'rooster', 'shake-freeze', 'telephone-poles', 'mother-goonie-bird', 'sailor'];
+const PLAYERS = ['aiken-drum', 'balloon-dance', 'jenny-jenkins', 'rooster', 'shake-freeze', 'telephone-poles', 'mother-goonie-bird', 'sailor', 'miss-white'];
 const withClips = fs.readdirSync(VIDEOS).filter((d) => fs.existsSync(path.join(VIDEOS, d, 'clips')));
 
 test('every video Song Videos lists is on the site, with its picture', () => {
@@ -84,8 +84,8 @@ for (const d of PLAYERS) {
 }
 
 /* Skip intro and End: the same buttons, the same icons, in the same corner, on every song. */
-const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox'];
-const MIC = ['charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox'];
+const SONGS = [...PLAYERS, 'charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox', 'spectrogram', 'no-more-pie'];
+const MIC = ['charlie', 'closet-key', 'buggy', 'slide-whistle', 'fox', 'spectrogram', 'no-more-pie'];
 const END_ID = { charlie: 'done', 'closet-key': 'done', buggy: 'done', 'slide-whistle': 'done' };
 const button = (html, id) => (new RegExp(`<button id="${id}"[^>]*>.*?</button>`, 's').exec(html) || [''])[0];
 
@@ -140,6 +140,25 @@ for (const d of PLAYERS) {
     await page.close();
   });
 }
+
+test('jenny-jenkins: the colors are big enough to tap on a phone, and clear of End', async () => {
+  for (const [width, height] of [[390, 844], [360, 800], [844, 390], [820, 1180], [1280, 720]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(`${mock.base}/videos/jenny-jenkins/`);
+    await page.click('#play');
+    await page.waitForSelector('#end:not(.hide)');
+    const r = await page.evaluate(() => {
+      const box = (x) => x.getBoundingClientRect();
+      const end = box(document.getElementById('end'));
+      const cs = [...document.querySelectorAll('#bar .c')].map(box);
+      return { least: Math.min(...cs.map((c) => Math.min(c.width, c.height))),
+        clear: cs.every((c) => c.right <= end.left || c.bottom <= end.top), inside: cs.every((c) => c.left >= 0 && c.right <= innerWidth) };
+    });
+    assert.ok(r.least >= 29, `${width}×${height}: ${r.least}px`);
+    assert.ok(r.clear && r.inside, `${width}×${height}`);
+    await page.close();
+  }
+});
 
 /* The rest of the standard (videos/CONTROLS.md): controls.js on every song, before the player's
    own scripts; one volume slider (theirs gone); the mic button and its help on every song that listens. */

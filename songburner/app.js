@@ -2572,15 +2572,16 @@
         if (ON_WEB) {
           wrap.innerHTML += '<div class="empty-state"><span class="eyebrow-mark">Nothing here yet</span>' +
             'Add your first song to get started.</div>';
+          var acts = el('div', 'empty-actions');
           var add1 = el('button', 'btn btn-gold btn-block', 'Add a song');
           add1.addEventListener('click', function () { resetTo('add'); });
-          wrap.appendChild(add1);
+          acts.appendChild(add1);
           var rest = el('a', 'btn btn-outline btn-block', 'Restore a backup');
           rest.href = 'backup/';
-          rest.style.marginTop = '10px';
           rest.style.textAlign = 'center';
           rest.style.textDecoration = 'none';
-          wrap.appendChild(rest);
+          acts.appendChild(rest);
+          wrap.appendChild(acts);
         } else {
           wrap.innerHTML += '<div class="empty-state"><span class="eyebrow-mark">Nothing here yet</span>' +
             'Import your songbook from Google Docs to get started.</div>';

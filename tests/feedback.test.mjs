@@ -83,19 +83,30 @@ test('empty, oversized, robot and cross-site messages are turned away', async ()
   assert.equal(items[0].message.length, 2000);
 });
 
-test('too many from one sender blocks them for a day; others still get through', async () => {
+test('a class on one network gets through; too many from one sender pauses them for an hour; others still get through', async () => {
   const { live } = makeEnv();
   const t0 = Date.UTC(2026, 11, 6);
   const msg = { path: '/museum/', part: 'museum', message: 'hi', name: '' };
+  // A class of 30 sharing the school's address, all in the same minute.
+  assert.ok(W.FB_MAX >= 30);
+  assert.ok(Number(/"FEEDBACK_LIMIT".*?"limit": (\d+)/.exec(fs.readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))[1]) >= 30);
   for (let i = 0; i < W.FB_MAX; i++) assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + i * 1000), true);
-  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + 20e3), false);
-  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + W.FB_WINDOW + 60e3), false, 'still blocked');
+  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + 50e3), false);
+  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + W.FB_WINDOW + 60e3), false, 'still paused');
   assert.equal(await live.fbAdd('2.2.2.2', msg, t0 + 30e3), true);
   assert.equal((await live.fbAll(t0 + 60e3)).blocked, 1);
-  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + 20e3 + W.FB_BLOCK + 1), true, 'a day later');
-  // Spread out, as many as they like.
+  assert.ok(W.FB_BLOCK <= 3600e3);
+  assert.equal(await live.fbAdd('1.1.1.1', msg, t0 + 50e3 + W.FB_BLOCK + 1), true, 'an hour later');
+  // Spread out, all day, up to the day's limit; past it, paused until the day's sends age out.
   const { live: l2 } = makeEnv();
-  for (let i = 0; i < W.FB_MAX * 3; i++) assert.equal(await l2.fbAdd('3.3.3.3', msg, t0 + i * W.FB_WINDOW / 5), true);
+  const every = W.FB_WINDOW / 3;
+  for (let i = 0; i < W.FB_DAY_MAX; i++) assert.equal(await l2.fbAdd('3.3.3.3', msg, t0 + i * every), true, `send ${i + 1}`);
+  const end = t0 + W.FB_DAY_MAX * every;
+  assert.ok(end - t0 < 24 * 3600e3);
+  assert.equal(await l2.fbAdd('3.3.3.3', msg, end), false);
+  assert.equal(await l2.fbAdd('3.3.3.3', msg, end + W.FB_BLOCK + 1), false, 'the day’s count stays through a pause');
+  assert.equal((await l2.fbAll(end + W.FB_BLOCK + 2)).blocked, 1);
+  assert.equal(await l2.fbAdd('3.3.3.3', msg, end + 24 * 3600e3), true, 'the next day');
 });
 
 test('the Worker’s own limit answers busy before the inbox is asked', async () => {
@@ -147,7 +158,7 @@ test('the studio counts new ones per part, marks read, deletes, blocks and unblo
 /* The public pages that carry the button: every page with the installed-app script, except the
    private lesson students' page. Never the studio, Class, the sub view or the lesson page. */
 const PAGES = ['', 'help/', 'donate/', 'games/', 'games/copy-cat/', 'games/memory/', 'games/word-search/', 'games/guess/', 'games/trivia/', 'games/name-that-tune/', 'library/', 'museum/', 'musician-maker/', 'radio/', 'radio/kids/', 'videos/', 'videos/aiken-drum/', 'videos/balloon-dance/', 'videos/buggy/',
-  'videos/charlie/', 'videos/closet-key/', 'videos/fox/', 'videos/jenny-jenkins/', 'videos/rooster/', 'videos/sailor/', 'videos/shake-freeze/', 'videos/slide-whistle/', 'videos/telephone-poles/', 'videos/mother-goonie-bird/'];
+  'videos/charlie/', 'videos/closet-key/', 'videos/fox/', 'videos/jenny-jenkins/', 'videos/rooster/', 'videos/sailor/', 'videos/shake-freeze/', 'videos/slide-whistle/', 'videos/spectrogram/', 'videos/telephone-poles/', 'videos/mother-goonie-bird/', 'videos/miss-white/', 'videos/no-more-pie/'];
 
 test('the public pages load the button, and private ones don’t', () => {
   const has = (p) => /<script src="\/assets\/feedback\.js"( data-[\w-]+="[^"]*")* defer><\/script>/.test(fs.readFileSync(new URL(p + 'index.html', ROOT), 'utf8'));

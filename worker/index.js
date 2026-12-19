@@ -47,6 +47,7 @@ import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
 import { clean as cleanDonate } from '../donate/ledger.js';
+import { nowSource, splitTitle, cleanNow } from '../radio/now.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
 const ID = /^[\w.-]{1,80}$/;
@@ -117,6 +118,7 @@ export default {
       const found = await radioFind(url.searchParams.get('u') || '').catch(() => null);
       return found ? reply(found) : reply({ error: 'not found' }, 404);
     }
+    if (url.pathname === '/api/radio/now' && request.method === 'GET') return radioNowApi(url, ctx);
     if (url.pathname === '/api/radio/search' && request.method === 'GET') {
       const list = await radioSearch(url.searchParams.get('q') || '').catch(() => null);
       if (!list) return reply({ error: 'unavailable' }, 502);
@@ -1326,6 +1328,89 @@ export async function radioFind(raw, fetcher = fetch) {
   return d && { url: d.url, name: r.name || d.name };
 }
 
+/* What's on: GET /api/radio/now?u=<stream link> → { title, artist, album } (only the parts the
+   station gives), or {} when it gives nothing that may be shown (radio/now.js says what may).
+   Each radio asks every 20 s or so while it sits on a station; the answer is kept 15 s, so
+   many listeners make one ask. Any page may read it (Kyle's dashboard does). Nothing about
+   the listener is kept or passed on. */
+async function radioNowApi(url, ctx) {
+  const raw = url.searchParams.get('u') || '';
+  const key = new Request('https://radio-now.internal/?u=' + encodeURIComponent(raw));
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const hit = cache && await cache.match(key).catch(() => null);
+  if (hit) return hit;
+  const now = await radioNow(raw).catch(() => ({}));
+  const res = new Response(JSON.stringify(now), { headers: headers({ 'Content-Type': 'application/json' }) });
+  res.headers.set('Cache-Control', 'public, max-age=15');
+  res.headers.set('Access-Control-Allow-Origin', '*');
+  if (cache && ctx) ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  return res;
+}
+
+export async function radioNow(raw, fetcher = fetch) {
+  const u = radioLink(raw);
+  if (!u || raw.length > 2000) return {};
+  const src = nowSource(u.href);
+  const json = async (l) => {
+    const r = await fetcher(l, { headers: { 'User-Agent': RADIO_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  };
+  try {
+    if (src?.kind === 'soma') {
+      const s = (await json(`https://somafm.com/songs/${src.id}.json`)).songs?.[0];
+      return cleanNow(s || {});
+    }
+    if (src?.kind === 'rp') return cleanNow(await json(`https://api.radioparadise.com/api/now_playing?chan=${src.id}`));
+    if (src?.kind === 'kexp') {
+      const p = (await json('https://api.kexp.org/v2/plays/?limit=1')).results?.[0];
+      // between songs the DJ is talking: nothing to show
+      return p && p.play_type === 'trackplay' ? cleanNow({ title: p.song, artist: p.artist, album: p.album }) : {};
+    }
+  } catch { /* the station's site is down: read the stream instead */ }
+  return cleanNow(splitTitle(await icyTitle(u, fetcher)));
+}
+
+/* An Icecast or SHOUTcast stream, asked for its titles, puts one after every icy-metaint bytes
+   of sound: StreamTitle='Artist - Title';. Only that far is read, and the sound let go. */
+async function icyTitle(u, fetcher) {
+  const res = await fetcher(u.href, {
+    headers: { 'User-Agent': RADIO_UA, 'Icy-MetaData': '1', Accept: '*/*' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(6000),
+  });
+  const every = parseInt(res.headers.get('icy-metaint') || '', 10);
+  const reader = res.ok && res.body && res.body.getReader();
+  if (!reader || !(every > 0 && every <= 256 * 1024)) { res.body?.cancel().catch(() => {}); return ''; }
+  try {
+    const parts = [];
+    let n = 0, need = every + 1;
+    while (n < need) {
+      const { done, value } = await reader.read();
+      if (done) return '';
+      parts.push(value); n += value.length;
+      if (n > every && need === every + 1) {
+        const all = join(parts, n);
+        need = every + 1 + all[every] * 16;
+      }
+    }
+    const all = join(parts, n);
+    const meta = all.subarray(every + 1, need);
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(meta); } catch { text = new TextDecoder('latin1').decode(meta); }
+    const m = /StreamTitle='(.*?)';/s.exec(text);
+    return m ? m[1] : '';
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+function join(parts, n) {
+  const all = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all;
+}
+
 /* The avatar shop from the studio's shop editor (musician-maker/shop.js completeShop reads
    it): each slot's items in order, with a name, a price in notes, hidden, and how a prize is
    won; what runs pay; a groove's price. Only those fields, in range, go through; the game
@@ -1570,7 +1655,7 @@ export class Live extends DurableObject {
 
   /* Page feedback (feedbackPost, feedbackStudio), in the object named "feedback":
      fb:<id> → { id, at, path, part, message, name, who, read }; ids sort by time.
-     fbwho:<who> → { times: [recent sends], until: blocked until (Infinity: for good) }
+     fbwho:<who> → { times: [the last day's sends], until: blocked until (Infinity: for good) }
      fbkey → the key the senders' IPs are hashed with. */
   async fbWho(ip) {
     let key = await this.ctx.storage.get('fbkey');
@@ -1585,11 +1670,11 @@ export class Live extends DurableObject {
     const who = await this.fbWho(ip);
     const seen = (await this.ctx.storage.get(`fbwho:${who}`)) || { times: [], until: 0 };
     if (seen.until > now) return false;
-    seen.times = seen.times.filter((t) => now - t < FB_WINDOW);
+    // The day's sends are kept through a pause, so a pause doesn't start the day's count again.
+    seen.times = seen.times.filter((t) => now - t < DAY);
     seen.times.push(now);
-    if (seen.times.length > FB_MAX) {
+    if (seen.times.length > FB_DAY_MAX || seen.times.filter((t) => now - t < FB_WINDOW).length > FB_MAX) {
       seen.until = now + FB_BLOCK;
-      seen.times = [];
       await this.ctx.storage.put(`fbwho:${who}`, seen);
       return false;
     }
@@ -1611,8 +1696,8 @@ export class Live extends DurableObject {
     const items = (await this.fbItems()).reverse().map(({ who, ...item }) => item);
     const senders = await this.ctx.storage.list({ prefix: 'fbwho:' });
     const blocked = [...senders.values()].filter((s) => s.until > now).length;
-    // A sender who is neither blocked nor sending lately needn't be remembered.
-    await this.fbDrop([...senders].filter(([, s]) => s.until <= now && !s.times.some((t) => now - t < FB_WINDOW)).map(([k]) => k));
+    // A sender who is neither blocked nor sent anything today needn't be remembered.
+    await this.fbDrop([...senders].filter(([, s]) => s.until <= now && !s.times.some((t) => now - t < DAY)).map(([k]) => k));
     return { items, blocked };
   }
 
@@ -2169,9 +2254,10 @@ export async function bulletinStudio(request, env, path, me) {
    Durable Object, and never leaves it), so the studio can block a spammer without anyone seeing
    where they are. The site part is worked out here from the page, not taken from the sender.
 
-   Too many from one sender (FB_MAX in FB_WINDOW) blocks them for FB_BLOCK. A whole class on
-   one school network shares one IP, so the limit is generous. Kyle can block a sender for good
-   from a message, and unblock everyone.
+   Too many from one sender (FB_MAX in FB_WINDOW, or FB_DAY_MAX in a day) pauses them for
+   FB_BLOCK. A whole class on one school network shares one IP, so a class sending at once gets
+   through, and a pause is short; the day's limit keeps one sender from flooding the inbox. Kyle
+   can block a sender for good from a message, and unblock everyone.
 
    POST   /api/feedback                        { page, message, name? }   anyone
    GET    /studio/api/feedback/all             every message, newest first, and how many are blocked
@@ -2183,9 +2269,10 @@ export async function bulletinStudio(request, env, path, me) {
 
    It is kept in the LIVE namespace's object named "feedback" (Live's fb* methods), so the
    Worker needs no new Durable Object namespace. */
-export const FB_MAX = 10;
+export const FB_MAX = 40;
 export const FB_WINDOW = 10 * 60e3;
-export const FB_BLOCK = 24 * 3600e3;
+export const FB_DAY_MAX = 200;
+export const FB_BLOCK = 3600e3;
 const FB_KEEP = 3000;
 const MAX_FB = 2000;
 const FB_ID = /^[0-9a-z]{8,40}$/;

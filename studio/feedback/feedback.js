@@ -3,8 +3,8 @@
    /studio/api/feedback/ (feedbackStudio in worker/index.js).
    - Opening a part (or All) marks what it shows as read; this visit still shows it as new.
    - Block deletes the sender's messages and blocks them for good. Senders are known only by a
-     hash the Worker keeps, never shown here. Sending too many at once blocks a sender for a day
-     by itself. Unblock all lets everyone send again. */
+     hash the Worker keeps, never shown here. Sending too many at once (more than a class would)
+     pauses a sender for an hour by itself. Unblock all lets everyone send again. */
 
 import { h, confirmButton } from '../dom.js';
 import { FEEDBACK_PARTS, partName } from '../sections.js';
