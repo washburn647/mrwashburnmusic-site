@@ -17,6 +17,8 @@ const { chromium } = require('playwright');
 
 const REPO = JSON.parse(fs.readFileSync(new URL('../donate/donate.json', import.meta.url), 'utf8'));
 const NOW = L.monthOf();
+const HOME = JSON.parse(fs.readFileSync(new URL('../home/home.json', import.meta.url), 'utf8'));
+for (const pl of HOME.places) if (pl.id === 'donate') { pl.href = '/donate/'; delete pl.tag; }
 const month = (m, costs, received) => ({ month: m, costs: costs.map((amount, i) => ({ name: `c${i}`, amount })), received });
 
 test("the repo's book passes its own check", () => {
@@ -116,8 +118,13 @@ async function open(path, { book = BOOK, width = 1100, height = 900, init } = {}
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
-  await ctx.route('**/api/live/**', (r) => (r.request().url().endsWith('/donate.json') && book
-    ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(book) }) : r.fulfill({ status: 404, body: '{}' })));
+  await ctx.route('**/api/live/**', (r) => {
+    const u = r.request().url();
+    if (u.endsWith('/donate.json') && book) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(book) });
+    // the homepage as the repo has it, with the Donation Station open, whatever Kyle has published
+    if (u.endsWith('/home.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(HOME) });
+    return r.fulfill({ status: 404, body: '{}' });
+  });
   if (init) await ctx.addInitScript(init);
   await p.goto(mock.base + path);
   return { ctx, p };
@@ -159,11 +166,13 @@ test('on a phone, a long word or a pasted link in any of Kyle’s words wraps in
   await ctx.close();
 });
 
-test('with nothing published, the repo’s book shows and there is no Donate button yet', async () => {
+test('with nothing published, the repo’s book shows, with a Donate button only once it has a link', async () => {
   const { ctx, p } = await open('/donate/', { book: null });
   await p.locator('#now-need').filter({ hasText: '$' }).waitFor();
-  assert.equal(await p.isVisible('#give'), false);
-  assert.equal(await p.textContent('#charity-who'), 'To be announced');
+  assert.equal(await p.isVisible('#give'), !!REPO.link);
+  // the repo's copy is what Kyle last published (tools/pull_live.py): this season's charity, if he has named it
+  const season = REPO.seasons.find((x) => x.season === L.seasonOf(NOW));
+  assert.equal(await p.textContent('#charity-who'), season?.name || 'To be announced');
   await ctx.close();
 });
 
