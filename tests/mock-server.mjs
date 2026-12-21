@@ -56,6 +56,7 @@ export function startMock({ headers = false } = {}) {
         const j = (o, c = 200) => { s.writeHead(c, { 'Content-Type': 'application/json' }); s.end(typeof o === 'string' ? o : JSON.stringify(o)); };
         if (u.pathname === '/api/live/songburner.json') return j({ error: 'not found' }, 404);
         if (u.pathname === '/api/version') return j({ v: 'test' });   // the deploy id (assets/update.js)
+        if (u.pathname === '/api/count') { state.counts = [...(state.counts || []), body]; return j({ ok: true }); }   // assets/count.js
         // The museum asks before every visit; nothing published is the same as the repo's
         // museum.json, answered without the 404 the browser would log as an error.
         if (u.pathname === '/api/live/museum.json') return j(fs.readFileSync(path.join(ROOT, 'museum', 'museum.json'), 'utf8'));

@@ -56,11 +56,14 @@
     // room for a class on one school network sending in the same minute.
     { "name": "FEEDBACK_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
     // Leaderboard scores: a first check per address before the boards' own limit (see scoresApi).
-    { "name": "SCORES_LIMIT", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
+    { "name": "SCORES_LIMIT", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
+    // Site counts: a whole class on one school network opening pages at once still counts (see countPost).
+    { "name": "COUNT_LIMIT", "namespace_id": "1005", "simple": { "limit": 300, "period": 60 } }
   ],
   // Lesson students' locked boxes: one Durable Object each, holding only encrypted data.
   // LIVE: what Kyle publishes from the studio (grooves, game options, voice takes), one Durable Object,
-  // a second one, "feedback", for the page feedback inbox, and a third, "scores", for the games' leaderboards.
+  // a second one, "feedback", for the page feedback inbox, a third, "scores", for the games' leaderboards,
+  // and a fourth, "stats", for the site's own counts.
   "durable_objects": {
     "bindings": [
       { "name": "BOXES", "class_name": "Box" },

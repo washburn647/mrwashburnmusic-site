@@ -81,6 +81,10 @@ export const SECTIONS = [
     id: 'feedback', name: 'Feedback', tint: '#6B7F3A',
     tools: [{ id: 'feedback', name: 'Feedback inbox', icon: '💬' }],
   },
+  {
+    id: 'numbers', name: 'Numbers', tint: '#4A6E8A',
+    tools: [{ id: 'stats', name: 'Site numbers', icon: '📈' }],
+  },
 ];
 
 /* Page feedback comes from these parts of the site (feedbackPage in worker/index.js): a
