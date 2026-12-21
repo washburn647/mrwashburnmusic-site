@@ -518,8 +518,8 @@ async function listAll(bucket, prefix, meta = true) {
    answers a Range request with just those bytes, and the static files are always sent whole,
    so wrangler.jsonc sends these through here. One range (bytes=a-b, a-, -n); anything else
    gets the whole file. The part is streamed, not held in memory. */
-// A video player's clips, and the Music Library's recordings (long: seeking needs ranges too).
-const CLIPS = /^\/(videos\/[\w-]+\/clips\/[\w-]+\.mp4|library\/audio\/[\w-]+\.mp3)$/;
+// A video player's clips, the site tour's parts, and the Music Library's recordings (long: seeking needs ranges too).
+const CLIPS = /^\/(videos\/[\w-]+\/clips\/[\w-]+\.mp4|tour\/clips\/[\w-]+\.mp4|library\/audio\/[\w-]+\.mp3)$/;
 export async function clipRange(request, res) {
   const head = new Headers(res.headers);
   head.set('Accept-Ranges', 'bytes');

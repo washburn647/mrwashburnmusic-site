@@ -77,7 +77,8 @@ function normal(c) {
     heading: typeof c.heading === 'string' ? c.heading : 'News',
     posts: (c.posts || []).filter((p) => p && p.id).map((p) => ({
       id: p.id, date: p.date || '', who: WHO.includes(p.who) ? p.who : 'all',
-      title: p.title || '', text: p.text || '', video: p.video || '', pic: p.pic || ''
+      title: p.title || '', text: p.text || '', video: p.video || '', pic: p.pic || '',
+      link: p.link || '', linkText: p.linkText || ''
     }))
   };
 }
@@ -123,7 +124,7 @@ function choose(id) {
 }
 
 function newPost() {
-  const p = { id: 'n' + Date.now().toString(36), date: today(), who: 'all', title: '', text: '', video: '', pic: '' };
+  const p = { id: 'n' + Date.now().toString(36), date: today(), who: 'all', title: '', text: '', video: '', pic: '', link: '', linkText: '' };
   draft.posts.unshift(p);
   choose(p.id);
   changed();
@@ -215,6 +216,9 @@ function editor(p) {
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Picture file', onchange: (e) => addPicture(p, e.target.files[0]) });
   const video = h('input', { value: p.video, placeholder: 'A YouTube link, or a video on this site', 'aria-label': 'Video', oninput: (e) => { p.video = e.target.value; soft(); } });
   video.spellcheck = false;
+  const link = h('input', { value: p.link, placeholder: 'A page on this site, like /tour/', 'aria-label': 'Button link', oninput: (e) => { p.link = e.target.value; soft(); } });
+  link.spellcheck = false;
+  const linkText = h('input', { value: p.linkText, placeholder: 'Have a look', maxlength: 40, 'aria-label': 'Button words', oninput: (e) => { p.linkText = e.target.value; soft(); } });
   return h('section', { class: 'nw-edit' },
     h('input', { class: 'title nw-title', value: p.title, placeholder: 'Title', 'aria-label': 'Title', oninput: (e) => { p.title = e.target.value; soft(); } }),
     h('div', { class: 'nw-row' },
@@ -229,6 +233,9 @@ function editor(p) {
       })),
     words,
     h('label', { class: 'nw-field' }, 'Video', video),
+    h('div', { class: 'nw-row' },
+      h('label', { class: 'nw-field grow' }, 'Button to a page', link),
+      h('label', { class: 'nw-field' }, 'Button words', linkText)),
     h('div', { class: 'nw-field nw-pic' }, 'Picture',
       h('div', { class: 'nw-pic-row' },
         p.pic ? h('img', { src: p.pic, alt: '' }) : null,
