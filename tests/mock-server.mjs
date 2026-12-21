@@ -2,6 +2,8 @@
    as they are, and answers /api/songburner/ and /api/live/ the way worker/index.js does, with
    one library per signed-in email kept in memory. The sign-in check itself (songBurnerGate)
    is tested against the real Worker in worker.test.mjs.
+   What Kyle publishes from the studio is the exception: the browser gets the fixed copies in
+   tests/fixtures/ instead (see FIXED).
    startMock({ headers: true }) also sends each file with the headers _headers gives it, as the
    site does (its Content-Security-Policy among them). */
 import http from 'node:http';
@@ -14,6 +16,28 @@ const CLIPS = /^\/(videos\/[\w-]+\/clips\/[\w-]+\.mp4|library\/audio\/[\w-]+\.mp
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
   '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.mp4': 'video/mp4' };
+
+/* The files the nightly backup (tools/pull_live.py) overwrites with what Kyle has published, and
+   the fixed copy in tests/fixtures/ that tests use in place of each, so a backup never changes a
+   test. published.test.mjs checks the real ones, and that this list has them all. */
+export const FIXED = {
+  'assets/patterns/units.json': 'units.json',
+  'donate/donate.json': 'donate.json',
+  'games/name-that-tune/tunes.json': 'tunes.json',
+  'games/options.json': 'options.json',
+  'help/help.json': 'help.json',
+  'home/home.json': 'home.json',
+  'home/news.json': 'news.json',
+  'museum/museum.json': 'museum.json',
+  'musician-maker/games.json': 'games.json',
+  'musician-maker/grooves.json': 'grooves.json',
+  'musician-maker/shop.json': 'shop.json',
+  'radio/stations.json': 'stations.json',
+  'videos/videos.json': 'videos.json',
+};
+const fixedPath = (file) => path.join(ROOT, 'tests', 'fixtures', FIXED[file]);
+/* A test's own copy of one of them: fixed('help/help.json'). */
+export const fixed = (file) => JSON.parse(fs.readFileSync(fixedPath(file), 'utf8'));
 
 /* The headers _headers gives a path, the way Cloudflare reads it: every rule whose path
    matches (* for anything, :name for one part), in order; a header two rules set gets both
@@ -58,7 +82,7 @@ export function startMock({ headers = false } = {}) {
         if (u.pathname === '/api/version') return j({ v: 'test' });   // the deploy id (assets/update.js)
         // The museum asks before every visit; nothing published is the same as the repo's
         // museum.json, answered without the 404 the browser would log as an error.
-        if (u.pathname === '/api/live/museum.json') return j(fs.readFileSync(path.join(ROOT, 'museum', 'museum.json'), 'utf8'));
+        if (u.pathname === '/api/live/museum.json') return j(fixed('museum/museum.json'));
         if (u.pathname === '/api/live/library.json') return j(fs.readFileSync(path.join(ROOT, 'library', 'library.json'), 'utf8'));
         // The radio's link finder (radioFind in worker/index.js): a made-up station site.
         if (u.pathname === '/api/radio/find') {
@@ -87,6 +111,8 @@ export function startMock({ headers = false } = {}) {
     let p = path.join(ROOT, decodeURIComponent(u.pathname));
     if (!p.startsWith(ROOT)) { s.writeHead(403); s.end(); return; }
     if (p.endsWith(path.sep)) p += 'index.html';
+    const file = path.relative(ROOT, p).split(path.sep).join('/');
+    if (Object.hasOwn(FIXED, file)) p = fixedPath(file);
     fs.readFile(p, (e, d) => {
       if (e) { s.writeHead(404); s.end('not found'); return; }
       const head = { ...(rules ? headersFor(u.pathname, rules) : {}), 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' };

@@ -19,11 +19,12 @@ const withClips = fs.readdirSync(VIDEOS).filter((d) => fs.existsSync(path.join(V
 
 test('every video Song Videos lists is on the site, with its picture', () => {
   const items = REPO.categories.flatMap((c) => c.items);
-  assert.ok(items.length >= 7);
+  assert.ok(items.length);
   for (const it of items) {
+    // Kyle's own additions from the studio can be on YouTube, or have no picture
     const file = it.link.endsWith('/') ? it.link + 'index.html' : it.link;
-    assert.ok(fs.existsSync(path.join(ROOT, file)), it.link);
-    assert.ok(fs.existsSync(path.join(ROOT, it.pic)), it.pic);
+    if (it.link.startsWith('/')) assert.ok(fs.existsSync(path.join(ROOT, file)), it.link);
+    if (it.pic?.startsWith('/') && !it.pic.startsWith('/api/')) assert.ok(fs.existsSync(path.join(ROOT, it.pic)), it.pic);
   }
 });
 

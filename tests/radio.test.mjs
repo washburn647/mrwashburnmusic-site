@@ -7,13 +7,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register, createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
+import { startMock, fixed } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const lib = JSON.parse(fs.readFileSync(new URL('../radio/stations.json', import.meta.url), 'utf8'));
+const lib = fixed('radio/stations.json');
 const pickNames = lib.picks.map((id) => lib.stations.find((s) => s.id === id).name).sort();
 
 let mock, browser;

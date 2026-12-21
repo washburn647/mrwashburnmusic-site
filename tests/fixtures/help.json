@@ -1,0 +1,91 @@
+{
+ "guides": [
+  {
+   "id": "mic",
+   "icon": "🎙️",
+   "title": "Microphone",
+   "parts": [
+    {
+     "text": "Some song videos listen for singing. When the browser asks to use the microphone, choose Allow. What it hears is checked on this device as it happens, and never recorded or sent."
+    },
+    {
+     "title": "Blocked before?",
+     "text": "Tap the lock or settings icon by the web address, set Microphone to Allow, then reload the page."
+    },
+    {
+     "title": "iPhone or iPad",
+     "text": "Settings › Apps › Safari › Microphone (Settings › Safari on older iPads). Pick Ask or Allow, then reload."
+    },
+    {
+     "title": "Chromebook or computer",
+     "text": "In the sound settings, check that the right microphone is picked and that it isn’t muted."
+    },
+    {
+     "title": "Still nothing?",
+     "text": "Close other tabs and apps that use the microphone, like video calls, then try again. On a song video, the mic button fills up green when it hears you."
+    }
+   ]
+  },
+  {
+   "id": "apps",
+   "icon": "📲",
+   "title": "Add as an app",
+   "parts": [
+    {
+     "text": "Add the whole site from the homepage, or any one part, like Radio, from its own page."
+    },
+    {
+     "title": "iPhone or iPad",
+     "text": "In Safari, tap Share (under ··· on newer iPhones), then Add to Home Screen.",
+     "pic": "/home/tour/install-iphone.svg"
+    },
+    {
+     "title": "Android",
+     "text": "In Chrome, tap ⋮, then Add to home screen, then Install.",
+     "pic": "/home/tour/install-android.svg"
+    },
+    {
+     "title": "Computer or Chromebook",
+     "text": "In Chrome or Edge, click the install icon at the right end of the address bar.",
+     "pic": "/home/tour/install-computer.svg"
+    }
+   ]
+  },
+  {
+   "id": "videos",
+   "icon": "📺",
+   "title": "Song Videos",
+   "parts": [
+    {
+     "text": "Sing and move along with Mr. Washburn. Music Class plays one video from each kind, in class order."
+    },
+    {
+     "title": "On every video",
+     "text": "- Volume: top left\n- Microphone and ?: beside it, on videos that listen\n- End: bottom right\n- ⏭ Skip intro: beside End\n- Back: top right"
+    }
+   ]
+  }
+ ],
+ "faq": [
+  {
+   "id": "recorded",
+   "q": "When my child uses the microphone, is their voice recorded?",
+   "a": "No!  The website analyzes pitches, rhythms, and volumes instantaneously and exclusively.  It never keeps any audio, so no worries there."
+  },
+  {
+   "id": "account",
+   "q": "Do we need an account?",
+   "a": "No!  I may one day add a simple account feature to help out with sharing progress across the different areas of the website.  But I will never require you to have an account to access the vast majority of content on the site."
+  },
+  {
+   "id": "scores",
+   "q": "Where are scores and information kept?",
+   "a": "Most data, including your scores and other interactions with the site, are kept right on your device.  Scores that you enter to the leaderboard are only saved as the initials you choose.  If you sign up for the Songburner beta, your email is encrypted on the site, and the information about your songs is saved online so you can access from any devices."
+  },
+  {
+   "id": "qe2e0os2",
+   "q": "Mr. Washburn, did you use AI to make this?",
+   "a": "Yes, extensively!  While I'm not exactly proud of that, I've done my homework and made peace with it.  Let's talk about it...\n\nAI is a big deal, and getting bigger.  I have a lot of respect for hardline anti-AI people... the Luddite in me is strong, I didn't even have a smartphone until 2020!  If you are staunchly opposed to any AI use at all, this may not be the website for you.  But, if you try out the tools I've created and curated and can find some value, or if your children fall in love with the content I've created here, then perhaps my applications of the tool may soften your stance a little.\n\nI've dreamed of having a website like this for years, since I was just a baby music teacher.  A place I could put curated songs, activities, games and more for my students to take part in at home.  I know the vast majority have plenty of screen time - what if they could spend some of that with me, taking part in engaging and pedagogically sound musical activities?  What if my in-class presence could be somewhat replicated when I'm absent?  Now, 10 years later, it's starting to come to fruition.\n\nI'm a music teacher - not a programmer, animator, video editor, project manager, web guru, just a music teacher.  But I have big ideas, and this new technology has helped me to realize it, and to continue polishing it.  I hope you realize that while AI has done the heavy lifting for me here, I didn't simply prompt \"make me a cool music website for kids to go on\".  This is the result of carefully crafted ideas, multiple iterations of development, months of testing and refining, and no shortage of inspiration.\n\nLike it or not, AI has permeated web development, and creating something like this is painstaking and inefficient without it.  I am sensitive to the environmental concerns, but have found that a lot of the commonly repeated ones don't hold water, ironically.  I've made my peace with the tools, and hope you can view this as a beneficial application, not just AI slop."
+  }
+ ]
+}

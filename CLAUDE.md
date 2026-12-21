@@ -32,6 +32,12 @@ repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.j
 `assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls. `.github/workflows/pull-live.yml` also does this each night, committing to `main` when something changed.
 
+**Tests never read those files as they are.** The mock server gives the browser fixed copies from
+`tests/fixtures/`, and a test reads one with `fixed('help/help.json')` (`FIXED` in
+`tests/mock-server.mjs`), so a backup can't break a test. `tests/published.test.mjs` checks the real
+ones, and fails if the backup writes a file that has no fixed copy. The Music Library's tests work
+with whatever tracks are there.
+
 ## Song Burner (`songburner/`)
 
 A lyric memorization app, served at `/songburner/`. Read `songburner/README.md` first.

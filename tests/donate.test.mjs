@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register, createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
+import { startMock, fixed } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const L = await import('../donate/ledger.js');
@@ -15,10 +15,8 @@ const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const REPO = JSON.parse(fs.readFileSync(new URL('../donate/donate.json', import.meta.url), 'utf8'));
+const REPO = fixed('donate/donate.json');
 const NOW = L.monthOf();
-const HOME = JSON.parse(fs.readFileSync(new URL('../home/home.json', import.meta.url), 'utf8'));
-for (const pl of HOME.places) if (pl.id === 'donate') { pl.href = '/donate/'; delete pl.tag; }
 const month = (m, costs, received) => ({ month: m, costs: costs.map((amount, i) => ({ name: `c${i}`, amount })), received });
 
 test("the repo's book passes its own check", () => {
@@ -121,8 +119,6 @@ async function open(path, { book = BOOK, width = 1100, height = 900, init } = {}
   await ctx.route('**/api/live/**', (r) => {
     const u = r.request().url();
     if (u.endsWith('/donate.json') && book) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(book) });
-    // the homepage as the repo has it, with the Donation Station open, whatever Kyle has published
-    if (u.endsWith('/home.json')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(HOME) });
     return r.fulfill({ status: 404, body: '{}' });
   });
   if (init) await ctx.addInitScript(init);
@@ -170,7 +166,7 @@ test('with nothing published, the repo’s book shows, with a Donate button only
   const { ctx, p } = await open('/donate/', { book: null });
   await p.locator('#now-need').filter({ hasText: '$' }).waitFor();
   assert.equal(await p.isVisible('#give'), !!REPO.link);
-  // the repo's copy is what Kyle last published (tools/pull_live.py): this season's charity, if he has named it
+  // this season's charity, if the book names it
   const season = REPO.seasons.find((x) => x.season === L.seasonOf(NOW));
   assert.equal(await p.textContent('#charity-who'), season?.name || 'To be announced');
   await ctx.close();

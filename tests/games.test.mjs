@@ -10,7 +10,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register, createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
+import { startMock, fixed } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const W = await import('../worker/index.js');
@@ -417,7 +417,7 @@ test('Guess the Word: a level’s own words first, then the level below’s, non
     assert.ok(q.slice(split === -1 ? q.length : split).every((x) => x.level === L.n - 1), level);
     if (level === 'easy') assert.ok(q.every((x) => x.level === 1 && x.w.length <= 6));
   }
-  const list = GV.check(JSON.parse(fs.readFileSync(new URL('musician-maker/grooves.json', ROOT), 'utf8')).grooves);
+  const list = GV.check(fixed('musician-maker/grooves.json').grooves);
   assert.ok(list.length >= 3);
   for (const g of list) {
     assert.deepEqual(Object.keys(g.seats).sort(), [...GV.LAYERS].sort(), g.name);
@@ -746,8 +746,6 @@ async function open(path, { env = makeEnv().env, viewport = { width: 1024, heigh
   page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
   await page.route('**/api/live/game-options.json', (route) => worker(route, env));
-  // the repo's copy is what Kyle last published: the games here start from the defaults
-  await page.route('**/games/options.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(O.complete()) }));
   await page.route('**/api/live/tunes.json', (route) => worker(route, env));
   await page.route('**/api/scores/**', async (route) => {
     const r = route.request();

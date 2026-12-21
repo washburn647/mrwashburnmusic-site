@@ -20,6 +20,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../library/', import.meta.url);
 const lib = JSON.parse(fs.readFileSync(new URL('library.json', ROOT), 'utf8'));
+// A shelf to try things on: the first with a few tracks, whatever Kyle has published.
+const SHELF = lib.shelves.find((s) => lib.tracks.filter((t) => t.shelves.includes(s.id)).length >= 3);
 
 test('every track is complete, free to use, and on a shelf', () => {
   const shelves = new Set(lib.shelves.map((s) => s.id));
@@ -64,20 +66,20 @@ test('shelves, a credited track, and on through the shelf', async () => {
   await page.waitForSelector('.track');
   assert.equal(await page.locator('.shelf').count(), lib.shelves.length);
 
-  await page.click('.chip[href="#roots"]');
+  await page.click(`.chip[href="#${SHELF.id}"]`);
   await page.waitForFunction(() => document.querySelectorAll('.shelf').length === 1);
-  const roots = lib.tracks.filter((t) => t.shelves.includes('roots'));
-  assert.equal(await page.locator('.track').count(), roots.length);
+  const onShelf = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  assert.equal(await page.locator('.track').count(), onShelf.length);
 
   await page.locator('.track').first().click();
   await page.waitForSelector('#player:not([hidden])');
-  assert.equal(await page.textContent('#now-title'), roots[0].title);
-  assert.equal(await page.getAttribute('#credit a', 'href'), roots[0].source);
-  assert.match(await page.textContent('#credit'), new RegExp(roots[0].by.replace(/[()]/g, '.')));
+  assert.equal(await page.textContent('#now-title'), onShelf[0].title);
+  assert.equal(await page.getAttribute('#credit a', 'href'), onShelf[0].source);
+  assert.match(await page.textContent('#credit'), new RegExp(onShelf[0].by.replace(/[^\w ]/g, '.')));
   await page.waitForFunction(() => document.getElementById('audio').currentTime > 0.2, null, { timeout: 10000 });
 
   await page.click('#next');
-  assert.equal(await page.textContent('#now-title'), roots[1].title);
+  assert.equal(await page.textContent('#now-title'), onShelf[1].title);
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('audio').paused);
   assert.deepEqual(errors, []);
@@ -162,14 +164,14 @@ test('the studio: reorder, a new shelf, take away and put back, upload, publish'
   const publish = page.getByRole('button', { name: 'Publish to site' });
   assert.ok(await publish.isDisabled(), 'nothing to publish yet');
 
-  // Move the roots shelf's second track up.
-  const roots = lib.tracks.filter((t) => t.shelves.includes('roots'));
-  await page.locator('.seg button', { hasText: 'Ragtime, Jazz and Fiddle' }).click();
-  await page.getByRole('button', { name: `Move up, ${roots[1].title}` }).click();
-  assert.deepEqual(await page.locator('.track .title').evaluateAll((l) => l.slice(0, 2).map((i) => i.value)), [roots[1].title, roots[0].title]);
+  // Move the shelf's second track up.
+  const onShelf = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  await page.locator('.seg button', { hasText: SHELF.name }).click();
+  await page.getByRole('button', { name: `Move up, ${onShelf[1].title}` }).click();
+  assert.deepEqual(await page.locator('.track .title').evaluateAll((l) => l.slice(0, 2).map((i) => i.value)), [onShelf[1].title, onShelf[0].title]);
 
   // Take one away; it waits under Removed.
-  const gone = roots[2];
+  const gone = onShelf[2];
   await page.locator('.track', { has: page.getByLabel(`Title, ${gone.title}`) }).getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('button', { name: 'Remove it?' }).click();
   await page.locator('.seg button', { hasText: 'Removed' }).click();
@@ -207,8 +209,8 @@ test('the studio: reorder, a new shelf, take away and put back, upload, publish'
   assert.match(added.file, /^\/api\/live\/library\/[0-9a-f]{16}\.mp3$/);
   assert.equal(added.secs, lib.tracks[0].secs);
   assert.ok(!sent.tracks.some((t) => t.id === gone.id));
-  const sentRoots = sent.tracks.filter((t) => t.shelves.includes('roots')).map((t) => t.id);
-  assert.deepEqual(sentRoots.slice(0, 2), [roots[1].id, roots[0].id]);
+  const sentShelf = sent.tracks.filter((t) => t.shelves.includes(SHELF.id)).map((t) => t.id);
+  assert.deepEqual(sentShelf.slice(0, 2), [onShelf[1].id, onShelf[0].id]);
 
   // Put it back.
   await page.locator('.seg button', { hasText: 'Removed' }).click();

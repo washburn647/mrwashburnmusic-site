@@ -1,0 +1,48 @@
+{
+ "link": "",
+ "about": {
+  "fund": "Pays for the site every month. The more it builds up, the more the site can do.",
+  "charity": "Given to a local cause at the end of each season."
+ },
+ "goals": [
+  {
+   "amount": 80,
+   "text": "Three months of the site paid ahead"
+  },
+  {
+   "amount": 310,
+   "text": "A whole year of the site paid ahead"
+  },
+  {
+   "amount": 500,
+   "text": "New gear for song videos"
+  }
+ ],
+ "seasons": [
+  {
+   "season": "2026-winter",
+   "name": "Springfield Humane Society",
+   "href": "https://www.spfldhumane.org/"
+  }
+ ],
+ "months": [
+  {
+   "month": "2026-12",
+   "costs": [
+    {
+     "name": "Claude",
+     "amount": 20
+    },
+    {
+     "name": "Cloudflare",
+     "amount": 5
+    },
+    {
+     "name": "Domain name",
+     "amount": 0.87
+    }
+   ],
+   "received": 0
+  }
+ ]
+}

@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register, createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
+import { startMock, fixed } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const { cleanHelp, helpPics } = await import('../help/clean.js');
@@ -17,8 +17,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const ROOT = new URL('../', import.meta.url);
-const REPO = JSON.parse(fs.readFileSync(new URL('help/help.json', ROOT), 'utf8'));
-const HOME = JSON.parse(fs.readFileSync(new URL('home/home.json', ROOT), 'utf8'));
+const REPO = fixed('help/help.json');
+const HOME = fixed('home/home.json');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const YT = 'dQw4w9WgXcQ';
 const PIC = '0123456789abcdef';
