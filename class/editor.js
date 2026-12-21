@@ -14,7 +14,7 @@ import * as store from './store.js';
 import { el, thumb, addMediaUrl, loadHashes } from './ui.js';
 import { pickFromLibrary } from './library.js';
 import { pickTrack } from './tracks.js';
-import { KINDS, youtubeId, spotifyPath, editPictures, editPlaces, pickSpinnerList } from './widgets.js';
+import { KINDS, TEXT_SIZE, stepSize, youtubeId, spotifyPath, editPictures, editPlaces, pickSpinnerList } from './widgets.js';
 
 const SHAPES = [
   ['rect', 'Rectangle'], ['roundRect', 'Rounded rectangle'], ['ellipse', 'Circle'],
@@ -261,6 +261,8 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     }
   }
 
+  function isTextBox(e) { return !!e && e.t === 'wg' && e.kind === 'text'; }
+
   function enable(group, on) {
     group.classList.toggle('off', !on);
     for (const c of group.querySelectorAll('button, input, select')) c.disabled = !on;
@@ -280,6 +282,13 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
     // Tools stay in place and grey out, so the slide never jumps under the pointer.
     enable(shapeTools, els.some((e) => e.t === 'sp'));
     enable(textTools, els.some((e) => e.text && e.role !== 'timer') || !!editing);
+    const box = els.find(isTextBox);
+    if (box && textTools.classList.contains('off')) {
+      // A text box widget: only its letter size.
+      textTools.classList.remove('off');
+      for (const c of textTools.querySelectorAll('button, input, select')) c.disabled = c !== smaller && c !== bigger;
+      sizeOut.textContent = box.sz || TEXT_SIZE;
+    }
     enable(objTools, els.length > 0);
     replaceBtn.disabled = toBgBtn.disabled = !(one && one.t === 'pic');
     linkBtn.disabled = markSel.disabled = !one;
@@ -507,7 +516,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   }
 
   const WIDGET_SIZE = { timer: [240, 120], spinner: [110, 110], video: [220, 70], sound: [160, 160], spotify: [220, 70],
-    draw: [110, 110], thinkspeak: [110, 110], streetview: [110, 110], player: [220, 70] };
+    draw: [110, 110], thinkspeak: [110, 110], streetview: [110, 110], player: [220, 70], text: [480, 160] };
 
   async function addWidget(kind) {
     commitText();
@@ -520,6 +529,13 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
 
   // What a widget needs to work. Returns false when the teacher backs out.
   async function configure(e) {
+    if (e.kind === 'text') {
+      const v = window.prompt('Letter size', String(e.sz || TEXT_SIZE));
+      if (v == null) return false;
+      const n = Math.round(Number(v));
+      e.sz = n >= 6 && n <= 200 ? n : TEXT_SIZE;
+      return true;
+    }
     if (e.kind === 'spinner') {
       const list = await pickSpinnerList(e.list || '');
       if (list == null) return false;
@@ -937,10 +953,13 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   function resizeText(dir) {
     commitText();
     if (!sel.length) return;
-    change(() => eachRun((r) => {
-      const sz = r.sz || 18;
-      r.sz = dir > 0 ? SIZES.find((x) => x > sz) || 200 : [...SIZES].reverse().find((x) => x < sz) || 6;
-    }), 'size');
+    change(() => {
+      eachRun((r) => {
+        const sz = r.sz || 18;
+        r.sz = dir > 0 ? SIZES.find((x) => x > sz) || 200 : [...SIZES].reverse().find((x) => x < sz) || 6;
+      });
+      for (const i of sel) if (isTextBox(ws().els[i])) ws().els[i].sz = stepSize(ws().els[i].sz || TEXT_SIZE, dir);
+    }, 'size');
   }
 
   function toggleStyle(prop, command) {
