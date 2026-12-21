@@ -73,8 +73,9 @@ function hub() {
     el('a', { class: 'tile', href: `#${g.id}`, style: `--c:${COLORS[(i * 3 + 5) % COLORS.length]}` },
       g.icon ? el('span', { class: 'tile-icon', 'aria-hidden': 'true' }, g.icon) : null,
       el('span', { class: 'tile-name' }, g.title))));
-  const faq = C.faq.map((f) => el('details', { class: 'qa', id: `q-${f.id}` },
-    el('summary', {}, f.q), el('div', { class: 'answer' }, words(f.a))));
+  const qa = (f, cls) => el('details', { class: cls, id: `q-${f.id}` },
+    el('summary', {}, f.q), el('div', { class: 'answer' }, words(f.a), (f.more || []).map((m) => qa(m, 'qa more'))));
+  const faq = C.faq.map((f) => qa(f, 'qa'));
   main.replaceChildren(
     ...(tiles.length ? [el('ul', { class: 'tiles', 'aria-label': 'How-tos' }, tiles)] : []),
     ...(faq.length ? [el('section', { class: 'faq', 'aria-labelledby': 'faq-title' }, el('h2', { id: 'faq-title' }, 'Questions'), faq)] : []));
@@ -99,7 +100,8 @@ function route() {
   if (g) { guide(g); scrollTo(0, 0); return; }
   hub();
   const at = id && document.getElementById(id);
-  if (at) { if (at.tagName === 'DETAILS') at.open = true; at.scrollIntoView(); }
+  // A follow-up opens with the question it follows.
+  if (at) { for (let d = at.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; at.scrollIntoView(); }
 }
 
 C = (await load()) || C;

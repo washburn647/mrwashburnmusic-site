@@ -244,7 +244,8 @@ Tune (coming soon; Kyle adds its songs from MusicXML at `/studio/tunes/`). Read
 
 ## Help (`help/`, `studio/help/`)
 
-The grown-ups' Help page: how-tos (microphone, adding as an app, song videos…) and questions.
+The grown-ups' Help page: how-tos (microphone, adding as an app, song videos…) and questions,
+each with follow-up questions under it if Kyle adds them.
 The Help block is on the homepage's grown-ups side.
 
 - Kyle writes both at `/studio/help/` and publishes (`/api/live/help.json`); `help/clean.js` says
