@@ -157,6 +157,7 @@
      "title": "There Was an Old Woman Who Swallowed a Fly",
      "link": "/videos/old-woman/clips/old-woman.mp4",
      "pic": "/videos/old-woman/pics/cover.jpg",
+     "hidden": true,
      "skip": 21
     },
     {
@@ -164,6 +165,7 @@
      "title": "On Top of Spaghetti",
      "link": "/videos/spaghetti/clips/spaghetti.mp4",
      "pic": "/videos/spaghetti/pics/cover.jpg",
+     "hidden": true,
      "skip": 28
     }
    ]

@@ -92,7 +92,7 @@
  },
  "trivia": {
   "on": true,
-  "soon": false,
+  "soon": true,
   "levels": {
    "easy": true,
    "medium": true,

@@ -115,15 +115,15 @@
    "id": "donate",
    "name": "Donation Station",
    "icon": "🫙",
-   "about": "This month’s costs",
+   "about": "Coming soon - can't take payment yet",
    "href": "/donate/",
-   "tag": "alpha"
+   "tag": "soon"
   }
  ],
  "kids": {
   "headline": "Let’s make music!",
   "lede": "",
-  "switch": "Grown-ups (Boring)",
+  "switch": "To Grown-ups Side",
   "places": [
    "videos",
    "games",
@@ -136,7 +136,7 @@
  "grownups": {
   "headline": "Music for all ages.",
   "lede": "Songs, games and lessons from Mr. Washburn.",
-  "switch": "Kids",
+  "switch": "To Kids Side",
   "places": [
    "burner",
    "radio",
