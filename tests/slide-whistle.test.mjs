@@ -224,6 +224,27 @@ describe('the player in Chromium', { concurrency: true }, () => {
     } finally { await browser.close(); }
   });
 
+  test('a phone turned sideways: the board fits the new screen', async () => {
+    const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+      await page.goto(`${mock.base}/videos/slide-whistle/?debug`);
+      await begin(page, false);
+      await page.waitForSelector('#board:not(.hide)');
+      await page.setViewportSize({ width: 750, height: 342 });
+      await page.waitForFunction(() => Math.abs(parseFloat(document.getElementById('stage').style.fontSize) - document.getElementById('stage').clientWidth / 100) < 0.01);
+      await page.waitForTimeout(500);
+      const r = await page.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect();
+        const c = document.getElementById('lines');
+        return { st: box('stage'), b: box('board'), cw: c.clientWidth, w: c.width, dpr: Math.min(2, devicePixelRatio) };
+      });
+      assert.ok(r.st.height <= 342 + 0.5 && r.st.width <= 750 + 0.5, JSON.stringify(r.st));
+      assert.ok(r.b.top >= r.st.top && r.b.bottom <= r.st.bottom && r.b.right <= r.st.right, JSON.stringify(r));
+      assert.ok(Math.abs(r.w - r.cw * r.dpr) <= 2, `canvas ${r.w} for ${r.cw}px`);
+    } finally { await browser.close(); }
+  });
+
   test('never records, keeps or sends what it hears', () => {
     const files = ['echo/listen.js', 'slide-whistle/match.js', 'slide-whistle/voice.js', 'slide-whistle/player.js', 'slide-whistle/slides.js'];
     const src = files.map((f) => fs.readFileSync(new URL(`../videos/${f}`, import.meta.url), 'utf8')).join('\n')

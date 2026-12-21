@@ -33,8 +33,10 @@
   const IN = 0.35; // a slide starts this long before the whistle sounds (it's at his mouth)
   const OUT = 0.15; // and holds still this long after it stops
 
-  function fit() { stage.style.fontSize = `${stage.getBoundingClientRect().width / 100}px`; sizeCanvas(); }
-  addEventListener('resize', fit);
+  // Sized from the stage itself once it has its new size: a phone turned sideways sends
+  // 'resize' before the page is laid out again, and the board kept the old size.
+  function fit() { stage.style.fontSize = `${stage.clientWidth / 100}px`; sizeCanvas(); }
+  new ResizeObserver(fit).observe(stage);
 
   const listener = L.createListener();
   let ctx = null;
@@ -127,11 +129,11 @@
   let dpr = 1;
   const g = canvas.getContext('2d');
   function sizeCanvas() {
-    const r = canvas.getBoundingClientRect();
-    if (!r.width) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight; // not the rect: the board pops in scaled
+    if (!w) return;
     dpr = Math.min(2, devicePixelRatio || 1);
-    W = canvas.width = Math.round(r.width * dpr);
-    H = canvas.height = Math.round(r.height * dpr);
+    W = canvas.width = Math.round(w * dpr);
+    H = canvas.height = Math.round(h * dpr);
   }
   const LO = 63;
   const HI = 93;
@@ -142,7 +144,7 @@
 
   let round = null; // { i, s, voice: [[t, midi]], v0, a, shown }
   function draw() {
-    if (!W || Math.abs(canvas.getBoundingClientRect().width * dpr - W) > 2) sizeCanvas();
+    if (!W || Math.abs(canvas.clientWidth * dpr - W) > 2) sizeCanvas();
     g.clearRect(0, 0, W, H);
     // soft guide lines
     g.lineWidth = Math.max(1, H * 0.004);
