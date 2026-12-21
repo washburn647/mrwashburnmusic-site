@@ -1,0 +1,239 @@
+/* The site's own counts: the Worker's side (countPost and Live's st* methods, in Node), which
+   pages count, what /assets/count.js sends in Chromium, and the studio's Site numbers page. */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { execSync } from 'node:child_process';
+import { register, createRequire } from 'node:module';
+import { startMock } from './mock-server.mjs';
+
+register('./cf-loader.mjs', import.meta.url);
+const W = await import('../worker/index.js');
+const { today } = await import('../games/scores.js');
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = new URL('../', import.meta.url);
+
+function memStorage() {
+  const m = new Map();
+  const clone = (v) => (v === undefined ? undefined : structuredClone(v));
+  return {
+    m,
+    async get(k) {
+      if (Array.isArray(k)) return new Map(k.filter((x) => m.has(x)).map((x) => [x, clone(m.get(x))]));
+      return clone(m.get(k));
+    },
+    async put(k, v) {
+      if (typeof k === 'object') { for (const [a, b] of Object.entries(k)) m.set(a, clone(b)); return; }
+      m.set(k, clone(v));
+    },
+    async delete(k) { for (const x of [].concat(k)) m.delete(x); },
+    async list({ prefix = '', end } = {}) {
+      const keys = [...m.keys()].filter((k) => k.startsWith(prefix) && (end === undefined || k < end)).sort();
+      return new Map(keys.map((k) => [k, clone(m.get(k))]));
+    }
+  };
+}
+
+function makeEnv() {
+  const storage = memStorage();
+  const live = new W.Live({ storage }, {});
+  const names = [];
+  return { storage, live, names, env: { LIVE: { idFromName: (n) => { names.push(n); return n; }, get: () => live } } };
+}
+
+const send = (env, body, { ip = '203.0.113.7', origin = 'https://mrwashburnmusic.com' } = {}) => W.default.fetch(
+  new Request('https://mrwashburnmusic.com/api/count', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...(origin ? { Origin: origin } : {}) },
+    body: typeof body === 'string' ? body : JSON.stringify(body) }), env, {});
+
+test('a day keeps only tallies: pages, first visits, devices, apps, plays and endings', async () => {
+  const { env, storage, names } = makeEnv();
+  const ok = async (b) => assert.equal((await send(env, b)).status, 200, JSON.stringify(b));
+  await ok({ kind: 'v', page: '/museum/index.html?x=1#y', fresh: true, device: 'tablet', app: true });
+  await ok({ kind: 'v', page: '/museum/', fresh: false, device: 'phone', app: false });
+  await ok({ kind: 'v', page: '/home/', fresh: true, device: 'fridge' });
+  await ok({ kind: 'play', page: '/videos/', key: 'vmabc123' });
+  await ok({ kind: 'done', page: '/videos/', key: 'vmabc123' });
+  await ok({ kind: 'done', page: '/videos/charlie/' });
+  await ok({ kind: 'done', page: '/games/memory/' });
+  assert.ok(names.every((n) => n === 'stats'));
+  assert.deepEqual([...storage.m.keys()], [`st:${today()}`]);
+  assert.deepEqual(storage.m.get(`st:${today()}`), {
+    v: { '/museum/': 2, '/': 1 }, new: 2, dev: { tablet: 1, phone: 1, computer: 1 }, app: 1,
+    play: { '/videos/#vmabc123': 1 }, done: { '/videos/#vmabc123': 1, '/videos/charlie/': 1, '/games/memory/': 1 } });
+  // Nothing about the sender is kept.
+  assert.doesNotMatch(JSON.stringify([...storage.m]), /203\.0\.113|fridge/);
+});
+
+test('private pages, other sites and odd notes are not counted', async () => {
+  const { env, storage } = makeEnv();
+  for (const page of ['/studio/', '/class/', '/sub/', '/lesson/x/', '/songburner/', '/api/count', '/a/b/c/d/e/', 'https://x.test/../studio/', '/Museum/', '/<b>/'])
+    assert.equal((await send(env, { kind: 'v', page })).status, 400, page);
+  assert.equal((await send(env, { kind: 'like', page: '/' })).status, 400);
+  assert.equal((await send(env, { kind: 'play', page: '/videos/', key: 'no spaces' })).status, 400);
+  assert.equal((await send(env, 'nope')).status, 400);
+  assert.equal((await send(env, { kind: 'v', page: '/', pad: 'x'.repeat(2000) })).status, 413);
+  assert.equal((await send(env, { kind: 'v', page: '/' }, { origin: 'https://elsewhere.test' })).status, 403);
+  assert.equal((await send(env, { kind: 'v', page: '/' }, { origin: null })).status, 403);
+  assert.equal(storage.m.size, 0);
+});
+
+test('a flood from one address is turned away', async () => {
+  const { env, storage } = makeEnv();
+  let left = 2;
+  env.COUNT_LIMIT = { limit: async () => ({ success: left-- > 0 }) };
+  const codes = [];
+  for (let i = 0; i < 3; i++) codes.push((await send(env, { kind: 'v', page: '/' })).status);
+  assert.deepEqual(codes, [200, 200, 429]);
+  assert.equal(storage.m.get(`st:${today()}`).v['/'], 2);
+});
+
+test('a day can hold only so many pages, so made-up ones can’t fill it', async () => {
+  const { live, storage } = makeEnv();
+  for (let i = 0; i < 405; i++) await live.stAdd({ kind: 'v', path: `/p${i}/`, device: 'computer' });
+  await live.stAdd({ kind: 'v', path: '/p1/', device: 'computer' });
+  const d = storage.m.get(`st:${today()}`);
+  assert.equal(Object.keys(d.v).length, 400);
+  assert.equal(d.v['/p1/'], 2);
+});
+
+test('days older than ST_KEEP become their month’s totals', async () => {
+  const { live, storage } = makeEnv();
+  const day = (iso) => ({ ...W.stDay(), v: { '/': 2 }, new: 1, dev: { phone: 2 } });
+  await storage.put({ 'st:2024-01-05': day(), 'st:2024-01-20': day(), 'st:2024-02-01': day(), 'mo:2024-01': { ...W.stDay(), v: { '/': 10 }, new: 5 } });
+  const now = Date.parse('2025-12-01T17:00:00Z');
+  await live.stAdd({ kind: 'v', path: '/', device: 'phone' }, now);
+  const all = await live.stAll();
+  assert.deepEqual(Object.keys(all.days), ['2025-12-01']);
+  assert.deepEqual(all.months['2024-01'], { ...W.stDay(), v: { '/': 14 }, new: 7, dev: { phone: 4 } });
+  assert.deepEqual(all.months['2024-02'], { ...W.stDay(), v: { '/': 2 }, new: 1, dev: { phone: 2 } });
+});
+
+test('Kyle, signed in to the studio, isn’t counted', async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const h = enc({ alg: 'RS256', kid: 'k1' });
+  const p = enc({ aud: ['aud'], iss: 'https://example.cloudflareaccess.com', exp: Math.floor(Date.now() / 1000) + 600 });
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(h + '.' + p));
+  const tok = h + '.' + p + '.' + Buffer.from(sig).toString('base64url');
+  const { env, storage } = makeEnv();
+  Object.assign(env, { ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' });
+  const post = (cookie) => W.countPost(new Request('https://mrwashburnmusic.com/api/count', { method: 'POST',
+    headers: { Origin: 'https://mrwashburnmusic.com', ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify({ kind: 'v', page: '/' }) }), env, async () => [jwk]);
+  assert.equal((await post('CF_Authorization=' + tok)).status, 200);
+  assert.equal(storage.m.size, 0);
+  assert.equal((await post('CF_Authorization=junk')).status, 200);
+  assert.equal((await post()).status, 200);
+  assert.equal(storage.m.get(`st:${today()}`).v['/'], 2);
+});
+
+test('the studio’s numbers need Kyle’s sign-in', async () => {
+  const { env } = makeEnv();
+  env.ACCESS_TEAM = 'example.cloudflareaccess.com';
+  env.ACCESS_AUD = 'aud';
+  const r = await W.default.fetch(new Request('https://mrwashburnmusic.com/studio/api/stats/all'), env, {});
+  assert.equal(r.status, 401);
+});
+
+test('every public page counts (the pages with the feedback button), and private ones don’t', () => {
+  const html = execSync('git ls-files "*.html"', { cwd: ROOT }).toString().trim().split('\n');
+  const tag = /<script src="\/assets\/count\.js" defer><\/script>/;
+  let n = 0;
+  for (const f of html) {
+    const s = fs.readFileSync(new URL(f, ROOT), 'utf8');
+    const pub = s.includes('src="/assets/feedback.js"');
+    assert.equal(tag.test(s), pub, f);
+    if (pub) n++;
+    if (/^(studio|class|sub|lesson|songburner)\//.test(f)) assert.ok(!tag.test(s), f);
+  }
+  assert.ok(n >= 30);
+});
+
+let browser, mock, page;
+const errors = [];
+before(async () => {
+  mock = await startMock({ headers: true });
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await mock?.close();
+});
+
+async function fresh(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 }, ...opts });
+  page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  return ctx;
+}
+
+async function sent(fn) {
+  const notes = [];
+  await page.route('**/api/count', async (route) => {
+    const r = route.request();
+    notes.push({ origin: r.headers().origin, cookie: r.headers().cookie, body: JSON.parse(r.postData()) });
+    await route.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
+  });
+  await fn();
+  await page.waitForTimeout(150);
+  await page.unroute('**/api/count');
+  return notes;
+}
+
+test('a visit says the page, first page today, the kind of device and app, and nothing else', async () => {
+  const ctx = await fresh();
+  let notes = await sent(() => page.goto(mock.base + '/museum/'));
+  assert.deepEqual(notes.map((n) => n.body), [{ page: '/museum/', kind: 'v', fresh: true, device: 'computer', app: false }]);
+  assert.ok(notes[0].origin, 'sent with its origin');
+  assert.equal(notes[0].cookie, undefined);
+  notes = await sent(() => page.goto(mock.base + '/radio/'));
+  assert.deepEqual(notes.map((n) => n.body), [{ page: '/radio/', kind: 'v', fresh: false, device: 'computer', app: false }]);
+  // The device keeps only the day.
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mwm.counted'))), ['mwm.counted']);
+  assert.match(await page.evaluate(() => localStorage.getItem('mwm.counted')), /^\d{4}-\d{1,2}-\d{1,2}$/);
+  await ctx.close();
+});
+
+test('a phone is a phone, and an ending counts once', async () => {
+  const ctx = await fresh({ ...require('playwright').devices['iPhone 13'] });
+  const notes = await sent(async () => {
+    await page.goto(mock.base + '/videos/charlie/');
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('videos:done'));
+      document.dispatchEvent(new Event('videos:done'));
+    });
+  });
+  assert.deepEqual(notes.map((n) => n.body), [
+    { page: '/videos/charlie/', kind: 'v', fresh: true, device: 'phone', app: false },
+    { page: '/videos/charlie/', kind: 'done' }]);
+  await ctx.close();
+});
+
+test('the studio shows visitors, videos, games, pages and devices', async () => {
+  const ctx = await fresh();
+  const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const day = { v: { '/': 5, '/videos/': 3, '/videos/charlie/': 4, '/games/memory/': 2 }, new: 6, dev: { phone: 4, computer: 10 }, app: 2,
+    play: { '/videos/#vmx': 2 }, done: { '/videos/#vmx': 1, '/videos/charlie/': 3, '/games/memory/': 1 } };
+  await page.route('**/studio/api/stats/all', (route) => route.fulfill({ contentType: 'application/json',
+    body: JSON.stringify({ days: { [t]: day }, months: {} }) }));
+  await page.goto(mock.base + '/studio/stats/');
+  await page.waitForSelector('.st-tile');
+  assert.deepEqual(await page.locator('.st-n').allInnerTexts(), ['6', '14', '4', '1']);
+  const rows = (n) => page.locator('.st-card').nth(n).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.innerText.split('\t')));
+  assert.deepEqual(await rows(1), [['Charlie Over the Ocean', '4', '3'], ['vmx', '2', '1']]);
+  assert.deepEqual(await rows(2), [['Music Memory', '2', '1']]);
+  assert.deepEqual((await rows(3))[0], ['Homepage', '5']);
+  assert.deepEqual(await rows(4), [['Phone', '4'], ['Computer', '10'], ['Opened as an app', '2']]);
+  assert.equal(await page.locator('.st-bar').count(), 1);
+  await page.locator('.st-ranges button', { hasText: 'Year' }).click();
+  assert.equal(await page.locator('.st-card h2').first().innerText(), 'Visitors each month');
+  assert.equal(await page.evaluate(() => location.hash), '#365');
+  await page.screenshot({ path: '/tmp/stats.png', fullPage: true });
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});

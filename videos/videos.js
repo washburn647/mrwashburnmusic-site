@@ -451,6 +451,9 @@ function theEnd(s, cats, exit) {
 let pushed = false;     // the video's address was added to this tab's history by a tap here
 
 /* A tap on a video: a page of its own opens; anything else plays over the page. */
+/* The site's counts (/assets/count.js): a card's video started, or played to the end. */
+const countIt = (kind, key) => document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind, key } }));
+
 function open(cat, item, inClass, intro = false) {
   if (item.play.kind === 'page') {
     remember('sessionStorage', FROM_KEY, location.pathname + location.search + location.hash);
@@ -471,6 +474,7 @@ function show(cat, item, inClass, intro = false) {
   // The intro plays the first time on this device; after that the song, unless Play intro was tapped.
   const atSong = skip && !intro && seen(item);
   let media;
+  countIt('play', item.id);
   const yt = (start) => {
     const q = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', iv_load_policy: '3' });
     if (start) q.set('start', String(Math.floor(start)));
@@ -484,7 +488,7 @@ function show(cat, item, inClass, intro = false) {
     ffBtn.onclick = () => { skipShown(false); media.replaceWith(media = yt(skip)); };
   } else {
     media = el('video', { src: p.src + (atSong ? `#t=${skip}` : ''), controls: true, autoplay: true, playsInline: true, preload: 'auto' });
-    media.addEventListener('ended', () => { if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
+    media.addEventListener('ended', () => { countIt('done', item.id); if (inClass) { nextBtn.classList.add('ready'); tune([cat.n, cat.n + 4, cat.n + 7], 0.1); } });
     if (skip) {
       const early = () => {
         if (!media.isConnected) return; // a closed video's last events, after the next one opened

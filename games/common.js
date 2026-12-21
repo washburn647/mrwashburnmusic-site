@@ -180,8 +180,12 @@ export function confetti(n = 40, from = null) {
 export const stars = (n, big = false) => el('span', { class: `g-stars${big ? ' big' : ''}`, 'aria-label': `${n} stars` },
   [1, 2, 3].map((k) => el('i', { class: k <= n ? 'on' : '' }, '★')));
 
+/** A game played to the end, for the site's counts (/assets/count.js). */
+export const countDone = () => document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'done' } }));
+
 /** The end, over the game: what the game shows, then its buttons ([emoji, label, colour, onclick]). */
 export function endPanel(host, kids, buttons) {
+  countDone();
   const panel = el('div', { class: 'g-panel g-end' }, ...kids,
     el('div', { class: 'g-end-buttons' }, buttons.map(([emoji, label, c, fn]) => el('button', { class: 'g-btn', type: 'button', style: `--c: ${c}`, onclick: fn },
       el('span', { class: 'g-emoji', 'aria-hidden': 'true' }, emoji), label))));

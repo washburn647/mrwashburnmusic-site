@@ -225,6 +225,20 @@ and the studio hub shows a bubble of new ones on each section.
   `worker/index.js`, in the LIVE namespace's object named `feedback`).
 - Tests: `tests/feedback.test.mjs`. A new public page goes in its `PAGES` list.
 
+## Site numbers (`assets/count.js`, `studio/stats/`)
+
+The site's own counts, which Kyle reads at `/studio/stats/`: visits per page, videos and games
+played to the end, phone, tablet or computer, opened as an app, per (New York) day.
+
+- Counts only. No cookie, no id, no IP, no time of day: a device remembers the day it last
+  counted itself and sends only whether this is its first page today (`countPost` and Live's
+  `st*` methods in `worker/index.js`, in the LIVE namespace's object named `stats`). Kyle,
+  signed in to the studio, isn't counted.
+- A public page loads `<script src="/assets/count.js" defer></script>` beside `feedback.js`
+  (never the studio, Class, the sub view, lessons or Song Burner). A video player's
+  `videos:done` counts as an ending; anything else dispatches `mwm:count` (see `count.js`).
+- Tests: `tests/count.test.mjs`.
+
 ## Games (`games/`)
 
 Kyle's music games for kids (K–2 first): the games page, Copy Cat (with its Drums), Music Memory,

@@ -26,6 +26,8 @@
      it (see feedbackPost and feedbackStudio).
    - /api/scores/ and /studio/api/scores/: the games' leaderboards (three initials and an icon per
      score), and Kyle's view of them to remove a score (see scoresApi).
+   - /api/count and /studio/api/stats/: the site's own counts (page visits, videos and games
+     played to the end, per day), and Kyle's view of them (see countPost and Live's st* methods).
    - /api/version: which deploy is live, for /assets/update.js's refresh pop-up.
    - /api/me: whether the visitor is Kyle, signed in to the studio (kyleCookie), and nothing else.
    - Before launch (PRELAUNCH in wrangler.jsonc), every other page is for Kyle only: see
@@ -158,6 +160,19 @@ export default {
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
+    }
+    if (url.pathname === '/api/count') {
+      try {
+        return await countPost(request, env);
+      } catch (err) {
+        return reply({ error: 'server error' }, 500);
+      }
+    }
+    if (url.pathname === '/studio/api/stats/all') {
+      if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !env.LIVE) return reply({ error: 'not set up' }, 503);
+      if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
+      if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
+      return reply(await env.LIVE.get(env.LIVE.idFromName('stats')).stAll());
     }
     const scores = /^\/(studio\/)?api\/scores\/(.*)$/.exec(url.pathname);
     if (scores) {
@@ -1737,6 +1752,49 @@ export class Live extends DurableObject {
     await this.fbDrop([...(await this.ctx.storage.list({ prefix: 'fbwho:' })).keys()]);
   }
 
+  /* Site counts (countPost, /studio/api/stats/all), in the object named "stats":
+     st:<YYYY-MM-DD> → that day's counts (a blank stDay()), kept ST_KEEP days;
+     mo:<YYYY-MM> → the counts of the month's days that are older than that, added up.
+     Only counts: no sender, address or time of day is kept, or ever reaches here. */
+  async stAdd({ kind, path, key, fresh, device, app }, now = Date.now()) {
+    const day = today(now);
+    const d = (await this.ctx.storage.get(`st:${day}`)) || stDay();
+    const bump = (map, k) => {
+      if (k in map || Object.keys(map).length < ST_KEYS) map[k] = (map[k] || 0) + 1;
+    };
+    if (kind === 'v') {
+      bump(d.v, path);
+      if (fresh) d.new++;
+      bump(d.dev, device);
+      if (app) d.app++;
+    } else bump(d[kind], key ? `${path}#${key}` : path);
+    await this.ctx.storage.put(`st:${day}`, d);
+    if (this.stDayDone !== day) {
+      this.stDayDone = day;
+      await this.stFold(day);
+    }
+  }
+
+  /* Days older than ST_KEEP become their month's totals. */
+  async stFold(day) {
+    const cut = new Date(Date.parse(day + 'T12:00:00Z') - ST_KEEP * 86400e3).toISOString().slice(0, 10);
+    const old = [...(await this.ctx.storage.list({ prefix: 'st:', end: `st:${cut}` }))];
+    if (!old.length) return;
+    const months = {};
+    for (const [k, d] of old) {
+      const m = k.slice(3, 10);
+      months[m] ||= (await this.ctx.storage.get(`mo:${m}`)) || stDay();
+      stMerge(months[m], d);
+    }
+    await this.ctx.storage.put(Object.fromEntries(Object.entries(months).map(([m, d]) => [`mo:${m}`, d])));
+    for (let i = 0; i < old.length; i += 100) await this.ctx.storage.delete(old.slice(i, i + 100).map(([k]) => k));
+  }
+
+  async stAll() {
+    const strip = (map, n) => Object.fromEntries([...map].map(([k, d]) => [k.slice(n), d]));
+    return { days: strip(await this.ctx.storage.list({ prefix: 'st:' }), 3), months: strip(await this.ctx.storage.list({ prefix: 'mo:' }), 3) };
+  }
+
   /* Leaderboards (scoresApi), in the object named "scores":
      lb:<board> → { day, today: [entries], all: [entries] }, best first, TOP of each; an entry is
        { id, i (initials), icon, s (score), at, who }. Today's list starts again each day (today()).
@@ -2321,6 +2379,71 @@ export async function feedbackPost(request, env) {
   const box = env.LIVE.get(env.LIVE.idFromName('feedback'));
   const ok = await box.fbAdd(ip, { ...page, message, name });
   return ok ? reply({ ok: true }) : reply({ error: 'busy' }, 429);
+}
+
+/* The site's own counts. /assets/count.js, on each public page, sends one small note when the
+   page opens and one when a video or game on it is played to the end:
+     POST /api/count  { kind: 'v', page, fresh, device, app }   a visit: fresh is the device's first
+                       page today (the device remembers that day itself; nothing that tells devices
+                       apart is sent), device is phone, tablet or computer, app is opened as an app
+                      { kind: 'play' | 'done', page, key? }     a video started or played to the end,
+                       or a game played to the end; key is a Song Videos card's id
+     GET  /studio/api/stats/all                                  every day's counts, and older months'
+   Nothing is kept but the day's tallies (Live's st* methods): no IP, no cookie, no time of day.
+   Kyle, signed in to the studio (kyleCookie), isn't counted. Only public pages count: the studio, Class, the sub view, lessons and Song Burner never do. */
+export const ST_KEEP = 400;
+const ST_KEYS = 400;
+const ST_DEVICES = new Set(['phone', 'tablet', 'computer']);
+const ST_KEY = /^[\w-]{1,40}$/;
+const ST_PRIVATE = /^\/(studio|class|sub|lesson|songburner|api)\//;
+
+export const stDay = () => ({ v: {}, new: 0, dev: {}, app: 0, play: {}, done: {} });
+
+export function stMerge(into, d) {
+  for (const k of ['v', 'dev', 'play', 'done']) for (const [x, n] of Object.entries(d[k] || {})) into[k][x] = (into[k][x] || 0) + n;
+  into.new += d.new || 0;
+  into.app += d.app || 0;
+  return into;
+}
+
+/* A public page's path, without index.html, or null. */
+export function countPage(raw) {
+  let path = '';
+  try { path = new URL(String(raw || ''), 'https://x').pathname; } catch { return null; }
+  path = path.replace(/index\.html$/, '');
+  if (path.length > 80 || !/^\/([a-z0-9-]+\/){0,3}$/.test(path) || ST_PRIVATE.test(path)) return null;
+  return path === '/home/' ? '/' : path;
+}
+
+export async function countPost(request, env, keys = accessKeys) {
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  if (!env.LIVE) return reply({ error: 'not set up' }, 503);
+  const origin = request.headers.get('Origin');
+  if (origin !== new URL(request.url).origin) return reply({ error: 'forbidden' }, 403);
+  const text = await request.text();
+  if (text.length > 1024) return reply({ error: 'too big' }, 413);
+  let body;
+  try { body = JSON.parse(text); } catch { return reply({ error: 'bad request' }, 400); }
+  const kind = body?.kind;
+  const path = countPage(body?.page);
+  if (!['v', 'play', 'done'].includes(kind) || !path) return reply({ error: 'bad request' }, 400);
+  const note = { kind, path };
+  if (kind === 'v') {
+    note.fresh = body.fresh === true;
+    note.device = ST_DEVICES.has(body.device) ? body.device : 'computer';
+    note.app = body.app === true;
+  } else if (body.key != null) {
+    if (!ST_KEY.test(String(body.key))) return reply({ error: 'bad request' }, 400);
+    note.key = String(body.key);
+  }
+  // A flood from one address is turned away before it reaches the counts. The address is
+  // checked here and not kept.
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  if (env.COUNT_LIMIT && !(await env.COUNT_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  // Kyle, signed in to the studio, isn't counted.
+  if (request.headers.get('Cookie')?.includes('CF_Authorization=') && await kyleCookie(request, env, keys)) return reply({ ok: true });
+  await env.LIVE.get(env.LIVE.idFromName('stats')).stAdd(note);
+  return reply({ ok: true });
 }
 
 export async function feedbackStudio(request, env, path) {
