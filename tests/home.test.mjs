@@ -19,7 +19,8 @@ const { chromium } = require('playwright');
 
 /* The homepage's own files as these tests know them: a fixed copy, so what Kyle publishes and
    pulls into home/home.json and home/news.json (tools/pull_live.py) never changes a test. The
-   browser gets the same copies in place of those two files (see open). */
+   browser gets the same copies in place of those two files (see open). published.test.mjs checks
+   the real ones. */
 const REPO_TEXT = fs.readFileSync(new URL('./fixtures/home.json', import.meta.url), 'utf8');
 const NEWS_TEXT = fs.readFileSync(new URL('./fixtures/news.json', import.meta.url), 'utf8');
 const REPO = JSON.parse(REPO_TEXT);
@@ -41,11 +42,6 @@ test('the homepage editor suggests every public page as a link', () => {
 test("the repo's files pass their own checks, with the tunes, icons and both sides' places", () => {
   assert.deepEqual(cleanHome(REPO), REPO);
   assert.deepEqual(cleanNews(NEWS), NEWS);
-  // What was pulled from the live site into home/ passes the same checks.
-  for (const [file, clean] of [['../home/home.json', cleanHome], ['../home/news.json', cleanNews]]) {
-    const pulled = JSON.parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8'));
-    assert.deepEqual(clean(pulled), pulled, file);
-  }
   assert.ok(REPO.places.every((p) => p.icon), 'icons');
   assert.deepEqual(REPO.tunes.map((t) => t.name), ['Twinkle Twinkle', 'Ode to Joy', 'Hot Cross Buns', 'Mary Had a Little Lamb']);
   for (const t of REPO.tunes) {

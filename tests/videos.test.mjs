@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { register } from 'node:module';
 import { createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
+import { startMock, fixed } from './mock-server.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const { readLink, readPic, readSkip, cleanVideos } = await import('../videos/links.js');
@@ -15,7 +15,7 @@ const W = await import('../worker/index.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const REPO = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+const REPO = fixed('videos/videos.json');
 
 test('links: YouTube in any shape, pages and videos on this site; nothing private or elsewhere', () => {
   for (const s of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://m.youtube.com/shorts/dQw4w9WgXcQ',
@@ -318,7 +318,7 @@ test('the studio: add a video, see what is wrong, publish the cleaned file', asy
   let sent = null;
   await p.route('**/api/live/videos.json', (r) => r.fulfill({ status: 404, body: '{}' }));
   // the repo's categories with no videos yet, whatever players have been added since
-  const empty = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+  const empty = fixed('videos/videos.json');
   for (const c of empty.categories) c.items = [];
   await p.route('**/videos/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(empty) }));
   await p.route('**/studio/api/live/videos', async (r) => { sent = JSON.parse(r.request().postData()); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
@@ -353,7 +353,7 @@ test('the studio: add a video, see what is wrong, publish the cleaned file', asy
 
 test('the studio: a new player in the repo, not live yet, goes into the draft once, to publish', async () => {
   const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
-  const repo = JSON.parse(fs.readFileSync(new URL('../videos/videos.json', import.meta.url), 'utf8'));
+  const repo = fixed('videos/videos.json');
   const live = JSON.parse(JSON.stringify(repo));
   for (const c of live.categories) c.items = c.items.filter((it) => it.id !== 'shake-freeze');
   let sent = null;

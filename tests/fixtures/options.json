@@ -1,0 +1,135 @@
+{
+ "copy-cat": {
+  "on": true,
+  "soon": false,
+  "keyboards": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "modes": {
+   "marathon": true,
+   "songs": true,
+   "drums": true
+  },
+  "songs": {
+   "hot-cross-buns": true,
+   "mary": true,
+   "ode-to-joy": true,
+   "twinkle": true,
+   "row-your-boat": true,
+   "eensy-weensy-spider": true
+  },
+  "drums": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "fish": 3,
+  "speed": "normal",
+  "glow": {
+   "easy": true,
+   "medium": false,
+   "hard": false
+  },
+  "rhythm": {
+   "easy": true,
+   "medium": false,
+   "hard": false
+  },
+  "board": true
+ },
+ "memory": {
+  "on": true,
+  "soon": false,
+  "decks": {
+   "instruments": true,
+   "listen": true,
+   "words": true
+  },
+  "sizes": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "board": true
+ },
+ "word-search": {
+  "on": true,
+  "soon": false,
+  "kinds": {
+   "instrument": true,
+   "term": true,
+   "song": true
+  },
+  "sizes": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "diagonal": {
+   "easy": false,
+   "medium": false,
+   "hard": true
+  },
+  "board": true
+ },
+ "guess": {
+  "on": true,
+  "soon": false,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "kinds": {
+   "instrument": true,
+   "term": true,
+   "song": true
+  },
+  "tries": 6,
+  "board": true
+ },
+ "trivia": {
+  "on": true,
+  "soon": false,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "types": {
+   "ear": true,
+   "compare": true,
+   "count": true,
+   "rhythm": true,
+   "song": true,
+   "family": true,
+   "symbol": true,
+   "term": true
+  },
+  "count": {
+   "easy": 6,
+   "medium": 7,
+   "hard": 8
+  }
+ },
+ "name-that-tune": {
+  "on": true,
+  "soon": true,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "count": {
+   "easy": 5,
+   "medium": 6,
+   "hard": 6
+  }
+ },
+ "conductor": {
+  "on": true,
+  "soon": true
+ }
+}
