@@ -7,7 +7,8 @@
      words (a blank line starts a new paragraph; lines starting "- " are a list), a picture (one
      on this site, or one uploaded from the studio) and a video (YouTube, played in its no-cookie
      player, or a video file on this site).
-   - faq: questions and their answers (words as above). */
+   - faq: questions and their answers (words as above). A question may have follow-up
+     questions (more), each with its own answer, shown under its answer. */
 import { readLink, readPic } from '../videos/links.js';
 import { LIVE_PIC } from '../home/clean.js';
 
@@ -15,6 +16,7 @@ export const MAX_GUIDES = 24;
 export const MAX_PARTS = 12;
 export const MAX_FAQ = 60;
 export const MAX_TEXT = 2000;
+export const MAX_MORE = 12;   // follow-ups under one question
 
 const ID = /^[a-z0-9-]{1,30}$/;
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -72,14 +74,28 @@ export function cleanHelp(data) {
   const qIds = new Set();
   const qs = Array.isArray(data.faq) ? data.faq : [];
   if (qs.length > MAX_FAQ) return 'too many questions';
-  for (const f of qs) {
+  const one = (f) => {
     if (!f || typeof f !== 'object' || !ID.test(f.id) || qIds.has(f.id)) return 'bad question id';
     const q = str(f.q, 200);
     const a = str(f.a, MAX_TEXT);
     if (!q) return 'a question is empty';
     if (!a) return `no answer: ${q}`;
     qIds.add(f.id);
-    faq.push({ id: f.id, q, a });
+    return { id: f.id, q, a };
+  };
+  for (const f of qs) {
+    const o = one(f);
+    if (typeof o === 'string') return o;
+    const more = Array.isArray(f.more) ? f.more : [];
+    if (more.length > MAX_MORE) return `too many follow-ups: ${o.q}`;
+    const list = [];
+    for (const m of more) {
+      const x = one(m);
+      if (typeof x === 'string') return x;
+      list.push(x);
+    }
+    if (list.length) o.more = list;
+    faq.push(o);
   }
   return { guides, faq };
 }
