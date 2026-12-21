@@ -92,7 +92,7 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   grade's built menu with songs the plan hasn't reached yet locked.
 - `widgets.js`: slide elements that work in Present (`{ t: 'wg', kind }`): timer (counts down
   and chimes, or up), spinner, video (YouTube, through the no-cookie player, or a video file),
-  sound file, Spotify, drawing box, think/speak, Street View, Recording (slide audio, below). Added from the editor's 🧩 menu;
+  sound file, Spotify, drawing box, think/speak, Street View, Recording (slide audio, below), text box. Added from the editor's 🧩 menu;
   double-click one to change it. Elsewhere they draw as labels or icons. What a widget is set up
   with lives on its element, so it saves with the slide and copies with it (duplicate slide, Ctrl+C
   and Ctrl+V, even into another deck, and class builds).
@@ -114,6 +114,10 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   first place, with the others in a list under it; the two used to be wide boxes, and `markDeck`
   shrinks old ones to an icon once (`el.icon`); each `src` comes from pasting Maps' Share > Embed a map code.
   No key or account: the flying-between-places animation would need Google's 3D Maps API.
+  A text box (`sz`, its letter size in points, set by double-click or the editor's A− / A+) is
+  typed in right on the slide in Present; A− / A+ above it change the size there, and the letters
+  shrink when the words would spill out, so they stay inside the box. Keys typed there never
+  change slides. What is typed lasts for the sitting only.
   Escape closes an open one; leaving the slide closes it. Drawings last for the sitting only,
   unless 💾 saves a PNG to the device's downloads. The spinner's class lists live only in this browser's localStorage
   (`class.names`), never in a deck, so student names stay on the device. A slide's old link to

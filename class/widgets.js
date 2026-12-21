@@ -17,6 +17,10 @@
               play, seek, loop (all, or A to B), one big volume, each layer on
               or off with its own level. It plays on while the next slides carry
               the same recording, and stops on a slide without it.
+   - text:    a box to type in, in Present. sz, its letter size in points (set
+              in the editor; A- and A+ change it in Present). The letters shrink
+              when the words would spill out, so they stay inside the box.
+              What is typed, and a size changed in Present, last for the sitting.
    The spinner, video, Spotify, the drawing box, think/speak and Street View
    sit on the slide as a small box (ICON_ONLY: just their icon); tapped, they
    open big over the slide (OPENS), clear of the slide's scaling. Elsewhere
@@ -27,8 +31,8 @@
 import { Mixer, decodeLayers, audioContext, kindOf, capSeconds } from './mixer.js';
 
 export const KINDS = { timer: 'Timer', spinner: 'Spinner', video: 'Video', sound: 'Sound', spotify: 'Spotify', draw: 'Drawing box',
-  thinkspeak: 'Think/speak', streetview: 'Street View', player: 'Recording' };
-const ICONS = { timer: '⏱', spinner: '🎡', video: '▶', sound: '🔊', spotify: '🎵', draw: '✏', thinkspeak: '💬', streetview: '🌍', player: '🎚' };
+  thinkspeak: 'Think/speak', streetview: 'Street View', player: 'Recording', text: 'Text box' };
+const ICONS = { timer: '⏱', spinner: '🎡', video: '▶', sound: '🔊', spotify: '🎵', draw: '✏', thinkspeak: '💬', streetview: '🌍', player: '🎚', text: 'T' };
 const OPENS = ['spinner', 'video', 'spotify', 'draw', 'thinkspeak', 'streetview', 'player'];
 const ICON_ONLY = ['spinner', 'draw', 'thinkspeak', 'streetview'];   // on the slide, just their icon
 const INK = ['#000000', '#D04B4B', '#3B83C0', '#4A9C5C', '#E8A33D', '#9257BD'];
@@ -50,6 +54,11 @@ export function drawWidget(el, opts = {}) {
   d.style.fontSize = (ICON_ONLY.includes(el.kind) ? Math.max(12, Math.min(el.w, el.h) * 0.6)
     : OPENS.includes(el.kind) ? Math.max(12, Math.min(el.h / 2.6, el.w / 8))
     : Math.max(12, Math.min(el.w, el.h) / 6)) + 'px';
+  if (el.kind === 'text') {
+    textBox(d, el, opts.live);
+    if (opts.live) d.addEventListener('click', (e) => e.stopPropagation());
+    return d;
+  }
   if (!opts.live) {
     d.classList.add('wg-face');
     if (OPENS.includes(el.kind)) d.classList.add('wg-tile');
@@ -134,6 +143,70 @@ function chime() {
     });
     setTimeout(() => ac.close(), 1500);
   } catch (e) { /* no sound available */ }
+}
+
+// ---- text box ----------------------------------------------------------------
+
+export const TEXT_SIZES = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 54, 60, 66, 72, 80, 88, 96, 120, 144, 168, 200];
+export const TEXT_SIZE = 36;
+const PX_PER_PT = 960 / 720;
+const typed = new WeakMap();               // widget -> { text, sz }, for this sitting only
+
+export function stepSize(sz, dir) {
+  return dir > 0 ? TEXT_SIZES.find((x) => x > sz) || 200 : [...TEXT_SIZES].reverse().find((x) => x < sz) || 6;
+}
+
+function textBox(d, el, live) {
+  d.classList.add('wg-text');
+  d.style.fontSize = '';
+  const state = typed.get(el) || { text: '', sz: el.sz || TEXT_SIZE };
+  const area = h(live ? 'textarea' : 'div', 'wg-type');
+  if (!live) {
+    d.classList.add('wg-text-face');
+    area.textContent = 'Text box';
+  } else {
+    area.value = state.text;
+    area.spellcheck = false;
+    area.setAttribute('aria-label', 'Text box');
+  }
+  d.append(area);
+  // The chosen size, or smaller if the words would spill out of the box.
+  const fit = () => {
+    let px = state.sz * PX_PER_PT;
+    area.style.fontSize = px + 'px';
+    if (!area.isConnected) return;
+    while (px > 6 && (area.scrollHeight > area.clientHeight + 1 || area.scrollWidth > area.clientWidth + 1)) {
+      px = Math.max(6, px * 0.92);
+      area.style.fontSize = px + 'px';
+    }
+  };
+  fit();
+  requestAnimationFrame(fit);
+  if (!live) return;
+  const bar = h('div', 'wg-sizes');
+  const size = (dir) => { state.sz = stepSize(state.sz, dir); typed.set(el, state); fit(); };
+  const button = (text, title, dir) => {
+    const b = h('button', 'wg-btn', text);
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    b.addEventListener('pointerdown', (e) => e.preventDefault());   // keep typing where it was
+    b.addEventListener('click', (e) => { e.stopPropagation(); size(dir); });
+    return b;
+  };
+  bar.append(button('A−', 'Smaller letters', -1), button('A+', 'Bigger letters', 1));
+  d.append(bar);
+  area.addEventListener('input', () => { state.text = area.value; typed.set(el, state); fit(); });
+  area.addEventListener('keydown', (e) => {
+    // Ctrl+Shift+> and <, as in the editor.
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === '>' || e.key === '.' || e.key === '<' || e.key === ',')) {
+      e.preventDefault();
+      size(e.key === '>' || e.key === '.' ? 1 : -1);
+    }
+    if (e.key === 'Escape') area.blur();
+    e.stopPropagation();
+  });
+  // Swiping to select words is not a swipe to the next slide.
+  for (const t of ['touchstart', 'touchend']) d.addEventListener(t, (e) => e.stopPropagation());
 }
 
 // ---- names, for the spinner --------------------------------------------------
