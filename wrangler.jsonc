@@ -34,7 +34,7 @@
       "/videos/shake-freeze/clips/*", "/videos/mother-goonie-bird/clips/*",
       "/videos/no-more-pie/clips/*",
       "/videos/balloon-dance/clips/*",
-      "/library/audio/*"]
+      "/tour/clips/*", "/library/audio/*"]
   },
   // Each deploy's id, for /api/version: pages ask visitors to refresh when it changes (/assets/update.js).
   "version_metadata": { "binding": "CF_VERSION_METADATA" },

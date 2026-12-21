@@ -21,7 +21,8 @@
    News (cleanNews), from the studio's News posts tool:
    - heading: over the news column.
    - posts: newest first. A post shows on both sides, or on one (who), and may have a video
-     (YouTube or a video on this site) and a picture (uploaded from the studio, or on this site). */
+     (YouTube or a video on this site), a picture (uploaded from the studio, or on this site)
+     and a button to a page on this site (link, with its words in linkText). */
 import { readLink, readPic, PRIVATE } from '../videos/links.js';
 
 export const LOW = -2;
@@ -247,6 +248,7 @@ export function postProblem(p) {
   if (!goodDay(p.date)) return 'Needs a date';
   if (str(p.video, 300) && !postVideo(p.video)) return 'The video is not a YouTube link or a video on this site';
   if (postPic(p.pic) === null) return 'The picture is not one on this site';
+  if (pageLink(p.link) === null) return 'The link must be a public page on this site';
   return '';
 }
 
@@ -263,6 +265,8 @@ export function cleanNews(data) {
     if (str(p.video, 300)) o.video = postVideo(p.video).link;
     const pic = postPic(p.pic);
     if (pic) o.pic = pic;
+    const link = pageLink(p.link);
+    if (link) { o.link = link; o.linkText = str(p.linkText, 40) || 'Have a look'; }
     ids.add(p.id);
     posts.push(o);
   }

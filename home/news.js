@@ -2,7 +2,7 @@
    News posts tool shows the same, to see a post before it goes up.
    A YouTube video waits behind a play button, so nothing is asked of YouTube until it is pressed,
    and then it plays in YouTube's no-cookie player. */
-import { postVideo } from './clean.js';
+import { postVideo, pageLink } from './clean.js';
 
 function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
@@ -37,15 +37,20 @@ function video(link, title) {
   return box;
 }
 
-/* p: { date, title, text, video?, pic? } */
+/* p: { date, title, text, video?, pic?, link?, linkText? } (a link's picture opens it too) */
 export function postCard(p) {
   const words = p.text ? p.text.trim().split(/\n\s*\n/).map((t) => el('p', {}, t.trim())) : [];
   const media = [];
-  if (p.pic) media.push(el('img', { class: 'post-pic', src: p.pic, alt: '', loading: 'lazy' }));
+  const go = p.link && pageLink(p.link);
+  if (p.pic) {
+    const img = el('img', { class: 'post-pic', src: p.pic, alt: '', loading: 'lazy' });
+    media.push(go ? el('a', { class: 'post-pic-link', href: go, tabindex: '-1', 'aria-hidden': 'true' }, img) : img);
+  }
   if (p.video) { const v = video(p.video, p.title); if (v) media.push(v); }
   return el('article', { class: 'post' },
     el('time', { datetime: p.date }, day(p.date)),
     ...(p.title ? [el('h3', {}, p.title)] : []),
     ...media,
-    ...words);
+    ...words,
+    ...(go ? [el('a', { class: 'post-link', href: go }, p.linkText || 'Have a look')] : []));
 }
