@@ -3,8 +3,8 @@
    /studio/stats/). Every public page loads it, beside feedback.js:
      <script src="/assets/count.js" defer></script>
    A visit says only the page, whether it is this device's first page today, phone, tablet or
-   computer, and whether the site was opened as an app. No cookie, no id: the device keeps the
-   day it last counted itself and sends only yes or no.
+   computer, and whether the site was opened as an app. No id: the device keeps the day it last
+   counted itself and sends only yes or no. Kyle's studio sign-in goes along, so he isn't counted.
    A page counts a play or an ending with
      document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'play' | 'done', key } }))
    (key: a Song Videos card's id, or none for the page itself). A player's videos:done counts too. */
@@ -16,7 +16,7 @@
   const send = (note) => {
     try {
       fetch('/api/count', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ page, ...note }), keepalive: true, credentials: 'omit' }).catch(() => {});
+        body: JSON.stringify({ page, ...note }), keepalive: true }).catch(() => {});
     } catch (e) { /* counting never gets in the way */ }
   };
 

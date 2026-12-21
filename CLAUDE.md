@@ -226,7 +226,8 @@ played to the end, phone, tablet or computer, opened as an app, per (New York) d
 
 - Counts only. No cookie, no id, no IP, no time of day: a device remembers the day it last
   counted itself and sends only whether this is its first page today (`countPost` and Live's
-  `st*` methods in `worker/index.js`, in the LIVE namespace's object named `stats`).
+  `st*` methods in `worker/index.js`, in the LIVE namespace's object named `stats`). Kyle,
+  signed in to the studio, isn't counted.
 - A public page loads `<script src="/assets/count.js" defer></script>` beside `feedback.js`
   (never the studio, Class, the sub view, lessons or Song Burner). A video player's
   `videos:done` counts as an ending; anything else dispatches `mwm:count` (see `count.js`).

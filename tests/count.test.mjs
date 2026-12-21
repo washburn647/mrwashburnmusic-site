@@ -110,6 +110,27 @@ test('days older than ST_KEEP become their month’s totals', async () => {
   assert.deepEqual(all.months['2024-02'], { ...W.stDay(), v: { '/': 2 }, new: 1, dev: { phone: 2 } });
 });
 
+test('Kyle, signed in to the studio, isn’t counted', async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const h = enc({ alg: 'RS256', kid: 'k1' });
+  const p = enc({ aud: ['aud'], iss: 'https://example.cloudflareaccess.com', exp: Math.floor(Date.now() / 1000) + 600 });
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(h + '.' + p));
+  const tok = h + '.' + p + '.' + Buffer.from(sig).toString('base64url');
+  const { env, storage } = makeEnv();
+  Object.assign(env, { ACCESS_TEAM: 'example.cloudflareaccess.com', ACCESS_AUD: 'aud' });
+  const post = (cookie) => W.countPost(new Request('https://mrwashburnmusic.com/api/count', { method: 'POST',
+    headers: { Origin: 'https://mrwashburnmusic.com', ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify({ kind: 'v', page: '/' }) }), env, async () => [jwk]);
+  assert.equal((await post('CF_Authorization=' + tok)).status, 200);
+  assert.equal(storage.m.size, 0);
+  assert.equal((await post('CF_Authorization=junk')).status, 200);
+  assert.equal((await post()).status, 200);
+  assert.equal(storage.m.get(`st:${today()}`).v['/'], 2);
+});
+
 test('the studio’s numbers need Kyle’s sign-in', async () => {
   const { env } = makeEnv();
   env.ACCESS_TEAM = 'example.cloudflareaccess.com';

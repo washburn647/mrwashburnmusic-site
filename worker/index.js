@@ -2390,7 +2390,7 @@ export async function feedbackPost(request, env) {
                        or a game played to the end; key is a Song Videos card's id
      GET  /studio/api/stats/all                                  every day's counts, and older months'
    Nothing is kept but the day's tallies (Live's st* methods): no IP, no cookie, no time of day.
-   Only public pages count: the studio, Class, the sub view, lessons and Song Burner never do. */
+   Kyle, signed in to the studio (kyleCookie), isn't counted. Only public pages count: the studio, Class, the sub view, lessons and Song Burner never do. */
 export const ST_KEEP = 400;
 const ST_KEYS = 400;
 const ST_DEVICES = new Set(['phone', 'tablet', 'computer']);
@@ -2415,7 +2415,7 @@ export function countPage(raw) {
   return path === '/home/' ? '/' : path;
 }
 
-export async function countPost(request, env) {
+export async function countPost(request, env, keys = accessKeys) {
   if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
   if (!env.LIVE) return reply({ error: 'not set up' }, 503);
   const origin = request.headers.get('Origin');
@@ -2440,6 +2440,8 @@ export async function countPost(request, env) {
   // checked here and not kept.
   const ip = request.headers.get('CF-Connecting-IP') || '';
   if (env.COUNT_LIMIT && !(await env.COUNT_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  // Kyle, signed in to the studio, isn't counted.
+  if (request.headers.get('Cookie')?.includes('CF_Authorization=') && await kyleCookie(request, env, keys)) return reply({ ok: true });
   await env.LIVE.get(env.LIVE.idFromName('stats')).stAdd(note);
   return reply({ ok: true });
 }
