@@ -1,7 +1,7 @@
 /* Help (help/, studio/help/): what its content may hold (clean.js, which the Worker checks every
    publish with), the Worker keeping it and its pictures, the Help block on the homepage's
    grown-ups side (also when the homepage was published before Help), and in Chromium with the
-   site's headers: the how-tos and questions, a guide opening and coming back, YouTube only through
+   site's headers: the how-tos and questions (follow-ups under them), a guide opening and coming back, YouTube only through
    the no-cookie player and only once pressed, and the studio's Help tool writing and publishing. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,6 +78,18 @@ function memStorage() {
   };
 }
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]);
+
+test('follow-up questions: under a question, each with its own answer, ids never shared', () => {
+  const d = clone(REPO);
+  d.faq[0].more = [{ id: 'more-a', q: 'And on an iPad?', a: 'The same.', extra: 1, more: [{ id: 'deeper', q: 'x', a: 'y' }] }];
+  const c = cleanHelp(d);
+  assert.deepEqual(c.faq[0].more, [{ id: 'more-a', q: 'And on an iPad?', a: 'The same.' }]);
+  assert.equal('more' in c.faq[1], false);
+  const bad = (f) => { const x = clone(d); f(x); return cleanHelp(x); };
+  assert.equal(bad((x) => { x.faq[0].more[0].id = x.faq[1].id; }), 'bad question id');
+  assert.equal(bad((x) => { x.faq[0].more[0].a = ' '; }), 'no answer: And on an iPad?');
+  assert.equal(bad((x) => { x.faq[0].more = Array.from({ length: 13 }, (_, i) => ({ id: `m${i}`, q: 'q', a: 'a' })); }), `too many follow-ups: ${REPO.faq[0].q}`);
+});
 
 test('the Worker: anyone reads Help; only the studio publishes it; its pictures stay', async () => {
   const storage = memStorage();
@@ -200,6 +212,22 @@ test('the Help page: what is published comes first; YouTube loads only once pres
   await ctx.close();
 });
 
+test('the Help page: follow-ups open under their question; a link to one opens both', async () => {
+  const pub = clone(REPO);
+  pub.faq = [{ id: 'ai', q: 'Did you use AI?', a: 'Yes, some.', more: [{ id: 'ai-how', q: 'How?', a: 'To build the site.' }, { id: 'ai-kids', q: 'Do kids talk to it?', a: 'No.' }] }];
+  const { p, ctx, errors } = await open('/help/#q-ai-kids', { help: pub });
+  await p.waitForSelector('#q-ai-kids[open]');
+  assert.equal(await p.locator('#q-ai').getAttribute('open'), '');
+  assert.deepEqual(await p.locator('#q-ai > .answer > .qa.more > summary').allInnerTexts(), ['How?', 'Do kids talk to it?']);
+  assert.equal(await p.locator('#q-ai-how .answer').isVisible(), false);
+  await p.click('#q-ai-how summary');
+  assert.equal(await p.locator('#q-ai-how .answer').innerText(), 'To build the site.');
+  await p.click('#q-ai > summary');
+  assert.equal(await p.locator('#q-ai-how').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('the homepage: the Help block on the grown-ups side, also when published before it', async () => {
   const old = cleanHome(HOME);
   old.places = old.places.filter((p) => p.id !== 'help');
@@ -239,13 +267,21 @@ test('the studio’s Help tool: write a question and a part, preview, publish', 
   await p.waitForSelector('.why:text-is("Needs an answer")');
   await p.fill(`[aria-label="Answer ${n}"]`, 'Ask Mr. Washburn.');
   await p.press(`[aria-label="Answer ${n}"]`, 'Tab');
+  await p.click(`button.add:text-is("+ Follow-up") >> nth=${n - 1}`);
+  await p.fill(`[aria-label="Follow-up ${n}.1"]`, 'And in summer?');
+  await p.press(`[aria-label="Follow-up ${n}.1"]`, 'Tab');
+  await p.waitForSelector('.why:text-is("Needs an answer")');
+  assert.equal(await p.locator('button.primary').isDisabled(), true);
+  await p.fill(`[aria-label="Follow-up answer ${n}.1"]`, 'Yes, in summer too.');
+  await p.press(`[aria-label="Follow-up answer ${n}.1"]`, 'Tab');
   await p.waitForSelector('.status:text-is("Not published yet")');
 
   // The draft, as Help will show it, in this browser only.
   const view = await ctx.newPage();
   await view.goto(mock.base + '/help/?preview');
   await view.waitForSelector('.qa');
-  assert.equal(await view.locator('.qa summary').last().innerText(), 'When are lessons?');
+  assert.equal(await view.locator('.faq > .qa > summary').last().innerText(), 'When are lessons?');
+  assert.equal(await view.locator('.faq > .qa').last().locator('.qa.more summary').textContent(), 'And in summer?');
   await view.close();
 
   await p.click('button.primary');
@@ -254,6 +290,7 @@ test('the studio’s Help tool: write a question and a part, preview, publish', 
   assert.equal(sent.guides[0].parts[0].text, 'Choose Allow.');
   assert.equal(sent.guides[0].parts[0].video, `https://www.youtube.com/watch?v=${YT}`);
   assert.equal(sent.faq.at(-1).q, 'When are lessons?');
+  assert.deepEqual(sent.faq.at(-1).more.map((m) => [m.q, m.a]), [['And in summer?', 'Yes, in summer too.']]);
   assert.equal(await p.evaluate(() => localStorage.getItem('studio-help-draft')), null);
   assert.deepEqual(errors, []);
   await ctx.close();

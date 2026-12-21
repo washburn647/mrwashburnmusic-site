@@ -113,8 +113,11 @@ main { max-width: 960px; margin: 0 auto; padding: 12px 16px 64px; }
   transform: rotate(45deg) translateY(-3px);
   transition: transform .2s;
 }
-.qa[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
+.qa[open] > summary::after { transform: rotate(-135deg) translateY(-3px); }
 .answer { padding: 0 18px 16px; }
+.qa.more { margin-top: 12px; border-radius: 14px; background: #F6F1E4; box-shadow: none; }
+.qa.more summary { padding: 11px 14px; font-size: 17px; }
+.qa.more .answer { padding: 0 14px 12px; }
 
 /* ---------- A guide ---------- */
 

@@ -3,14 +3,14 @@
      the homepage tour's drawings, or one from this device: drawn afresh, without what a camera
      keeps, and uploaded straight away, ../pics.js) and a video link (YouTube or a video on this
      site). In the words a blank line starts a paragraph, and lines starting "- " make a list.
-   - Questions: a question and its answer.
+   - Questions: a question and its answer, and follow-up questions under it, each with its own.
    Kept on this device as a draft ("Preview draft" shows it on the Help page, in this browser
    only); "Publish to site" puts it on the site right away (/api/live/help.json, see
    worker/index.js), and "Download" saves help.json, the same file tools/pull_live.py writes to
    help/help.json. help/clean.js says what it may hold. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanHelp, partProblem, MAX_GUIDES, MAX_PARTS, MAX_FAQ, MAX_TEXT } from '/help/clean.js';
+import { cleanHelp, partProblem, MAX_GUIDES, MAX_PARTS, MAX_FAQ, MAX_MORE, MAX_TEXT } from '/help/clean.js';
 import { TOUR_PICS, LIVE_PIC } from '/home/clean.js';
 import { uploadPicture } from '../pics.js';
 
@@ -38,7 +38,7 @@ function normal(c) {
       id: g.id, icon: g.icon || '', title: g.title || '',
       parts: (g.parts || []).map((p) => ({ title: p.title || '', text: p.text || '', pic: p.pic || '', video: p.video || '' }))
     })),
-    faq: (c?.faq || []).map((f) => ({ id: f.id, q: f.q || '', a: f.a || '' }))
+    faq: (c?.faq || []).map((f) => ({ id: f.id, q: f.q || '', a: f.a || '', more: (f.more || []).map((m) => ({ id: m.id, q: m.q || '', a: m.a || '' })) }))
   };
 }
 
@@ -189,22 +189,41 @@ function guidesTab() {
 
 /* ---------- Questions ---------- */
 
+const problem = (f) => (!f.q.trim() ? 'Needs a question' : !f.a.trim() ? 'Needs an answer' : '');
+
 function faqTab() {
   const list = draft.faq;
   return [
     h('ol', { class: 'cards' }, list.map((f, i) => {
       const n = i + 1;
-      const bad = !f.q.trim() ? 'Needs a question' : !f.a.trim() ? 'Needs an answer' : '';
+      const bad = problem(f);
       return h('li', { class: bad ? 'bad' : '' },
         h('div', { class: 'bar' },
           input(f, 'q', `Question ${n}`, { placeholder: 'Question', max: 200, class: 'grow big' }),
           arrows(list, i, `question ${n}`),
           confirmButton('Delete', 'Delete it?', () => { list.splice(i, 1); changed(); })),
         words(f, 'a', `Answer ${n}`, 2),
-        bad ? h('small', { class: 'why' }, bad) : null);
+        bad ? h('small', { class: 'why' }, bad) : null,
+        h('ol', { class: 'parts' },
+          f.more.map((m, k) => {
+            const nm = `${n}.${k + 1}`;
+            const why = problem(m);
+            return h('li', { class: why ? 'bad' : '' },
+              h('div', { class: 'bar' },
+                input(m, 'q', `Follow-up ${nm}`, { placeholder: 'Follow-up question', max: 200, class: 'grow' }),
+                arrows(f.more, k, `follow-up ${nm}`),
+                confirmButton('Delete', 'Delete it?', () => { f.more.splice(k, 1); changed(); })),
+              words(m, 'a', `Follow-up answer ${nm}`, 2),
+              why ? h('small', { class: 'why' }, why) : null);
+          }),
+          h('li', {}, h('button', { class: 'add', disabled: f.more.length >= MAX_MORE, onclick: () => {
+            f.more.push({ id: newId('q'), q: '', a: '' });
+            changed();
+            app.querySelector(`[aria-label="Follow-up ${n}.${f.more.length}"]`)?.focus();
+          } }, '+ Follow-up'))));
     })),
     h('button', { class: 'add', disabled: list.length >= MAX_FAQ, onclick: () => {
-      list.push({ id: newId('q'), q: '', a: '' });
+      list.push({ id: newId('q'), q: '', a: '', more: [] });
       changed();
       app.querySelector(`[aria-label="Question ${list.length}"]`)?.focus();
     } }, '+ Question')
