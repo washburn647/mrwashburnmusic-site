@@ -214,6 +214,8 @@ body.gw #app { flex: 1; display: flex; flex-direction: column; }
 @keyframes gw-no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .gw-next { --c: var(--green); min-width: 150px; min-height: 72px; }
 .gw-next .g-emoji { font-size: 34px; }
+.gw-finish { font-size: 24px; }
+.gw-finish[hidden] { display: none; }
 
 @media (max-width: 560px) {
   .gw-levels { grid-template-columns: minmax(0, 1fr); gap: 12px; width: auto; justify-self: stretch; }
@@ -223,9 +225,11 @@ body.gw #app { flex: 1; display: flex; flex-direction: column; }
 }
 @media (max-width: 440px) {
   .gw-hud { gap: 4px; }
+  .gw-hud .g-round { width: 42px; height: 42px; }
+  .gw-finish { font-size: 21px; }
   .gw-lives { gap: 3px 2px; }
   .gw-lives i { width: 22px; height: 22px; font-size: 14px; }
-  .gw-score { font-size: 26px; padding-right: 12px; }
+  .gw-score { font-size: 26px; padding: 2px 10px 2px 6px; gap: 4px; }
 }
 @media (orientation: landscape) and (max-height: 620px) {
   .gw-main { flex-direction: row; align-items: center; }
