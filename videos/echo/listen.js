@@ -208,7 +208,12 @@
   /* How long to listen for an echo. */
   const lengthOf = (echo = {}) => echo.for || 1 + 0.5 * ((echo.notes || []).length || 2);
 
-  /* The live listener. One mic, opened by open() (from a tap: browsers ask for the mic then). */
+  /* The live listener. One mic, opened by open() (from a tap: browsers ask for the mic then).
+     Hiding the page (another app, the phone locked, a home-screen app sent to the background)
+     lets go of the mic, and the mic comes back when the page does, if it was on: phones end or
+     mute the mic of a page in the background, and a home-screen app on an iPhone comes back
+     with it dead and its sound paused. What the browser won't do without a tap is done on the
+     next tap anywhere. Only close() (the student turning it off, or the song ending) keeps it off. */
   function createListener() {
     let ctx = null;
     let ownCtx = false;
@@ -226,8 +231,15 @@
     let lastVoice = -1;
     let voiced = 0;
     let each = null;
+    let wanted = false; // the mic is meant to be on
+    let givenCtx; // the player's AudioContext, from open()
+    let away = false; // the page is hidden
+    let leaving = false; // the page is being left (it may come back from the browser's cache)
+    let opening = null;
+    let onTap = null;
 
     function tick() {
+      if (!an) return;
       an.getFloatTimeDomainData(buf);
       const db = dbOf(buf);
       level = Math.max(0, Math.min(1, (db + 70) / 55));
@@ -250,34 +262,110 @@
       d?.(f || []);
     }
 
-    return {
+    function cancel() {
+      if (!done) return;
+      const d = done;
+      frames = null;
+      done = null;
+      each = null;
+      d(null);
+    }
+
+    /* Lets go of the mic (its light goes off), keeping whether it is wanted. */
+    function release() {
+      cancel();
+      clearInterval(timer);
+      timer = 0;
+      stream?.getTracks().forEach((t) => t.stop());
+      src?.disconnect();
+      if (ownCtx) ctx?.close().catch(() => {});
+      stream = src = an = buf = scratch = ctx = null;
+      level = 0;
+      if (root.EchoListen?.live === me) root.EchoListen.live = null;
+    }
+
+    async function start(audioCtx) {
+      if (!root.navigator?.mediaDevices?.getUserMedia) return false;
+      let s;
+      try {
+        s = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+        });
+      } catch {
+        return false;
+      }
+      if (stream) { s.getTracks().forEach((t) => t.stop()); return true; } // opened meanwhile
+      stream = s;
+      ownCtx = !audioCtx || audioCtx.state === 'closed';
+      ctx = ownCtx ? new AudioContext() : audioCtx;
+      if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+      src = ctx.createMediaStreamSource(stream);
+      an = ctx.createAnalyser();
+      an.fftSize = 2048;
+      src.connect(an);
+      buf = new Float32Array(an.fftSize);
+      scratch = new Float32Array(Math.ceil(ctx.sampleRate / 80) + 2);
+      timer = setInterval(tick, STEP * 1000);
+      // A mic that is turned off, unplugged or taken by the phone: let go, and try again on the
+      // way back (carrying on meanwhile as with no mic).
+      const track = stream.getAudioTracks()[0];
+      track?.addEventListener('ended', () => { if (stream === s) { release(); revive(); } });
+      // the mic button's level meter (/videos/controls.js) reads the open one
+      if (root.EchoListen) root.EchoListen.live = me;
+      return true;
+    }
+
+    /* Brings a wanted mic back: open again if it was let go or went dead, and wake the sound. */
+    async function revive() {
+      if (!wanted || away || opening) return;
+      const track = stream?.getAudioTracks()[0];
+      if (stream && (!track || track.readyState === 'ended' || track.muted)) release();
+      if (!stream) {
+        opening = start(givenCtx);
+        const ok = await opening;
+        opening = null;
+        if (!ok) { armTap(); return; }
+      }
+      if (ctx && ctx.state !== 'running') {
+        await ctx.resume().catch(() => {});
+        if (ctx && ctx.state !== 'running') armTap();
+      }
+    }
+
+    /* Phones may open the mic or wake the sound only from a tap: the next one tries again. */
+    function armTap() {
+      if (onTap || !root.addEventListener) return;
+      onTap = () => {
+        root.removeEventListener('pointerdown', onTap, true);
+        root.removeEventListener('keydown', onTap, true);
+        onTap = null;
+        revive();
+      };
+      root.addEventListener('pointerdown', onTap, true);
+      root.addEventListener('keydown', onTap, true);
+    }
+
+    if (root.addEventListener && root.document) {
+      // Registered before the player's own pagehide (which closes the listener), so leaving the
+      // page lets go of the mic without turning it off for the way back.
+      const hide = () => { away = true; release(); };
+      const back = () => { away = leaving = false; revive(); };
+      root.addEventListener('pagehide', () => { leaving = true; hide(); }, true);
+      root.addEventListener('pageshow', back, true);
+      root.document.addEventListener('visibilitychange', () => (root.document.hidden ? hide() : back()));
+    }
+
+    const me = {
       /* true when the mic is open; false when it can't be (no mic, or the answer was no). */
       async open(audioCtx) {
         if (stream) return true;
-        if (!root.navigator?.mediaDevices?.getUserMedia) return false;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
-          });
-        } catch {
-          stream = null;
-          return false;
-        }
-        ownCtx = !audioCtx;
-        ctx = audioCtx || new AudioContext();
-        if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
-        src = ctx.createMediaStreamSource(stream);
-        an = ctx.createAnalyser();
-        an.fftSize = 2048;
-        src.connect(an);
-        buf = new Float32Array(an.fftSize);
-        scratch = new Float32Array(Math.ceil(ctx.sampleRate / 80) + 2);
-        timer = setInterval(tick, STEP * 1000);
-        // A mic that is turned off or unplugged mid-song: carry on as with no mic.
-        stream.getAudioTracks()[0]?.addEventListener('ended', () => this.close());
-        // the mic button's level meter (/videos/controls.js) reads the open one
-        if (root.EchoListen) root.EchoListen.live = this;
-        return true;
+        givenCtx = audioCtx;
+        if (opening) return opening;
+        opening = start(audioCtx);
+        const ok = await opening;
+        opening = null;
+        if (ok) wanted = true;
+        return ok;
       },
       get isOpen() { return !!stream; },
       /* 0-1, for a level meter. */
@@ -295,25 +383,14 @@
         return new Promise((r) => { done = (f) => r(f ? { ...judge(f, echo), ...(echo.frames ? { frames: f } : {}) } : null); });
       },
       /* Stops listening early (the student skipped ahead): resolves the listen() with null. */
-      cancel() {
-        if (!done) return;
-        const d = done;
-        frames = null;
-        done = null;
-        each = null;
-        d(null);
-      },
+      cancel,
+      /* Turns the mic off: it stays off until open() again. (Leaving the page only lets go of it.) */
       close() {
-        this.cancel();
-        clearInterval(timer);
-        stream?.getTracks().forEach((t) => t.stop());
-        src?.disconnect();
-        if (ownCtx) ctx?.close().catch(() => {});
-        stream = src = an = buf = scratch = ctx = null;
-        level = 0;
-        if (root.EchoListen?.live === this) root.EchoListen.live = null;
+        if (!leaving) wanted = false;
+        release();
       },
     };
+    return me;
   }
 
   root.EchoListen = { createListener, judge, sungOf, SUNG, lengthOf, pitchOf, notesOf, midiOf, dbOf, STEP };
