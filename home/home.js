@@ -66,13 +66,31 @@ function wake() {
   if (!soundOn) return null;
   try {
     if (!audio) {
+      // Play even when an iPhone or iPad is set to silent, like a music app.
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older browsers */ }
       audio = new (window.AudioContext || window.webkitAudioContext)();
       samples.setup(audio, audio.destination);
     }
-    if (audio.state === 'suspended') audio.resume();
+    // 'suspended' till a tap lets it start; 'interrupted' on an iPhone after a call or another app's sound.
+    if (audio.state !== 'running' && audio.state !== 'closed') audio.resume().catch(() => {});
   } catch { audio = null; }
   if (audio) loadVoice(voice);
   return audio;
+}
+
+/* An iPhone starts sound only from a tap's end (touchend, click) or a key, not from a finger
+   going down, and older ones only once something has played in that moment: a silent blip. */
+let blipped = false;
+function unlock() {
+  const ctx = wake();
+  if (!ctx || blipped) return;
+  try {
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
+    blipped = true;
+  } catch { /* next tap */ }
 }
 
 /* Who plays the notes: one of the site's recorded instruments (assets/sounds), loaded when
@@ -99,7 +117,14 @@ const hz = (n) => 440 * 2 ** ((midi(n) - 69) / 12);
 /* One note: on the instrument picked, or a soft mallet note. */
 function ring(n, delay = 0, length = 0.9) {
   const ctx = wake();
-  if (!ctx || ctx.state !== 'running') return;
+  if (!ctx) return;
+  if (ctx.state === 'running') { sound(ctx, n, delay, length); return; }
+  // Still starting (resume takes a moment): the note plays once it has, unless that is too late.
+  const asked = performance.now();
+  ctx.resume().then(() => { if (performance.now() - asked < 400) sound(ctx, n, delay, length); }, () => {});
+}
+
+function sound(ctx, n, delay, length) {
   const t = ctx.currentTime + delay;
   const inst = loaded[voice.id];
   if (inst?.note) { inst.note(midi(n), t, length * voice.hold, { vol: voice.vol }); return; }
@@ -129,7 +154,7 @@ soundBtn.addEventListener('click', () => {
   soundOn = !soundOn;
   remember('mwm-home-sound', soundOn ? 'on' : 'off');
   showSound();
-  if (soundOn) { wake(); ring(4, 0.05); }
+  if (soundOn) { unlock(); ring(4, 0.05); }
 });
 showSound();
 
@@ -141,15 +166,14 @@ async function pickVoice(v) {
   remember(VOICE_KEY, v.id);
   showVoice();
   if (!soundOn) { soundOn = true; remember('mwm-home-sound', 'on'); showSound(); }
-  wake();
+  unlock();
   await loadVoice(v);
   if (voice === v) [0, 2, 4].forEach((n, i) => ring(n, 0.02 + i * 0.12, 0.6));
 }
 showVoice();
 
 // A browser only lets sound start after a tap or a key.
-addEventListener('pointerdown', wake, { passive: true });
-addEventListener('keydown', wake);
+for (const e of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
 
 /* ---------- The tune maker ---------- */
 

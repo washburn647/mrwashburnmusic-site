@@ -326,6 +326,34 @@ test('the instruments: a picture picks who plays the notes, its recorded notes l
   await ctx.close();
 });
 
+test('sound on an iPhone: plays when silent, and a note sounds while the sound is still starting', async () => {
+  const { p, ctx, errors } = await open('/#kids', { touch: true, width: 390, height: 844 });
+  // Like Safari on an iPhone: an audioSession, and sound that starts suspended till a tap's end.
+  await p.evaluate(() => {
+    navigator.audioSession = { type: 'auto' };
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(o) { super(o); this.suspend(); } };
+    window.notes = 0;
+    for (const N of [OscillatorNode, AudioBufferSourceNode]) {
+      const start = N.prototype.start;
+      N.prototype.start = function (...a) { if (!(this.buffer?.length === 1)) window.notes++; return start.apply(this, a); };
+    }
+  });
+  await p.waitForSelector('.tn');
+  await p.tap('#sound');
+  assert.equal(await p.textContent('#sound'), 'Sound off');
+  await p.tap('#sound');
+  assert.equal(await p.textContent('#sound'), 'Sound on');
+  await p.waitForFunction(() => window.notes > 0);
+  assert.equal(await p.evaluate(() => navigator.audioSession.type), 'playback');
+  // A note tapped on the staff sounds too.
+  await p.evaluate(() => window.notes = 0);
+  await p.tap('.tn .tn-head >> nth=0');
+  await p.waitForFunction(() => window.notes > 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('drag a note up and along, tap the staff to add one, change a length, take one out, keys', async () => {
   const { p, ctx, errors } = await open('/#kids');
   await p.waitForSelector('.tn');
