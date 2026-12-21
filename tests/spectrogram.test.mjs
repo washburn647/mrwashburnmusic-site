@@ -187,6 +187,68 @@ describe('the player in Chromium', { concurrency: true }, () => {
     } finally { await browser.close(); }
   });
 
+  test('back from the background (a home-screen app on a phone): the mic comes back on', async () => {
+    const { browser, page, errors } = await open(wav(path.join(dir, 'siren2.wav'), siren(12)));
+    try {
+      // watch the mic streams and the sound, and play at being a phone: hidden, its sound paused
+      await page.evaluate(() => {
+        window.__streams = [];
+        window.__ctxs = [];
+        const md = navigator.mediaDevices;
+        const real = md.getUserMedia.bind(md);
+        window.__refuse = 0;
+        md.getUserMedia = async (c) => {
+          if (window.__refuse > 0) { window.__refuse--; throw new DOMException('not now', 'NotAllowedError'); }
+          const s = await real(c);
+          window.__streams.push(s);
+          return s;
+        };
+        const RealCtx = window.AudioContext;
+        window.AudioContext = class extends RealCtx { constructor(...a) { super(...a); window.__ctxs.push(this); } };
+        let hidden = false;
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+        window.__away = async (h) => {
+          hidden = h;
+          if (h) for (const c of window.__ctxs) if (c.state === 'running') await c.suspend();
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+      });
+      await begin(page, true);
+      const hearing = () => page.waitForFunction(() => window.EchoListen.live?.level > 0.2, null, { timeout: 5000 });
+      await hearing();
+      const live = () => page.evaluate(() => window.__streams.filter((s) => s.getAudioTracks()[0].readyState === 'live').length);
+
+      await page.evaluate(() => window.__away(true));
+      assert.equal(await live(), 0, 'hidden: the mic is let go (its light off)');
+      await page.evaluate(() => window.__away(false));
+      await hearing();
+      assert.equal(await live(), 1);
+      assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'true');
+      assert.ok(await page.evaluate(() => window.__ctxs.every((c) => c.state !== 'suspended')), 'the sound is woken');
+
+      // the phone takes the mic: it comes back
+      await page.evaluate(() => { const t = window.__streams.at(-1).getAudioTracks()[0]; t.stop(); t.dispatchEvent(new Event('ended')); });
+      await hearing();
+
+      // a phone that will open the mic again only from a tap: the next tap does it
+      await page.evaluate(() => window.__away(true));
+      await page.evaluate(() => { window.__refuse = 1; return window.__away(false); });
+      await page.waitForTimeout(300);
+      assert.equal(await live(), 0);
+      await page.mouse.click(5, 360);
+      await hearing();
+
+      // turned off by the student: it stays off
+      await page.click('#mic');
+      assert.equal(await page.getAttribute('#mic', 'aria-pressed'), 'false');
+      await page.evaluate(() => window.__away(true));
+      await page.evaluate(() => window.__away(false));
+      await page.waitForTimeout(300);
+      assert.equal(await live(), 0);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
   test('a silent mic: no stars, and on to the next pattern', async () => {
     const { browser, page, errors } = await open(wav(path.join(dir, 'quiet.wav'), new Float32Array(RATE * 2)));
     try {

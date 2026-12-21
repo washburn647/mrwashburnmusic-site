@@ -614,10 +614,12 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   // A game with leaderboards can turn them off, and only those.
   const withBoards = new Set(Object.values(S.BOARDS).map((b) => b.gameId));
   for (const g of O.GAMES) assert.equal(g.fields.some((x) => x.key === 'board'), withBoards.has(g.id), g.id);
-  // The games page has the same games, and the repo's copy is the defaults as tools/pull_live.py writes them.
+  // The games page has the same games, and the repo's copy is whole options as tools/pull_live.py writes them
+  // (what Kyle last published, so not always the defaults).
   const hub = fs.readFileSync(new URL('games/index.html', ROOT), 'utf8');
   assert.deepEqual([...hub.matchAll(/data-game="([^"]+)"/g)].map((m) => m[1]), O.GAMES.map((g) => g.id));
-  assert.equal(fs.readFileSync(new URL('games/options.json', ROOT), 'utf8'), JSON.stringify(d, null, 1) + '\n');
+  const repo = fs.readFileSync(new URL('games/options.json', ROOT), 'utf8');
+  assert.equal(repo, JSON.stringify(O.complete(JSON.parse(repo)), null, 1) + '\n');
 
   // Anything not right is the default; a set keeps at least one on (unless none is fine).
   const o = O.complete({
@@ -744,6 +746,8 @@ async function open(path, { env = makeEnv().env, viewport = { width: 1024, heigh
   page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
   await page.route('**/api/live/game-options.json', (route) => worker(route, env));
+  // the repo's copy is what Kyle last published: the games here start from the defaults
+  await page.route('**/games/options.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(O.complete()) }));
   await page.route('**/api/live/tunes.json', (route) => worker(route, env));
   await page.route('**/api/scores/**', async (route) => {
     const r = route.request();

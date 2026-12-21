@@ -4,7 +4,10 @@ For copy-back song fragments: Kyle sings a pattern, the student sings it back, a
 listens through the mic to pick the next clip (`great`, `louder` or `again`).
 
 - `listen.js`: the listening and judging (pitch and loudness), on the device. Nothing is
-  recorded, kept or sent; the mic closes when the song ends or the page is left.
+  recorded, kept or sent; the mic closes when the song ends or the page is left. A hidden page
+  (another app, the phone locked) lets go of the mic too, and a mic that was on comes back when
+  the page does (on the next tap, where a phone asks for one): a home-screen app on an iPhone
+  otherwise comes back with its mic dead.
 - `player.js`, `player.css`, `index.html`: the player. Same clip-per-branch idea as the Aiken
   Drum player.
 - `demo.js`: a stand-in song (cards that sing their notes) to try it before anything is filmed.
