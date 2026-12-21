@@ -1150,6 +1150,38 @@ test('Guess the Word: a right letter brings in one more of the band, a wrong one
   assert.deepEqual(errors, []);
 });
 
+test('Guess the Word: Finish ends the game with the words solved so far, for the leaderboard', async () => {
+  const { ctx, page, env } = await open('/games/guess/');
+  await page.waitForSelector('.gw-pick');
+  await page.click('.gw-level[data-level="easy"]');
+  await page.waitForSelector('.gw-slot');
+  assert.equal(await page.locator('.gw-finish').isVisible(), false, 'nothing solved yet');
+  const solve = async () => {
+    const w = await page.locator('.gw-slot').evaluateAll((ss) => ss.map((x) => x.dataset.letter).join(''));
+    for (const L of new Set(w)) await page.keyboard.press(L);
+    return w;
+  };
+  let w = await solve();
+  await page.waitForFunction(() => document.querySelector('.gw-score-n').textContent === '1');
+  await page.click('.gw-next');
+  await page.waitForFunction((w) => [...document.querySelectorAll('.gw-slot')].map((x) => x.dataset.letter).join('') !== w, w);
+  w = await solve();
+  await page.waitForFunction(() => document.querySelector('.gw-score-n').textContent === '2');
+  await page.click('.gw-next');
+  await page.waitForFunction((w) => [...document.querySelectorAll('.gw-slot')].map((x) => x.dataset.letter).join('') !== w, w);
+  // Partway through the third word, the player stops.
+  await page.click('.gw-finish');
+  await page.waitForSelector('.g-end .g-ask');
+  assert.equal(await page.textContent('.g-final-n'), '2');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('guess')).best.easy), 2);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.g-end').count(), 1, 'Enter doesn’t carry on under the end panel');
+  await sign(page, 'ZOE', 'owl');
+  assert.deepEqual((await env.LIVE.get().lbRead('guess-easy')).all.map(({ i, icon, s }) => [i, icon, s]), [['ZOE', 'owl', 2]]);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
 test('Trivia: a round to the end, each missed question back until it’s right, and the stars kept', async () => {
   const { ctx, page } = await open('/games/trivia/');
   await page.waitForSelector('.tv-pick');

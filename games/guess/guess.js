@@ -2,8 +2,9 @@
    song, an instrument, a music word). Each right letter brings one more of the band into the
    groove (one of Kyle's Groove Lab grooves, groove.js), each wrong one knocks one out, and six
    wrong letters stop the music. A word solved plays the whole groove, and the next word comes.
-   The score is the words solved in a row: the best kept on this device, and a good one can go on
-   that level's leaderboard (board.js). Easy's words are the K–2 ones, with a picture; Medium's
+   The score is the words solved in a row, until six wrong letters or the player taps Finish (🏁,
+   there once a word is solved): the best kept on this device, and a good one can go on that
+   level's leaderboard (board.js). Easy's words are the K–2 ones, with a picture; Medium's
    and Hard's are longer, and Hard gives less away (an instrument only by its sound).
    Kyle's options (options.js) say which levels and kinds of word there are, how many wrong
    letters stop the music (six, to begin with), and whether there are leaderboards.
@@ -136,10 +137,12 @@ async function start(level) {
   if (!g.grooves.length) g.grooves = check([]);
 
   g.scoreN = el('span', { class: 'gw-score-n' }, '0');
+  g.finish = el('button', { class: 'g-round gw-finish', type: 'button', 'aria-label': 'Finish', hidden: true, onclick: () => finish(g) }, '🏁');
   g.lives = el('span', { class: 'gw-lives', 'aria-label': `${MISSES} tries` }, Array.from({ length: MISSES }, () => el('i', {}, '♪')));
   const hud = el('div', { class: 'gw-hud' },
     el('button', { class: 'g-round', type: 'button', 'aria-label': 'Back', onclick: pick }, '✕'),
     el('span', { class: 'gw-score' }, pic(WORD_ICON, 'gw-score-icon'), g.scoreN),
+    g.finish,
     el('span', { class: 'grow' }),
     g.lives,
     soundButton());
@@ -172,7 +175,7 @@ function pickGroove(g) {
 }
 
 function nextWord(g) {
-  if (game !== g) return;
+  if (game !== g || g.over) return;
   clearTimeout(g.auto);
   g.band?.stop();
   const x = g.words.shift();
@@ -283,6 +286,7 @@ async function solved(g) {
   g.solved = true;
   g.score++;
   g.scoreN.textContent = String(g.score);
+  g.finish.hidden = false;
   g.scoreN.parentElement.classList.remove('pop');
   void g.scoreN.offsetWidth;
   g.scoreN.parentElement.classList.add('pop');
@@ -323,6 +327,18 @@ async function stopped(g) {
   g.pic.classList.remove('hidden');
   await wait(2400);
   if (game !== g) return;
+  end(g);
+}
+
+/* The player stops here, with the words solved so far (the word on screen doesn't count). */
+function finish(g) {
+  if (game !== g || g.over) return;
+  g.over = true;
+  clearTimeout(g.auto);
+  clearTimeout(g.calm);
+  g.band.stop();
+  g.keys.classList.add('away');
+  g.next.hidden = true;
   end(g);
 }
 

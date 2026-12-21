@@ -93,6 +93,8 @@ plays the whole groove, and the next word comes. The score is the words solved i
 - `groove.js`: Kyle's Groove Lab grooves (what he last published, else `grooves.json`), each
   layer a seat in the band drawn as its instrument, joining drums first. A groove plays its 2/4
   version (else its 6/8), only if every layer plays something and it isn't hidden.
+- Finish (🏁, beside the score once a word is solved) ends the game there, for the end panel and
+  its leaderboard; the word on screen doesn't count.
 - The computer's keys type letters; Enter or Space goes on to the next word.
 - For the tests, each letter's slot carries its letter (`data-letter`).
 
