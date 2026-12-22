@@ -100,7 +100,10 @@ describe('the freeze music', () => {
       if (i) near(played[i].when, played[i - 1].when + len(parts[i - 1]), `part ${p} on time`);
     });
     // freeze: stopped at once; and it stays where it was
+    // (just before a join, with the next part already on the clock: that one mustn't start either)
+    while (played.length === parts.length) { ac.currentTime += 1 / 60; band.at(); }
     const was = band.at();
+    assert.equal(was.part, parts.at(-1));
     band.freeze();
     for (const e of played) if (e.when + e.len > ac.currentTime) assert.ok(e.stopped != null && e.stopped < ac.currentTime + 0.1, 'stopped');
     ac.currentTime += 7;
@@ -326,7 +329,8 @@ describe('the player', () => {
       for (const e of await boxes('.egg')) assert.ok(e.w >= 44, `${width}×${height}: egg ${e.w}px`);
       await tapAll(page, '.egg.crack');
       await until(page, 'ask', 12);
-      await run(page, 1);
+      // their pop-up runs on the browser's clock, not the pretend one: at full size now
+      await page.$$eval('#sum, #picks button', (els) => els.forEach((e) => e.getAnimations().forEach((a) => a.finish())));
       const picks = await boxes('#picks button'), [end] = await boxes('#end');
       for (const [i, p] of picks.entries()) {
         assert.ok(p.w >= 60, `${width}×${height}: number ${p.w}px`);

@@ -75,10 +75,10 @@
       if (!e?.src) return;
       const t = ac.currentTime;
       try {
+        if (e.t0 > t) { e.src.stop(t); e.src.disconnect(); return; } // not begun: now it never will
         e.g.gain.cancelScheduledValues(t);
         e.g.gain.setTargetAtTime(0, t, fade / 4);
-        e.src.stop(Math.max(t, e.t0) + fade * 2);
-        if (e.t0 > t) e.src.disconnect();
+        e.src.stop(t + fade * 2);
       } catch { /* already over */ }
     }
 
