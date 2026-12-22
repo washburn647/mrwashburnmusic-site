@@ -202,6 +202,17 @@ Smaller, the glasses and hats change size, and the take in that size's voice pla
   `tools/grandmas_glasses_clips.py` (it uses `miss_white_clips.py`'s keying), which also writes
   `song.js` (don't edit that by hand). Tests: `tests/grandmas-glasses.test.mjs`.
 
+## Chop Chop Chippity Chop (`videos/chop-chop/`)
+
+Kyle's form and expression rhyme in a kitchen: the class picks five foods, a take of the rhyme
+chops each one on his beats and into the pot, and he tastes the soup (anything silly in it and he
+falls over). Read `videos/chop-chop/README.md` first. No mic.
+
+- Its clips are packed like Closet Key's, cut from Kyle's green-screen take by
+  `tools/chop_chop_clips.py`, which also writes `song.js` and `names.js` (don't edit those by
+  hand). A new food needs a drawing in `foods.js` and Kyle saying its name.
+  Tests: `tests/chop-chop.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
