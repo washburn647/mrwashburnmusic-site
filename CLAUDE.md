@@ -192,6 +192,16 @@ and those lines of his verse go silent, for them to think. Read `videos/miss-whi
   starts; don't edit that by hand). The player mutes a line with its Web Audio gain, on the beat.
   Tests: `tests/miss-white.test.mjs`.
 
+## Grandma's Glasses (`videos/grandmas-glasses/`)
+
+Kyle's form and expression rhyme in Grandma and Grandpa's living room: the class picks Bigger or
+Smaller, the glasses and hats change size, and the take in that size's voice plays. Read
+`videos/grandmas-glasses/README.md` first. No mic.
+
+- Its clips are packed like Closet Key's, cut from Kyle's green-screen take by
+  `tools/grandmas_glasses_clips.py` (it uses `miss_white_clips.py`'s keying), which also writes
+  `song.js` (don't edit that by hand). Tests: `tests/grandmas-glasses.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
