@@ -33,7 +33,7 @@
       "/videos/sailor/clips/*", "/videos/miss-white/clips/*", "/videos/grandmas-glasses/clips/*",
       "/videos/shake-freeze/clips/*", "/videos/mother-goonie-bird/clips/*",
       "/videos/no-more-pie/clips/*",
-      "/videos/balloon-dance/clips/*",
+      "/videos/balloon-dance/clips/*", "/videos/old-bald-eagle/clips/*",
       "/tour/clips/*", "/library/audio/*"]
   },
   // Each deploy's id, for /api/version: pages ask visitors to refresh when it changes (/assets/update.js).
