@@ -320,6 +320,30 @@ describe('the player', () => {
     await page.close();
   });
 
+  test('a few videos take turns: only the clips coming up next are loaded, not all of them', async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const asked = new Set();
+    await page.route('**/videos/old-bald-eagle/clips/*.mp4', (r) => { asked.add(path.basename(new URL(r.request().url()).pathname)); r.abort(); });
+    await page.route('**/videos/old-bald-eagle/music.js', (r) => r.abort());
+    await page.clock.install();
+    await page.goto(`${mock.base}/videos/old-bald-eagle/`);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await chance(page, 0.9);
+    const videos = await count(page, '#vids video');
+    assert.ok(videos <= 10, `${videos} videos`);
+    await page.click('#play');
+    await run(page, 0.5);
+    assert.ok(asked.has('intro.mp4') && asked.has('v0.mp4'));
+    assert.ok(asked.size <= 6, `at Play: ${[...asked]}`);
+    await page.click('#skip');
+    await until(page, 'hatch', S.verses[0].dur + 1);
+    await toTwelve(page);
+    assert.equal(await count(page, '#vids video'), videos, 'no more made on the way');
+    for (const c of ['v4.mp4', 'v8.mp4', 'v12.mp4', 'all.mp4']) assert.ok(asked.has(c), c);
+    assert.ok(!asked.has('v5.mp4'), 'a verse nobody got to is never loaded');
+    await page.close();
+  });
+
   test('phones and iPads: the numbers, eggs and buttons are big enough, and clear of each other', async () => {
     for (const [width, height] of [[844, 390], [667, 375], [1024, 768], [1180, 820]]) {
       const { page } = await open({ width, height });

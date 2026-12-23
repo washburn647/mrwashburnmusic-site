@@ -28,8 +28,9 @@ button { font: inherit; padding: 0; cursor: pointer; border: none; background: n
 /* Kyle: packed clips drawn with WebGL, so the sky shows round him */
 #kyle { position: absolute; left: -2em; top: -1.9em; height: 58em; width: 32.6em; z-index: 6; pointer-events: none; }
 #kyle canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#kyle.swap canvas { animation: swap .25s ease-out; }
-@keyframes swap { from { opacity: .5; } }
+#kyle .was { opacity: 0; }
+#kyle .was.go { animation: was .25s linear; }
+@keyframes was { from { opacity: 1; } to { opacity: 0; } }
 
 /* the eggs, two rows in the nest */
 #eggs { position: absolute; inset: 0; z-index: 2; }
