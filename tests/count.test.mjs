@@ -57,11 +57,19 @@ test('a day keeps only tallies: pages, first visits, devices, apps, plays and en
   await ok({ kind: 'done', page: '/videos/', key: 'vmabc123' });
   await ok({ kind: 'done', page: '/videos/charlie/' });
   await ok({ kind: 'done', page: '/games/memory/' });
+  await ok({ kind: 'v', page: '/videos/', fresh: true, back: true, device: 'phone' });
+  await ok({ kind: 'v', page: '/videos/', fresh: false, back: true, device: 'phone' });
+  await ok({ kind: 'grade', page: '/videos/', key: 'K' });
+  await ok({ kind: 'grade', page: '/videos/', key: 'guest' });
+  await ok({ kind: 'class', page: '/videos/', key: 'start' });
+  await ok({ kind: 'class', page: '/videos/', key: 'step1' });
+  await ok({ kind: 'class', page: '/videos/', key: 'end' });
   assert.ok(names.every((n) => n === 'stats'));
   assert.deepEqual([...storage.m.keys()], [`st:${today()}`]);
   assert.deepEqual(storage.m.get(`st:${today()}`), {
-    v: { '/museum/': 2, '/': 1 }, new: 2, dev: { tablet: 1, phone: 1, computer: 1 }, app: 1,
-    play: { '/videos/#vmabc123': 1 }, done: { '/videos/#vmabc123': 1, '/videos/charlie/': 1, '/games/memory/': 1 } });
+    v: { '/museum/': 2, '/': 1, '/videos/': 2 }, new: 3, back: 1, dev: { tablet: 1, phone: 3, computer: 1 }, app: 1,
+    play: { '/videos/#vmabc123': 1 }, done: { '/videos/#vmabc123': 1, '/videos/charlie/': 1, '/games/memory/': 1 },
+    grade: { K: 1, guest: 1 }, class: { start: 1, step1: 1, end: 1 } });
   // Nothing about the sender is kept.
   assert.doesNotMatch(JSON.stringify([...storage.m]), /203\.0\.113|fridge/);
 });
@@ -72,6 +80,9 @@ test('private pages, other sites and odd notes are not counted', async () => {
     assert.equal((await send(env, { kind: 'v', page })).status, 400, page);
   assert.equal((await send(env, { kind: 'like', page: '/' })).status, 400);
   assert.equal((await send(env, { kind: 'play', page: '/videos/', key: 'no spaces' })).status, 400);
+  for (const b of [{ kind: 'grade', page: '/videos/', key: 'Ava' }, { kind: 'grade', page: '/videos/' }, { kind: 'grade', page: '/', key: 'K' },
+    { kind: 'class', page: '/videos/', key: 'step12' }, { kind: 'class', page: '/museum/', key: 'start' }])
+    assert.equal((await send(env, b)).status, 400, JSON.stringify(b));
   assert.equal((await send(env, 'nope')).status, 400);
   assert.equal((await send(env, { kind: 'v', page: '/', pad: 'x'.repeat(2000) })).status, 413);
   assert.equal((await send(env, { kind: 'v', page: '/' }, { origin: 'https://elsewhere.test' })).status, 403);
@@ -101,7 +112,9 @@ test('a day can hold only so many pages, so made-up ones can’t fill it', async
 test('days older than ST_KEEP become their month’s totals', async () => {
   const { live, storage } = makeEnv();
   const day = (iso) => ({ ...W.stDay(), v: { '/': 2 }, new: 1, dev: { phone: 2 } });
-  await storage.put({ 'st:2024-01-05': day(), 'st:2024-01-20': day(), 'st:2024-02-01': day(), 'mo:2024-01': { ...W.stDay(), v: { '/': 10 }, new: 5 } });
+  // A day kept before returning visitors, grades and Music Class were counted has none of them.
+  const older = { v: { '/': 2 }, new: 1, dev: { phone: 2 }, app: 0, play: {}, done: {} };
+  await storage.put({ 'st:2024-01-05': older, 'st:2024-01-20': day(), 'st:2024-02-01': day(), 'mo:2024-01': { v: { '/': 10 }, new: 5, dev: {}, app: 0, play: {}, done: {} } });
   const now = Date.parse('2025-12-01T17:00:00Z');
   await live.stAdd({ kind: 'v', path: '/', device: 'phone' }, now);
   const all = await live.stAll();
@@ -197,11 +210,14 @@ async function sent(fn) {
 test('a visit says the page, first page today, the kind of device and app, and nothing else', async () => {
   const ctx = await fresh();
   let notes = await sent(() => page.goto(mock.base + '/museum/'));
-  assert.deepEqual(notes.map((n) => n.body), [{ page: '/museum/', kind: 'v', fresh: true, device: 'computer', app: false }]);
+  assert.deepEqual(notes.map((n) => n.body), [{ page: '/museum/', kind: 'v', fresh: true, back: false, device: 'computer', app: false }]);
   assert.ok(notes[0].origin, 'sent with its origin');
   assert.equal(notes[0].cookie, undefined);
   notes = await sent(() => page.goto(mock.base + '/radio/'));
-  assert.deepEqual(notes.map((n) => n.body), [{ page: '/radio/', kind: 'v', fresh: false, device: 'computer', app: false }]);
+  assert.deepEqual(notes.map((n) => n.body), [{ page: '/radio/', kind: 'v', fresh: false, back: false, device: 'computer', app: false }]);
+  await page.evaluate(() => localStorage.setItem('mwm.counted', '2020-1-1'));
+  notes = await sent(() => page.goto(mock.base + '/museum/'));
+  assert.deepEqual(notes.map((n) => n.body), [{ page: '/museum/', kind: 'v', fresh: true, back: true, device: 'computer', app: false }]);
   // The device keeps only the day.
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('mwm.counted'))), ['mwm.counted']);
   assert.match(await page.evaluate(() => localStorage.getItem('mwm.counted')), /^\d{4}-\d{1,2}-\d{1,2}$/);
@@ -218,8 +234,23 @@ test('a phone is a phone, and an ending counts once', async () => {
     });
   });
   assert.deepEqual(notes.map((n) => n.body), [
-    { page: '/videos/charlie/', kind: 'v', fresh: true, device: 'phone', app: false },
+    { page: '/videos/charlie/', kind: 'v', fresh: true, back: false, device: 'phone', app: false },
     { page: '/videos/charlie/', kind: 'done' }]);
+  await ctx.close();
+});
+
+test('Song Videos counts the grade once a visit, and Music Class from start to end', async () => {
+  const ctx = await fresh();
+  await page.addInitScript(() => localStorage.setItem('videos.who', 'K'));
+  const notes = await sent(async () => {
+    await page.goto(mock.base + '/videos/');
+    await page.waitForSelector('.tile');
+  });
+  assert.deepEqual(notes.map((n) => n.body).filter((b) => b.kind !== 'v'), [{ page: '/videos/', kind: 'grade', key: 'K' }]);
+  const src = fs.readFileSync(new URL('videos/videos.js', ROOT), 'utf8');
+  assert.match(src, /saveClass\(\{ order, step: 0[^\n]*\n  countClass\('start'\);/);
+  assert.match(src, /s\.stars\.push\(c\.id\); countClass\(`step\$\{s\.step \+ 1\}`\);/);
+  assert.match(src, /countClass\('end'\);/);
   await ctx.close();
 });
 
@@ -227,20 +258,33 @@ test('the studio shows visitors, videos, games, pages and devices', async () => 
   const ctx = await fresh();
   const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const day = { v: { '/': 5, '/videos/': 3, '/videos/charlie/': 4, '/games/memory/': 2 }, new: 6, dev: { phone: 4, computer: 10 }, app: 2,
-    play: { '/videos/#vmx': 2, '/games/memory/': 3 }, done: { '/videos/#vmx': 1, '/videos/charlie/': 3, '/games/memory/': 1 } };
+    play: { '/videos/#vmx': 2, '/games/memory/': 3 }, done: { '/videos/#vmx': 1, '/videos/charlie/': 3, '/games/memory/': 1 },
+    back: 2, grade: { guest: 3, K: 5 }, class: { start: 4, step1: 3, step2: 2, end: 1 } };
+  const lastWeek = new Date(Date.parse(t + 'T12:00:00Z') - 7 * 86400e3).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(t + 'T12:00:00Z') - 86400e3).toISOString().slice(0, 10);
   await page.route('**/studio/api/stats/all', (route) => route.fulfill({ contentType: 'application/json',
-    body: JSON.stringify({ days: { [t]: day }, months: {} }) }));
+    body: JSON.stringify({ days: { [t]: day, [yesterday]: { v: { '/': 1 }, new: 1, dev: {}, app: 0, play: {}, done: {} },
+      [lastWeek]: { v: { '/': 3 }, new: 2, dev: {}, app: 0, play: {}, done: { '/games/memory/': 2 } } }, months: {} }) }));
   await page.goto(mock.base + '/studio/stats/');
   await page.waitForSelector('.st-tile');
-  assert.deepEqual(await page.locator('.st-n').allInnerTexts(), ['6', '14', '4', '1']);
+  // The 30 days: compared with the 30 before, which have no counts, so no change is shown.
+  assert.deepEqual(await page.locator('.st-n').allInnerTexts(), ['9', '2', '18', '4', '3']);
   const rows = (n) => page.locator('.st-card').nth(n).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.innerText.split('\t')));
-  assert.deepEqual(await rows(1), [['Charlie Over the Ocean', '4', '3'], ['vmx', '2', '1']]);
-  assert.deepEqual(await rows(2), [['Music Memory', '2', '3', '1']]);
+  assert.deepEqual(await rows(1), [['Charlie Over the Ocean', '4', '3', '75%'], ['vmx', '2', '1', '50%']]);
+  assert.deepEqual(await rows(2), [['Music Memory', '2', '3', '3', '100%']]);
+  assert.deepEqual(await rows(3), [['Started', '4'], ['Step 1 watched', '3'], ['Step 2 watched', '2'], ['Finished', '1']]);
+  assert.deepEqual(await rows(4), [['K', '5'], ['Not a student', '3']]);
+  // Today alone, against the same weekday last week.
+  await page.locator('.st-col').last().click();
+  await page.waitForSelector('.st-sel');
+  assert.deepEqual(await page.locator('.st-n').allInnerTexts(), ['6+4', '2+2', '14+11', '4+4', '1−1']);
+  await page.locator('.st-sel button').click();
+  assert.equal(await page.locator('.st-sel').count(), 0);
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.bar button', { hasText: 'Download' }).click()]);
   assert.deepEqual(JSON.parse(fs.readFileSync(await file.path(), 'utf8')).days[t], day);
-  assert.deepEqual((await rows(3))[0], ['Homepage', '5']);
-  assert.deepEqual(await rows(4), [['Phone', '4'], ['Computer', '10'], ['Opened as an app', '2']]);
-  assert.equal(await page.locator('.st-bar').count(), 1);
+  assert.deepEqual((await rows(5))[0], ['Homepage', '9']);
+  assert.deepEqual(await rows(6), [['Phone', '4'], ['Computer', '10'], ['Opened as an app', '2']]);
+  assert.equal(await page.locator('.st-bar').count(), 3);
   await page.locator('.st-ranges button', { hasText: 'Year' }).click();
   assert.equal(await page.locator('.st-card h2').first().innerText(), 'Visitors each month');
   assert.equal(await page.evaluate(() => location.hash), '#365');

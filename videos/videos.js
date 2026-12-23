@@ -120,6 +120,15 @@ const locked = (cat, item) => item.open !== true && lockedFor(PROGRESS, who(), c
 const openItems = (cat) => cat.items.filter((it) => !locked(cat, it));
 
 const whoBtn = $('who');
+/* The site's counts: Song Videos opened by each grade (or not a student), once a page load. */
+let gradeCounted = false;
+function countGrade() {
+  const w = who();
+  if (!w || gradeCounted) return;
+  gradeCounted = true;
+  document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'grade', key: w } }));
+}
+
 function showWho() {
   const w = who();
   const g = GRADES.find(([k]) => k === w);
@@ -135,6 +144,7 @@ function ask() {
     asking.remove();
     asking = null;
     showWho();
+    countGrade();
     tune([0, 2, 4, 7], 0.09);
     main.dataset.at = '';
     route();
@@ -345,11 +355,14 @@ function sleeping(cat) {
 /* ---------- Music Class ---------- */
 
 function loadClass() { try { return JSON.parse(recall('sessionStorage', CLASS_KEY) || 'null'); } catch { return null; } }
+/* The site's counts: Music Class started, each step watched (by its place), and reaching the end. */
+const countClass = (key) => document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'class', key } }));
 function saveClass(s) { remember('sessionStorage', CLASS_KEY, s ? JSON.stringify(s) : null); }
 
 function startClass() {
   const order = CATS.filter((c) => openItems(c).length).map((c) => c.id);
   saveClass({ order, step: 0, stars: [], out: null, pop: -1 });
+  countClass('start');
   tune([0, 4, 7, 12], 0.1);
   if (location.hash === '#/class') route(); else location.hash = '#/class';
 }
@@ -372,7 +385,7 @@ function staff(s, cats, big = false) {
 
 function finishStep(s, cats) {
   const c = cats[s.step];
-  if (c && !s.stars.includes(c.id)) s.stars.push(c.id);
+  if (c && !s.stars.includes(c.id)) { s.stars.push(c.id); countClass(`step${s.step + 1}`); }
   s.pop = s.step;
   s.step++;
   s.out = null;
@@ -440,6 +453,7 @@ function theEnd(s, cats, exit) {
         el('button', { class: 'round big', type: 'button', 'aria-label': 'Class again', onclick: startClass }, svg(AGAIN)),
         el('a', { class: 'round big', href: '#/', 'aria-label': 'All videos', onclick: () => saveClass(null) }, svg(GRID)))));
   if (s.pop >= 0) {
+    countClass('end');
     tune([0, 2, 4, 5, 7, 9, 11, 12, 7, 12], 0.11);
     s.pop = -1;
     saveClass(s);
@@ -564,4 +578,5 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) { main.dataset.at 
 showWho();
 [CATS, PROGRESS] = await Promise.all([content().then(tidy), progress()]);
 route();
+countGrade();   // after the wait above: /assets/count.js comes after this page's own script
 if (!who()) ask();

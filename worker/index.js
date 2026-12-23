@@ -1756,18 +1756,20 @@ export class Live extends DurableObject {
      st:<YYYY-MM-DD> → that day's counts (a blank stDay()), kept ST_KEEP days;
      mo:<YYYY-MM> → the counts of the month's days that are older than that, added up.
      Only counts: no sender, address or time of day is kept, or ever reaches here. */
-  async stAdd({ kind, path, key, fresh, device, app }, now = Date.now()) {
+  async stAdd({ kind, path, key, fresh, back, device, app }, now = Date.now()) {
     const day = today(now);
-    const d = (await this.ctx.storage.get(`st:${day}`)) || stDay();
+    const d = { ...stDay(), ...(await this.ctx.storage.get(`st:${day}`)) };
     const bump = (map, k) => {
       if (k in map || Object.keys(map).length < ST_KEYS) map[k] = (map[k] || 0) + 1;
     };
     if (kind === 'v') {
       bump(d.v, path);
       if (fresh) d.new++;
+      if (fresh && back) d.back++;
       bump(d.dev, device);
       if (app) d.app++;
-    } else bump(d[kind], key ? `${path}#${key}` : path);
+    } else if (kind === 'grade' || kind === 'class') bump(d[kind], key);
+    else bump(d[kind], key ? `${path}#${key}` : path);
     await this.ctx.storage.put(`st:${day}`, d);
     if (this.stDayDone !== day) {
       this.stDayDone = day;
@@ -1783,7 +1785,7 @@ export class Live extends DurableObject {
     const months = {};
     for (const [k, d] of old) {
       const m = k.slice(3, 10);
-      months[m] ||= (await this.ctx.storage.get(`mo:${m}`)) || stDay();
+      months[m] ||= stMerge(stDay(), (await this.ctx.storage.get(`mo:${m}`)) || {});
       stMerge(months[m], d);
     }
     await this.ctx.storage.put(Object.fromEntries(Object.entries(months).map(([m, d]) => [`mo:${m}`, d])));
@@ -2383,11 +2385,14 @@ export async function feedbackPost(request, env) {
 
 /* The site's own counts. /assets/count.js, on each public page, sends one small note when the
    page opens and one when a video or game on it is played to the end:
-     POST /api/count  { kind: 'v', page, fresh, device, app }   a visit: fresh is the device's first
-                       page today (the device remembers that day itself; nothing that tells devices
-                       apart is sent), device is phone, tablet or computer, app is opened as an app
+     POST /api/count  { kind: 'v', page, fresh, back, device, app }   a visit: fresh is the device's
+                       first page today (the device remembers that day itself; nothing that tells
+                       devices apart is sent), back that it came on an earlier day too, device is
+                       phone, tablet or computer, app is opened as an app
                       { kind: 'play' | 'done', page, key? }     a video started or played to the end,
                        or a game played to the end; key is a Song Videos card's id
+                      { kind: 'grade', page: '/videos/', key }    Song Videos opened by a grade (or guest)
+                      { kind: 'class', page: '/videos/', key }    Music Class: start, stepN watched, end
      GET  /studio/api/stats/all                                  every day's counts, and older months'
    Nothing is kept but the day's tallies (Live's st* methods): no IP, no cookie, no time of day.
    Kyle, signed in to the studio (kyleCookie), isn't counted. Only public pages count: the studio, Class, the sub view, lessons and Song Burner never do. */
@@ -2395,14 +2400,16 @@ export const ST_KEEP = 400;
 const ST_KEYS = 400;
 const ST_DEVICES = new Set(['phone', 'tablet', 'computer']);
 const ST_KEY = /^[\w-]{1,40}$/;
+const ST_GRADE = /^(guest|PK|K|[1-8])$/;
+const ST_CLASS = /^(start|end|step[1-9])$/;
 const ST_PRIVATE = /^\/(studio|class|sub|lesson|songburner|api)\//;
 
-export const stDay = () => ({ v: {}, new: 0, dev: {}, app: 0, play: {}, done: {} });
+export const stDay = () => ({ v: {}, new: 0, back: 0, dev: {}, app: 0, play: {}, done: {}, grade: {}, class: {} });
+const ST_MAPS = ['v', 'dev', 'play', 'done', 'grade', 'class'];
 
 export function stMerge(into, d) {
-  for (const k of ['v', 'dev', 'play', 'done']) for (const [x, n] of Object.entries(d[k] || {})) into[k][x] = (into[k][x] || 0) + n;
-  into.new += d.new || 0;
-  into.app += d.app || 0;
+  for (const k of ST_MAPS) for (const [x, n] of Object.entries(d[k] || {})) into[k][x] = (into[k][x] || 0) + n;
+  for (const k of ['new', 'back', 'app']) into[k] += d[k] || 0;
   return into;
 }
 
@@ -2426,16 +2433,19 @@ export async function countPost(request, env, keys = accessKeys) {
   try { body = JSON.parse(text); } catch { return reply({ error: 'bad request' }, 400); }
   const kind = body?.kind;
   const path = countPage(body?.page);
-  if (!['v', 'play', 'done'].includes(kind) || !path) return reply({ error: 'bad request' }, 400);
+  if (!['v', 'play', 'done', 'grade', 'class'].includes(kind) || !path) return reply({ error: 'bad request' }, 400);
   const note = { kind, path };
   if (kind === 'v') {
     note.fresh = body.fresh === true;
+    note.back = body.back === true;
     note.device = ST_DEVICES.has(body.device) ? body.device : 'computer';
     note.app = body.app === true;
   } else if (body.key != null) {
     if (!ST_KEY.test(String(body.key))) return reply({ error: 'bad request' }, 400);
     note.key = String(body.key);
   }
+  if ((kind === 'grade' && !(path === '/videos/' && ST_GRADE.test(note.key || ''))) ||
+      (kind === 'class' && !(path === '/videos/' && ST_CLASS.test(note.key || '')))) return reply({ error: 'bad request' }, 400);
   // A flood from one address is turned away before it reaches the counts. The address is
   // checked here and not kept.
   const ip = request.headers.get('CF-Connecting-IP') || '';
