@@ -179,6 +179,12 @@
      "pic": "/videos/spaghetti/pics/cover.jpg",
      "hidden": true,
      "skip": 28
+    },
+    {
+     "id": "china-doll",
+     "title": "Mama Buy Me a China Doll",
+     "link": "/videos/china-doll/",
+     "pic": "/videos/china-doll/pics/cover.jpg"
     }
    ]
   }

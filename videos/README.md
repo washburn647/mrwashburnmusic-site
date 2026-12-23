@@ -74,7 +74,7 @@ getting it to work (`controls.js`); End, the red stop, bottom right from Play un
 starts, with Skip intro just left of it during the intro (`controls.css`).
 
 End takes the song to its ending: the outro on Charlie, Balloon Dance, Closet Key, Talk to the
-Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, Grandma's Glasses, No More Pie, Old Bald Eagle, Slide Whistle, Spectrogram and A Sailor Went to
+Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, Grandma's Glasses, No More Pie, Old Bald Eagle, Slide Whistle, Spectrogram, Mama Buy Me a China Doll and A Sailor Went to
 Sea (Charlie and Buggy after the round that's going, End pulsing till then), the ending from the
 next bar on Aiken Drum and Jenny Jenkins, the next animal as the last on Rooster, and on Two Tall
 Telephone Poles (no outro) it stops and goes back to the start. On a plain video here End sits in
@@ -120,6 +120,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 | `jenny-jenkins/` | Jenny Jenkins | Songtales | player: pick a color, a take not heard yet plays; End plays the ending |
 | `old-woman/` | There Was an Old Woman Who Swallowed a Fly | Songtales | one video (`clips/old-woman.mp4`) |
 | `spaghetti/` | On Top of Spaghetti | Songtales | one video (`clips/spaghetti.mp4`) |
+| `china-doll/` | Mama Buy Me a China Doll | Songtales | player: the intro, the song (everyone moves into somebody else's bed, with the words under the picture) and the outro (its own README) |
 
 Clips are 720p H.264 with the audio as edited (`-vf scale=1280:720 -crf 23 -g 48 -c:a copy
 -movflags +faststart`), each under Cloudflare's 25 MiB a file. `pics/cover.jpg` is each card's
