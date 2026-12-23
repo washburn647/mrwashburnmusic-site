@@ -12,7 +12,7 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now, options } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, endPanel, playSound, hush, instrument, note, now, options, countPlay } from '../common.js';
 import { onIds } from '../options.js';
 import * as board from '../board.js';
 import { KINDS, blankTitle } from '../words.js';
@@ -125,6 +125,7 @@ function onBeat(g, k) {
 
 async function start(level) {
   wake();
+  countPlay();
   stopGame();
   hush();
   bar.hidden = true;

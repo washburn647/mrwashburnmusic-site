@@ -85,6 +85,14 @@ async function loadTitles() {
   render();
 }
 
+/* Every day's counts as a file (the same as /studio/api/stats/all). */
+function download() {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })),
+    download: `site-numbers-${nyToday()}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function pick(k) {
   range = k;
   history.replaceState(null, '', '#' + k);
@@ -139,7 +147,8 @@ function table(head, rows) {
 
 function render() {
   const head = h('div', { class: 'bar' }, h('h1', {}, 'Site numbers'), h('span', { class: 'grow' }),
-    h('div', { class: 'st-ranges' }, RANGES.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === range), onclick: () => pick(k) }, label))));
+    h('div', { class: 'st-ranges' }, RANGES.map(([k, label]) => h('button', { type: 'button', 'aria-pressed': String(k === range), onclick: () => pick(k) }, label))),
+    data ? h('button', { type: 'button', onclick: download }, 'Download') : null);
   if (problem) return app.replaceChildren(head, h('p', { class: 'st-problem' }, problem));
   if (!data) return app.replaceChildren(head);
 
@@ -159,8 +168,9 @@ function render() {
   }
   for (const [k, n] of Object.entries(all.v)) if (/^\/videos\/[^/]+\/$/.test(k)) vid(k).open += n;
 
-  const games = GAMES.map((g) => ({ name: g.name, open: all.v[`/games/${g.id}/`] || 0, done: all.done[`/games/${g.id}/`] || 0 }))
-    .filter((g) => g.open || g.done);
+  // Opened: the game's page. Played: each round started, Again included (counted since Dec 23, 2026).
+  const games = GAMES.map((g) => { const p = `/games/${g.id}/`; return { name: g.name, open: all.v[p] || 0, play: all.play[p] || 0, done: all.done[p] || 0 }; })
+    .filter((g) => g.open || g.play || g.done);
   const byCount = (a, b) => b.open - a.open || b.done - a.done || a.name.localeCompare(b.name);
 
   const pages = Object.entries(all.v).sort((a, b) => b[1] - a[1])
@@ -181,7 +191,7 @@ function render() {
       h('section', { class: 'st-card' }, h('h2', {}, 'Song Videos'),
         table(['Video', 'Opened', 'To the end'], [...videos.values()].sort(byCount).map((v) => [v.name, v.open, v.done]))),
       h('section', { class: 'st-card' }, h('h2', {}, 'Games'),
-        table(['Game', 'Opened', 'To the end'], games.sort(byCount).map((g) => [g.name, g.open, g.done]))),
+        table(['Game', 'Opened', 'Played', 'To the end'], games.sort(byCount).map((g) => [g.name, g.open, g.play, g.done]))),
       h('section', { class: 'st-card' }, h('h2', {}, 'Pages'), table(['Page', 'Visits'], pages)),
       h('section', { class: 'st-card' }, h('h2', {}, 'Devices'), table(['', 'Visits'], devices))));
 }

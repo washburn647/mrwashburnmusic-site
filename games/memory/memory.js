@@ -9,7 +9,7 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, shuffle, stars as starRow, endPanel, loadSound as load, playSound as play, hush, options } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, shuffle, stars as starRow, endPanel, loadSound as load, playSound as play, hush, options, countPlay } from '../common.js';
 import * as board from '../board.js';
 import { DECKS, SIZES, INSTRUMENTS, WORDS, draw, length, stars as starsFor } from './decks.js';
 import { symbol } from './symbols.js';
@@ -138,6 +138,7 @@ function leaderboard() {
 
 function start(deckId, size) {
   wake();
+  countPlay();
   hush();
   bar.hidden = true;
   document.body.dataset.screen = 'play';

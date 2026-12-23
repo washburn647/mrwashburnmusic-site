@@ -9,7 +9,7 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush, options } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush, options, countPlay } from '../common.js';
 import * as board from '../board.js';
 import { KINDS, wordsOf } from '../words.js';
 import { symbol } from '../memory/symbols.js';
@@ -134,6 +134,7 @@ function leaderboard() {
 
 function start(kindId, size) {
   wake();
+  countPlay();
   hush();
   bar.hidden = true;
   document.body.dataset.screen = 'play';

@@ -8,7 +8,7 @@
    Nothing about the player is kept or sent. */
 
 import { rigMookie } from '/musician-maker/rig.js';
-import { el, keep, wait, wake, now, instrument, note, fx, confetti, soundButton, stars as starRow, endPanel, options } from '../common.js';
+import { el, keep, wait, wake, now, instrument, note, fx, confetti, soundButton, stars as starRow, endPanel, options, countPlay } from '../common.js';
 import { colorOf } from '../copy-cat/keyboards.js';
 import { LEVELS, TRY, clean, playing, round, heard, stars as starsFor, fetchTunes } from './tunes.js';
 import { SPEAKER } from './speaker.js';
@@ -111,6 +111,7 @@ function stop() {
 
 async function start(level) {
   wake();
+  countPlay();
   stop();
   bar.hidden = true;
   document.body.dataset.screen = 'play';
