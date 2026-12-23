@@ -27,16 +27,16 @@
    "color": "#DC3B30",
    "items": [
     {
-     "id": "charlie",
-     "title": "Charlie Over the Ocean",
-     "link": "/videos/charlie/",
-     "pic": "/videos/charlie/pics/cover.jpg"
-    },
-    {
      "id": "no-more-pie",
      "title": "No More Pie",
      "link": "/videos/no-more-pie/",
      "pic": "/videos/no-more-pie/pics/cover.jpg"
+    },
+    {
+     "id": "charlie",
+     "title": "Charlie Over the Ocean",
+     "link": "/videos/charlie/",
+     "pic": "/videos/charlie/pics/cover.jpg"
     }
    ]
   },
@@ -101,6 +101,12 @@
    "color": "#3F7FD0",
    "items": [
     {
+     "id": "chop-chop",
+     "title": "Chop Chop Chippity Chop",
+     "link": "/videos/chop-chop/",
+     "pic": "/videos/chop-chop/pics/cover.jpg"
+    },
+    {
      "id": "telephone-poles",
      "title": "Two Tall Telephone Poles",
      "link": "/videos/telephone-poles/",
@@ -117,12 +123,6 @@
      "title": "Grandma's Glasses",
      "link": "/videos/grandmas-glasses/",
      "pic": "/videos/grandmas-glasses/pics/cover.jpg"
-    },
-    {
-     "id": "chop-chop",
-     "title": "Chop Chop Chippity Chop",
-     "link": "/videos/chop-chop/",
-     "pic": "/videos/chop-chop/pics/cover.jpg"
     }
    ]
   },
@@ -171,6 +171,12 @@
      "pic": "/videos/jenny-jenkins/pics/cover.jpg"
     },
     {
+     "id": "china-doll",
+     "title": "Mama Buy Me a China Doll",
+     "link": "/videos/china-doll/",
+     "pic": "/videos/china-doll/pics/cover.jpg"
+    },
+    {
      "id": "old-woman",
      "title": "There Was an Old Woman Who Swallowed a Fly",
      "link": "/videos/old-woman/clips/old-woman.mp4",
@@ -185,12 +191,6 @@
      "pic": "/videos/spaghetti/pics/cover.jpg",
      "hidden": true,
      "skip": 28
-    },
-    {
-     "id": "china-doll",
-     "title": "Mama Buy Me a China Doll",
-     "link": "/videos/china-doll/",
-     "pic": "/videos/china-doll/pics/cover.jpg"
     }
    ]
   }
