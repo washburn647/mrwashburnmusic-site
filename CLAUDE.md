@@ -273,8 +273,9 @@ and the studio hub shows a bubble of new ones on each section.
 
 ## Site numbers (`assets/count.js`, `studio/stats/`)
 
-The site's own counts, which Kyle reads at `/studio/stats/`: visits per page, videos and games
-played to the end, phone, tablet or computer, opened as an app, per (New York) day.
+The site's own counts, which Kyle reads at `/studio/stats/`: visits per page, returning visitors,
+videos and games opened, played and played to the end, Song Videos by grade, Music Class's steps,
+phone, tablet or computer, opened as an app, per (New York) day.
 
 - Counts only. No cookie, no id, no IP, no time of day: a device remembers the day it last
   counted itself and sends only whether this is its first page today (`countPost` and Live's

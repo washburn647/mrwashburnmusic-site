@@ -2,13 +2,20 @@
 .st-ranges { display: flex; gap: 6px; }
 .st-ranges button { border-radius: 999px; padding: 6px 14px; }
 .st-ranges button[aria-pressed="true"] { background: #2F4A3A; color: #F6F1E4; }
-.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .st-tile { background: #fff; border-radius: 16px; padding: 14px 16px; display: grid; gap: 2px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .st-n { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .st-label { color: #5B6B5F; font-size: 15px; }
-.st-card { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-width: 0; }
+.st-diff { margin-left: 8px; font-size: 15px; font-weight: 500; color: #8A968C; vertical-align: middle; }
+.st-diff.up { color: #3E7D4F; }
+.st-diff.down { color: #A33B2B; }
+.st-sel { display: flex; align-items: center; gap: 6px; margin: -8px 0 10px; font-size: 18px; }
+.st-col { cursor: pointer; outline: none; }
+.st-col.on .st-bar, .st-col:focus-visible .st-bar { fill: #2F4A3A; }
+.st-col:focus-visible .st-hit { fill: #EFE8D6; }
+.st-card { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; overflow-x: auto; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-width: 0; }
 .st-card h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
-.st-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 14px; align-items: start; }
+.st-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 14px; align-items: start; }
 .st-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .st-bar { fill: #4A6E8A; }
 .st-col:hover .st-bar { fill: #2F4A3A; }
@@ -20,7 +27,9 @@
 .st-table { border-spacing: 0; }
 .st-table th { padding: 4px 6px; }
 .st-table td { padding: 6px; border-top: 1px solid #F0EADB; border-radius: 0 !important; background: transparent; }
-.st-table .n { text-align: right; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-table .n { text-align: right; width: 1%; font-variant-numeric: tabular-nums; }
+.st-table td.n { white-space: nowrap; }
+.st-table th.n { letter-spacing: .03em; }
 .st-none { color: #8A968C; margin: 0; }
 .st-problem { padding: 10px 14px; border-radius: 12px; background: #FBEDE8; color: #A33B2B; }
 @media (max-width: 700px) {
