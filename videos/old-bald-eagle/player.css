@@ -1,0 +1,146 @@
+@font-face { font-family: "Fredoka"; src: url("/assets/fonts/fredoka-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #070c2c; overflow: hidden; font-family: "Fredoka", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; overflow: clip; background: #a9dcf3; touch-action: manipulation; }
+#vids { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+button { font: inherit; padding: 0; cursor: pointer; border: none; background: none; -webkit-tap-highlight-color: transparent; }
+.hide { display: none !important; }
+#far, #branch, #nestback, #nestfront { position: absolute; inset: 0; pointer-events: none; }
+#far { overflow: hidden; }
+#far svg.sky, #far svg.land, #branch svg, #nestback svg, #nestfront svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* daylight goes, a little with every eagle: four skies over each other (--p: 0 afternoon, 1 dusk, 1.5 night) */
+#far .sky, #far .land.dark { transition: opacity 2.5s linear; }
+#far .sunset { opacity: calc(var(--p, 0) * 2); }
+#far .dusk { opacity: calc(var(--p, 0) * 2 - 1); }
+#far .night { opacity: calc(var(--p, 0) * 2 - 2); }
+#far .land.dark { opacity: calc(var(--p, 0) * 1.25 - .45); }
+#sun, #moon { position: absolute; width: 13em; height: 13em; transition: top 2.5s ease-in-out; }
+#sun { left: 56.5em; top: calc(9em + var(--p, 0) * 17em); }
+#moon { left: 24em; top: calc(64em - var(--p, 0) * 38em); width: 11em; height: 11em; }
+#sun svg, #moon svg { width: 100%; height: 100%; }
+.cloud { position: absolute; width: 14em; animation: drift 90s linear infinite; }
+.cloud svg { display: block; width: 100%; }
+.cloud.c1 { top: 4em; } .cloud.c2 { top: 20em; width: 10em; animation-duration: 130s; animation-delay: -70s; opacity: .7; }
+@keyframes drift { from { transform: translateX(-20em); } to { transform: translateX(105em); } }
+.tw { animation: twinkle 3s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: .3; } }
+
+/* Kyle: packed clips drawn with WebGL, so the sky shows round him */
+#kyle { position: absolute; left: -2em; top: -1.9em; height: 58em; width: 32.6em; z-index: 6; pointer-events: none; }
+#kyle canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#kyle.swap canvas { animation: swap .25s ease-out; }
+@keyframes swap { from { opacity: .5; } }
+
+/* the eggs, two rows in the nest */
+#eggs { position: absolute; inset: 0; z-index: 2; }
+#nestfront { z-index: 3; }
+.egg { position: absolute; width: 8.4em; height: 10.05em; margin: -5em 0 0 -4.2em; display: block; cursor: default; }
+.egg svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.egg .sit, .egg .cracks, .egg .edge { opacity: 0; }
+.egg .shell { transition: transform .7s cubic-bezier(.2,.7,.4,1), opacity .5s .2s; transform-box: fill-box; transform-origin: center; }
+.egg .sit { transform: translateY(26px); transition: transform .45s cubic-bezier(.3,1.7,.5,1); }
+.egg.crack { cursor: pointer; isolation: isolate; animation: rock 1.5s ease-in-out infinite; transform-origin: 50% 95%; }
+.egg.crack .cracks { opacity: 1; }
+.egg.crack::before { content: ""; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,240,150,.95), rgba(255,226,110,0)); z-index: -1; animation: glow 1.5s ease-in-out infinite; }
+.egg.call { animation: hop .75s ease-in-out infinite; }
+@keyframes rock { 0%, 40%, 100% { rotate: 0deg; } 50% { rotate: -9deg; } 62% { rotate: 9deg; } 74% { rotate: -7deg; } 86% { rotate: 5deg; } }
+@keyframes hop { 0%, 100% { translate: 0 0; rotate: 0deg; } 30% { translate: 0 -1.6em; rotate: -7deg; } 65% { translate: 0 0; rotate: 6deg; } }
+@keyframes glow { 50% { opacity: .5; } }
+.egg.open .edge { opacity: 1; }
+.egg.open .top { transform: translate(34px, -88px) rotate(70deg); opacity: 0; }
+.egg.peep .sit { opacity: 1; transform: translateY(-20px); }
+.egg.peep .wl { animation: wavel .22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 100% 100%; }
+.egg.peep .wr { animation: waver .22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 0 100%; }
+@keyframes wavel { to { transform: rotate(-26deg); } } @keyframes waver { to { transform: rotate(26deg); } }
+.egg.home .sit { opacity: 1; transform: translateY(-14px); }
+.egg.home .eyes { animation: blink 3.6s infinite; transform-box: fill-box; transform-origin: center; }
+.egg.home:nth-child(3n) .eyes { animation-delay: -1.2s; } .egg.home:nth-child(3n+1) .eyes { animation-delay: -2.4s; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+/* the eagles, flying in a circle (player.js moves them) */
+#birds { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.bird { position: absolute; left: 0; top: 0; width: 9.8em; height: 8.38em; margin: -4.19em 0 0 -4.9em; will-change: transform; pointer-events: none; }
+.bird svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bird .in { width: 100%; height: 100%; }
+.bird .wing { transform-box: view-box; animation: flap 1.05s ease-in-out infinite alternate; }
+.bird .wing.far { animation-name: flapf; }
+@keyframes flap { from { transform: rotate(-8deg) scaleY(1); } to { transform: rotate(-26deg) scaleY(.66); } }
+@keyframes flapf { from { transform: rotate(18deg) scaleY(1); } to { transform: rotate(4deg) scaleY(.68); } }
+.bird.quick .wing { animation-duration: .22s; }
+.bird b { position: absolute; left: 50%; top: -34%; translate: -50% 0; transform: scaleX(var(--f, 1)); min-width: 1.5em; line-height: 1.5; font-size: 2.6em; font-weight: 600; text-align: center; color: #3a2438; background: #ffe45c; border-radius: 1em; box-shadow: 0 .1em .3em rgba(0,0,0,.4); scale: 0; transition: scale .25s cubic-bezier(.3,1.7,.5,1); }
+.bird.lit b { scale: 1; }
+.bird.lit .in { animation: pop .4s ease-out; }
+@keyframes pop { 40% { transform: scale(1.28); } }
+.bird.new .in::before, .bird.hint .in::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,240,150,.95), rgba(255,226,110,0)); z-index: -1; }
+#oldone { width: 15em; height: 12.8em; margin: -6.4em 0 0 -7.5em; }
+
+/* the freeze: everything stops but the wigglers */
+#stage.still .cloud, #stage.still .tw, #stage.still .bird .wing { animation-play-state: paused; }
+#chill { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(farthest-side at 63% 32%, rgba(170,215,255,.25) 30%, rgba(96,160,240,.6)); }
+#stage.still #chill { opacity: 1; }
+#stage.freeze .bird.up { pointer-events: auto; cursor: pointer; }
+.bird.up::after { content: ""; position: absolute; inset: -14% -8%; }
+#stage.still .bird.wig .wing { animation-play-state: running; animation-duration: .3s; }
+#stage.still .bird.wig .in { animation: wiggle .5s ease-in-out infinite; }
+@keyframes wiggle { 0%, 100% { transform: rotate(-9deg) translate(-3%, 0); } 25% { transform: translate(0, -7%); } 50% { transform: rotate(9deg) translate(3%, 0); } 75% { transform: translate(0, 5%); } }
+#stage.still .bird.no .in { animation: no .35s ease-in-out; }
+@keyframes no { 25% { transform: translateX(-6%); } 75% { transform: translateX(6%); } }
+
+/* how many now? the sum in the middle of the circle, three numbers to pick from on the nest */
+#sum { position: absolute; left: 63em; top: 17em; translate: -50% -50%; z-index: 3; display: flex; align-items: stretch; gap: 1em; padding: .2em 1.8em 1.1em; border-radius: 3em; background: rgba(255,253,244,.95); box-shadow: 0 .5em 0 rgba(58,36,56,.25), 0 .8em 2em rgba(0,0,0,.25); animation: rise .4s cubic-bezier(.3,1.5,.5,1); }
+#sum .n { display: flex; flex-direction: column; align-items: center; min-width: 5.4em; }
+#sum .n u, #sum .op { font-size: 6.6em; line-height: 1.14; font-weight: 600; text-decoration: none; color: #3a2438; }
+#sum .n.b u { color: #e0632b; }
+#sum .op { color: #a08a9c; }
+#sum .n i { display: grid; grid-template-columns: repeat(var(--c), var(--w)); gap: .1em .2em; justify-content: center; align-content: start; }
+#sum .n i svg { display: block; width: var(--w); height: calc(var(--w) * .92); }
+#sum .q u { color: #fff; background: #42a5f5; border-radius: .22em; min-width: .92em; text-align: center; line-height: 1; margin-top: .1em; padding: 0 .08em; }
+#sum.right .q u { background: #43a047; animation: pop .5s ease-out; }
+@keyframes rise { from { opacity: 0; scale: .5; } }
+#picks { position: absolute; left: 34em; width: 58em; top: 41.6em; z-index: 7; display: flex; justify-content: center; gap: 4em; }
+#picks button { width: 11em; height: 11em; border-radius: 50%; border: .45em solid #fff; background: #42a5f5; color: #fff; box-shadow: 0 .6em 0 rgba(58,36,56,.35), 0 1em 1.8em rgba(0,0,0,.35); display: grid; place-items: center; animation: rise .4s cubic-bezier(.3,1.5,.5,1) backwards; transition: opacity .3s, scale .2s; }
+#picks button:nth-child(2) { background: #ab47bc; animation-delay: .1s; } #picks button:nth-child(3) { background: #f57c00; animation-delay: .2s; }
+#picks span { font-size: 7em; font-weight: 600; line-height: 1; }
+#picks button:active { scale: .92; }
+#picks button.no { opacity: .35; animation: no .35s ease-in-out; pointer-events: none; }
+#picks button.hint { animation: nudge 1s ease-in-out infinite; }
+#picks button.yes { background: #43a047; animation: pop .5s ease-out; }
+#stage.asking #eggs, #stage.asking #nestfront, #stage.asking #nestback { filter: brightness(.62); }
+
+/* the verse's number, in the middle of the circle */
+#num { position: absolute; left: 63em; top: 17em; translate: -50% -50%; z-index: 4; font-size: 1em; scale: 0; opacity: 0; transition: scale .4s cubic-bezier(.3,1.6,.5,1), opacity .3s; pointer-events: none; }
+#num span { display: block; font-size: 13em; line-height: 1; font-weight: 600; color: #fff; -webkit-text-stroke: .07em #3a2438; paint-order: stroke fill; text-shadow: 0 .05em .16em rgba(0,0,0,.35); animation: sway 2.1s ease-in-out infinite; }
+#num.on { scale: 1; opacity: 1; }
+@keyframes sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) scale(1.06); } }
+
+/* Done hatching, Finish */
+#go { position: absolute; left: 57.5em; top: 11.5em; width: 11em; height: 11em; border-radius: 50%; border: .5em solid #fff; background: #43a047; z-index: 7; box-shadow: 0 .6em 1.6em rgba(0,0,0,.35); display: grid; place-items: center; animation: rise .4s cubic-bezier(.3,1.5,.5,1), nudge 1.6s ease-in-out .8s infinite; }
+#go svg { width: 58%; height: 58%; }
+#finish { position: absolute; left: 81.6em; top: 47.2em; width: 7.8em; height: 7.8em; border-radius: 50%; border: .4em solid #fff; background: #ffd54a; z-index: 7; box-shadow: 0 .4em 1.2em rgba(0,0,0,.4); display: grid; place-items: center; animation: rise .4s cubic-bezier(.3,1.5,.5,1); }
+#finish svg { width: 66%; height: 66%; }
+#go:active, #finish:active { scale: .92; }
+@keyframes nudge { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.12); } 90% { transform: scale(.97); } }
+
+/* the intro's pointing hand */
+#hand { position: absolute; left: 0; top: 0; width: 5em; height: 5.8em; z-index: 8; opacity: 0; transition: transform .7s cubic-bezier(.4,.1,.3,1), opacity .3s; pointer-events: none; }
+#hand.on { opacity: 1; }
+#hand svg { width: 100%; height: 100%; overflow: visible; transform-origin: 40% 0; }
+#hand.tap svg { animation: tap .35s ease-in-out; }
+@keyframes tap { 50% { transform: scale(.78); } }
+
+/* sparkles and bits of shell */
+.bit { position: absolute; left: 0; top: 0; width: 1.3em; height: 1.3em; z-index: 7; pointer-events: none; animation: fling .9s ease-out forwards; }
+.bit svg { display: block; width: 100%; height: 100%; }
+@keyframes fling { from { transform: translate(var(--x), var(--y)) scale(1); } to { transform: translate(calc(var(--x) + var(--dx)), calc(var(--y) + var(--dy))) rotate(var(--r)) scale(.3); opacity: 0; } }
+
+/* Play, Again */
+#play, #again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.45); z-index: 10; }
+#again { left: 63em; top: 17em; }
+#play svg, #again svg { width: 50%; height: 50%; vertical-align: middle; }
+#play svg { margin-left: 8%; }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 9; transition: opacity .3s; }
+#cover.gone { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .tw, #num span, .bird .wing, #go { animation: none; }
+}
