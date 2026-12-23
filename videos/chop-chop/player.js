@@ -48,15 +48,20 @@
 
   // ---- clips: one video each (the waiting loop has two, taking turns at its end). One that can't
   // play keeps time on a clock instead, so the game still goes on (Kyle just isn't there).
+  // A clip loads when it's coming up (warm), because all of them at once hold up the one that's on
+  // when the internet is slow. Safari (so every iPad) is the exception: there each video needs the
+  // tap on Play itself before it may make sound, so they all get it, and load, then.
+  const SAFARI = 'webkitSetPresentationMode' in HTMLVideoElement.prototype;
   const all = [];
   function Clip(name, spec, loops = false) {
     const vids = [];
     for (let i = 0; i < (loops ? 2 : 1); i++) {
       const v = document.createElement('video');
-      v.src = spec.file; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
+      v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
       $('vids').append(v); vids.push(v);
     }
     let vi = 0, clock = null, on = false;
+    const load = () => { for (const v of vids) if (!v.src) v.src = spec.file; };
     const fake = () => { if (on && !clock) clock = { at: vids[vi].currentTime || 0, t0: performance.now() }; };
     const me = {
       name, spec,
@@ -64,7 +69,7 @@
       t: () => (clock ? clock.at + (performance.now() - clock.t0) / 1000 : vids[vi].currentTime),
       over: () => !loops && (me.t() >= spec.dur - LEAD || (!clock && vids[0].ended)),
       start() {
-        vi = 0; clock = null; on = true;
+        load(); vi = 0; clock = null; on = true;
         for (const x of vids) { attach(x); if (Math.abs(x.currentTime) > 0.03) x.currentTime = 0; if (CANVOL) x.volume = 1; }
         if (vids[0].error) fake(); else vids[0].play()?.catch((e) => { if (e?.name !== 'AbortError') fake(); });
       },
@@ -80,9 +85,8 @@
         setTimeout(() => { if (vids[vi] !== v) v.currentTime = 0; }, 260);
       },
       seek(t) { if (clock) clock = { at: t, t0: performance.now() }; else vids[vi].currentTime = t; },
-      warm() { for (const v of vids) v.preload = 'auto'; return me; },
-      // iPads only let a video make sound after a tap: this is its tap
-      tap() { for (const v of vids) { attach(v); v.play()?.catch(() => {}); v.pause(); } },
+      warm() { load(); return me; },
+      tap() { load(); for (const v of vids) { attach(v); v.play()?.catch(() => {}); v.pause(); } },
     };
     for (const v of vids) v.addEventListener('error', fake);
     all.push(me);
@@ -177,10 +181,11 @@
     takes = [next(), ...rest];
     if (new Set(takes).size < takes.length) { plain = []; planTakes(); }
   }
+  const askTop = () => { if (!askBag.length) askBag = shuffled(ASKS.slice(0, 6)); return askBag[askBag.length - 1]; };
   function nextAsk() {
     if (!soup.length) return ASKS[6];
-    if (!askBag.length) askBag = shuffled(ASKS.slice(0, 6));
-    return askBag.pop();
+    const c = askTop(); askBag.pop();
+    return c;
   }
 
   // ---- a round: he asks, they pick, he says it, and the rhyme
@@ -189,6 +194,7 @@
     if (!again) { picked = null; asked = 0; }
     takes[soup.length]?.warm();
     play(nextAsk(), { todo: again ? [] : [[0.1, () => { offered = shuffled([...deal('good', GOOD), ...deal('silly', SILLY)]); kit.pantry.open(offered, pick); kit.pot.look('left'); }]] });
+    askTop().warm();
   }
   function waitHere() {
     setMode('wait');
@@ -211,7 +217,7 @@
     if (cur !== C.wait) play(C.wait);
     const clip = takes[soup.length], long = speak(id);
     kit.words.name(F.LIST[id].name);
-    (soup.length + 1 < FULL ? takes[soup.length + 1] : C.good).warm(); C.bad.warm();
+    takes[soup.length + 1]?.warm(); outroFor([...soup, id]).warm();
     // his first chop comes just after the name, once the food's on the board
     const start = clip.spec.say ? long + 0.1 : Math.max(long + 0.32, 0.95) - clip.spec.beats[0];
     later(Math.max(0, start), () => rhyme(clip, id));
@@ -235,12 +241,13 @@
 
   // ---- the ending: he stirs it and tastes it
   const curve = (keys, t) => { let i = 1; while (i < keys.length - 1 && keys[i][0] < t) i++; const [a, b] = [keys[i - 1], keys[i]], u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u); };
+  const outroFor = (went) => (went.some((id) => F.LIST[id].silly) ? C.bad : C.good);
   function outro() {
     run++;
     hushed();
     setMode('outro');
     endB.classList.add('hide'); skipB.classList.add('hide');
-    const bad = soup.some((id) => F.LIST[id].silly), clip = bad ? C.bad : C.good, s = clip.spec, went = soup.slice();
+    const went = soup.slice(), clip = outroFor(went), bad = clip === C.bad, s = clip.spec;
     kit.board.show(); kit.pot.show();
     for (const id of went.slice(kit.pot.count)) kit.pot.land(id); // End while the last one was in the air
     kit.words.hush(); kit.pantry.close(); kit.food.clear(); kit.knife.hide(); kit.pot.look();
@@ -311,7 +318,7 @@
   playB.onclick = () => {
     playB.classList.add('hide'); $('cover').classList.add('gone');
     openSound();
-    for (const c of all) c.tap();
+    if (SAFARI) for (const c of all) c.tap();
     skipB.classList.remove('hide'); endB.classList.remove('hide');
     ASKS[6].warm();
     setMode('intro');

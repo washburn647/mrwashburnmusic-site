@@ -37,6 +37,9 @@ End (■) goes to the ending from anywhere, with the soup as it is.
   MP3s in base64. Both are written by `tools/chop_chop_clips.py`; don't edit them by hand.
 - `pics/cover.jpg`: behind Play, and the Song Videos card's picture. `pics/icon.png`: the tab's icon.
 - `clips/`: the packed clips, through the Worker for byte ranges (`run_worker_first`'s launch list).
+  Each loads when it's coming up (`warm()` in `player.js`): the next take, the next question and the
+  ending this soup would have. All of them on Play held up the one he was in on slow internet. Safari
+  still gets them all then, because there each video needs the tap itself before it can make sound.
 
 To add a food: record Kyle saying it, add it to `NAMES` in `tools/chop_chop_clips.py` and run the
 tool with `names`, then give the same id a drawing and a row in `foods.js`.
@@ -78,5 +81,6 @@ README has how). Every clip is brought to about the same loudness.
 
 `tests/chop-chop.test.mjs`: the clips, `song.js`, the foods and their names, and the player in
 Chromium with the clips on a pretend clock: the intro, a good soup and a silly one, what the pantry
-offers, which takes play, End from anywhere, asking again, and the pantry on phones and iPads.
+offers, which takes play, what's loaded when, End from anywhere, asking again, and the pantry on
+phones and iPads.
 `tests/song-players.test.mjs` checks the controls.
