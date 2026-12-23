@@ -4,6 +4,8 @@ Served at `/videos/`. Kyle's videos and interactive players for students, in his
 categories (the Class app's, in plan order): Vocal Warmup, Song Fragments, Simple Songs, Arioso,
 Movement Exploration, Form and Expression, Beat Motions, Songtales.
 
+Making or re-cutting a video: `EDITING.md`. The buttons every one has: `CONTROLS.md`.
+
 - **Home** (`#/`): Music Class, then a tile per category. A category with nothing in it yet is
   faded and says "Coming soon".
 - **A category** (`#/c/<id>`): its videos as cards; 🎲 lights up the cards in turn and lands on one.
