@@ -219,6 +219,17 @@ falls over). Read `videos/chop-chop/README.md` first. No mic.
   hand). A new food needs a drawing in `foods.js` and Kyle saying its name.
   Tests: `tests/chop-chop.test.mjs`.
 
+## Old Bald Eagle (`videos/old-bald-eagle/`)
+
+Kyle's counting song: students hatch eggs in a nest, add up how many eagles are flying and he sings
+that many, to twelve; then a freeze game to his banjo. Read `videos/old-bald-eagle/README.md` first.
+No mic.
+
+- Its clips are packed like Closet Key's, cut from Kyle's green-screen take by
+  `tools/old_bald_eagle_clips.py`, which also writes `song.js` and `music.js` (don't edit those by
+  hand). The freeze music's sound is `music.js`, not the clips: `band.js` shuffles its parts and
+  freezes it on the audio clock. Tests: `tests/old-bald-eagle.test.mjs`.
+
 ## Email bulletin (`home/bulletin.js`, `studio/bulletin/`)
 
 Grown-ups sign up on the homepage (grown-ups side only); Kyle writes and sends in the studio.
