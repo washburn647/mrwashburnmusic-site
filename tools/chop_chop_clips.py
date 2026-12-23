@@ -16,9 +16,11 @@ What's used:
   ask1-ask7   "what do we put in next", seven ways, cut close to the words
   wait        Kyle standing still, as a loop: its last BLEND seconds blend into the BLEND before
               its start
-  good, bad   the two outros, with the long pauses taken out where he's still (each cut is a
-              short dissolve, so it doesn't show)
+  good, bad   the two outros
   names       the 44 foods, as MP3 in names.js
+
+Each clip is one unbroken stretch of a take. Kyle's rule: trim a take tight to the words at its
+start and end, and leave the middle alone, pauses and all; cutting them out made him jump.
 
 Each clip is keyed (green out) on the camera's own pixels, from above his hands to below his belt
 (he stands behind the kitchen counter, so the rest never shows), then scaled down and written as
@@ -46,7 +48,6 @@ SRC = AUD = SR = None
 
 LEAD, TAIL = 0.62, 0.47
 BLEND = 0.4                  # the waiting loop's
-CUT = 0.2                    # a cut inside a clip
 
 # the sixteen beats of each take: chop, chop, chippity, chop, cut, bottom, cut, top, what, left,
 # we'll, pot, chop, chop, chippity, chop; and when his hands throw the pieces down into the pot
@@ -62,20 +63,20 @@ RHYMES = [
 ]
 SAYS = {7: 161.50, 8: 170.84}      # "Let's go quick for this one", "Let's do this one slow"
 
-# name: the stretches of the camera's file it's made of, end to end
+# name: from, to
 CLIPS = {
-  'intro': [(22.50, 59.35)],
-  **{f'r{i}': [(SAYS.get(i, b[0] - LEAD), b[15] + TAIL)] for i, (b, _) in enumerate(RHYMES, 1)},
-  'ask1': [(215.88, 218.00)],      # What should we put in the soup next?
-  'ask2': [(221.90, 224.35)],      # Okay, what do you want to add to the soup now? Pick one.
-  'ask3': [(228.20, 230.75)],      # All right, what do we put in next?
-  'ask4': [(234.62, 237.00)],      # What else should we add to the soup?
-  'ask5': [(243.02, 244.95)],      # All right, what do you want to put in now?
-  'ask6': [(249.78, 253.05)],      # What, pray tell, will we put in the soup now?
-  'ask7': [(257.66, 259.50)],      # All right, what do you want to put in the soup?
-  'wait': [(225.00, 227.90)],
-  'good': [(290.62, 298.52), (299.22, 302.75), (304.25, 311.60)],
-  'bad': [(317.98, 334.20), (336.05, 342.20)],
+  'intro': (22.50, 59.35),
+  **{f'r{i}': (SAYS.get(i, b[0] - LEAD), b[15] + TAIL) for i, (b, _) in enumerate(RHYMES, 1)},
+  'ask1': (215.88, 218.00),      # What should we put in the soup next?
+  'ask2': (221.90, 224.35),      # Okay, what do you want to add to the soup now? Pick one.
+  'ask3': (228.20, 230.75),      # All right, what do we put in next?
+  'ask4': (234.62, 237.00),      # What else should we add to the soup?
+  'ask5': (243.02, 244.95),      # All right, what do you want to put in now?
+  'ask6': (249.78, 253.05),      # What, pray tell, will we put in the soup now?
+  'ask7': (257.66, 259.50),      # All right, what do you want to put in the soup?
+  'wait': (225.00, 227.90),
+  'good': (290.62, 311.60),
+  'bad': (317.98, 342.20),
 }
 
 # what the kitchen does while he teaches, on the camera's clock (the player's cue() knows them)
@@ -185,19 +186,15 @@ def louder(db): return f'highpass=f=70,volume={db:.2f}dB,alimiter=limit=0.89:att
 
 
 # ---- the clips
-def parts(name):
-  """The clip's stretches as (first frame, how many)."""
-  return [(int(round(a * FPS)), int(round((b - a) * FPS))) for a, b in CLIPS[name]]
+def span(name):
+  """The clip's first frame and how many."""
+  a, b = CLIPS[name]
+  return int(round(a * FPS)), int(round((b - a) * FPS))
 
 
 def at(name, t):
-  """A camera time as seconds into the clip (None if it was cut out)."""
-  k = 0
-  for f, n in parts(name):
-    i = t * FPS - f
-    if -0.01 <= i <= n: return round((k + i) / FPS, 3)
-    k += n
-  return None
+  """A camera time as seconds into the clip."""
+  return round((t * FPS - span(name)[0]) / FPS, 3)
 
 
 def mixed(tail, head):
@@ -207,37 +204,24 @@ def mixed(tail, head):
 
 
 def clip(name):
-  ps = parts(name)
+  f, n = span(name)
   loops = name == 'wait'
-  nb = int(round((BLEND if loops else CUT) * FPS))
-  # the sound: the stretches end to end, each cut a short crossfade; the loop is silent
-  total = sum(n for _, n in ps)
-  aud = np.zeros(int(round(total / FPS * SR)), np.float32)
-  if not loops:
-    k = 0
-    for i, (f, n) in enumerate(ps):
-      m = int(round(n / FPS * SR)); x = wav_at(f / FPS, m)
-      if i + 1 < len(ps):
-        c = int(nb / FPS * SR); w = np.linspace(0, 1, c)
-        x[-c:] = x[-c:] * (1 - w) + wav_at(ps[i + 1][0] / FPS - c / SR, c) * w
-      aud[k:k + m] = x[:len(aud) - k]; k += m
-    aud = fade(aud, 0.04, 0.12)
+  aud = np.zeros(int(round(n / FPS * SR)), np.float32) if loops else fade(wav_at(f / FPS, int(round(n / FPS * SR))), 0.04, 0.12)
   wav = tmp(name + '.wav'); sf.write(wav, aud, SR)
   out = os.path.join(OUT, 'clips', f'{name}.mp4')
   sound = ['-an'] if loops else ['-af', louder(gain(name, aud)), '-ac', '1', '-c:a', 'aac', '-b:a', '112k']
   p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{2 * H}', '-r', '30000/1001', '-i', '-', '-i', wav, *sound,
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-pix_fmt', 'yuv420p', '-g', '48', '-threads', '2', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
-  for i, (f, n) in enumerate(ps):
-    nxt = ps[i + 1][0] if i + 1 < len(ps) else f if loops else None      # what the end dissolves into
-    held = []
-    for j, fr in enumerate(frames(f, n)):
-      k = key(fr)
-      if nxt is not None and j >= n - nb: held.append(k)
-      else: p.stdin.write(k.tobytes())
-    if held:
-      for k in mixed(held, [key(x) for x in frames(nxt - len(held), len(held))]): p.stdin.write(k.tobytes())
+  nb = int(round(BLEND * FPS)) if loops else 0
+  held = []      # the loop's end, to blend into what comes before its start
+  for j, fr in enumerate(frames(f, n)):
+    k = key(fr)
+    if j >= n - nb: held.append(k)
+    else: p.stdin.write(k.tobytes())
+  if held:
+    for k in mixed(held, [key(x) for x in frames(f - len(held), len(held))]): p.stdin.write(k.tobytes())
   p.stdin.close(); p.wait(); os.remove(wav)
-  return out, total / FPS
+  return out, n / FPS
 
 
 # ---- his fists in the outros, for the spoon: on the clip's clock, in the stage's em (Kyle is 45 wide)
@@ -245,10 +229,9 @@ def hands(name, t0, t1, which, step=2):
   raw = json.load(open(os.path.join(HERE, 'chop_chop_hands.json')))[name]
   out = []
   for t, *v in raw[::step]:
-    c = at(name, t)
-    if c is None or not t0 <= t <= t1: continue
+    if not t0 <= t <= t1: continue
     pts = {'right': v[:2], 'left': v[2:4], 'both': v[:4]}[which]
-    out.append([c] + [round(p * 45, 2) if i % 2 == 0 else round((p * 1920 - TOP) * 45 / FW, 2) for i, p in enumerate(pts)])
+    out.append([at(name, t)] + [round(p * 45, 2) if i % 2 == 0 else round((p * 1920 - TOP) * 45 / FW, 2) for i, p in enumerate(pts)])
   return out
 
 
@@ -285,7 +268,7 @@ window.CHOP = """
 
 
 def write_song():
-  dur = lambda name: round(sum(n for _, n in parts(name)) / FPS, 3)
+  dur = lambda name: round(span(name)[1] / FPS, 3)
   clip_of = lambda name, **k: {'file': f'clips/{name}.mp4', 'dur': dur(name), **k}
   song = {
     'intro': clip_of('intro', cues=[[at('intro', t), *c] for t, *c in INTRO]),
@@ -293,7 +276,7 @@ def write_song():
     'asks': [clip_of(f'ask{i}') for i in range(1, 8)],
     'wait': clip_of('wait'),
     'good': clip_of('good', stir=hands('good', 292.75, 296.30, 'both'), taste=hands('good', 299.80, 305.15, 'right'), dip=at('good', 300.28), sip=[at('good', 301.05), at('good', 302.30)], yum=at('good', 304.95), cheer=at('good', 306.40)),
-    'bad': clip_of('bad', stir=hands('bad', 321.30, 327.75, 'both'), taste=hands('bad', 328.85, 337.55, 'right'), dip=at('bad', 330.38), sip=[at('bad', 330.85), at('bad', 332.30)], smell=at('bad', 324.30), funny=at('bad', 325.45), uhoh=at('bad', 337.85), fall=at('bad', 339.45), thump=at('bad', 340.35)),
+    'bad': clip_of('bad', stir=hands('bad', 321.30, 327.75, 'both'), taste=hands('bad', 328.85, 337.55, 'right'), dip=at('bad', 330.38), sip=[at('bad', 330.85), at('bad', 332.30)], smell=at('bad', 324.30), funny=at('bad', 325.45), turn=at('bad', 335.00), uhoh=at('bad', 337.85), fall=at('bad', 339.45), thump=at('bad', 340.35)),
   }
   j = lambda v: json.dumps(v, separators=(',', ':'))
   def fmt(k, v): return f'"{k}": [\n    ' + ',\n    '.join(map(j, v)) + '\n  ]' if isinstance(v, list) else f'"{k}": {j(v)}'

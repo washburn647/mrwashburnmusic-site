@@ -62,6 +62,8 @@ describe('the player', () => {
     await page.route('**/videos/grandmas-glasses/clips/*.mp4', (r) => r.abort());
     await page.clock.install();
     await page.goto(`${mock.base}/videos/grandmas-glasses/`);
+    // Left alone, the pretend clock also runs in real time between steps, so a slow machine gets ahead.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.evaluate(() => { window.done = 0; document.addEventListener('videos:done', () => window.done++); });
     return { page, errors };
   }

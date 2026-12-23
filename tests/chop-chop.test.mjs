@@ -55,7 +55,7 @@ describe('the clips and the foods', () => {
       for (const [track, n] of [[c.stir, 5], [c.taste, 3]]) track.forEach((r, i) => { assert.equal(r.length, n); if (i) assert.ok(r[0] > track[i - 1][0]); assert.ok(r[0] < c.dur); });
       assert.ok(c.stir[c.stir.length - 1][0] < c.taste[0][0] && c.dip > c.taste[0][0] && c.sip[0] > c.dip && c.sip[1] > c.sip[0]);
     }
-    assert.ok(S.bad.sip[1] < S.bad.uhoh && S.bad.uhoh < S.bad.fall && S.bad.fall < S.bad.thump && S.bad.thump < S.bad.dur);
+    assert.ok(S.bad.sip[1] < S.bad.turn && S.bad.turn < S.bad.uhoh && S.bad.uhoh < S.bad.fall && S.bad.fall < S.bad.thump && S.bad.thump < S.bad.dur);
   });
 
   test('44 foods, 14 of them silly: each drawn, coloured, named by Kyle and with a sound of its own', () => {
@@ -79,19 +79,27 @@ describe('the player', { concurrency: 2 }, () => {
   before(async () => { mock = await startMock({ headers: true }); browser = await chromium.launch(); });
   after(async () => { await browser?.close(); await mock?.close(); });
 
-  async function open() {
+  async function open({ safari = false } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errors = [];
+    if (safari) await page.addInitScript(() => { HTMLVideoElement.prototype.webkitSetPresentationMode = () => {}; });
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|play\(\)|media|NotSupported/i.test(m.text())) errors.push(m.text()); });
     // No clips here, so each part keeps time on its own clock, and the clock is fast-forwarded.
-    await page.route('**/videos/chop-chop/clips/*.mp4', (r) => r.abort());
+    page.asked = [];
+    await page.route('**/videos/chop-chop/clips/*.mp4', (r) => { page.asked.push(path.basename(new URL(r.request().url()).pathname, '.mp4')); return r.abort(); });
     await page.clock.install();
     await page.goto(`${mock.base}/videos/chop-chop/`);
+    // Left alone, the pretend clock also runs in real time between steps, so a slow machine gets ahead.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.evaluate(() => { window.done = 0; document.addEventListener('videos:done', () => window.done++); });
     return { page, errors };
   }
-  const run = (page, s) => page.clock.runFor(Math.round(s * 1000));
+  // (a clip that's only now started loading finds out first that it can't play)
+  async function run(page, s) {
+    await page.waitForFunction(() => [...document.querySelectorAll('#vids video')].every((v) => !v.src || v.error), null, { polling: 10 });
+    await page.clock.runFor(Math.round(s * 1000));
+  }
   const mode = (page) => page.getAttribute('#stage', 'data-mode');
   // on to when the part playing is m, a step at a time (a small one where the test needs its start)
   async function until(page, m, step = 0.4) {
@@ -121,6 +129,36 @@ describe('the player', { concurrency: 2 }, () => {
     for (let s = 0; await mode(page) === 'rhyme'; s += 0.4) { assert.ok(s < 14); await run(page, 0.4); }
     return { id, six, take };
   }
+
+  test('clips load as they come up, not all at once; in Safari they all get the tap on Play', async () => {
+    const { page, errors } = await open();
+    const had = () => [...new Set(page.asked)].sort();
+    await run(page, 0.2);
+    assert.deepEqual(had(), ['intro', 'wait']);
+    await page.click('#play');
+    await run(page, 0.4);
+    assert.deepEqual(had(), ['ask7', 'intro', 'wait']);
+    await page.click('#skip');
+    await run(page, 0.4);
+    const first = had().filter((c) => /^r\d$/.test(c));
+    assert.equal(first.length, 1, 'the first take of the rhyme, while he asks');
+    assert.ok(had().length <= 5, `${had()}`);
+    const { take } = await round(page, false);
+    assert.equal(take, first[0]);
+    assert.ok(had().includes('good') && !had().includes('bad'), 'the ending this soup would have');
+    await round(page, true);
+    assert.ok(had().includes('bad'));
+    assert.ok(had().length < 12, `${had()}`);
+    assert.deepEqual(errors, []);
+    await page.close();
+    const s = await open({ safari: true });
+    await s.page.click('#play');
+    await run(s.page, 0.4);
+    assert.equal(new Set(s.page.asked).size, 19);
+    assert.equal(await mode(s.page), 'intro');
+    assert.deepEqual(s.errors, []);
+    await s.page.close();
+  });
 
   test('the intro builds the kitchen as he talks, then asks', async () => {
     const { page, errors } = await open();
