@@ -261,7 +261,7 @@
       on(s.smell, () => { kit.pot.smell(true); kit.pot.mood('yuck'); });
       on(s.funny, () => { kit.menu.mood('smelly'); sfx('yuck'); });
       on(s.sip[1] + 0.9, () => { kit.menu.mood(''); sfx('grumble'); });
-      on(s.sip[1] + 2.3, () => kit.tummy());
+      on(s.turn, () => kit.tummy()); // he feels it, and gulps
       on(s.uhoh + 0.1, () => { kit.tummy(); kit.pot.mood('ill'); });
       on(s.fall, () => sfx('swoop'));
       on(s.thump, () => { kit.thump(); sfx('thump'); kit.menu.mood('smelly'); kit.dizzy(true); sfx('dizzy', 0, 0.45); });

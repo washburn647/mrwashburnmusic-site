@@ -87,6 +87,8 @@ Class (one from each category, in class order). Read `videos/README.md` first.
   button (live level) with a ? help beside it, and the red End bottom right from Play until the
   ending (Skip intro beside it). All from `/videos/controls.css`, `/videos/controls.js` and
   `/videos/back.js`; a player never makes its own volume slider or styles these itself.
+- **Cutting Kyle's takes:** trim tight to his words at a take's start and end only. Leave the middle
+  alone, pauses and all: cutting them out makes him jump.
 - When a new video goes onto the site, also add its card in the studio (`/studio/videos/`: right
   category, link, cover picture) and Publish, rather than leaving that to Kyle.
 - Students pick their grade there, and videos whose songs that grade hasn't had yet this year on

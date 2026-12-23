@@ -55,7 +55,7 @@ describe('the clips and the foods', () => {
       for (const [track, n] of [[c.stir, 5], [c.taste, 3]]) track.forEach((r, i) => { assert.equal(r.length, n); if (i) assert.ok(r[0] > track[i - 1][0]); assert.ok(r[0] < c.dur); });
       assert.ok(c.stir[c.stir.length - 1][0] < c.taste[0][0] && c.dip > c.taste[0][0] && c.sip[0] > c.dip && c.sip[1] > c.sip[0]);
     }
-    assert.ok(S.bad.sip[1] < S.bad.uhoh && S.bad.uhoh < S.bad.fall && S.bad.fall < S.bad.thump && S.bad.thump < S.bad.dur);
+    assert.ok(S.bad.sip[1] < S.bad.turn && S.bad.turn < S.bad.uhoh && S.bad.uhoh < S.bad.fall && S.bad.fall < S.bad.thump && S.bad.thump < S.bad.dur);
   });
 
   test('44 foods, 14 of them silly: each drawn, coloured, named by Kyle and with a sound of its own', () => {
@@ -88,6 +88,8 @@ describe('the player', { concurrency: 2 }, () => {
     await page.route('**/videos/chop-chop/clips/*.mp4', (r) => r.abort());
     await page.clock.install();
     await page.goto(`${mock.base}/videos/chop-chop/`);
+    // Left alone, the pretend clock also runs in real time between steps, so a slow machine gets ahead.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.evaluate(() => { window.done = 0; document.addEventListener('videos:done', () => window.done++); });
     return { page, errors };
   }

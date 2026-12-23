@@ -55,7 +55,7 @@ the two files and the clip's name (or `song`, to write only `song.js`).
 
 | `song.js` | Kyle |
 |---|---|
-| `intro` | hungry, and the motions, its pauses cut |
+| `intro` | hungry, and the motions |
 | `rhymes` | the rhyme eight times: six plain, one "let's go quick", one "let's do this one slow" |
 | `asks` | "what do we put in next?" and the like; the seventh is the first question |
 | `wait` | waiting, as a loop while the class picks (no sound) |
@@ -64,9 +64,15 @@ the two files and the clip's name (or `song`, to write only `song.js`).
 
 `good` and `bad` have where his fists are (`stir`: the upper and the lower; `taste`: his right), so
 the spoons can go in them; `tools/chop_chop_hands.json` is where those come from (traced from the
-footage with MediaPipe). The clips keep him from above his hands to below his belt; the worktop
-hides the rest, so he can fall behind it. Each frame is Kyle on top and his cut-out underneath,
-864 x 1440, like Closet Key's (its README has how). Every clip is brought to about the same loudness.
+footage with MediaPipe).
+
+**Each clip is one unbroken stretch of a take** (Kyle's rule): trimmed tight to the words at its
+start and end, with his own pauses in the middle left in. Cutting those out makes him jump, and in
+`bad` it's the pause that's funny: his tummy rumbles (`turn`), he gulps, and down he goes.
+
+The clips keep him from above his hands to below his belt; the worktop hides the rest, so he can fall
+behind it. Each frame is Kyle on top and his cut-out underneath, 864 x 1440, like Closet Key's (its
+README has how). Every clip is brought to about the same loudness.
 
 ## Tests
 
