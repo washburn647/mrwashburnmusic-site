@@ -1,0 +1,20 @@
+html, body { margin: 0; height: 100%; background: #5d7f86; overflow: hidden; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #7ea4aa; }
+#vids { position: absolute; inset: 0; z-index: 0; }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+video.on { opacity: 1; }
+button { font: inherit; padding: 0; cursor: pointer; }
+.hide { display: none !important; }
+
+/* the words, under the quilt; gold for mama's questions */
+#words { position: absolute; left: 61%; top: 92.2%; transform: translate(-50%, -50%); width: max-content; max-width: 51%; box-sizing: border-box; padding: .3em .85em .36em; border-radius: 1.1em; background: rgba(255, 255, 255, .95); color: #463042; font: 800 2.75em/1.12 system-ui, sans-serif; text-align: center; text-wrap: balance; box-shadow: 0 .12em .5em rgba(0, 0, 0, .22); z-index: 3; pointer-events: none; transition: opacity .2s; }
+#words.ask { background: #ffd84d; }
+#words.gone { opacity: 0; }
+#words.pop { animation: wpop .3s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes wpop { from { transform: translate(-50%, -50%) scale(.85); } }
+@media (prefers-reduced-motion: reduce) { #words.pop { animation: none; } }
+
+#play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255,255,255,.94); box-shadow: 0 1em 3em rgba(0,0,0,.4); z-index: 5; }
+#play svg { width: 50%; height: 50%; vertical-align: middle; margin-left: 8%; }
+#debug { position: absolute; left: 1em; bottom: 1em; z-index: 6; background: rgba(0,0,0,.6); color: #fff; font: 1.4em/1.3 ui-monospace, monospace; padding: .3em .6em; border-radius: .4em; }
