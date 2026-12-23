@@ -1,0 +1,144 @@
+@font-face { font-family: "Fredoka"; src: url("/assets/fonts/fredoka-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #7dbfb1; overflow: hidden; font-family: "Fredoka", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+/* 1em is 1% of the stage's width (player.js), so the stage is 100 x 56.25 and art.js's drawings are 10 units to an em */
+#stage { position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh; margin: auto; top: 50%; transform: translateY(-50%); overflow: hidden; background: #9fd8cb; --line: #43261b; --soup: #f2c65e; --soup2: #fbe09a; }
+#vids { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+button { font: inherit; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hide { display: none !important; }
+#stage svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* the kitchen, back to front: the wall, Kyle, the worktop, the cutting board, the pot, the knife */
+#scene { position: absolute; inset: 0; z-index: 0; }
+.cloud { animation: drift 70s linear infinite; }
+.cloud.b { animation-duration: 95s; animation-delay: -40s; }
+@keyframes drift { from { transform: translateX(-210px); } to { transform: translateX(290px); } }
+#kyle { position: absolute; left: 0; top: 9.17em; width: 45em; height: 37.5em; z-index: 2; pointer-events: none; }
+#kyle canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#counter { position: absolute; left: 0; top: 40em; width: 100em; height: 16.25em; z-index: 3; pointer-events: none; }
+.hot { animation: hot 1.6s ease-in-out infinite alternate; }
+@keyframes hot { from { opacity: .72; } }
+
+/* ---- the cutting board, and the food on it */
+#board { position: absolute; left: 40.5em; top: 7em; width: 28em; height: 38em; z-index: 4; }
+#board.out, #knife.out, #pot.out, #taster.out, .stick.out { visibility: hidden; }
+#food { position: absolute; left: 3em; top: 10.6em; width: 22em; height: 22em; }
+#food canvas { display: block; width: 100%; height: 100%; }
+.slab { position: absolute; left: 0; width: 100%; will-change: transform; }
+.slab.float canvas { animation: float .9s ease-in-out infinite alternate; }
+.slab.float:nth-child(even) canvas { animation-delay: -.45s; }
+@keyframes float { from { transform: translateY(-.35em); } to { transform: translateY(.35em); } }
+/* where to cut, while he shows them */
+#line { position: absolute; left: 2em; right: 2em; height: 0; border-top: .5em dashed #fffdf4; opacity: 0; filter: drop-shadow(0 .1em .1em rgba(67, 38, 27, .7)); }
+#line.on { opacity: 1; animation: here .5s ease-in-out infinite alternate; }
+@keyframes here { from { transform: scaleX(.86); } }
+/* what went in the soup, while he tastes it */
+#menu { position: absolute; inset: 7.4em 1.6em 2em; pointer-events: none; }
+#menu .dish { position: absolute; width: 9.6em; height: 9.6em; transform: translate(-50%, -50%); }
+#menu .dish img { width: 100%; height: 100%; display: block; animation: dishin .4s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes dishin { from { transform: scale(0) rotate(-40deg); } }
+#menu.glad .dish { animation: hop .5s ease-in-out infinite alternate; }
+#menu.glad .dish:nth-child(even) { animation-delay: -.25s; }
+@keyframes hop { from { translate: 0 .5em; } to { translate: 0 -.7em; } }
+#menu .odd::before { content: ""; position: absolute; inset: -1.1em; border-radius: 50%; background: radial-gradient(circle, #c5f25a 35%, rgba(160, 222, 60, 0) 70%); opacity: 0; transition: opacity .3s; }
+#menu.smelly .odd { animation: shiver .16s linear infinite alternate; z-index: 1; }
+#menu.smelly .odd::before { opacity: 1; }
+#menu .odd img { position: relative; }
+@keyframes shiver { from { rotate: -7deg; } to { rotate: 7deg; } }
+
+#knife { position: absolute; left: 43em; top: 0; width: 30em; height: 8.4em; z-index: 7; transform-origin: 3% 77%; filter: drop-shadow(0 .5em .3em rgba(67, 38, 27, .28)); pointer-events: none; }
+
+/* ---- the pot. Its glass shows the soup; one mark on the side for each food. */
+#pot { position: absolute; left: 70em; top: 23em; width: 28em; height: 24em; z-index: 6; }
+#pot .hop, #pot .back, #pot .front { position: absolute; inset: 0; transform-origin: 50% 98%; }
+#pot .glass { position: absolute; left: 2.7em; top: 3.6em; width: 22.6em; height: 18.6em; border-radius: 0 0 4.9em 4.9em / 0 0 5.2em 5.2em; overflow: hidden; -webkit-mask-image: radial-gradient(#fff, #fff); }
+#pot .soup { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lv, .07) * 100%); background: var(--soup); transition: height .7s cubic-bezier(.3, 1.4, .5, 1), background-color .8s; }
+#pot .soup::before { content: ""; position: absolute; left: -2%; right: -2%; top: -1em; height: 2em; border-radius: 50%; background: var(--soup2); transition: background-color .8s; }
+#pot.stirred .bits { animation: swirl .9s ease-in-out infinite alternate; }
+@keyframes swirl { from { transform: translateX(-1.8em); } to { transform: translateX(1.8em); } }
+.bits { position: absolute; inset: 0; }
+.bit { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); transform: translate(-50%, -50%) rotate(var(--r)); }
+.bit canvas { display: block; animation: bob var(--t) ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(-.3em) rotate(-5deg); } to { transform: translateY(.3em) rotate(5deg); } }
+.bubs i { position: absolute; left: var(--x); bottom: -1em; width: var(--s); height: var(--s); border-radius: 50%; background: rgba(255, 255, 255, .5); animation: rise 2.6s linear infinite; }
+.bubs i:nth-child(1) { --x: 12%; --s: .7em; animation-delay: -.3s; } .bubs i:nth-child(2) { --x: 28%; --s: .5em; animation-delay: -1.7s; } .bubs i:nth-child(3) { --x: 45%; --s: .8em; animation-delay: -1s; }
+.bubs i:nth-child(4) { --x: 62%; --s: .5em; animation-delay: -2.2s; } .bubs i:nth-child(5) { --x: 76%; --s: .7em; animation-delay: -.7s; } .bubs i:nth-child(6) { --x: 88%; --s: .5em; animation-delay: -1.4s; }
+@keyframes rise { 0% { bottom: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 96%; opacity: 0; } }
+#pot.odd .bubs i { width: calc(var(--s) * 2.1); height: calc(var(--s) * 2.1); box-sizing: border-box; border: .22em solid rgba(255, 255, 255, .75); background: rgba(255, 255, 255, .22); animation-duration: 1.5s; }
+/* steam; with something silly in there, a smell */
+.steam { position: absolute; left: 50%; top: 1em; width: 0; }
+.steam i { position: absolute; width: 1.5em; height: 5em; margin-left: -.75em; opacity: 0; background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100' preserveAspectRatio='none'%3E%3Cpath d='M15 96C-2 76 32 58 15 40C2 26 22 16 15 4' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E"); animation: steam 2.7s ease-in-out infinite; }
+.steam i:nth-child(1) { left: -5.4em; } .steam i:nth-child(2) { left: .4em; animation-delay: -.9s; } .steam i:nth-child(3) { left: 5.8em; animation-delay: -1.8s; }
+@keyframes steam { 0% { transform: translateY(0) scaleY(.5); opacity: 0; } 35% { opacity: .75; } 100% { transform: translateY(-7em) scaleY(1.1); opacity: 0; } }
+#pot.odd .steam i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 100' preserveAspectRatio='none'%3E%3Cpath d='M15 96C-2 76 32 58 15 40C2 26 22 16 15 4' fill='none' stroke='%2378b83a' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E"); animation-duration: 1.9s; }
+#pot.smelly .steam { transform: scale(1.5); }
+/* its face */
+.face { position: absolute; left: 8em; top: 9em; width: 12em; height: 9em; }
+.face .glad, .face .ill, .face .m { display: none; }
+.face[data-mood="smile"] .smile, .face[data-mood="wide"] .wide, .face[data-mood="yum"] .yum, .face[data-mood="yum"] .glad, .face[data-mood="yuck"] .yuck, .face[data-mood="ill"] .yuck, .face[data-mood="ill"] .ill { display: inline; }
+.face[data-mood="yum"] .eyes, .face[data-mood="ill"] .eyes, .face[data-mood="yuck"] .cheek, .face[data-mood="ill"] .cheek { display: none; }
+.face .look { transition: transform .25s; }
+.face.left .look { transform: translate(-4px, 1px); }
+.face.up .look { transform: translate(-1px, -5px); }
+.face .eyes { transform-origin: 60px 26px; animation: blink 4.3s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
+
+/* the big spoon, between his fists and the soup (kitchen.js turns it), and the little one. Below
+   the rim it only shows inside the pot. */
+.dip { position: absolute; inset: 0; clip-path: polygon(-30em -40em, 58em -40em, 58em 4.2em, 25.2em 4.2em, 25.2em 17em, 21em 22em, 7em 22em, 2.8em 17em, 2.8em 4.2em, -30em 4.2em); }
+.stick { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.stick .up { position: absolute; left: -.62em; width: 1.24em; box-sizing: border-box; border: .4em solid var(--line); border-radius: .7em .7em .2em .2em; background: #d39a56; }
+.stick .low { position: absolute; left: -2em; width: 4em; overflow: hidden; }
+.stick .low > svg { position: absolute; left: 0; bottom: 0; width: 4em !important; height: 30em !important; }
+#taster { position: absolute; left: 0; top: 0; width: 6em; height: 1.8em; z-index: 5; transform-origin: 0 50%; pointer-events: none; }
+#taster .sip { fill: var(--soup); opacity: 0; }
+#taster.full .sip { opacity: 1; }
+
+/* ---- the words, as he says them */
+#words { position: absolute; left: 54.5%; top: 2%; transform: translateX(-50%); z-index: 8; display: flex; gap: .3em; padding: .16em .7em .22em; border-radius: 1em; border: .13em solid var(--line); background: #fffdf4; color: var(--line); font-size: 3.5em; font-weight: 600; line-height: 1.12; white-space: nowrap; pointer-events: none; transition: opacity .15s; }
+#words.gone { opacity: 0; }
+#words.pop { animation: wpop .28s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes wpop { from { transform: translateX(-50%) scale(.8); } }
+#words span { display: inline-block; opacity: .42; transition: opacity .08s; }
+#words span.said { opacity: 1; }
+#words span.now { opacity: 1; color: #d8402f; animation: said .3s ease-out; }
+@keyframes said { 35% { transform: translateY(-.16em) scale(1.06); } }
+#words span.now.down { animation-name: down; }
+@keyframes down { 35% { transform: translateY(.2em) scale(1.06); } }
+
+/* ---- the pantry: six foods to pick from */
+#pantry { position: absolute; left: 39.5em; top: .5em; width: 30em; height: 44.4em; box-sizing: border-box; z-index: 9; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); gap: .9em; padding: 1em; border: .5em solid var(--line); border-radius: 2em; background: #c4854a; box-shadow: inset 0 0 0 .35em #dba869, 0 .8em 1.4em rgba(67, 38, 27, .3); }
+#pantry.out { visibility: hidden; }
+.card { position: relative; border: .4em solid var(--line); border-radius: 1.4em; background: linear-gradient(#fff8e6 80%, #f0d3a2 80%); box-shadow: inset 0 .5em 0 rgba(67, 38, 27, .12); touch-action: manipulation; transition: background .15s; }
+.card img { position: absolute; left: 50%; top: 50%; width: 11.2em; height: 11.2em; margin: -5.7em 0 0 -5.6em; pointer-events: none; animation: wiggle 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.6s); }
+@keyframes wiggle { 0%, 72%, 100% { transform: none; } 78% { transform: rotate(-7deg) scale(1.05); } 86% { transform: rotate(7deg) scale(1.05); } 94% { transform: rotate(-3deg); } }
+.card:active { background: linear-gradient(#ffe9a8 80%, #f0c777 80%); }
+#pantry.nudge .card img { animation: nudge 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * .2s); }
+@keyframes nudge { 0%, 60%, 100% { transform: none; } 25% { transform: translateY(-1em) scale(1.1); } }
+.card.gone img { scale: 0; transition: scale .18s ease-in; }
+.card.took img { visibility: hidden; }
+
+/* ---- bits and pieces that fly */
+#fx { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+#fx > * { position: absolute; left: 0; top: 0; }
+#fx .drop { width: 1.3em; height: 1.3em; margin: -.65em; border-radius: 50%; background: var(--soup2); border: .25em solid var(--line); box-sizing: border-box; }
+#fx .spark { width: 2.4em; height: .55em; margin: -.27em 0; border-radius: 1em; background: #fff; box-shadow: 0 0 0 .16em var(--line); }
+#fx .fly { width: 22em; height: 22em; margin: -11em; }
+#fx .fly img { width: 100%; height: 100%; display: block; }
+#fx .conf { width: 2.6em; height: 2.6em; margin: -1.3em; }
+#fx .puff { width: 7em; height: 7em; margin: -3.5em; border-radius: 50%; background: #fffdf4; opacity: .9; }
+#fx .grr { width: 5em; height: 5em; margin: -2.5em; }
+#fx .stars { width: 0; height: 0; }
+#fx .stars i { position: absolute; width: 3.4em; height: 3.4em; margin: -1.7em; }
+
+/* ---- Play and Again */
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 12; transition: opacity .3s; }
+#cover.gone { opacity: 0; pointer-events: none; }
+#play, #again { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16em; aspect-ratio: 1; border-radius: 50%; border: none; background: rgba(255, 255, 255, .95); box-shadow: 0 1em 3em rgba(67, 38, 27, .45); z-index: 13; }
+#play svg, #again svg { width: 50%; height: 50%; margin: auto; }
+#play svg { transform: translateX(8%); }
+#again { animation: comein .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes comein { from { transform: translate(-50%, -50%) scale(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .hot, .card img, #pantry.nudge .card img, .face .eyes, .bit canvas, #again, #menu.glad .dish, #menu.smelly .odd { animation: none; }
+}

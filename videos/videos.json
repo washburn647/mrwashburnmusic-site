@@ -117,6 +117,12 @@
      "title": "Grandma's Glasses",
      "link": "/videos/grandmas-glasses/",
      "pic": "/videos/grandmas-glasses/pics/cover.jpg"
+    },
+    {
+     "id": "chop-chop",
+     "title": "Chop Chop Chippity Chop",
+     "link": "/videos/chop-chop/",
+     "pic": "/videos/chop-chop/pics/cover.jpg"
     }
    ]
   },

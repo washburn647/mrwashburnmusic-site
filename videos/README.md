@@ -74,7 +74,7 @@ getting it to work (`controls.js`); End, the red stop, bottom right from Play un
 starts, with Skip intro just left of it during the intro (`controls.css`).
 
 End takes the song to its ending: the outro on Charlie, Balloon Dance, Closet Key, Talk to the
-Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, Grandma's Glasses, No More Pie, Old Bald Eagle, Slide Whistle, Spectrogram, Mama Buy Me a China Doll and A Sailor Went to
+Fox, Shake and Freeze, Riding in a Buggy, Mother Goonie Bird, Miss White, Grandma's Glasses, Chop Chop Chippity Chop, No More Pie, Old Bald Eagle, Slide Whistle, Spectrogram, Mama Buy Me a China Doll and A Sailor Went to
 Sea (Charlie and Buggy after the round that's going, End pulsing till then), the ending from the
 next bar on Aiken Drum and Jenny Jenkins, the next animal as the last on Rooster, and on Two Tall
 Telephone Poles (no outro) it stops and goes back to the start. On a plain video here End sits in
@@ -103,6 +103,7 @@ byte ranges (iPads play video no other way): add the folder to `run_worker_first
 |---|---|---|---|
 | `sailor/` | A Sailor Went to Sea | Form and Expression | player: the motions step by step, then the class picks Fast or Jumble, again or Goodbye; on a ship, with splashes (its own README) |
 | `grandmas-glasses/` | Grandma's Glasses | Form and Expression | player: the rhyme with its motions; Bigger or Smaller changes Grandma's and Grandpa's glasses and hats, and Kyle's voice goes lower or higher; a finish flag once they've been teeny tiny (its own README) |
+| `chop-chop/` | Chop Chop Chippity Chop | Form and Expression | player: soup with the rhyme and its motions; the class picks each food, some of them silly, it's chopped on Kyle's beats and goes in the pot, and five make a great soup, or a terrible one (its own README) |
 | `slide-whistle/` | Slide Whistle | Vocal Warmup | player: Kyle plays a slide, its line draws; the student sings it back and their voice draws its line, for stars (its own README) |
 | `spectrogram/` | Spectrogram | Vocal Warmup | player: patterns glow on a spectrogram as they sound; the student sings them back for stars, then draws their own (its own README) |
 | `charlie/` | Charlie Over the Ocean | Song Fragments | player: sing it back, catch a fish (its own README) |
