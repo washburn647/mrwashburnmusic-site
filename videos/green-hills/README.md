@@ -34,7 +34,8 @@ part out loud instead of using a slate. In seconds of the WAV:
 - The strumming is his own, four bars (126.81 to 134.25) played four more times, joined just before
   a strum lands. The picture joins where his pose matches, with a six-frame dissolve. It is all in
   `song.mp4`, so nothing has to loop in the browser.
-- The pictures are Kyle's own, with their place and date left behind. One of his has people playing
+- The pictures are Kyle's own, with their place and date left behind, and one free-use picture he
+  sent of the State House's gold dome, which shows on its line. One of his has people playing
   volleyball in it and isn't used.
 - The scripts are in the project's `green-hills` folder: `kyle.py` (the keying), `cut.py` (the cuts),
   `scene.py` (which picture when, and the strumming), `render.py CLIP CRF`, `cover.py`.

@@ -184,7 +184,7 @@ and sing, no mic and nothing to pick. Read `videos/china-doll/README.md` first. 
 
 ## These Green Hills (`videos/green-hills/`)
 
-Kyle's songtale, Vermont's state song, in front of his own pictures of Vermont. No mic; Again is up
+Kyle's songtale, Vermont's state song, in front of pictures of Vermont. No mic; Again is up
 while he strums at the end. Read `videos/green-hills/README.md` first. Tests: `tests/green-hills.test.mjs`.
 
 ## A Sailor Went to Sea (`videos/sailor/`)
