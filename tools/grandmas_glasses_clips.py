@@ -7,8 +7,9 @@ One camera file for every take, filmed on its side (head to the left): Intro tak
 times (his voice higher each time), "bigger or smaller?" asked three times, Outro take 1. The sound
 is the recorder's WAV. Every time below is seconds into the WAV; the camera's file runs OFF behind.
 
-Each clip is a list of stretches [from, to], played one straight after another (the pauses between
-them cut out), the picture blended over BLEND frames at each cut so he doesn't jump.
+Each clip is one unbroken stretch, trimmed close to his words only at its start and end. Kyle wants
+the pauses in the middle of a take left in: cutting them makes him jump. (A clip can still be a
+list of stretches [from, to], played one after another, the picture blended over BLEND frames.)
 
   intro  the stories and the motions; it stops before its "Here we go", since every take starts
          with "Ready? Here we go"
@@ -36,16 +37,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(HERE, '..', 'videos', 'grandmas-glasses')
 
 CLIPS = {
-  'intro': [
-    [26.50, 30.80], [31.12, 32.05], [32.46, 35.50], [36.05, 38.78], [39.05, 41.60], [42.08, 44.42],
-    [45.64, 46.48], [46.95, 47.75], [48.22, 53.68], [54.58, 55.16], [55.95, 57.55], [57.90, 58.94],
-    [59.55, 61.34], [61.98, 64.50], [65.14, 68.40], [68.86, 70.36], [71.50, 73.30], [74.00, 75.66],
-    [76.50, 83.98], [84.38, 88.32], [88.80, 92.72], [93.92, 95.62], [96.05, 99.42], [99.70, 101.36],
-  ],
+  'intro': [[26.50, 101.36]],
   'v1': [[146.72, 163.35]],
   'v2': [[168.38, 185.60]],
   'v3': [[191.98, 209.70]],
-  'v4': [[213.86, 227.85], [228.40, 237.45]],
+  'v4': [[213.86, 237.45]],
   'q1': [[270.15, 272.95]], 'q2': [[279.95, 283.05]], 'q3': [[289.02, 291.90]],
   'wait': [[284.0, 288.3]],
   'outro': [[317.85, 324.25]],

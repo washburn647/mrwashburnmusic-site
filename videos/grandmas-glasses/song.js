@@ -8,12 +8,12 @@
    wait:    Kyle waiting, looping from first to last.
    cues:    what the room does in the intro and the outro, [time, what, ...]. */
 window.GRANDMAS_GLASSES = {
-  "intro": {"file":"clips/intro.mp4","dur":60.83,"cues":[[1.2,"arrive"],[6.38,"g","glasses"],[8.52,"tiny"],[13.57,"size",1],[14.07,"g","glasses"],[17.7,"g","glasses"],[20.5,"g","hat"],[23.01,"g","fold"],[25.16,"g","lap"],[26.94,"p","look"],[28.61,"p","glasses"],[32.39,"p","hat"],[35.7,"p","fold"],[37.2,"p","that"],[42.17,"big"],[42.67,"small"],[44.27,"smaller"],[46.47,"smaller"],[51.38,"tiny"],[54.47,"big"],[55.07,"small"],[59.36,"off"]]},
+  "intro": {"file":"clips/intro.mp4","dur":74.87,"cues":[[1.2,"arrive"],[7.1,"g","glasses"],[9.8,"tiny"],[15.6,"size",1],[16.1,"g","glasses"],[21.9,"g","glasses"],[24.7,"g","hat"],[28.1,"g","fold"],[31.4,"g","lap"],[33.8,"p","look"],[36.1,"p","glasses"],[40.5,"p","hat"],[45.4,"p","fold"],[47.6,"p","that"],[53.4,"big"],[53.9,"small"],[55.5,"smaller"],[58.1,"smaller"],[63.5,"tiny"],[67.8,"big"],[68.4,"small"],[73.4,"off"]]},
   "verses": [
     {"file":"clips/v1.mp4","dur":16.62,"moves":[1.13,3.63,5.33,7.68,9.33,11.03,12.83,14.93]},
     {"file":"clips/v2.mp4","dur":17.22,"moves":[1.87,3.87,5.67,7.67,9.67,11.57,13.37,15.47]},
     {"file":"clips/v3.mp4","dur":17.72,"moves":[1.77,3.72,5.47,7.77,9.67,12.12,13.82,15.97]},
-    {"file":"clips/v4.mp4","dur":23.02,"moves":[6.24,8.34,10.24,12.69,14.28,17.08,18.88,21.03]}
+    {"file":"clips/v4.mp4","dur":23.59,"moves":[6.24,8.34,10.24,12.69,14.84,17.64,19.44,21.59]}
   ],
   "asks": [
     {"file":"clips/q1.mp4","dur":2.8,"words":[1.43,2.04]},

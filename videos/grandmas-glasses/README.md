@@ -44,14 +44,15 @@ tool with the two files and the clip's name (or `song`, to write only `song.js`)
 
 | `song.js` | Kyle |
 |---|---|
-| `intro` | the stories and the motions, its pauses cut from 75 seconds to 61 |
+| `intro` | the stories and the motions, in one unbroken take (75 seconds) |
 | `v1` to `v4` | the rhyme, lowest voice to highest; `v4` starts with "make them all the way teeny tiny" |
 | `q1` to `q3` | "Should we make the glasses bigger or smaller?" |
 | `wait` | waiting, as a loop while the class picks |
 | `outro` | goodbye |
 
 Each frame is Kyle on top and his cut-out underneath, 720 x 2560, like Closet Key's (its README has
-how). Every clip is brought to about the same loudness.
+how). Every clip is brought to about the same loudness, and is one
+unbroken take: trim only its start and end, never the pauses inside (Kyle's rule: it makes him jump).
 
 ## Tests
 
