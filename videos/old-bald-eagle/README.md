@@ -57,6 +57,11 @@ take their sound from the WAV, each group turned up to match the others.
 Each frame is Kyle on top and his cut-out underneath, 720 × 2560, like Closet Key's (its README has
 how); `../shake-freeze/kyle.js` draws them with WebGL so the sky shows round him.
 
+There are 34 clips but only nine `<video>`s, which take turns: a clip gets one when it's coming up next
+(`warm`) or on, from whichever clip was used longest ago. A video each made every clip load at once on
+Play, and Kyle's picture jumped. So a new clip needs a `warm()` a little before it plays. From one
+clip to the next, the last picture of him fades off the new one.
+
 ## The freeze music
 
 Kyle played 98 seconds straight through: a G vamp, then seven parts, each going back to the vamp.

@@ -208,30 +208,57 @@
     stuck() { tone(2100, 1900, 0.12, 0.05); },
   };
 
-  // ---- Kyle: one video each (the waiting loop has two, taking turns). One that can't play keeps
-  // time on a clock instead, so the game still goes on (Kyle just isn't there).
-  const kyle = window.ShakeKyle.create($('kyle').appendChild(document.createElement('canvas')));
-  const all = [];
+  // ---- Kyle. There are 34 clips, and a video for each made his picture jump: they all loaded and
+  // held a decoder at once. So a few videos take turns: a clip gets one when it's next (warm) or on,
+  // from whichever clip was used longest ago. The waiting loop keeps two of its own. A clip that can't
+  // play keeps time on a clock instead, so the game still goes on (Kyle just isn't there).
+  const canvas = $('kyle').appendChild(document.createElement('canvas')), kyle = window.ShakeKyle.create(canvas);
+  const was = $('kyle').appendChild(document.createElement('canvas'));
+  was.className = 'was';
+  // from clip to clip the last picture of him fades off the new one, so he doesn't blink across
+  function dissolve() {
+    if (was.width !== canvas.width || was.height !== canvas.height) { was.width = canvas.width; was.height = canvas.height; }
+    const c = was.getContext('2d');
+    c.clearRect(0, 0, was.width, was.height); c.drawImage(canvas, 0, 0);
+    was.classList.remove('go'); void was.offsetWidth; was.classList.add('go');
+  }
+  const videos = [];
+  let used = 0;
+  function video(muted) {
+    const v = document.createElement('video');
+    v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.muted = muted;
+    v.addEventListener('error', () => v._clip?.fail());
+    $('vids').append(v); videos.push(v);
+    return v;
+  }
+  const TALK = [0, 1, 2, 3].map(() => video(false)), PLAYING = [0, 1, 2].map(() => video(true));
   function Clip(name, spec, silent) {
-    const loops = spec.last != null, vids = [];
-    for (let i = 0; i < (loops ? 2 : 1); i++) {
-      const v = document.createElement('video');
-      v.src = spec.file; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.muted = !!silent;
-      $('vids').append(v); vids.push(v);
-    }
+    const loops = spec.last != null, vids = loops ? [video(false), video(false)] : [];
     let vi = 0, fakeAt = null, on = false;
+    const load = (v) => { v._clip = me; v.src = spec.file; };
+    // a video for this clip, if it hasn't one
+    function take() {
+      if (!loops && !vids.length) {
+        const v = (silent ? PLAYING : TALK).filter((x) => !x._clip || x._clip !== cur).sort((a, b) => (a._used || 0) - (b._used || 0))[0];
+        v._clip?.drop();
+        load(v); vids.push(v);
+      }
+      for (const v of vids) v._used = ++used;
+    }
     const fake = () => { if (on && !fakeAt) fakeAt = { at: vids[vi].currentTime || 0, t0: performance.now() }; };
     const me = {
       name, spec, vids,
+      fail() { fake(); },
+      drop() { on = false; fakeAt = null; vids.length = 0; },
       video: () => (fakeAt ? null : vids[vi]),
       t() {
-        if (!fakeAt) return vids[vi].currentTime;
+        if (!fakeAt) return vids.length ? vids[vi].currentTime : 0;
         const t = fakeAt.at + (performance.now() - fakeAt.t0) / 1000;
         return loops && t > spec.last ? spec.first + ((t - spec.first) % (spec.last - spec.first)) : t;
       },
       over: () => !loops && (me.t() >= spec.dur - LEAD || (!fakeAt && vids[0].ended)),
       start(at = 0) {
-        vi = 0; fakeAt = null; on = true;
+        take(); vi = 0; fakeAt = null; on = true;
         const v = vids[0];
         if (!silent) for (const x of vids) attach(x);
         if (Math.abs(v.currentTime - at) > 0.03) v.currentTime = at;
@@ -241,7 +268,7 @@
       },
       stop() { on = false; fakeAt = null; for (const v of vids) { v.pause(); v.playbackRate = 1; } },
       hold() { for (const v of vids) v.pause(); },
-      wake() { const v = vids[vi]; if (on && !fakeAt && v.paused && !v.ended) v.play()?.catch(() => {}); },
+      wake() { const v = vids[vi]; if (v && on && !fakeAt && v.paused && !v.ended) v.play()?.catch(() => {}); },
       // the loop's two videos take turns: at its end the other one, ready at its start, plays on
       tick() {
         if (!loops || fakeAt || vids[vi].paused) return;
@@ -260,28 +287,32 @@
         else v.playbackRate = Math.abs(d) > 0.05 ? Math.max(0.85, Math.min(1.15, 1 - d)) : 1;
         if (v.paused && !v.ended && t < spec.dur - 0.1) v.play()?.catch(() => {});
       },
-      warm() { for (const v of vids) v.preload = 'auto'; },
+      warm: take,
     };
-    for (const v of vids) v.addEventListener('error', fake);
-    all.push(me);
+    if (loops) vids.forEach(load);
     return me;
   }
+  let cur = null, onOver = null;
   const C = { intro: Clip('intro', S.intro), wait: Clip('wait', S.wait), all: Clip('all', S.all), outro: Clip('outro', S.outro) };
   const V = S.verses.map((s, i) => Clip('v' + i, s));
   const HATCH = S.hatch.map((s, i) => Clip('hatch' + (i + 1), s)), ASK = S.ask.map((s, i) => Clip('ask' + (i + 1), s));
   const M = S.music.clips.map((s, i) => Clip('m' + i, s, true));
   const band = window.OldBaldEagleBand.create(S.music.parts);
 
-  let cur = null, onOver = null;
   function play(clip, then) {
+    dissolve();
     if (cur && cur !== clip) cur.stop();
     cur = clip; onOver = then || null;
     clip.start(0);
-    const k = $('kyle'); k.classList.remove('swap'); void k.offsetWidth; k.classList.add('swap');
   }
   // his different ways of saying it: all of them before any comes again
-  const liner = (clips) => { let bag = []; return () => { if (!bag.length) bag = clips.slice().sort(() => Math.random() - 0.5); return bag.pop(); }; };
-  const nextHatch = liner(HATCH), nextAsk = liner(ASK);
+  // (peek: the one that's next, to have it ready)
+  function liner(clips) {
+    let bag = [];
+    const peek = () => { if (!bag.length) bag = clips.slice().sort(() => Math.random() - 0.5); return bag.at(-1); };
+    return { peek, next() { const c = peek(); bag.pop(); return c; } };
+  }
+  const hatchLines = liner(HATCH), askLines = liner(ASK);
 
   // ---- things that happen in a while; all called off when the game moves on
   let mode = 'cover', timers = [];
@@ -300,7 +331,7 @@
       $('num').classList.remove('on');
       if (n >= N) hatchedAll(); else hatching();
     });
-    if (n < N) { HATCH.forEach((c) => c.warm()); ASK.forEach((c) => c.warm()); } else C.all.warm();
+    if (n < N) { hatchLines.peek().warm(); askLines.peek().warm(); } else C.all.warm();
   }
 
   // ---- 2. hatching: one to four are ready (any left from last time stay ready)
@@ -317,7 +348,7 @@
     askHatch();
   }
   let sinceTap = 0;
-  function askHatch() { sinceTap = 0; play(nextHatch(), () => { sinceTap = 0; play(C.wait); }); }
+  function askHatch() { sinceTap = 0; play(hatchLines.next(), () => { sinceTap = 0; play(C.wait); }); hatchLines.peek().warm(); askLines.peek().warm(); }
   function tapEgg(b) {
     if (mode !== 'hatch' || asked || b.state !== 'crack') return;
     sinceTap = 0; b.egg.classList.remove('call');
@@ -369,7 +400,7 @@
     stage.classList.add('asking');
     askMany(); V[answer].warm();
   }
-  function askMany() { play(nextAsk(), () => { sinceTap = 0; play(C.wait); }); }
+  function askMany() { play(askLines.next(), () => { sinceTap = 0; play(C.wait); }); }
   function pick(k, b) {
     if (mode !== 'ask') return;
     sinceTap = 0;
@@ -419,6 +450,7 @@
     const at = band.at();
     if (at) {
       if (music !== at.part) {
+        dissolve();
         if (cur && cur !== M[at.part]) cur.stop();
         music = at.part; cur = M[music]; cur.start(at.t);
         if (band.next != null) M[band.next].warm();
@@ -544,7 +576,7 @@
   function unlock() {
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch (e) { ac = null; }
     band.load(ac);
-    for (const c of all) for (const v of c.vids) { if (!v.muted) attach(v); v.play()?.catch(() => {}); v.pause(); }
+    for (const v of videos) { if (!v.muted) attach(v); v.play()?.catch(() => {}); v.pause(); }
   }
 
   // a locked iPad, or another app, stops the sound and the video: carry on when they're back
@@ -557,9 +589,9 @@
   document.addEventListener('pointerdown', wake);
 
   B.play.onclick = () => {
-    show(B.play, false); $('cover').classList.add('gone'); unlock();
+    show(B.play, false); $('cover').classList.add('gone');
+    V[0].warm(); hatchLines.peek().warm(); askLines.peek().warm(); unlock();
     show(B.skip); show(B.end);
-    V[0].warm(); HATCH.forEach((c) => c.warm()); C.wait.warm();
     mode = 'intro'; stage.dataset.mode = mode; ci = 0; reset();
     play(C.intro, begin);
   };
@@ -569,5 +601,6 @@
   B.go.onclick = doneHatching;
   B.again.onclick = begin;
   reset();
+  C.intro.warm(); // (so it starts at once)
   requestAnimationFrame(tick);
 })();
