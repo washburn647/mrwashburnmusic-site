@@ -42,6 +42,11 @@ All of them are filmed; the drawn stand-in Kyle is gone. Between clips, and whil
 loads, Kyle's last frame stays up. (A clip with no `file` in `song.js` only keeps time, with a
 made-up banjo and tune from `sound.js`: the tests use that.)
 
+They load one at a time, the soonest needed first, and only while the clip that's on has 8 seconds
+in hand (`feed` in `player.js`): all of them at once (70 MB) stopped the intro on ordinary internet.
+In Safari, so on every iPad, they still all load with the page: there a video makes sound only
+once it has had the tap on Play itself.
+
 They were cut from one green-screen take (`Closet Key.MP4` and the Zoom's `Closet Key.wav` in
 Kyle's Claude Files videos folder) by `tools/closet_key_clips.py`, which lists where in the take
 each clip is. To re-cut one, change its times there and run it with the two files. The loops
@@ -107,4 +112,5 @@ in Hide mode what the mic hears and whether Mookie is asking, looking or going b
 neither louder nor softer; nobody singing, then singing again); Mookie sung to the key by
 made-up classes in Node (sooner than singing at random, and every round ends, mic or not); the
 privacy check; and the player in Chromium: a Find round, a Hide round with a fake mic (closed
-after), one with the mic refused, and a packed clip drawn with its cut-out.
+after), one with the mic refused, a packed clip drawn with its cut-out, and the clips loading one
+at a time (all with the page in Safari).

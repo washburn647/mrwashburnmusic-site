@@ -2,7 +2,7 @@
    Mookie's search in Node (classes singing him to the key, made up here), and the player in
    Chromium: the spots' drawings fit the room the maze leaves them, a Find round from Play to the
    goodbye, a Hide round with a fake mic (closed after), one with the mic refused, and Kyle's
-   packed clips drawn with his cut-out. */
+   packed clips, drawn with his cut-out and loaded one at a time. */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -249,6 +249,9 @@ const SONG = `window.CLOSET = {
   banjo: { file: null, dur: 9.6, first: 0, last: 9.6 }, nudge: [{ file: null, dur: 1 }, { file: null, dur: 1 }],
   bye: { file: null, dur: 1 },
 };`;
+/* The same, with a file each. */
+const FILES = ['intro', 'wait', 'loop', 'found1', 'found2', 'found3', 'hide-intro', 'warmup', 'banjo', 'nudge1', 'nudge2', 'bye'];
+const FILMED = FILES.reduce((s, f) => s.replace('file: null', `file: 'clips/${f}.webm'`), SONG);
 /* Mookie in a hurry, so a Hide round takes seconds: he follows his nose from the start. */
 const HURRY = '\n;(() => { const c = ClosetSeek.create; ClosetSeek.create = (m, k, o = {}) => c(m, k, { ...o, nose0: 4, grow: 2, patience: 1 }); })();\n';
 
@@ -279,7 +282,7 @@ describe('the player in Chromium', { concurrency: true }, () => {
   before(async () => { mock = await startMock({ headers: true }); });
   after(async () => { await mock.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-  async function open({ voice = null, hurry = false, song = SONG, routes = {} } = {}) {
+  async function open({ voice = null, hurry = false, song = SONG, routes = {}, safari = false, hand = 0 } = {}) {
     const args = ['--autoplay-policy=no-user-gesture-required'];
     if (voice) args.push('--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${voice}`);
     const browser = await chromium.launch({ args });
@@ -297,6 +300,14 @@ describe('the player in Chromium', { concurrency: true }, () => {
       const real = md.getUserMedia.bind(md);
       md.getUserMedia = async (c) => { const s = await real(c); window.__streams.push(s); return s; };
     });
+    if (safari) await page.addInitScript(() => { HTMLVideoElement.prototype.webkitSetPresentationMode = () => {}; });
+    if (hand) { // every video a long one, with this many seconds of it loaded ahead
+      await page.addInitScript((s) => {
+        window.hand = s;
+        Object.defineProperty(HTMLMediaElement.prototype, 'duration', { get: () => 60 });
+        Object.defineProperty(HTMLMediaElement.prototype, 'buffered', { get() { return { length: 1, start: () => 0, end: () => this.currentTime + window.hand }; } });
+      }, hand);
+    }
     await page.route('**/videos/closet-key/song.js', (r) => r.fulfill({ contentType: 'text/javascript', body: song }));
     if (hurry) {
       await page.route('**/videos/closet-key/seek.js', async (r) => {
@@ -422,12 +433,12 @@ describe('the player in Chromium', { concurrency: true }, () => {
     } finally { await browser.close(); }
   });
 
-  test("Kyle's packed clips: drawn with his cut-out, the garden showing round him", async () => {
-    // A packed clip, made here: Kyle (red) on top; under it his cut-out, white on the left half
-    const { browser: b0, page: p0 } = await open();
-    let webm;
+  // A packed clip, made here: Kyle (red) on top; under it his cut-out, white on the left half
+  let made = null;
+  const packed = () => (made ??= (async () => {
+    const { browser, page } = await open();
     try {
-      webm = Buffer.from(await p0.evaluate(async () => {
+      return Buffer.from(await page.evaluate(async () => {
         const c = document.createElement('canvas');
         c.width = 160;
         c.height = 320;
@@ -449,7 +460,11 @@ describe('the player in Chromium', { concurrency: true }, () => {
         clearInterval(timer);
         return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
       }));
-    } finally { await b0.close(); }
+    } finally { await browser.close(); }
+  })());
+
+  test("Kyle's packed clips: drawn with his cut-out, the garden showing round him", async () => {
+    const webm = await packed();
     const song = SONG.replace("intro: { file: null, dur: 1.2 }", "intro: { file: 'clips/packed.webm', dur: 2.4 }");
     const routes = { '**/videos/closet-key/clips/packed.webm': (r) => r.fulfill({ contentType: 'video/webm', body: webm }) };
     const { browser, page, errors } = await open({ song, routes });
@@ -483,6 +498,75 @@ describe('the player in Chromium', { concurrency: true }, () => {
       const [left, right] = px;
       assert.ok(left[0] > 200 && left[1] < 60 && left[2] < 60, `Kyle shows where his cut-out is: ${left}`);
       assert.ok(!(right[0] > 200 && right[1] < 60), `the garden shows round him: ${right}`);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  /* The page with a file for every clip: which it asked for, in order, and any it asked for while
+     one was still on its way. held(name): a promise that clip waits for. */
+  async function filmed({ held = () => null, ...how } = {}) {
+    const webm = await packed();
+    const asked = [];
+    const over = [];
+    let coming = 0;
+    const clip = async (r) => {
+      const name = /([\w-]+)\.webm/.exec(r.request().url())[1];
+      if (!asked.includes(name)) asked.push(name);
+      if (coming) over.push(name);
+      coming++;
+      await held(name);
+      await new Promise((ok) => setTimeout(ok, 80));
+      coming--;
+      await r.fulfill({ contentType: 'video/webm', body: webm }).catch(() => {});
+    };
+    return { ...(await open({ ...how, song: FILMED, routes: { '**/videos/closet-key/clips/*': clip } })), asked, over };
+  }
+  async function askedFor(asked, ok) {
+    for (const t0 = Date.now(); !ok(); await new Promise((r) => setTimeout(r, 50))) assert.ok(Date.now() - t0 < 20000, `only asked for ${asked}`);
+  }
+
+  test('clips load one at a time, the soonest needed first', async () => {
+    const { browser, errors, asked, over } = await filmed();
+    try {
+      await askedFor(asked, () => asked.includes('bye'));
+      const kinds = asked.map((n) => n.replace(/\d$/, ''));
+      assert.deepEqual(kinds, ['intro', 'wait', 'loop', 'found', 'hide-intro', 'banjo', 'warmup', 'nudge', 'bye'], `${asked}`);
+      assert.deepEqual(over, [], "one at a time, a loop's two videos too");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  test('nothing else loads while the clip that is on has little in hand, but one needed now does', async () => {
+    let play = null;
+    const played = new Promise((ok) => { play = ok; }); // (before Play nothing is on, so they'd load)
+    const { browser, page, errors, asked } = await filmed({ hand: 3, held: (n) => (n === 'intro' ? played : null) });
+    try {
+      await page.click('#play');
+      play();
+      await until(page, /^menu · wait 1\./);
+      assert.deepEqual(asked, ['intro', 'wait']);
+      await page.click('#find', { force: true });
+      await until(page, /^find · loop 1\./);
+      assert.deepEqual(asked, ['intro', 'wait', 'loop']);
+      await page.evaluate(() => { window.hand = 9; });
+      await askedFor(asked, () => asked.includes('hide-intro'));
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
+  test('in Safari every clip loads with the page, and gets the tap on Play', async () => {
+    const { browser, page, errors, asked } = await filmed({ safari: true });
+    try {
+      await askedFor(asked, () => asked.length === FILES.length);
+      const tapped = await page.evaluate(() => {
+        const vids = new Set();
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () { vids.add(this); return play.call(this); };
+        document.getElementById('play').click();
+        return vids.size; // in the tap itself: any later is too late there
+      });
+      assert.equal(tapped, FILES.length + 3, 'the three loops have two videos each');
+      await until(page, /^menu/);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });
