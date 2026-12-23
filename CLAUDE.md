@@ -77,7 +77,8 @@ Kyle's classroom slides app, served at `/class/`. Read `class/README.md` first.
 ## Song Videos (`videos/`)
 
 Kyle's videos and interactive players for students, in his eight class categories, with Music
-Class (one from each category, in class order). Read `videos/README.md` first.
+Class (one from each category, in class order). Read `videos/README.md` first, and
+`videos/EDITING.md` before making or re-cutting a video (takes, trimming, animations, device testing).
 
 - Kyle adds videos in the studio (`/studio/videos/`), not in the repo. Student privacy: nothing
   on these pages is sent anywhere or tracked; YouTube plays only through the no-cookie player.
