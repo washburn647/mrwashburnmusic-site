@@ -173,6 +173,12 @@ to each echo (loudness only) for stars. Read `videos/no-more-pie/README.md` firs
 - It listens with `videos/echo/listen.js`, under the same mic rules (`tests/no-more-pie.test.mjs`
   checks its code too). With the mic off or quiet the song plays straight through.
 
+## Mama Buy Me a China Doll (`videos/china-doll/`)
+
+Kyle's songtale: to pay for the doll, everyone on the farm moves into somebody else's bed. To watch
+and sing, no mic and nothing to pick. Read `videos/china-doll/README.md` first. Tests:
+`tests/china-doll.test.mjs`.
+
 ## A Sailor Went to Sea (`videos/sailor/`)
 
 Kyle's form and expression song on a ship's deck: the motions step by step, then the class picks
