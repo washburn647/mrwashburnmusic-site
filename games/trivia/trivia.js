@@ -6,7 +6,7 @@
 
 import { rigMookie } from '/musician-maker/rig.js';
 import { art } from '/museum/art.js';
-import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush, soundLength, options } from '../common.js';
+import { el, keep, wait, wake, fx, confetti, soundButton, stars as starRow, endPanel, playSound, hush, soundLength, options, countPlay } from '../common.js';
 import { onIds } from '../options.js';
 import { symbol, beats } from '../memory/symbols.js';
 import { LEVELS, round, stars as starsFor } from './questions.js';
@@ -57,6 +57,7 @@ function pick() {
 
 function start(level) {
   wake();
+  countPlay();
   stop();
   bar.hidden = true;
   document.body.dataset.screen = 'play';

@@ -153,6 +153,15 @@ test('every public page counts (the pages with the feedback button), and private
   assert.ok(n >= 30);
 });
 
+test('each game counts every round it starts (Again too), not just its page opening', () => {
+  const starts = { 'copy-cat/copy-cat.js': ['start', 'startDrums'], 'guess/guess.js': ['start'], 'memory/memory.js': ['start'],
+    'name-that-tune/name-that-tune.js': ['start'], 'trivia/trivia.js': ['start'], 'word-search/word-search.js': ['start'] };
+  for (const [f, names] of Object.entries(starts)) {
+    const src = fs.readFileSync(new URL('games/' + f, ROOT), 'utf8');
+    for (const n of names) assert.match(src, new RegExp(`function ${n}\\([^)]*\\) \\{\\n  wake\\(\\);\\n  countPlay\\(\\);`), `${f} ${n}`);
+  }
+});
+
 let browser, mock, page;
 const errors = [];
 before(async () => {
@@ -218,7 +227,7 @@ test('the studio shows visitors, videos, games, pages and devices', async () => 
   const ctx = await fresh();
   const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const day = { v: { '/': 5, '/videos/': 3, '/videos/charlie/': 4, '/games/memory/': 2 }, new: 6, dev: { phone: 4, computer: 10 }, app: 2,
-    play: { '/videos/#vmx': 2 }, done: { '/videos/#vmx': 1, '/videos/charlie/': 3, '/games/memory/': 1 } };
+    play: { '/videos/#vmx': 2, '/games/memory/': 3 }, done: { '/videos/#vmx': 1, '/videos/charlie/': 3, '/games/memory/': 1 } };
   await page.route('**/studio/api/stats/all', (route) => route.fulfill({ contentType: 'application/json',
     body: JSON.stringify({ days: { [t]: day }, months: {} }) }));
   await page.goto(mock.base + '/studio/stats/');
@@ -226,7 +235,9 @@ test('the studio shows visitors, videos, games, pages and devices', async () => 
   assert.deepEqual(await page.locator('.st-n').allInnerTexts(), ['6', '14', '4', '1']);
   const rows = (n) => page.locator('.st-card').nth(n).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.innerText.split('\t')));
   assert.deepEqual(await rows(1), [['Charlie Over the Ocean', '4', '3'], ['vmx', '2', '1']]);
-  assert.deepEqual(await rows(2), [['Music Memory', '2', '1']]);
+  assert.deepEqual(await rows(2), [['Music Memory', '2', '3', '1']]);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.bar button', { hasText: 'Download' }).click()]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(await file.path(), 'utf8')).days[t], day);
   assert.deepEqual((await rows(3))[0], ['Homepage', '5']);
   assert.deepEqual(await rows(4), [['Phone', '4'], ['Computer', '10'], ['Opened as an app', '2']]);
   assert.equal(await page.locator('.st-bar').count(), 1);

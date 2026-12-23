@@ -16,7 +16,7 @@
    Nothing about the player is kept or sent, except the initials and icon they give a leaderboard. */
 
 import { rigMookie } from '/musician-maker/rig.js';
-import { el, keep, wait, wake, now, instrument, note, fx, confetti, soundButton, stars as starRow, endPanel as panelOver, options } from '../common.js';
+import { el, keep, wait, wake, now, instrument, note, fx, confetti, soundButton, stars as starRow, endPanel as panelOver, options, countPlay } from '../common.js';
 import { SPEEDS, onIds } from '../options.js';
 import * as board from '../board.js';
 import { beats } from '../memory/symbols.js';
@@ -251,6 +251,7 @@ function hud(g) {
 
 async function start(kb, mode, song = null) {
   wake();
+  countPlay();
   bar.hidden = true;
   document.body.dataset.screen = 'play';
   const g = { kb, mode, song, over: false, score: 0, lives: opt.fish, misses: 0, turn: 'wait', pos: 0, expect: [], done: null };
@@ -422,6 +423,7 @@ async function songRun(g) {
 
 async function startDrums(L) {
   wake();
+  countPlay();
   bar.hidden = true;
   document.body.dataset.screen = 'play';
   const g = { drums: L, mode: 'drums', over: false, score: 0, lives: opt.fish, turn: 'wait', want: [], taps: [], sounds: [], done: null };
