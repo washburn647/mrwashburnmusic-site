@@ -63,6 +63,10 @@
 
   // ---- Kyle's clips. A loop has two videos, taking turns at its end. One not filmed yet (or
   // that can't play) keeps time on a clock; Kyle's last frame stays up.
+  // They load one after another (feed): together, they stopped the intro on ordinary internet.
+  // But a video in Safari (so on every iPad) makes sound only once it has had the tap on Play
+  // itself, so there they all load with the page, and get it then (unlock).
+  const SAFARI = 'webkitSetPresentationMode' in HTMLVideoElement.prototype;
   const STAND = { wait: 'banjo' };
   const all = [];
   function Clip(name, spec) {
@@ -70,10 +74,10 @@
     const vids = [];
     for (let i = 0; spec.file && i < (loops ? 2 : 1); i++) {
       const v = document.createElement('video');
-      v.src = spec.file;
       v.playsInline = true;
       v.setAttribute('playsinline', '');
-      v.preload = /^(found|nudge|wait|loop|banjo)$/.test(name) ? 'auto' : 'metadata'; // the short ones ready to draw at once
+      v.preload = SAFARI && !/^(found|nudge|wait|loop|banjo)$/.test(name) ? 'metadata' : 'auto';
+      if (SAFARI) v.src = spec.file;
       $('vids').append(v);
       vids.push(v);
     }
@@ -94,8 +98,17 @@
         return loops && t > spec.last ? spec.first + ((t - spec.first) % span) : t;
       },
       over: () => !loops && (me.t() >= spec.dur - 0.05 || (!clock && !!vids[vi]?.ended)),
+      loaded: () => !vids.length || !!vids[0].src, // or loading
+      load() {
+        const [v, w] = vids;
+        if (me.loaded()) return;
+        v.src = spec.file;
+        // a loop's other video waits until this one is under way, to share its download
+        if (w) v.addEventListener('loadeddata', () => { w.src = spec.file; }, { once: true });
+      },
       start(at = 0) {
         me.stop();
+        me.load();
         const my = ++gen;
         const fake = () => {
           if (my !== gen || clock) return;
@@ -150,14 +163,46 @@
     nudge: S.nudge.map((s) => Clip('nudge', s)),
     bye: Clip('bye', S.bye),
   };
-  const lastOf = {};
+  /* One of several, never the same twice running. The one after it is picked now too, to load. */
+  const line = []; // the clips still to load, the soonest needed first
+  const nextOf = {};
   function oneOf(list, k) {
-    const pool = list.length > 1 ? list.filter((c) => c !== lastOf[k]) : list;
-    lastOf[k] = pool[Math.floor(Math.random() * pool.length)];
-    return lastOf[k];
+    const c = nextOf[k];
+    const pool = list.length > 1 ? list.filter((x) => x !== c) : list;
+    nextOf[k] = pool[Math.floor(Math.random() * pool.length)];
+    line.push(nextOf[k]);
+    return c;
   }
+  clips.intro.load();
+  line.push(clips.wait, clips.loop);
+  oneOf(clips.found, 'found');
+  line.push(clips.hideIntro, clips.banjo, clips.warmup);
+  oneOf(clips.nudge, 'nudge');
+  line.push(clips.bye);
 
   let cur = null;
+  /* One clip loads at a time beside the one that's on, and starts to only while that one has a
+     few seconds in hand. (One that's needed sooner loads when it starts.) */
+  const IN_HAND = 8;
+  let loading = clips.intro;
+  function inHand(v) {
+    for (let i = 0; i < v.buffered.length; i++) {
+      if (v.buffered.start(i) > v.currentTime + 0.1 || v.buffered.end(i) < v.currentTime) continue;
+      return v.buffered.end(i) > v.duration - 0.2 ? Infinity : v.buffered.end(i) - v.currentTime;
+    }
+    return 0;
+  }
+  function feed() {
+    const on = cur?.video();
+    if (on && !on.paused && inHand(on) < IN_HAND) return;
+    const v = loading !== cur && loading?.vids[0];
+    if (v && !v.error && v.networkState !== v.NETWORK_IDLE) return; // the browser still wants more of it
+    while (line.length && line[0].loaded()) line.shift();
+    loading = line.shift() || null;
+    loading?.load();
+  }
+  if (!SAFARI) setInterval(feed, 300);
+
   function play(clip, at = 0, level = 1) {
     if (cur && cur !== clip) cur.stop();
     cur = clip;
@@ -276,7 +321,7 @@
     setTimeout(() => $('cover').classList.add('hide'), 250);
     sound = window.ClosetSound.create();
     for (const c of all) for (const v of c.vids) sound.attach(v);
-    unlock();
+    if (SAFARI) unlock();
     newGarden('find');
     mode = 'intro';
     show(B.done);
