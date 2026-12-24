@@ -1,0 +1,17 @@
+/* The guitar neck to tap (neck.js). */
+.neck { display: block; width: 100%; max-width: 560px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.neck .board { fill: #6B4630; }
+.neck .fret { stroke: #D8CFBC; stroke-width: 2.5; }
+.neck .nut { fill: #F3EBD8; }
+.neck .inlay { fill: #E9DFC8; opacity: .5; }
+.neck .string { stroke: #C9B98F; }
+.neck .name { font: 600 14px "Fredoka", system-ui, sans-serif; fill: #2F4A3A; }
+.neck .hit { fill: transparent; }
+.neck .spot { cursor: pointer; outline: none; }
+.neck .dot { fill: #E9B44C; stroke: #fff; stroke-width: 2; opacity: 0; }
+.neck .dot.open { fill: #fff; stroke: #E0A03A; stroke-width: 4; r: 8px; }
+.neck .spot:hover .dot { opacity: .35; }
+.neck .spot:focus-visible .dot { opacity: .6; }
+.neck .spot.on .dot { opacity: 1; }
+.neck.right .spot.on .dot { fill: #6FB24A; stroke: #fff; }
+.neck.wrong .spot.on .dot { fill: #D9604A; stroke: #fff; }

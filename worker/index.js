@@ -48,6 +48,7 @@ import { cleanHelp, helpPics } from '../help/clean.js';
 import { cleanFame, famePics, sealed, keepSealed } from '../hall-of-fame/clean.js';
 import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { cleanOldTime, uploadsOf as oldTimeUploads } from '../oldtime/clean.js';
+import { cleanCourses, coursePics } from '../courses/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
@@ -894,6 +895,7 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
    GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
+   GET  /api/live/courses.json              the courses: their maps and lessons (courses/courses.json's shape, courses/clean.js)
    GET  /api/live/oldtime.json              the Old Time Corner's tunes (oldtime/oldtime.json's shape, oldtime/clean.js)
    GET  /api/live/oldtime/:id.mp3           one instrument's recording of a tune (byte ranges too)
    GET  /api/live/oldtime/:id.musicxml      a tune's sheet music
@@ -934,6 +936,7 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             every upload it plays must be there      (Kyle)
    PUT  /studio/api/live/oldtime/:id.mp3    upload an instrument's recording for the Old Time Corner (Kyle)
    PUT  /studio/api/live/oldtime/:id.musicxml   upload a tune's sheet music (MusicXML)  (Kyle)
+   PUT  /studio/api/live/courses            publish the courses (checked by cleanCourses in courses/clean.js)  (Kyle)
    PUT  /studio/api/live/oldtime            publish the Old Time Corner (checked by cleanOldTime in oldtime/clean.js);
                                             every upload it uses must be there        (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
@@ -1018,6 +1021,7 @@ async function liveApi(request, env, studio, path) {
     if (path === 'fresh.json') return live.fresh();
     if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
     if (path === 'oldtime.json') return live.text('oldtime');
+    if (path === 'courses.json') return live.text('courses');
     if ((m = OT_FILE.exec(path))) return live.blob('otfile', `${m[1]}.${m[2]}`, OT_TYPES[m[2]], request.headers.get('Range') || '', method === 'HEAD');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
@@ -1212,6 +1216,15 @@ async function liveApi(request, env, studio, path) {
     if (bytes.byteLength > MAX_LIB_AUDIO) return reply({ error: 'too big' }, 413);
     if (!isMp3(new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength)))) return reply({ error: 'not an mp3' }, 400);
     return live.putLibAudio(m[1], bytes);
+  }
+  if (path === 'courses' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 2 * 1024 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanCourses(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putWithPics('courses', JSON.stringify(clean), coursePics(clean));
   }
   if (path === 'oldtime' && method === 'PUT') {
     const text = await request.text();
@@ -1691,7 +1704,7 @@ export class Live extends DurableObject {
     return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
   }
 
-  /* The news, the homepage, the museum, Help or the Hall of Fame (name), once every picture it shows (used) is
+  /* The news, the homepage, the museum, Help, the Hall of Fame or the courses (name), once every picture it shows (used) is
      uploaded. A picture none shows goes a week after it was uploaded (something still being
      written elsewhere may be about to use it). */
   async putMuseum(text, used) { return this.putWithPics('museum', text, used); }
@@ -1701,7 +1714,7 @@ export class Live extends DurableObject {
     if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
     const res = await this.putText(name, text);
     const shown = new Set(used);
-    for (const other of ['home', 'news', 'museum', 'help', 'fame']) {
+    for (const other of ['home', 'news', 'museum', 'help', 'fame', 'courses']) {
       if (other === name) continue;
       for (const m of (await this.raw(other)).matchAll(/\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg/g)) shown.add(m[1]);
     }
@@ -2533,6 +2546,7 @@ const FB_PARTS = [
   [/^\/radio\//, 'radio'],
   [/^\/museum\//, 'museum'],
   [/^\/oldtime\//, 'oldtime'],
+  [/^\/courses\//, 'courses'],
   [/^\/songburner\//, 'songburner'],
   [/^\/(class|sub|lesson)\//, 'teaching'],
   [/^\/games\//, 'site-games'],
