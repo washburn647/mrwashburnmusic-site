@@ -53,6 +53,14 @@
    "tag": "alpha"
   },
   {
+   "id": "tools",
+   "name": "Music Tools",
+   "icon": "🎚️",
+   "about": "Tuner, metronome, chords and more.",
+   "href": "/music-tools/",
+   "tag": "alpha"
+  },
+  {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",
@@ -115,9 +123,9 @@
    "id": "donate",
    "name": "Donation Station",
    "icon": "🫙",
-   "about": "Coming soon - can't take payment yet",
+   "about": "In case you'd like to contribute to my internet music website...",
    "href": "/donate/",
-   "tag": "soon"
+   "tag": "alpha"
   }
  ],
  "kids": {
@@ -143,6 +151,7 @@
    "videos",
    "museum",
    "games",
+   "tools",
    "fame",
    "maker",
    "courses",
@@ -513,26 +522,6 @@
   {
    "file": "video-charlie.jpg",
    "y": 20
-  },
-  {
-   "file": "video-chop-chop.jpg",
-   "y": 10
-  },
-  {
-   "file": "video-grandmas-glasses.jpg",
-   "y": 10
-  },
-  {
-   "file": "video-no-more-pie.jpg",
-   "y": 25
-  },
-  {
-   "file": "video-green-hills.jpg",
-   "y": 10
-  },
-  {
-   "file": "video-spectrogram.jpg",
-   "y": 25
   }
  ],
  "shuffle": true,

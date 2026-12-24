@@ -14,7 +14,8 @@ The studio's page comes first; the editor is kept apart from it, for a public pa
   a narrow screen) so the lines stay put while he types, and finds the event under a finger.
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes.
-- `play.js`: playback, on the lesson pages' piano (`lesson/sound.js`).
+- `play.js`: playback, on the lesson pages' piano (`lesson/sound.js`). It tells an iPad that the page
+  plays music (`navigator.audioSession`), or silent mode would mute it.
 - `store.js`: the tunes on this device (IndexedDB `mwm-notation`). They don't sync yet.
 
 ## Keys

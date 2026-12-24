@@ -65,6 +65,29 @@ def get(base, path):
         raise
 
 
+def keep_new_places(data):
+    """A place added in the repo (NEW_PLACES in home/clean.js) that the live homepage hasn't been
+    published with yet stays in home/home.json, where the homepage and the studio take it from."""
+    clean = open(os.path.join(ROOT, 'home', 'clean.js'), encoding='utf-8').read()
+    m = re.search(r"export const NEW_PLACES = \[([^\]]*)\]", clean)
+    ids = re.findall(r"'([\w-]+)'", m.group(1)) if m else []
+    try:
+        repo = json.load(open(os.path.join(ROOT, 'home', 'home.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return
+    for pid in ids:
+        place = next((p for p in repo.get('places', []) if p.get('id') == pid), None)
+        if not place or any(p.get('id') == pid for p in data.get('places', [])):
+            continue
+        data.setdefault('places', []).append(place)
+        for side in ('kids', 'grownups'):
+            have = repo.get(side, {}).get('places', [])
+            mine = data.get(side, {}).get('places')
+            if pid in have and isinstance(mine, list) and pid not in mine:
+                mine.insert(min(have.index(pid), len(mine)), pid)
+        print(f'home: kept {pid}, not published yet')
+
+
 def main():
     base = (sys.argv[1] if len(sys.argv) > 1 else 'https://mrwashburnmusic.com').rstrip('/')
 
@@ -233,6 +256,7 @@ def main():
         with open(listed_path, 'w') as f:
             json.dump(listed, f)
             f.write('\n')
+        keep_new_places(data)
         with open(os.path.join(ROOT, 'home', 'home.json'), 'w', encoding='utf-8', newline='\n') as f:
             json.dump(data, f, indent=1, ensure_ascii=False)
             f.write('\n')

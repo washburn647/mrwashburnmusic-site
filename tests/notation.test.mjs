@@ -286,6 +286,77 @@ test('on an iPad: the piano is out, taps write and pick, the picked note drags, 
   assert.deepEqual(errors.splice(0), []);
 });
 
+test('the line stands where the next note lands, in an empty measure and while the drawing catches up', async () => {
+  const p = await fresh({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+  const middle = async (what) => { const b = await p.locator(what).boundingBox(); return b.x + b.width / 2; };
+  const first = await middle('.ns-line');
+  await p.tap('.ns-piano [aria-label="D5"]');
+  await settled(p);
+  assert.ok(Math.abs(await middle('.ns-band') - first) < 1, 'the first note is where the line was');
+  // Every measure empty in turn: at the start of a line, after a repeat sign, in any key, with a pickup.
+  const off = await p.evaluate(async () => {
+    const T2 = await import('/notation/tune.js'), { sheet } = await import('/notation/draw.js');
+    const host = document.createElement('div');
+    host.style.width = '900px';
+    document.body.append(host);
+    const s = await sheet(host), far = [];
+    for (const [key, time, pickup] of [[0, [4, 4], 0], [4, [6, 8], 24], [-5, [2, 4], 48]]) {
+      const full = T2.newTune({ key, time, measures: 6 });
+      T2.setPickup(full, pickup);
+      full.measures[2].rs = full.measures[3].re = full.measures[4].rs = true;
+      for (let pos = { m: 0, i: 0 }; pos.m < 6;) pos = T2.write(full, pos, { d: 24, p: [{ n: 34, a: T2.readsAs(full, pos, 34) }] }).next;
+      await s.draw(full);
+      const left = host.getBoundingClientRect().left, notes = [...host.querySelectorAll('.vf-stavenote')];
+      let k = 0;
+      const lands = full.measures.slice(0, 6).map((M, m) => {
+        const r = notes[k].querySelector('.vf-notehead').getBoundingClientRect();
+        k += M.ev.length;
+        return r.left + r.width / 2 - left - s.boxes[m].x;
+      });
+      for (let m = 0; m < 6; m++) {
+        const one = structuredClone(full);
+        one.measures[m].ev = [{ len: T2.cap(full, m), d: 0, dots: 0, p: [], full: true }];
+        await s.draw(one);
+        far.push(Math.abs(s.column(one, { m, i: 0 }).into - s.boxes[m].x - lands[m]));
+        // The rest's own highlight, as it plays, is on the rest.
+        const r = [...host.querySelectorAll('.vf-stavenote')][one.measures.slice(0, m).reduce((a, M) => a + M.ev.length, 0)].getBoundingClientRect();
+        far.push(Math.abs(s.column(one, { m, i: 0 }).x - (r.left + r.width / 2 - left)));
+      }
+    }
+    // Four notes typed before it's drawn again: each stands in after the last, in order.
+    const t = T2.newTune({ time: [2, 4], measures: 2 });
+    await s.draw(t);
+    const xs = [];
+    for (let pos = { m: 0, i: 0 }; pos.m < 1;) { const w = T2.write(t, pos, { d: 24, p: [{ n: 34, a: 0 }] }); xs.push(s.column(t, w.at).into); pos = w.next; }
+    host.remove();
+    return { far: far.map((x) => Math.round(x * 10) / 10), xs, ends: s.boxes[0].x2, sp: s.boxes[0].sp };
+  });
+  assert.ok(Math.max(...off.far) < 5, `within half a staff space: ${off.far}`);
+  assert.ok(off.xs.length === 4 && off.xs.every((x, k) => x < off.ends && (!k || x > off.xs[k - 1] + off.sp)), `${off.xs}`);
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('an iPad in silent mode plays: the page says it plays music before its first sound', async () => {
+  const p = await page({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  // Chromium has no audio session: one that notes what it was when the sound was opened.
+  await p.addInitScript(() => {
+    const session = { type: 'auto' };
+    Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true });
+    const Was = window.AudioContext;
+    window.opened = [];
+    window.AudioContext = class extends Was { constructor(...a) { super(...a); window.opened.push(session.type); } };
+  });
+  await p.goto(mock.base + '/studio/notation/');
+  await p.click('button:text-is("New tune")');
+  await p.waitForSelector('.ns[data-drawn]');
+  assert.deepEqual(await p.evaluate(() => [navigator.audioSession.type, window.opened]), ['auto', []]);
+  await p.tap('.ns-piano [aria-label="D5"]');
+  assert.deepEqual(await p.evaluate(() => [navigator.audioSession.type, window.opened]), ['playback', ['playback']]);
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
 test('Play goes through the repeat and stops at the end', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
   await p.fill('[aria-label="Tempo"]', '300');

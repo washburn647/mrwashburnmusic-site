@@ -346,23 +346,23 @@ export function editor(host, tune, { changed = () => {} } = {}) {
     } catch (e) { console.error(e); say('That couldn’t be drawn'); } finally { busy = false; }
   }
   function standIn() {
-    const q = typed && page.column(typed);
+    const q = typed && page.column(tune, typed);
     if (!q || !ev(typed).p.length) return;
     for (const x of ev(typed).p) {
       const n = h('div', { class: 'ns-quick' });
-      Object.assign(n.style, { left: `${q.x}px`, top: `${page.yOf(q.box, x.n)}px`, width: `${q.sp * 1.3}px`, height: `${q.sp}px` });
+      Object.assign(n.style, { left: `${q.into}px`, top: `${page.yOf(q.box, x.n)}px`, width: `${q.sp * 1.3}px`, height: `${q.sp}px` });
       area.append(n);
     }
   }
-  const place = (el, q, wide) => {
-    const k = q && page?.column(q);
+  const place = (el, q, wide, x = 'x') => {
+    const k = q && page?.column(tune, q);
     el.hidden = !k;
-    if (k) Object.assign(el.style, { left: `${k.x - wide * k.sp / 2}px`, top: `${k.y - 2.5 * k.sp}px`, width: `${wide * k.sp}px`, height: `${9 * k.sp}px` });
+    if (k) Object.assign(el.style, { left: `${k[x] - wide * k.sp / 2}px`, top: `${k.y - 2.5 * k.sp}px`, width: `${wide * k.sp}px`, height: `${9 * k.sp}px` });
   };
   function refresh() {
     const q = target(), e = q && ev(q), M = tune.measures[measure()], picked = !typed && q;
     place(band, q, 2.6);
-    place(line, picked ? null : c, 0.3);
+    place(line, picked ? null : c, 0.3, 'into');
     const on = (b, yes) => b.setAttribute('aria-pressed', String(!!yes));
     lengths.forEach((b, k) => on(b, T.VALUES[k] === (picked ? e.d : len.d)));
     on(dotB, e ? e.dots : len.dots);
@@ -391,11 +391,10 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   const inside = (n) => Math.max(T.LOW, Math.min(T.HIGH, n));
   let drag = null;
   function showGhost(p) {
-    const q = p && T.isRest(tune.measures[p.m].ev[p.i]) && p.n >= T.LOW && p.n <= T.HIGH ? page.column(p) : null;
+    const q = p && T.isRest(tune.measures[p.m].ev[p.i]) && p.n >= T.LOW && p.n <= T.HIGH ? page.column(tune, p) : null;
     ghost.hidden = !q;
     if (!q) return;
-    const x = tune.measures[p.m].ev[p.i].full ? q.box.begin + q.sp * 1.5 : q.x;
-    Object.assign(ghost.style, { left: `${x}px`, top: `${page.yOf(q.box, p.n)}px`, width: `${q.sp * 1.3}px`, height: `${q.sp}px` });
+    Object.assign(ghost.style, { left: `${q.into}px`, top: `${page.yOf(q.box, p.n)}px`, width: `${q.sp * 1.3}px`, height: `${q.sp}px` });
   }
   area.addEventListener('pointermove', (e) => {
     if (drag?.id === e.pointerId) {
@@ -449,10 +448,9 @@ export function editor(host, tune, { changed = () => {} } = {}) {
     const e = target() || c;
     q ||= { m: e.m, t: T.starts(tune.measures[e.m])[e.i] };
     chord?.el.remove();
-    const b = page.boxes[q.m], s = T.starts(tune.measures[q.m]);
+    const b = page.boxes[q.m];
     if (!b) return;
-    const i = s.findLastIndex((t) => t <= q.t), t2 = s[i + 1] ?? T.cap(tune, q.m), full = tune.measures[q.m].ev[i].full;
-    const x0 = full ? b.begin + 10 : b.xs[i], x = x0 + ((b.xs[i + 1] ?? b.x2) - x0) * (q.t - s[i]) / (t2 - s[i]);
+    const x = page.xAt(q.m, q.t);
     const box = h('input', { 'aria-label': 'Chord', value: T.chordAt(tune, q), autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, maxLength: 12 });
     const el = h('div', { class: 'ns-chord' }, box,
       h('button', { type: 'button', title: 'Next beat (Space)', 'aria-label': 'Next beat', onpointerdown: (e2) => e2.preventDefault(), onclick: () => keep(T.nextBeat(tune, q)) }, '›'),

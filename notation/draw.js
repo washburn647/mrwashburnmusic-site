@@ -6,6 +6,7 @@ import { toXML } from './xml.js';
 import { starts, cap } from './tune.js';
 
 const TOP = 38;       // the top line of a treble staff, F5
+const FIRST = 1.8;    // a measure's first note: how far past its clef, key and time the notehead's middle is, in staff spaces
 export const perLine = (width) => (width < 560 ? 2 : width < 820 ? 3 : 4);
 
 export async function sheet(host) {
@@ -20,7 +21,9 @@ export async function sheet(host) {
   r.PageBottomMargin = 2;
   r.StretchLastSystemLine = false;
   r.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
-  let boxes = [];      // for each measure: { x, x2, y (top line), sp (a staff space), sys, xs: [each event's x] }
+  // For each measure: { x, x2, y (top line), sp (a staff space), begin (its first note's x), size (in ticks),
+  // cols: [[when an event starts, the x of a note there]], rest (an empty measure's rest) }, as it was last drawn.
+  let boxes = [];
   let took = 0;
 
   async function draw(tune) {
@@ -36,23 +39,32 @@ export async function sheet(host) {
       if (!gm) return null;
       const p = gm.PositionAndShape, s = starts(M), size = cap(tune, m);
       const x = p.AbsolutePosition.x * u, y = p.AbsolutePosition.y * u, x2 = x + p.Size.width * u;
-      const begin = x + (gm.beginInstructionsWidth || 0) * u;
+      const start = gm.stave.getNoteStartX() * osmd.zoom, begin = start + FIRST * u;
       const at = new Map();
       for (const e of gm.staffEntries) {
-        if (!e.graphicalVoiceEntries?.some((v) => v.notes?.length)) continue;
-        at.set(Math.round(e.relInMeasureTimestamp.RealValue * 192), e.PositionAndShape.AbsolutePosition.x * u);
+        const v = e.graphicalVoiceEntries?.find((q) => q.notes?.length);
+        if (v) at.set(Math.round(e.relInMeasureTimestamp.RealValue * 192), v.vfStaveNote?.isCenterAligned() ? (start + x2) / 2 : e.PositionAndShape.AbsolutePosition.x * u);
       }
-      const xs = s.map((t, i) => (M.ev[i].full ? (begin + x2) / 2 : at.get(Math.round(t)) ?? begin + (x2 - begin) * t / size));
-      return { x, x2, begin, y, sp: u, xs, sys: Math.round(y) };
+      const cols = s.map((t, i) => [t, M.ev[i].full ? begin : at.get(Math.round(t)) ?? begin + (x2 - begin) * t / size]);
+      return { x, x2, begin, y, sp: u, size, cols, rest: at.get(0) ?? begin };
     });
     took = performance.now() - from;
   }
 
-  /* The place under a point (in the host's own pixels): { m, i, n (the line or space), on (over a note's own column) }. */
+  /* The x of a time in a measure. The drawing can be a few notes behind the typing, so places are
+     found by their time: between two columns there's room for what isn't drawn yet. */
+  function xAt(m, t) {
+    const { cols, size, x2 } = boxes[m];
+    const k = Math.max(0, cols.findLastIndex(([s]) => s < t + 0.01));
+    const [t0, x0] = cols[k], [t1, x1] = cols[k + 1] || [size, x2];
+    return Math.abs(t - t0) < 0.01 ? x0 : x0 + (x1 - x0) * (t - t0) / (t1 - t0);
+  }
+
+  /* The place under a point (in the host's own pixels): { m, i, n (the line or space) }. */
   function hit(x, y, tune) {
     let best = null, far = Infinity;
     boxes.forEach((b, m) => {
-      if (!b) return;
+      if (!b || !tune.measures[m]) return;
       const dy = y < b.y - 6 * b.sp ? b.y - 6 * b.sp - y : y > b.y + 10 * b.sp ? y - b.y - 10 * b.sp : 0;
       const mid = Math.abs(y - b.y - 2 * b.sp) / 1000;
       const dx = x < b.x ? b.x - x : x > b.x2 ? x - b.x2 : 0;
@@ -60,20 +72,19 @@ export async function sheet(host) {
       if (d < far) { far = d; best = m; }
     });
     if (best === null || far > 80) return null;
-    const b = boxes[best];
-    let i = 0;
-    b.xs.forEach((q, k) => { if (Math.abs(q - x) < Math.abs(b.xs[i] - x)) i = k; });
-    const n = Math.round(TOP - (y - b.y) / (b.sp / 2));
-    return { m: best, i, n, on: Math.abs(b.xs[i] - x) < b.sp * 1.6 || tune.measures[best].ev[i].full };
+    const b = boxes[best], xs = starts(tune.measures[best]).map((t) => Math.abs(xAt(best, t) - x));
+    return { m: best, i: xs.indexOf(Math.min(...xs)), n: Math.round(TOP - (y - b.y) / (b.sp / 2)) };
   }
 
-  /* A place's column on the page. */
-  function column({ m, i }) {
-    const b = boxes[m];
-    if (!b || b.xs[i] === undefined) return null;
-    return { x: b.xs[i], y: b.y, sp: b.sp, box: b };
+  /* A place on the page: x, the middle of what's there, and into, where a note written there goes
+     (an empty measure's rest is in the middle of it, but its first note is at the beginning). */
+  function column(tune, { m, i }) {
+    const b = boxes[m], M = tune.measures[m];
+    if (!b || !M?.ev[i]) return null;
+    const into = xAt(m, starts(M)[i]);
+    return { x: M.ev[i].full ? b.rest : into, into, y: b.y, sp: b.sp, box: b };
   }
   const yOf = (b, n) => b.y + (TOP - n) * b.sp / 2;
 
-  return { draw, hit, column, yOf, get took() { return took; }, get boxes() { return boxes; } };
+  return { draw, hit, column, xAt, yOf, get took() { return took; }, get boxes() { return boxes; } };
 }
