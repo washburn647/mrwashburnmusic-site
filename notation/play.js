@@ -28,25 +28,33 @@ export function hear(pitches) {
 }
 
 /** Plays from a measure, or only the stretch [a, b] of one line. at({ m, at }) as each note sounds,
-    at being its ticks into the measure; done() at the end. Returns stop(). */
-export async function play(tune, from, { only, at, done }) {
-  const { notes, steps, length } = perform(tune, from, only);
+    at being its ticks into the measure; done() at the end. speed: 1 as the tempo says; again: from
+    the beginning once more at the end, until it's stopped. Returns { stop(), set({ speed, again }) }. */
+export async function play(tune, from, { only, at, done, speed = 1, again = false }) {
+  let { notes, steps, length } = perform(tune, from, only);
   await ready(notes.map((x) => x.midi));
-  const beat = 60 / (tune.tempo * beatOf(tune) / Q);     // seconds in a quarter note
+  const beat = 60 / (tune.tempo * beatOf(tune) / Q);     // seconds in a quarter note, at full speed
   const bus = snd.bus(1);
-  const t0 = snd.now() + 0.12;
+  let t0 = snd.now() + 0.12, p0 = 0;                     // when, by the audio clock, it was at p0 (in quarter notes)
+  const when = (p) => t0 + (p - p0) * beat / speed, place = (t) => p0 + (t - t0) * speed / beat;
   let n = 0, s = 0, over = false;
   const stops = new Set();
   const tick = () => {
-    const now = snd.now() - t0;
-    while (n < notes.length && notes[n].t * beat < now + 0.3) {
+    const now = snd.now();
+    while (n < notes.length && when(notes[n].t) < now + 0.3) {
       const x = notes[n++];
-      stops.add(strike(x.midi, t0 + x.t * beat, x.dur * beat * x.gate, { vol: 0.25 * x.vol, dest: bus }));
+      stops.add(strike(x.midi, when(x.t), x.dur * beat / speed * x.gate, { vol: 0.25 * x.vol, dest: bus }));
     }
     let shown = null;
-    while (s < steps.length && steps[s].t * beat <= now) shown = steps[s++];
+    while (s < steps.length && when(steps[s].t) <= now) shown = steps[s++];
     if (shown) at(shown);
-    if (now > length * beat + 0.2) { stop(); done(); }
+    if (again && n === notes.length && when(length) < now + 0.3) {
+      // The next time through begins as this one ends; what's left of this one is already on its way.
+      const end = when(length), left = steps.slice(s).map((x) => ({ ...x, t: x.t - length }));
+      ({ notes, steps, length } = perform(tune, only ? from : 0, only));
+      steps = [...left, ...steps];
+      t0 = end; p0 = 0; n = 0; s = 0;
+    } else if (now > when(length) + 0.2) { stop(); done(); }
   };
   const timer = setInterval(tick, 40);
   tick();
@@ -56,5 +64,13 @@ export async function play(tune, from, { only, at, done }) {
     clearInterval(timer);
     stops.forEach((f) => f());
   }
-  return stop;
+  return {
+    stop,
+    set(x) {
+      const now = snd.now();
+      if (x.speed && now > t0) { p0 = place(now); t0 = now; }
+      speed = x.speed || speed;
+      again = x.again ?? again;
+    },
+  };
 }

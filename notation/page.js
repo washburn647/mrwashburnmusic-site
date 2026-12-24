@@ -1,0 +1,118 @@
+/* Notation Station for everyone (/notation/): a visitor's own tunes, kept on this device and
+   nowhere else; the editor on one of them (#<id>), with only its first tools out until they ask for
+   more; and a tune someone shared, which is all in its link (#t=…, link.js). The first time there's
+   no list to see, so it opens on an empty tune, which is kept once there's something in it. */
+import { h } from './parts.js';
+import { editor } from './editor.js';
+import { view } from './view.js';
+import { mini } from './mini.js';
+import { newTune, keyName } from './tune.js';
+import { store } from './store.js';
+import { unpack } from './link.js';
+import { readTune, KINDS } from './open.js';
+
+const main = document.getElementById('main');
+const tunes = store('mwm-tunes');
+let open = null;          // what's on the page, when it isn't the list: { save?, destroy }
+
+const brand = () => h('a', { class: 'brand', href: '/', 'aria-label': 'Mr. Washburn Music' }, h('img', { src: '/assets/logo/option-f-notes-badge-icon.svg', alt: '' }));
+const mine = () => h('a', { class: 'mine', href: '#tunes' }, 'My tunes');
+const called = (tune) => { document.title = `${tune ? `${tune.title || 'Untitled'} · ` : ''}Notation Station · Mr. Washburn Music`; };
+
+function list(all, said = '') {
+  document.body.classList.remove('open');
+  called();
+  const file = h('input', { type: 'file', accept: KINDS, hidden: true, onchange: () => { addFile(file.files[0]); file.value = ''; } });
+  const news = h('p', { class: 'news', role: 'status' }, said);
+  /* Gone at once, and back again if that wasn't meant. */
+  const remove = async (r, li) => {
+    await tunes.remove(r.id);
+    li.remove();
+    news.replaceChildren(`Deleted ${r.tune.title || 'Untitled'} `, h('button', { type: 'button', onclick: async () => { await tunes.putAsIs(r); route(); } }, 'Undo'));
+  };
+  const tile = (r) => {
+    const name = r.tune.title || 'Untitled';
+    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune), h('strong', {}, name), h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`)),
+      h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: () => remove(r, li) }, '×'));
+    return li;
+  };
+  main.replaceChildren(news, h('ul', { class: 'tiles' },
+    h('li', {}, h('a', { class: 'tile new', href: '#new' }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, 'New tune'))),
+    all.sort((a, b) => b.updated - a.updated).map(tile)),
+  h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open a MusicXML file'), file,
+    all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
+}
+
+async function addFile(file) {
+  if (!file) return;
+  try {
+    const { tune, news } = await readTune(file);
+    await keep(tune, news);
+  } catch (e) { list(await tunes.all().catch(() => []), e.message); }
+}
+
+/* A tune that came from somewhere else, now one of theirs, and open. */
+let told = '';            // to say once it is
+async function keep(tune, news = '') {
+  const rec = { id: crypto.randomUUID(), tune, created: Date.now() };
+  told = news;
+  await tunes.put(rec);
+  location.hash = rec.id;
+}
+
+/* The editor on one of their tunes, or on a new one that isn't kept yet. */
+function edit(rec, fresh = false) {
+  document.body.classList.add('open');
+  called(rec.tune);
+  const status = h('p', { class: 'news', role: 'status' }, told), host = h('div');
+  told = '';
+  let timer = 0, last = Promise.resolve();
+  const save = () => {
+    clearTimeout(timer);
+    if (!timer) return last;
+    timer = 0;
+    last = tunes.put(rec).then(() => {
+      status.textContent = '';
+      if (!fresh) return;
+      fresh = false;
+      if (open === me) history.replaceState(null, '', `#${rec.id}`);
+      // Asks the browser not to clear them to make room. Firefox would ask the visitor.
+      if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
+    }, () => { status.textContent = 'This browser won’t keep the tune. Share it, and keep the link.'; });
+    return last;
+  };
+  main.replaceChildren(status, host);
+  const ed = editor(host, rec.tune, { simple: true, lead: [brand(), mine()], changed: () => { called(rec.tune); clearTimeout(timer); timer = setTimeout(save, 400); } });
+  const me = { save, destroy: ed.destroy };
+  open = me;
+}
+
+function shared(tune) {
+  document.body.classList.add('open');
+  called(tune);
+  const host = h('div');
+  main.replaceChildren(host);
+  open = view(host, tune, { lead: [brand()], edit: () => keep(tune) });
+}
+
+let turn = 0;
+async function route() {
+  const me = ++turn, was = open, at = location.hash.slice(1);
+  open = null;
+  if (was) { was.destroy(); await was.save?.(); }
+  if (at.startsWith('t=')) {
+    const tune = await unpack(at.slice(2)).catch(() => null);
+    if (me !== turn) return;
+    if (tune) { shared(tune); return; }
+  }
+  const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at);
+  if (me !== turn) return;
+  if (rec) edit(rec);
+  else if (at === 'new' || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: newTune({ key: 0 }), created: Date.now() }, true);
+  else list(all, at.startsWith('t=') ? 'That link can’t be opened. Part of it may be missing, so ask for it again.' : '');
+}
+
+addEventListener('hashchange', route);
+addEventListener('pagehide', () => open?.save?.());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') open?.save?.(); });
+route();

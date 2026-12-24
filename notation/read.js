@@ -21,7 +21,8 @@ function written(x) {
     while (ly.length < v) ly.push(null);
     ly[v] = t ? { t, ...(/begin|middle/.test(text(w, 'syllabic')) ? { to: '-' } : kid(w, 'extend') ? { to: '_' } : {}) } : null;
   }
-  if (ly.some(Boolean)) e.ly = ly;
+  while (ly.length && !ly.at(-1)) ly.pop();
+  if (ly.length) e.ly = ly;
   return e;
 }
 const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'step')), a: Math.round(num(el, 'alter')) || 0 });

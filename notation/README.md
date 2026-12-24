@@ -1,9 +1,9 @@
-# Notation Station (`/studio/notation/`)
+# Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
 second endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
-The studio's page comes first; the editor is kept apart from it, for a public page later.
+The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
   measure's events always fill it, so writing a note takes the place of what was there and rests
@@ -39,7 +39,11 @@ The studio's page comes first; the editor is kept apart from it, for a public pa
   pages. The print window can save them as a PDF.
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
   not Safari, so not an iPad). The button isn't there where it can't.
-- `store.js`: the tunes on this device (IndexedDB `mwm-notation`).
+- `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
+  visitor's).
+- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link, its QR code
+  and the MusicXML file. `view.js` is a tune someone shared: to read, play at any speed and print.
+- `page.js`, `page.css`, `mini.js`, `open.js`: the public page, its tiles, and opening a file.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -85,6 +89,25 @@ pressed together, there or on a MIDI keyboard, are a double stop.
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
 
+## For everyone
+
+`/notation/` is the editor for visitors. The first time it opens on an empty tune, which is kept once
+there's something in it; after that, on their tunes.
+
+- **Fewer tools** (`simple` in `editor.js`): the lengths, a dot, a rest, sharps and flats, moving a
+  note, key, time and tempo, with the piano always out and its keys named. More brings out the rest
+  and is remembered on that device. Every key on the keyboard works either way.
+- **Nothing is sent.** A visitor's tunes stay in their browser (Safari clears a site it hasn't been
+  to for a week, unless it's been added as an app), and a shared tune is all in its link, after the
+  `#`, which a browser never sends to a site. Whoever has the link can read it, play it, print it
+  and make a copy of their own; the tune it came from doesn't change, and a link doesn't change when
+  the tune does.
+- **A link opens for as long as someone has it.** `link.js` says what its text means. That can be
+  added to, never changed: `tests/notation-public.test.mjs` has one from when links began, which
+  has to open the same for good. Whatever a link says is checked before it's a tune.
+- A tune's link is 150 to 1,000 characters. Under 1,200 it gets a QR code (longer, and a phone
+  can't read it off a screen).
+
 ## In the studio
 
 - **Every device** (`studio/notation/sync.js`): tunes sync through `/studio/api/notation/`, a private
@@ -102,5 +125,5 @@ chord to another key, the near way unless that goes off a fiddle, or by an octav
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-sync` and
-`-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-public`,
+`-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

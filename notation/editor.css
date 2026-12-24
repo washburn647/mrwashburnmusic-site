@@ -72,6 +72,43 @@
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
 .ns-piano .b { position: absolute; z-index: 1; top: 0; right: -30%; width: 60%; height: 62px; padding: 0; border-radius: 0 0 6px 6px; background: #26302A; }
 .ns-piano button:active { background: #CFE0F2; }
+.ns-piano i { font-style: normal; }
+.ns-piano .w { grid-auto-flow: column; justify-content: center; }
+.ns:not(.few) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
+
+/* Only the first tools (the public page, until More): bigger, on one line, and the piano with its letters. */
+.ns.few .ns-more { display: none !important; }
+.ns.few .ns-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
+.ns.few .ns-tools { margin: 0; }
+.ns.few .ns-tools > span { gap: 4px; }
+.ns.few .ns-tools button { min-width: 46px; height: 50px; }
+.ns.few .ns-tools svg { height: 31px; max-width: 34px; }
+.ns.few .ns-tools .ns-play { min-width: 76px; }
+.ns.few .ns-piano { flex: 1 0 100%; margin-top: 2px; }
+.ns.few .ns-piano .w { height: 126px; font-size: 18px; font-weight: 600; }
+.ns.few .ns-piano .b { height: 76px; }
+
+/* A tune someone shared (view.js). */
+.ns-view h1 { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 26px; font-weight: 600; overflow-wrap: anywhere; }
+.ns-view .ns-by { margin: 0 8px 0 0; }
+.ns-view .ns-head { margin-bottom: 12px; }
+.ns-view .ns-sheet { cursor: pointer; }
+.ns-view .ns-tools { justify-content: center; }
+.ns-view .ns-tools button { height: 52px; min-width: 52px; }
+.ns-view .ns-tools .ns-play { min-width: 120px; }
+.ns-view .ns-tools .ns-rate { min-width: 76px; font-variant-numeric: tabular-nums; }
+
+/* The box to share it from (share.js). */
+.ns-share { box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); border: 0; border-radius: 22px; padding: 22px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
+.ns-share[open] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
+.ns-share::backdrop { background: rgba(47,74,58,.35); }
+.ns-qr { width: 320px; max-width: 100%; aspect-ratio: 1; padding: 6px; border-radius: 14px; background: #fff; }
+.ns-qr[hidden] { display: none; }
+.ns-qr svg { display: block; width: 100%; fill: #000; }
+.ns-share-by { display: grid; gap: 10px; width: 220px; }
+.ns-share-by button:not(.ns-x) { min-height: 48px; font-size: 17px; }
+.ns-share-by p { margin: 4px 0 0; font-size: 15px; color: #5B6B5F; }
+.ns-share .ns-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
 .ns-help { box-sizing: border-box; width: min(1080px, 100vw - 24px); max-width: none; border: 0; border-radius: 18px; padding: 18px 22px; color: var(--ink); font: inherit; }
 .ns-help::backdrop { background: rgba(47,74,58,.35); }
 .ns-help > div { columns: 3 280px; column-gap: 32px; margin-bottom: 14px; }
@@ -98,4 +135,14 @@
   .ns-tools > span { flex: none; }
   .ns-tools > .ns-go { order: -1; margin: 0; }
   .ns-tools .ns-menu > div { position: fixed; bottom: var(--up); right: 16px; }
+  /* With only the first tools, two lines that fit; the black keys do for sharps and flats. */
+  .ns.few .ns-tools { flex: 1 1 100%; padding: 0; justify-content: space-between; overflow: visible; }
+  .ns.few .ns-tools > span { flex: 1; justify-content: space-between; }
+  .ns.few .ns-tools > .ns-bend { display: none; }
+  .ns.few .ns-tools button { min-width: 0; flex: 1; }
+  .ns.few .ns-tools .ns-play { min-width: 84px; }
+  .ns-view .ns-tools { margin: 0; padding: 0; justify-content: space-between; overflow: visible; }
+  .ns-view .ns-tools button { min-width: 46px; }
+  .ns-view .ns-tools .ns-play { min-width: 100px; }
+  .ns-view .ns-tools .ns-rate { min-width: 66px; }
 }

@@ -1,6 +1,6 @@
 /* Notation Station's editor: a tune on the page, written with the computer keyboard, the mouse,
    or on an iPad with taps and the piano along the bottom. The studio's page (studio/notation/)
-   mounts it; it knows nothing of the studio, so a public page can too.
+   mounts it, and so does the public one (page.js); it knows nothing of either.
 
    Two places matter, and both show. The band is on the note that what he presses changes: the one
    just written, or the one he picked. The line is where the next note goes. When he has selected
@@ -9,13 +9,13 @@
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as S from './staves.js';
-import { toXML } from './xml.js';
 import { sheet } from './draw.js';
 import * as sound from './play.js';
 import * as midi from './midi.js';
 import { printTune } from './print.js';
+import { share, saveFile } from './share.js';
 import { boxes } from './box.js';
-import { h, svg, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE } from './parts.js';
+import { h, svg, keepInSight, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE } from './parts.js';
 
 /* What this device remembers for the editor (nothing, in a private window). */
 const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
@@ -37,21 +37,24 @@ const HELP = [[
   ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], [`${CTRL}Z`, 'Undo'],
 ]];
 
-/** The editor on host. changed(tune) after every change. Returns { tune, ready, replace, destroy };
-    replace(other) puts another tune's music in place of this one's, as a change that can be undone. */
-export function editor(host, tune, { changed = () => {} } = {}) {
+/** The editor on host. changed(tune) after every change; simple: it begins with only the tools a
+    first tune needs, bigger, and More has the rest; lead: what the page puts before the title.
+    Returns { tune, ready, replace, destroy }; replace(other) puts another tune's music in place of
+    this one's, as a change that can be undone. */
+export function editor(host, tune, { changed = () => {}, simple = false, lead = [] } = {}) {
   let v = 0;                    // the line of music he's on, of the tune's lines
   let c = { m: 0, i: 0 };       // where the next note goes, or the note he picked
   let typed = null;             // the note just written
   let sel = null;               // what he selected: { a, b }, b the end that moves (c is there too)
   let hand = false;             // selected with the mouse or a finger: its buttons and grips are out
-  let len = { d: 24, dots: 0 }; // the next note's length
+  let len = { d: simple ? 48 : 24, dots: 0 };     // the next note's length
   let chose = false;            // he picked a length since coming here, so it's used even over a note
   let acc = null;               // a sharp, flat or natural waiting for the next note
   let gracing = null;           // the note waiting for a grace note before it: the next pitch is that
   let past = [], future = [];
-  let stop = null, page = null, gone = false;
+  let playing = null, page = null, gone = false;
   let press = null;             // a finger, pencil or mouse that's down on the music
+  let few = simple && recall('notation-more') !== 'true';     // only the first tools are out
 
   /* His line as a tune by itself, which is what changes its notes; and an event of it. */
   const own = () => T.line(tune, v);
@@ -260,7 +263,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
     if (!q) return;
     c = q; typed = sel = null; chose = false;
     const e = ev(c);
-    if (e.p.length) { len = { d: e.d, dots: 0 }; if (!stop) sound.hear(e.p); }
+    if (e.p.length) { len = { d: e.d, dots: 0 }; if (!playing) sound.hear(e.p); }
     refresh();
     follow();
   }
@@ -458,10 +461,12 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   const playB = h('button', { type: 'button', class: 'primary ns-play', title: 'Play (P)', onclick: () => toggle() }, 'Play');
   const undoB = btn('Undo', '↶', undo, { key: `${CTRL}Z`, id: 'undo' }), redoB = btn('Redo', '↷', redo, { id: 'redo' });
   /* A row under the tools that he shows or hides, which this device remembers. */
-  function row(label, name, el, first = false) {
+  const rows = [];
+  function row(label, name, el, first = false, always = () => false) {
     let out = (recall(name) ?? String(first)) === 'true';
-    const show = () => { el.hidden = !out; b.setAttribute('aria-pressed', out); };
+    const show = () => { el.hidden = !out && !always(); b.setAttribute('aria-pressed', out); };
     const b = h('button', { type: 'button', onclick: () => { out = !out; remember(name, out); show(); } }, label);
+    rows.push(show);
     show();
     return b;
   }
@@ -477,7 +482,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
     piano.dataset.top = top;
     piano.replaceChildren(...Array.from({ length: 18 }, (_, k) => top - 13 + k).map((n, k) => {
       const name = 'CDEFGAB'[n % 7] + Math.floor(n / 7);
-      return h('span', {}, h('button', { type: 'button', class: 'w', tabIndex: -1, 'aria-label': name, value: T.midi({ n, a: 0 }) }, n % 7 === 0 ? name : ''),
+      return h('span', {}, h('button', { type: 'button', class: n % 7 ? 'w' : 'w c', tabIndex: -1, 'aria-label': name, value: T.midi({ n, a: 0 }) }, h('i', {}, name[0]), h('i', {}, name[1])),
         [0, 1, 3, 4, 5].includes(n % 7) && k < 17 ? h('button', { type: 'button', class: 'b', tabIndex: -1, 'aria-label': `${name} sharp`, value: T.midi({ n, a: 1 }) }) : null);
     }));
   }
@@ -507,17 +512,20 @@ export function editor(host, tune, { changed = () => {} } = {}) {
     sound.hear(ev(q).p);
   }
 
-  const pianoB = row('Piano', 'notation-piano', piano, matchMedia('(pointer: coarse)').matches), marksB = row('Marks', 'notation-marks', markRow);
+  const pianoB = row('Piano', 'notation-piano', piano, matchMedia('(pointer: coarse)').matches, () => few), marksB = row('Marks', 'notation-marks', markRow);
 
+  const goB = [btn('Move left', '←', left, { key: '←', id: 'left' }), btn('Move right', '→', right, { key: '→', id: 'right' })];
+  /* Puts away all but the first tools, or gets them out again. */
+  const moreB = simple && h('button', { type: 'button', onclick: () => { few = !few; remember('notation-more', !few); fewer(); } }, 'More');
+  const fewer = () => { root.classList.toggle('few', few); moreB.setAttribute('aria-pressed', !few); rows.forEach((show) => show()); };
   const tools = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Notes' },
     h('span', {}, lengths, dotB, tripB, restB),
-    h('span', {}, accB, tieB, slurB,
+    h('span', { class: 'ns-bend' }, accB, tieB, slurB,
       btn('Down a step', '↓', () => move(-1), { key: '↓', id: 'down' }), btn('Up a step', '↑', () => move(1), { key: '↑', id: 'up' })),
     h('span', {}, sameB, pasteB));
   const tools2 = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Music' },
     h('span', {}, chordB, wordsB, marksB, rsB, reB, endB, menu),
-    h('span', { class: 'ns-go' }, btn('Move left', '←', left, { key: '←', id: 'left' }), btn('Move right', '→', right, { key: '→', id: 'right' }),
-      btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, playB));
+    h('span', { class: 'ns-go' }, goB, btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, moreB, playB));
 
   let keyboard = null;
   const midiB = midi.here() && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => (keyboard ? unplug() : plugIn()) }, 'MIDI');
@@ -604,17 +612,18 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
   const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, ghost, grips, callout);
+  const foot = h('div', { class: 'ns-foot' }, status, markRow, tools, tools2, piano);
   const root = h('div', { class: 'ns' },
-    h('div', { class: 'ns-head' }, title, composer, h('button', { type: 'button', onclick: download }, 'Download MusicXML'), printB, h('button', { type: 'button', onclick: () => help.showModal() }, 'Keys')),
+    h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
+      h('button', { type: 'button', onclick: () => share(tune) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS, transposeM, timeS, pickS, h('label', { class: 'ns-tempo' }, beat, tempo), pianoB, midiB),
-    area, h('div', { class: 'ns-foot' }, status, markRow, tools, tools2, piano), help);
+    area, foot, help);
   host.append(root);
 
-  function download() {
-    const a = h('a', { href: URL.createObjectURL(new Blob([toXML(tune)], { type: 'application/vnd.recordare.musicxml+xml' })),
-      download: `${(tune.title || 'Tune').replace(/[\\/:*?"<>|\s]+/g, ' ').trim() || 'Tune'}.musicxml` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  // What a first tune doesn't need, put away at first on the public page.
+  if (simple) {
+    for (const x of [lengths.at(-1), tripB, tieB, slurB, sameB.parentNode, tools2.firstChild, ...goB, staffM, transposeM, pickS, pianoB, midiB, markRow]) if (x) x.classList.add('ns-more');
+    fewer();
   }
 
   /* ---- Drawing ---- */
@@ -710,12 +719,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   }
   /* Keeps a place on the screen, clear of the tools. */
   function follow(el = box.el || (sel ? (T.before(sel.b, sel.a) ? marks.firstChild : marks.lastChild) : line.hidden ? band : line)) {
-    if (!el || el.hidden || document.activeElement?.closest('.ns-set, .ns-head')) return;
-    // What's in sight is above the tools, and above a tablet's own keyboard.
-    const r = el.getBoundingClientRect(), view = window.visualViewport;
-    const low = Math.min(root.querySelector('.ns-foot').getBoundingClientRect().top, view.offsetTop + view.height);
-    if (r.bottom > low - 10) scrollBy({ top: r.bottom - low + 40 });
-    else if (r.top < 10) scrollBy({ top: r.top - 40 });
+    if (el && !el.hidden && !document.activeElement?.closest('.ns-set, .ns-head')) keepInSight(el, foot);
   }
 
   /* ---- Mouse, pencil and finger ----
@@ -872,17 +876,17 @@ export function editor(host, tune, { changed = () => {} } = {}) {
 
   /* ---- Playing ---- */
 
-  function halt() { stop?.(); stop = null; now.hidden = true; playB.textContent = 'Play'; }
+  function halt() { playing?.stop(); playing = null; now.hidden = true; playB.textContent = 'Play'; }
   let starting = false;
   async function toggle() {
-    if (stop) { halt(); return; }
+    if (playing) { halt(); return; }
     if (starting) return;
     starting = true;
     // What he selected; or from the measure he picked a note in; from the start while he's writing.
     const only = sel && span(), from = !typed && !T.isRest(ev(c)) ? c.m : 0;
     try {
       playB.textContent = 'Stop';
-      stop = await sound.play(only ? own() : tune, from, { only, at: (q) => { if (gone) return; place(now, page?.moment(tune, q), 2.6); follow(now); }, done: halt });
+      playing = await sound.play(only ? own() : tune, from, { only, at: (q) => { if (gone) return; place(now, page?.moment(tune, q), 2.6); follow(now); }, done: halt });
       if (gone) halt();
     } finally { starting = false; }
   }
@@ -913,7 +917,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, P: toggle, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
-        Escape: () => { if (menus.some((x) => x.open)) menus.forEach((x) => { x.open = false; }); else if (stop) halt(); else { letGo(); typed = gracing = null; refresh(); } },
+        Escape: () => { if (menus.some((x) => x.open)) menus.forEach((x) => { x.open = false; }); else if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
     }
     if (!does) return;

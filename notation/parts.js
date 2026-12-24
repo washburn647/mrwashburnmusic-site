@@ -13,6 +13,15 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** Scrolls the page to keep something in sight, above the tools along the bottom (foot) and a
+    tablet's own keyboard. */
+export function keepInSight(el, foot) {
+  const r = el.getBoundingClientRect(), view = window.visualViewport;
+  const low = Math.min(foot.getBoundingClientRect().top, view.offsetTop + view.height);
+  if (r.bottom > low - 10) scrollBy({ top: r.bottom - low + 40 });
+  else if (r.top < 10) scrollBy({ top: r.top - 40 });
+}
+
 /* ---- Pictures for the buttons ---- */
 export function svg(box, body) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

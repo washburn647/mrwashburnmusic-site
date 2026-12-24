@@ -2546,6 +2546,7 @@ const FB_PARTS = [
   [/^\/museum\//, 'museum'],
   [/^\/oldtime\//, 'oldtime'],
   [/^\/courses\//, 'courses'],
+  [/^\/notation\//, 'notation'],
   [/^\/songburner\//, 'songburner'],
   [/^\/(class|sub|lesson)\//, 'teaching'],
   [/^\/games\//, 'site-games'],
