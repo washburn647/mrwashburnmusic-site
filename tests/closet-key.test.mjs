@@ -526,7 +526,10 @@ describe('the player in Chromium', { concurrency: true }, () => {
   }
 
   test('clips load one at a time, the soonest needed first', async () => {
-    const { browser, errors, asked, over } = await filmed();
+    // A loop's other video comes slowly, so the next clip mustn't start while it is still on its way.
+    const times = {};
+    const slow = (n) => ((times[n] = (times[n] || 0) + 1) === 2 ? new Promise((ok) => setTimeout(ok, 900)) : null);
+    const { browser, errors, asked, over } = await filmed({ held: slow });
     try {
       await askedFor(asked, () => asked.includes('bye'));
       const kinds = asked.map((n) => n.replace(/\d$/, ''));

@@ -75,6 +75,11 @@ export const SECTIONS = [
     tools: [{ id: 'museum', name: 'Museum words', icon: '✏️' }],
   },
   {
+    id: 'hall-of-fame', name: 'Hall of Fame', tint: '#A8822E',
+    apps: [{ name: 'Hall of Fame', href: '/hall-of-fame/', icon: '🏆' }],
+    tools: [{ id: 'fame', name: 'Hall of Fame', icon: '🏅' }],
+  },
+  {
     id: 'site-games', name: 'Games', tint: '#6B4FA8',
     apps: [{ name: 'Games', href: '/games/', icon: '🎮' }],
     tools: [{ id: 'game-options', name: 'Game options', icon: '🎛️' }, { id: 'scores', name: 'Leaderboards', icon: '🏆' }, { id: 'tunes', name: 'Name That Tune', icon: '🎵' }],

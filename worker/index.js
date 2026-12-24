@@ -44,6 +44,7 @@ import { normName } from '../class/plans.js';
 import { cleanHome, cleanNews, LIVE_PIC } from '../home/clean.js';
 import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { cleanHelp, helpPics } from '../help/clean.js';
+import { cleanFame, famePics, sealed, keepSealed } from '../hall-of-fame/clean.js';
 import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { cleanOldTime, uploadsOf as oldTimeUploads } from '../oldtime/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
@@ -830,6 +831,9 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/news.json                 the homepage's news posts (home/news.json's shape)
    GET  /api/live/museum.json               Kyle's changes to the Instrument Museum (museum/museum.json's shape)
    GET  /api/live/help.json                 the Help page's how-tos and questions (help/help.json's shape)
+   GET  /api/live/fame.json                 the Hall of Fame (hall-of-fame/fame.json's shape); a class
+                                            whose reveal hasn't come is sent sealed: its year, its
+                                            reveal and how many, never who (sealed in hall-of-fame/clean.js)
    GET  /api/live/pic/:id.jpg               a picture in a news post, on a museum placard or in a how-to
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
@@ -859,6 +863,9 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             uploaded over a week ago, are deleted  (Kyle)
    PUT  /studio/api/live/museum             publish the museum's changes (checked by cleanMuseum in museum/clean.js)  (Kyle)
    PUT  /studio/api/live/help               publish the Help page (checked by cleanHelp in help/clean.js)  (Kyle)
+   GET  /studio/api/live/fame               the Hall of Fame as published, sealed classes and all  (Kyle)
+   PUT  /studio/api/live/fame               publish the Hall of Fame (checked by cleanFame); a class sent
+                                            sealed keeps the inductees already published for its year  (Kyle)
    PUT  /studio/api/live/pic/:id.jpg        upload a picture for a news post, the homepage's photos, a
                                             museum placard or a how-to (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/donate             publish the Donation Station (checked by clean in donate/ledger.js)  (Kyle)
@@ -943,6 +950,13 @@ async function liveApi(request, env, studio, path) {
     if (path === 'news.json') return live.text('news');
     if (path === 'museum.json') return live.text('museum');
     if (path === 'help.json') return live.text('help');
+    if (path === 'fame.json') {
+      const raw = await live.raw('fame');
+      if (!raw) return reply({ error: 'not published' }, 404);
+      const c = cleanFame(JSON.parse(raw));
+      if (typeof c === 'string') return reply({ error: 'not published' }, 404);
+      return new Response(JSON.stringify(sealed(c)), { headers: liveHeaders('application/json', 'no-store') });
+    }
     if (path === 'library.json') return live.text('library');
     if (path === 'donate.json') return live.text('donate');
     if (path === 'fresh.json') return live.fresh();
@@ -1071,6 +1085,27 @@ async function liveApi(request, env, studio, path) {
     const clean = cleanHelp(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     return live.putWithPics('help', JSON.stringify(clean), helpPics(clean));
+  }
+  if (path === 'fame' && method === 'GET') {
+    const r = await live.text('fame');
+    const out = new Response(r.body, r);
+    out.headers.set('Cache-Control', 'no-store');
+    return out;
+  }
+  if (path === 'fame' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 2 * 1024 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanFame(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    // A class sent sealed (the public copy, say) keeps what was published for its year.
+    let old = null;
+    if (clean.classes.some((c) => c.sealed)) {
+      try { old = cleanFame(JSON.parse((await live.raw('fame')) || 'null')); } catch { /* none */ }
+    }
+    const out = keepSealed(clean, old);
+    return live.putWithPics('fame', JSON.stringify(out), famePics(out));
   }
   if (path === 'fresh' && method === 'POST') {
     const text = await request.text();
@@ -1600,7 +1635,7 @@ export class Live extends DurableObject {
     return reply({ ok: true, pic: `/api/live/pic/${id}.jpg` });
   }
 
-  /* The news, the homepage, the museum or Help (name), once every picture it shows (used) is
+  /* The news, the homepage, the museum, Help or the Hall of Fame (name), once every picture it shows (used) is
      uploaded. A picture none shows goes a week after it was uploaded (something still being
      written elsewhere may be about to use it). */
   async putMuseum(text, used) { return this.putWithPics('museum', text, used); }
@@ -1610,7 +1645,7 @@ export class Live extends DurableObject {
     if (used.some((id) => !pics[id])) return reply({ error: 'a picture is not uploaded' }, 409);
     const res = await this.putText(name, text);
     const shown = new Set(used);
-    for (const other of ['home', 'news', 'museum', 'help']) {
+    for (const other of ['home', 'news', 'museum', 'help', 'fame']) {
       if (other === name) continue;
       for (const m of (await this.raw(other)).matchAll(/\/api\/live\/pic\/([0-9a-f]{16,32})\.jpg/g)) shown.add(m[1]);
     }
@@ -2436,6 +2471,7 @@ const FB_PARTS = [
   [/^\/(home\/)?(index\.html)?$/, 'homepage'],
   [/^\/help\//, 'homepage'],
   [/^\/donate\//, 'homepage'],
+  [/^\/hall-of-fame\//, 'hall-of-fame'],
   [/^\/musician-maker\//, 'musician-maker'],
   [/^\/videos\//, 'song-videos'],
   [/^\/radio\//, 'radio'],

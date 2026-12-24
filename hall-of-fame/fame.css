@@ -1,0 +1,231 @@
+@font-face {
+  font-family: "Fredoka";
+  src: url("/assets/fonts/fredoka-latin.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+/* A page of music. The countdown runs in four measures; each class is a staff whose notes are
+   its inductees (rests until the reveal), their portraits the noteheads and their names the
+   words sung under them. */
+:root {
+  --ink: #26302A;
+  --leaf: #B8862B;
+  --paper: #FBF6E8;
+  --soft: #6E6A58;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", serif;
+  --s: 40px;            /* a staff space */
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 35%, #FFFCF2, transparent 75%),
+    radial-gradient(ellipse at 50% 120%, #E6D7B2, transparent 60%),
+    #F3EAD3;
+  overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 4px solid #F2C14E; outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 64px 10px 16px;
+}
+.brand img { display: block; width: 48px; height: 48px; border-radius: 50%; background: #F6F1E4; box-shadow: 0 0 0 2.5px var(--ink); transition: transform .2s; }
+.brand:hover img { transform: rotate(-10deg) scale(1.06); }
+.title { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: clamp(22px, 3vw, 28px); }
+
+main { position: relative; max-width: 1120px; margin: 0 auto; padding: 8px 16px 72px; }
+
+.class { text-align: center; padding: 18px 0 12px; }
+.class + .class { margin-top: 40px; }
+.fermata { display: block; width: 74px; height: auto; margin: 6px auto 0; fill: var(--leaf); }
+.class h1, .class h2 { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 600; }
+.class h1 { font-size: clamp(42px, 7.5vw, 76px); letter-spacing: .01em; }
+.class h2 { font-size: clamp(30px, 5vw, 48px); }
+
+/* ---------- The countdown: four measures ---------- */
+
+.countdown { display: flex; justify-content: center; margin: 26px auto 8px; }
+.unit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 clamp(14px, 3.4vw, 34px);
+}
+.unit:last-child { padding-right: calc(clamp(14px, 3.4vw, 34px) + 12px); }
+/* A measure: its staff and the barline before it; the last ends with the final barline. */
+.unit::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: 0;
+  height: 62px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(rgba(38, 48, 42, .5) 0 1.5px, transparent 1.5px 15px);
+}
+.unit:last-child::before {
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 100% no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 6px 100% no-repeat,
+    linear-gradient(var(--ink), var(--ink)) calc(100% - 10px) 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(rgba(38, 48, 42, .5) 0 1.5px, transparent 1.5px 15px);
+}
+.num {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 62px;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(44px, 8vw, 70px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 6px var(--paper), 0 0 2px var(--paper);
+}
+.label { display: block; margin-top: 12px; font-family: var(--serif); font-style: italic; font-size: clamp(15px, 2.4vw, 20px); color: #5D5A4C; }
+
+/* ---------- The staff ---------- */
+
+.score { margin: 0 auto; max-width: 1080px; }
+.system {
+  position: relative;
+  list-style: none;
+  margin: 0 0 calc(var(--s) * 1.6);
+  padding: 0;
+  display: grid;
+  grid-template-columns: calc(var(--s) * 2.8) repeat(var(--n), 1fr) calc(var(--s) * .5);
+  height: calc(var(--s) * 12);
+  background: repeating-linear-gradient(var(--ink) 0 2px, transparent 2px var(--s)) 0 calc(var(--s) * 3.5 - 1px) / 100% calc(var(--s) * 4 + 2px) no-repeat;
+}
+.system + .system { margin-top: calc(var(--s) * .4); }
+.clef { position: relative; background: linear-gradient(var(--ink), var(--ink)) 0 calc(var(--s) * 3.5) / 2px calc(var(--s) * 4) no-repeat; }
+.clef svg { position: absolute; left: calc(var(--s) * .35); top: calc(var(--s) * 1.99); height: calc(var(--s) * 7.26); width: auto; fill: var(--ink); }
+.bar { position: relative; }
+.bar::before, .bar.final::after { content: ''; position: absolute; right: 0; top: calc(var(--s) * 3.5); height: calc(var(--s) * 4 + 2px); width: 2px; background: var(--ink); }
+.bar.final::before { width: calc(var(--s) * .24); }
+.bar.final::after { right: calc(var(--s) * .44); }
+
+.note { position: relative; }
+.head {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--s) * (5.5 - var(--pos) / 2));
+  width: calc(var(--s) * 2.9);
+  height: calc(var(--s) * 2.4);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.head .portrait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  transform: rotate(-20deg);
+  background: var(--ink);
+  box-shadow: 0 0 0 calc(var(--s) * .16) var(--ink), 0 6px 14px rgba(38, 48, 42, .35);
+  transition: box-shadow .2s, transform .2s;
+}
+.portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.head .portrait img { transform: rotate(20deg) scale(1.32); }
+.initial { font-family: var(--serif); font-weight: 700; color: var(--paper); }
+.head .initial { transform: rotate(20deg); font-size: calc(var(--s) * 1.3); }
+.head:hover .portrait, .head:focus-visible .portrait {
+  box-shadow: 0 0 0 calc(var(--s) * .16) var(--leaf), 0 0 0 calc(var(--s) * .3) rgba(184, 134, 43, .3), 0 8px 18px rgba(38, 48, 42, .4);
+  transform: rotate(-20deg) scale(1.06);
+}
+.stem { position: absolute; width: calc(var(--s) * .15); height: calc(var(--s) * 3.6); background: var(--ink); }
+.up .stem { right: calc(var(--s) * .02); bottom: 58%; }
+.down .stem { left: calc(var(--s) * .02); top: 58%; }
+.words { position: absolute; left: 0; right: 0; top: calc(var(--s) * 9.6); display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+.lyric { font-family: var(--serif); font-style: italic; font-size: clamp(15px, 1.9vw, 21px); line-height: 1.15; }
+.note .role { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+
+.rest-glyph { position: absolute; left: 50%; top: calc(var(--s) * 5.5); height: calc(var(--s) * 3.2); width: auto; transform: translate(-50%, -50%); fill: var(--ink); animation: breathe 2.8s ease-in-out infinite; }
+.rest:nth-child(3) .rest-glyph { animation-delay: .4s; }
+.rest:nth-child(4) .rest-glyph { animation-delay: .8s; }
+.rest:nth-child(5) .rest-glyph { animation-delay: 1.2s; }
+.rest:nth-child(6) .rest-glyph { animation-delay: 1.6s; }
+@keyframes breathe { 50% { opacity: .45; transform: translate(-50%, -54%); } }
+.rest .lyric { color: #8E8873; }
+
+/* The reveal: the notes drop onto the staff, one after another. */
+.landing .head { animation: land .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.landing .note:nth-child(3) .head { animation-delay: .25s; }
+.landing .note:nth-child(4) .head { animation-delay: .5s; }
+.landing .note:nth-child(5) .head { animation-delay: .75s; }
+.landing .note:nth-child(6) .head { animation-delay: 1s; }
+.landing .words { animation: fade .6s ease-out both; }
+.landing .note:nth-child(2) .words { animation-delay: .4s; }
+.landing .note:nth-child(3) .words { animation-delay: .65s; }
+.landing .note:nth-child(4) .words { animation-delay: .9s; }
+.landing .note:nth-child(5) .words { animation-delay: 1.15s; }
+.landing .note:nth-child(6) .words { animation-delay: 1.4s; }
+@keyframes land { from { opacity: 0; transform: translate(-50%, -150%); } }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- One inductee: a page of the score ---------- */
+
+.inductee { max-width: 860px; margin: 0 auto; padding-top: 10px; }
+.back { display: inline-block; margin-bottom: 16px; font-family: var(--serif); font-style: italic; font-size: 18px; color: #5D5A4C; }
+.back:hover { color: var(--ink); }
+.sheet {
+  padding: clamp(24px, 5vw, 56px);
+  background: var(--paper);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .05), 0 18px 40px rgba(80, 60, 20, .18), 6px 6px 0 -1px #EFE5CC, 6px 6px 0 0 rgba(80, 60, 20, .12);
+}
+.inductee header { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-bottom: 10px; text-align: center; }
+.portrait.big { width: 200px; height: 250px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--ink); box-shadow: 0 0 0 5px var(--paper), 0 0 0 7px var(--ink), 0 0 0 11px var(--paper), 0 0 0 12px var(--leaf); }
+.portrait.big .initial { font-size: 96px; }
+.inductee h1 { margin: 0; font-family: var(--serif); font-size: clamp(34px, 6vw, 56px); font-weight: 600; line-height: 1.05; }
+.inductee header p { margin: 0; }
+.inductee .role { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+.inductee .years { margin-top: -8px; font-family: var(--serif); font-style: italic; font-size: 20px; }
+
+/* Their music, under the picture: a few bars, and the tunes' titles. */
+.music { margin: 4px 0 26px; text-align: center; }
+.bars > div:empty { height: 76px; }
+.bars svg { display: block; margin: 0 auto; }
+.tunes { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin: 4px 0 0; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--soft); }
+.tunes button { font: inherit; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 4px 2px; cursor: pointer; }
+.tunes button:hover { color: var(--ink); }
+.tunes button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--leaf); }
+
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; margin: 0 0 24px; text-align: center; }
+.stats dt { font-family: var(--serif); font-style: italic; color: var(--soft); font-size: 16px; }
+.stats dd { margin: 0; font-family: var(--serif); font-weight: 700; font-size: 24px; }
+.blurb p { margin: 0 0 1em; font-family: var(--serif); font-size: 19px; line-height: 1.7; white-space: pre-line; }
+.blurb p:first-child::first-letter { float: left; font-size: 3.2em; line-height: .9; padding: 4px 8px 0 0; font-weight: 700; color: var(--leaf); }
+.links { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.links a { display: inline-block; padding: 9px 18px; border: 2px solid var(--ink); border-radius: 999px; font-family: var(--serif); font-style: italic; font-weight: 500; }
+.links a:hover, .links a:focus-visible { background: var(--ink); color: var(--paper); }
+.credit { margin: 28px 0 0; font-size: 13px; opacity: .65; text-align: center; }
+.credit a { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  :root { --s: 25px; }
+  .lyric { font-size: 14px; }
+  .note .role { font-size: 10px; letter-spacing: .06em; }
+  .portrait.big { width: 150px; height: 188px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-glyph, .landing .head, .landing .words { animation: none; }
+}

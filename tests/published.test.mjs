@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FIXED, fixed } from './mock-server.mjs';
 import { cleanHelp } from '../help/clean.js';
+import { cleanFame } from '../hall-of-fame/clean.js';
 import { cleanHome, cleanNews } from '../home/clean.js';
 import { cleanMuseum } from '../museum/clean.js';
 import { cleanVideos } from '../videos/links.js';
@@ -20,6 +21,7 @@ const CHECKS = {
   'donate/donate.json': cleanDonate,
   'games/name-that-tune/tunes.json': cleanTunes,
   'games/options.json': complete,
+  'hall-of-fame/fame.json': cleanFame,
   'help/help.json': cleanHelp,
   'home/home.json': cleanHome,
   'home/news.json': cleanNews,
