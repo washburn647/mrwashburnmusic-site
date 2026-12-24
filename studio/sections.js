@@ -65,6 +65,11 @@ export const SECTIONS = [
     tools: [{ id: 'library', name: 'Library recordings', icon: '💿' }],
   },
   {
+    id: 'oldtime', name: 'Old Time Corner', tint: '#8A5A33',
+    apps: [{ name: 'Old Time Corner', href: '/oldtime/', icon: '🪕' }],
+    tools: [{ id: 'oldtime', name: 'Old time tunes', icon: '🎻' }],
+  },
+  {
     id: 'museum', name: 'Instrument Museum', tint: '#8A6A4F',
     apps: [{ name: 'Instrument Museum', href: '/museum/', icon: '🏛️' }],
     tools: [{ id: 'museum', name: 'Museum words', icon: '✏️' }],
@@ -95,7 +100,7 @@ export const SECTIONS = [
 
 /* Page feedback comes from these parts of the site (feedbackPage in worker/index.js): a
    section's id, or 'other'. */
-export const FEEDBACK_PARTS = ['homepage', 'musician-maker', 'song-videos', 'radio', 'museum', 'songburner', 'teaching', 'site-games', 'other'];
+export const FEEDBACK_PARTS = ['homepage', 'musician-maker', 'song-videos', 'radio', 'museum', 'oldtime', 'songburner', 'teaching', 'site-games', 'other'];
 export const partName = (id) => SECTIONS.find((s) => s.id === id)?.name || 'Other pages';
 
 export const toolHref = (t) => `/studio/${t.id}/`;

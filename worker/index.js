@@ -46,6 +46,7 @@ import { cleanMuseum, museumPics } from '../museum/clean.js';
 import { cleanHelp, helpPics } from '../help/clean.js';
 import { cleanFame, famePics, sealed, keepSealed } from '../hall-of-fame/clean.js';
 import { cleanLibrary, uploadOf } from '../library/clean.js';
+import { cleanOldTime, uploadsOf as oldTimeUploads } from '../oldtime/clean.js';
 import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
@@ -837,6 +838,9 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/videos.json               Song Videos' categories and videos (videos/videos.json's shape)
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
    GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
+   GET  /api/live/oldtime.json              the Old Time Corner's tunes (oldtime/oldtime.json's shape, oldtime/clean.js)
+   GET  /api/live/oldtime/:id.mp3           one instrument's recording of a tune (byte ranges too)
+   GET  /api/live/oldtime/:id.musicxml      a tune's sheet music
    GET  /api/live/donate.json               the Donation Station's months: costs, charity, what came in (donate/ledger.js)
    GET  /api/live/fresh.json                the tiles marked New or Updated (assets/fresh/stamps.js): a publish of
                                             Song Videos, Game options or the homepage marks what it opened New,
@@ -872,6 +876,10 @@ async function boxApi(request, env, [, studio, id, results]) {
    PUT  /studio/api/live/library/:id.mp3    upload a recording for the Music Library  (Kyle)
    PUT  /studio/api/live/library            publish the Music Library (checked by cleanLibrary in library/clean.js);
                                             every upload it plays must be there      (Kyle)
+   PUT  /studio/api/live/oldtime/:id.mp3    upload an instrument's recording for the Old Time Corner (Kyle)
+   PUT  /studio/api/live/oldtime/:id.musicxml   upload a tune's sheet music (MusicXML)  (Kyle)
+   PUT  /studio/api/live/oldtime            publish the Old Time Corner (checked by cleanOldTime in oldtime/clean.js);
+                                            every upload it uses must be there        (Kyle)
    GET  /studio/api/live/voice/:voice       ids of the takes already uploaded         (Kyle)
    PUT  /studio/api/live/voice/:voice/:take.mp3   upload a take                       (Kyle)
    PUT  /studio/api/live/voice/:voice       publish the take list and units; takes it
@@ -887,6 +895,9 @@ const MAX_TAKE = 1.5 * 1024 * 1024;   // one stored value; takes are a few secon
 const MAX_PIC = 1.5 * 1024 * 1024;    // one stored value; the studio sends pictures at most 1600 px across
 const PIC = /^pic\/([0-9a-f]{16,32})\.jpg$/;
 const LIB_AUDIO = /^library\/([0-9a-f]{16,32})\.mp3$/;
+const OT_FILE = /^oldtime\/([0-9a-f]{16,32})\.(mp3|musicxml)$/;
+const OT_TYPES = { mp3: 'audio/mpeg', musicxml: 'application/vnd.recordare.musicxml+xml' };
+const MAX_SCORE = 4 * 1024 * 1024;
 // One recording; a Durable Object call carries at most 32 MiB. MP3s around 128 kbps: over half an hour.
 const MAX_LIB_AUDIO = 30 * 1024 * 1024;
 const WEEK = 7 * 24 * 3600 * 1000;
@@ -950,6 +961,8 @@ async function liveApi(request, env, studio, path) {
     if (path === 'donate.json') return live.text('donate');
     if (path === 'fresh.json') return live.fresh();
     if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
+    if (path === 'oldtime.json') return live.text('oldtime');
+    if ((m = OT_FILE.exec(path))) return live.blob('otfile', `${m[1]}.${m[2]}`, OT_TYPES[m[2]], request.headers.get('Range') || '', method === 'HEAD');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
       // Kyle's desktop dashboard reads the station list too, so any page may fetch it (it's public).
@@ -1143,6 +1156,27 @@ async function liveApi(request, env, studio, path) {
     if (bytes.byteLength > MAX_LIB_AUDIO) return reply({ error: 'too big' }, 413);
     if (!isMp3(new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength)))) return reply({ error: 'not an mp3' }, 400);
     return live.putLibAudio(m[1], bytes);
+  }
+  if (path === 'oldtime' && method === 'PUT') {
+    const text = await request.text();
+    if (text.length > 1024 * 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    const clean = cleanOldTime(data);
+    if (typeof clean === 'string') return reply({ error: clean }, 400);
+    return live.putOldTime(JSON.stringify(clean), oldTimeUploads(clean));
+  }
+  if ((m = OT_FILE.exec(path)) && method === 'PUT') {
+    const bytes = await request.arrayBuffer();
+    if (m[2] === 'mp3') {
+      if (bytes.byteLength > MAX_LIB_AUDIO) return reply({ error: 'too big' }, 413);
+      if (!isMp3(new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength)))) return reply({ error: 'not an mp3' }, 400);
+    } else {
+      if (bytes.byteLength > MAX_SCORE) return reply({ error: 'too big' }, 413);
+      const head = new TextDecoder().decode(new Uint8Array(bytes, 0, Math.min(4096, bytes.byteLength)));
+      if (!/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<score-partwise[\s>]/.test(head)) return reply({ error: 'not MusicXML' }, 400);
+    }
+    return live.putBlob('otfile', `${m[1]}.${m[2]}`, bytes, `/api/live/oldtime/${m[1]}.${m[2]}`);
   }
   if ((m = /^voice\/([^/]+)$/.exec(path)) && VOICE.test(m[1])) {
     if (method === 'GET') return live.takeIds(m[1]);
@@ -1542,6 +1576,7 @@ export class Live extends DurableObject {
   // takes:<voice> → [take ids], take:<voice>:<id> → the mp3's bytes
   // pics → { id: when uploaded }, pic:<id> → a picture's bytes (a JPEG), for the news or the homepage's photos
   // libaudio → { id: { at, size, chunks } }, libaudio:<id>:<i> → a piece of a Music Library recording
+  // otfile → { <id>.<mp3|musicxml>: { at, size, chunks } }, otfile:<id>.<ext>:<i> → a piece of an Old Time Corner recording or sheet music
   async text(name) {
     const meta = await this.ctx.storage.get(`text:${name}`);
     if (!meta) return reply({ error: 'not published' }, 404);
@@ -1625,11 +1660,25 @@ export class Live extends DurableObject {
 
   /* A Music Library recording, or the bytes a Range asks for (one range: a-b, a-, -n). An
      upload's id names one file, never changed after. */
-  async libAudio(id, range = '', head = false) {
-    const meta = ((await this.ctx.storage.get('libaudio')) || {})[id];
+  async libAudio(id, range = '', head = false) { return this.blob('libaudio', id, 'audio/mpeg', range, head); }
+
+  async putLibAudio(id, bytes) { return this.putBlob('libaudio', id, bytes, `/api/live/library/${id}.mp3`); }
+
+  /* The Music Library, once every upload it plays (used) is here. An upload it doesn't play
+     goes a week after it was uploaded (it may be about to be added back). */
+  async putLibrary(text, used) { return this.putWithBlobs('library', text, 'libaudio', used, 'a recording is not uploaded'); }
+
+  /* The Old Time Corner's tunes, once every recording and sheet music they use is here. */
+  async putOldTime(text, used) { return this.putWithBlobs('oldtime', text, 'otfile', used, 'a file is not uploaded'); }
+
+  /* An uploaded file kept in pieces (store → { id: { at, size, chunks } }, store:<id>:<i> → a
+     piece), or the bytes a Range asks for (one range: a-b, a-, -n). An upload's id names one
+     file, never changed after. Stores: libaudio (the Music Library), otfile (the Old Time Corner). */
+  async blob(store, id, type, range = '', head = false) {
+    const meta = ((await this.ctx.storage.get(store)) || {})[id];
     if (!meta) return reply({ error: 'not found' }, 404);
     const size = meta.size;
-    const hdr = { ...liveHeaders('audio/mpeg', 'public, max-age=31536000, immutable'), 'Accept-Ranges': 'bytes' };
+    const hdr = { ...liveHeaders(type, 'public, max-age=31536000, immutable'), 'Accept-Ranges': 'bytes' };
     const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
     let start = 0, end = size - 1, status = 200;
     if (m && (m[1] || m[2]) && !(m[1] && m[2] && Number(m[2]) < Number(m[1]))) {
@@ -1643,12 +1692,12 @@ export class Live extends DurableObject {
     if (head) return new Response(null, { status, headers: hdr });
     const first = Math.floor(start / CHUNK), last = Math.floor(end / CHUNK);
     const keys = [];
-    for (let i = first; i <= last; i++) keys.push(`libaudio:${id}:${i}`);
+    for (let i = first; i <= last; i++) keys.push(`${store}:${id}:${i}`);
     const parts = await this.ctx.storage.get(keys);
     const out = new Uint8Array(end - start + 1);
     let at = 0;
     for (let i = first; i <= last; i++) {
-      const c = new Uint8Array(parts.get(`libaudio:${id}:${i}`) || new ArrayBuffer(0));
+      const c = new Uint8Array(parts.get(`${store}:${id}:${i}`) || new ArrayBuffer(0));
       const from = i === first ? start - i * CHUNK : 0;
       const to = i === last ? end - i * CHUNK + 1 : c.byteLength;
       out.set(c.subarray(from, to), at);
@@ -1657,32 +1706,32 @@ export class Live extends DurableObject {
     return new Response(out, { status, headers: hdr });
   }
 
-  async putLibAudio(id, bytes) {
-    const all = (await this.ctx.storage.get('libaudio')) || {};
+  async putBlob(store, id, bytes, file) {
+    const all = (await this.ctx.storage.get(store)) || {};
     const old = all[id];
     const u8 = new Uint8Array(bytes);
     const chunks = Math.ceil(u8.byteLength / CHUNK) || 1;
     const put = {};
-    for (let i = 0; i < chunks; i++) put[`libaudio:${id}:${i}`] = u8.slice(i * CHUNK, (i + 1) * CHUNK).buffer;
+    for (let i = 0; i < chunks; i++) put[`${store}:${id}:${i}`] = u8.slice(i * CHUNK, (i + 1) * CHUNK).buffer;
     all[id] = { at: Date.now(), size: u8.byteLength, chunks };
-    put.libaudio = all;
+    put[store] = all;
     await this.ctx.storage.put(put);
-    if (old && old.chunks > chunks) await this.ctx.storage.delete([...Array(old.chunks - chunks).keys()].map((i) => `libaudio:${id}:${chunks + i}`));
-    return reply({ ok: true, file: `/api/live/library/${id}.mp3` });
+    if (old && old.chunks > chunks) await this.ctx.storage.delete([...Array(old.chunks - chunks).keys()].map((i) => `${store}:${id}:${chunks + i}`));
+    return reply({ ok: true, file });
   }
 
-  /* The Music Library, once every upload it plays (used) is here. An upload it doesn't play
-     goes a week after it was uploaded (it may be about to be added back). */
-  async putLibrary(text, used) {
-    const all = (await this.ctx.storage.get('libaudio')) || {};
-    if (used.some((id) => !all[id])) return reply({ error: 'a recording is not uploaded' }, 409);
-    const res = await this.putText('library', text);
+  /* Publishes name once every upload it uses (used) is in store. An upload it doesn't use
+     goes a week after it was uploaded (it may be about to be put back). */
+  async putWithBlobs(name, text, store, used, missing) {
+    const all = (await this.ctx.storage.get(store)) || {};
+    if (used.some((id) => !all[id])) return reply({ error: missing }, 409);
+    const res = await this.putText(name, text);
     const keep = new Set(used);
     const gone = Object.keys(all).filter((id) => !keep.has(id) && Date.now() - all[id].at > WEEK);
     if (gone.length) {
-      const keys = gone.flatMap((id) => [...Array(all[id].chunks).keys()].map((i) => `libaudio:${id}:${i}`));
+      const keys = gone.flatMap((id) => [...Array(all[id].chunks).keys()].map((i) => `${store}:${id}:${i}`));
       for (const id of gone) delete all[id];
-      await this.ctx.storage.put('libaudio', all);
+      await this.ctx.storage.put(store, all);
       for (let i = 0; i < keys.length; i += 100) await this.ctx.storage.delete(keys.slice(i, i + 100));
     }
     return res;
@@ -2427,6 +2476,7 @@ const FB_PARTS = [
   [/^\/videos\//, 'song-videos'],
   [/^\/radio\//, 'radio'],
   [/^\/museum\//, 'museum'],
+  [/^\/oldtime\//, 'oldtime'],
   [/^\/songburner\//, 'songburner'],
   [/^\/(class|sub|lesson)\//, 'teaching'],
   [/^\/games\//, 'site-games'],

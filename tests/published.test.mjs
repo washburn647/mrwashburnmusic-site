@@ -13,6 +13,7 @@ import { cleanVideos } from '../videos/links.js';
 import { clean as cleanDonate } from '../donate/ledger.js';
 import { complete } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
+import { cleanOldTime, fileSrc } from '../oldtime/clean.js';
 
 const ROOT = new URL('../', import.meta.url);
 const repo = (file) => JSON.parse(fs.readFileSync(new URL(file, ROOT), 'utf8'));
@@ -25,6 +26,7 @@ const CHECKS = {
   'home/home.json': cleanHome,
   'home/news.json': cleanNews,
   'museum/museum.json': cleanMuseum,
+  'oldtime/oldtime.json': cleanOldTime,
   'videos/videos.json': cleanVideos,
 };
 
@@ -37,6 +39,14 @@ for (const [file, check] of Object.entries(CHECKS)) {
     }
   });
 }
+
+test("the Old Time Corner's recordings and sheet music in the repo are there", () => {
+  for (const t of repo('oldtime/oldtime.json').tunes) {
+    for (const f of [...Object.values(t.stems), t.score || ''].filter((x) => x && !x.startsWith('/api/'))) {
+      assert.ok(fs.existsSync(new URL(fileSrc(f).slice(1), ROOT)), f);
+    }
+  }
+});
 
 test('every file the backup writes has a fixed copy for the tests', () => {
   // The list at the top of pull_live.py: "the homepage → home/home.json".

@@ -1,0 +1,80 @@
+{
+ "tunes": [
+  {
+   "id": "soldiers-joy",
+   "title": "Soldier's Joy",
+   "key": "D",
+   "bpm": 110,
+   "beats": 2,
+   "start": 1.09,
+   "secs": 106.9,
+   "stems": {
+    "fiddle": "soldiers-joy-fiddle.mp3",
+    "guitar": "soldiers-joy-guitar.mp3",
+    "banjo": "soldiers-joy-banjo.mp3",
+    "bass": "soldiers-joy-bass.mp3",
+    "dulcimer": "soldiers-joy-dulcimer.mp3"
+   },
+   "mix": {
+    "bass": 0.6
+   },
+   "parts": [
+    {
+     "name": "A",
+     "chords": ["D", "D", "D", "A", "D", "D", "A", "D"]
+    },
+    {
+     "name": "B",
+     "chords": ["D", "G", "D", "A", "D", "G", "A", "D"]
+    }
+   ],
+   "form": ["A", "A", "B", "B", "A", "A", "B", "B", "A", "A", "B", "B"]
+  },
+  {
+   "id": "test-tune",
+   "title": "Test Tune",
+   "key": "G",
+   "bpm": 120,
+   "beats": 2,
+   "start": 2,
+   "bars": [2, 3, 4, 5, 6, 7, 8, 9],
+   "secs": 20,
+   "stems": {
+    "fiddle": "test-tune-fiddle.mp3",
+    "guitar": "test-tune-guitar.mp3",
+    "bass": "test-tune-bass.mp3"
+   },
+   "parts": [
+    {
+     "name": "A",
+     "chords": ["G", "C G", "G", "D"]
+    },
+    {
+     "name": "B",
+     "chords": ["Em", "C", "G D", "G"]
+    }
+   ],
+   "form": ["A", "B", "A", "B"],
+   "score": "test-tune.musicxml"
+  },
+  {
+   "id": "hidden-tune",
+   "title": "Hidden Tune",
+   "bpm": 100,
+   "beats": 4,
+   "start": 0,
+   "secs": 10,
+   "stems": {
+    "fiddle": "hidden-tune-fiddle.mp3"
+   },
+   "parts": [
+    {
+     "name": "A",
+     "chords": ["A"]
+    }
+   ],
+   "form": ["A"],
+   "hidden": true
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "/oldtime/",
+  "name": "Old Time Corner",
+  "short_name": "Old Time Corner",
+  "start_url": "/oldtime/",
+  "scope": "/oldtime/",
+  "display": "standalone",
+  "background_color": "#F6F1E4",
+  "theme_color": "#5A3A22",
+  "icons": [
+    {
+      "src": "/assets/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/app/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/logo/option-f-notes-badge-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

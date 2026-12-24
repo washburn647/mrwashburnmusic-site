@@ -438,8 +438,10 @@ function handMoves(a) {
 const glitter = (pts) => pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".85"/>`).join('');
 
 /* The avatar's svg markup. view: a viewBox, to zoom in on one part (the closet's tiles).
-   bare: nothing worn or held (tiles for the animal, its color, pattern and face). */
-export function avatarSvg(look = DEFAULT_LOOK, { view = '0 0 200 220', bg = true, bare = false } = {}) {
+   bare: nothing worn or held (tiles for the animal, its color, pattern and face). held: a
+   thing to hold that isn't the shop's, drawn the way HOLDS are (the Old Time Corner's
+   instruments, oldtime/art.js). */
+export function avatarSvg(look = DEFAULT_LOOK, { view = '0 0 200 220', bg = true, bare = false, held = null } = {}) {
   const L = { ...DEFAULT_LOOK, ...look };
   if (bare) Object.assign(L, { hat: 'none', glasses: 'none', hold: 'none', neck: 'none', shoes: 'none' });
   const K = KINDS[L.kind] || KINDS.cat;
@@ -449,7 +451,7 @@ export function avatarSvg(look = DEFAULT_LOOK, { view = '0 0 200 220', bg = true
   const c = { fur, belly, dark, ol, id, iris: K.iris || '#4a3426' };
   const limb = K.limbs === 'dark' ? dark : fur;
   const part = (name) => (K[name] ? K[name](c) : '');
-  const hold = HOLDS[L.hold] || HOLDS.none;
+  const hold = held?.hold || HOLDS[L.hold] || HOLDS.none;
   const pattern = PATTERNS[L.pattern];
   const shoe = SHOES[L.shoes];
   const face = (FACES[L.face] || FACES.smile)(c);
@@ -597,15 +599,17 @@ const MOOD_FACE = { happy: 'happy', cheer: 'cheer', sad: 'sad', wow: 'wow', sing
 export const MOODS = ['idle', 'happy', 'cheer', 'sad', 'wow', 'sing', 'play', 'dance', 'sleep'];
 
 /* An avatar element (a div holding the svg) that idles: breathes, blinks, looks about, wags.
-   opts.mood: a mood to start in; opts.still: no moving at all (a picture). */
+   opts.mood: a mood to start in; opts.still: no moving at all (a picture); opts.held: a thing
+   to hold that isn't the shop's ({ id, hold }: its data-hold and its HOLDS-style drawing). */
 export function avatar(look, opts = {}) {
   const L = { ...DEFAULT_LOOK, ...look };
   const el = document.createElement('div');
   el.className = `avatar ${opts.cls || ''}${opts.still ? ' still' : ''}`;
   el.innerHTML = avatarSvg(L, opts); // fixed markup
   el.dataset.kind = L.kind;
-  el.dataset.play = (HOLDS[L.hold] || HOLDS.none).play;
-  if (HOLDS[L.hold] && L.hold !== 'none') el.dataset.hold = L.hold;
+  el.dataset.play = (opts.held?.hold || HOLDS[L.hold] || HOLDS.none).play;
+  if (opts.held) el.dataset.hold = opts.held.id;
+  else if (HOLDS[L.hold] && L.hold !== 'none') el.dataset.hold = L.hold;
   // Each avatar idles a little out of step with any other on the page.
   el.style.setProperty('--av-d', `${(-Math.random() * 6).toFixed(2)}s`);
   setMood(el, opts.mood || 'idle');

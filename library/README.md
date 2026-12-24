@@ -45,6 +45,8 @@ instrument, linked to its exhibit in the museum; taps between them go through to
   One that names nobody it knows gets a gramophone.
 - `players.js`: the animals. Each instrument's drawing, who plays it and how it moves.
 - `figures.js`: the same parts as stick figures. A new part goes in both; `parts.js` is what they share.
+  The Old Time Corner's jam uses them too (`oldtime/figures.js`, with `figure()`'s `def` for its
+  plucked bass and dulcimer), so check it after changing a figure.
 - `about.js`: the card. Its words are the museum's (with Kyle's published changes), except for the
   few players the museum has no exhibit of.
 - `moves/<track id>.json`: the beats, louds and notes they move to, measured ahead of time by
