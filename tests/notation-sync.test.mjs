@@ -202,6 +202,19 @@ test('a browser that clears the tunes gets them back, and offline says so', asyn
   // The database goes, and the note of what was synced stays.
   await a.goto(`${mock.base}/404.html`);
   await a.evaluate(() => new Promise((ok, no) => { const r = indexedDB.deleteDatabase('mwm-notation'); r.onsuccess = ok; r.onerror = r.onblocked = no; }));
+  // A slow device: the website answers before the new database is made.
+  await a.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (...args) => {
+      const late = {};
+      setTimeout(() => {
+        const r = open(...args);
+        Object.defineProperty(late, 'result', { get: () => r.result });
+        for (const on of ['onupgradeneeded', 'onsuccess', 'onerror']) r[on] = (e) => late[on]?.(e);
+      }, 1000);
+      return late;
+    };
+  });
   await home(a);
   await a.waitForSelector('.nt-list li');
   assert.equal(cloud(bucket), 'DF');
