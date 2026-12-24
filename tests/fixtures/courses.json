@@ -1,0 +1,726 @@
+{
+ "courses": [
+  {
+   "id": "guitar",
+   "name": "Guitar",
+   "icon": "🎸",
+   "branches": [
+    {
+     "id": "start",
+     "name": "Everyone",
+     "color": "#5E7D4F"
+    },
+    {
+     "id": "chords",
+     "name": "Chords",
+     "color": "#C4552D"
+    },
+    {
+     "id": "strumming",
+     "name": "Strumming",
+     "color": "#3F78B0"
+    },
+    {
+     "id": "melody",
+     "name": "Melody",
+     "color": "#8A4F9E"
+    }
+   ],
+   "tiles": [
+    {
+     "id": "welcome",
+     "title": "Welcome",
+     "kind": "lesson",
+     "x": 1,
+     "y": 0,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "meet-your-guitar"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      }
+     ]
+    },
+    {
+     "id": "meet-your-guitar",
+     "title": "Meet your guitar",
+     "kind": "lesson",
+     "x": 1,
+     "y": 1,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "tune-up"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "The parts of a guitar"
+      },
+      {
+       "type": "video",
+       "title": "How to hold it"
+      },
+      {
+       "type": "question",
+       "text": "Which string is the thickest?",
+       "answers": [
+        {
+         "text": "Low E",
+         "right": true
+        },
+        {
+         "text": "A"
+        },
+        {
+         "text": "High E"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tune-up",
+     "title": "Tune up",
+     "kind": "lesson",
+     "x": 1,
+     "y": 2,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "pluck-the-strings"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "The six strings"
+      },
+      {
+       "type": "question",
+       "text": "Which string is this?",
+       "play": "E2",
+       "answers": [
+        {
+         "text": "Low E",
+         "right": true
+        },
+        {
+         "text": "G"
+        },
+        {
+         "text": "High E"
+        }
+       ]
+      },
+      {
+       "type": "video",
+       "title": "How the tuning pegs work"
+      },
+      {
+       "type": "mic",
+       "check": "tune"
+      }
+     ]
+    },
+    {
+     "id": "pluck-the-strings",
+     "title": "Pluck the strings",
+     "kind": "lesson",
+     "x": 1,
+     "y": 3,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "first-strum"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "neck",
+       "text": "Tap the open A string.",
+       "shape": "x0xxxx"
+      },
+      {
+       "type": "neck",
+       "text": "Tap the open G string.",
+       "shape": "xxx0xx"
+      },
+      {
+       "type": "mic",
+       "check": "notes",
+       "text": "Pluck each string, from low to high.",
+       "notes": "E2 A2 D3 G3 B3 E4"
+      }
+     ]
+    },
+    {
+     "id": "first-strum",
+     "title": "First strum",
+     "kind": "lesson",
+     "x": 1,
+     "y": 4,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "first-song"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "One-finger C"
+      },
+      {
+       "type": "neck",
+       "text": "Put your finger where one-finger C goes.",
+       "shape": "xxx010"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "xxx010"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 80
+      }
+     ]
+    },
+    {
+     "id": "first-song",
+     "title": "First song: one chord",
+     "kind": "song",
+     "x": 1,
+     "y": 5,
+     "w": 4,
+     "branch": "start",
+     "next": [
+      "chords",
+      "strumming",
+      "melody"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "Learn it"
+      },
+      {
+       "type": "video",
+       "title": "Play it with me"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 80
+      }
+     ]
+    },
+    {
+     "id": "chords",
+     "title": "Chords",
+     "kind": "label",
+     "x": 0,
+     "y": 6,
+     "w": 2,
+     "branch": "chords",
+     "next": [
+      "one-finger-chords"
+     ]
+    },
+    {
+     "id": "strumming",
+     "title": "Strumming",
+     "kind": "label",
+     "x": 2,
+     "y": 6,
+     "w": 2,
+     "branch": "strumming",
+     "next": [
+      "down-on-the-beat"
+     ]
+    },
+    {
+     "id": "melody",
+     "title": "Melody",
+     "kind": "label",
+     "x": 4,
+     "y": 6,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "reading-tab"
+     ]
+    },
+    {
+     "id": "one-finger-chords",
+     "title": "One-finger C and G7",
+     "kind": "lesson",
+     "x": 0,
+     "y": 7,
+     "w": 2,
+     "branch": "chords",
+     "next": [
+      "changing-chords"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "One-finger G7"
+      },
+      {
+       "type": "neck",
+       "text": "Put your finger where one-finger G7 goes.",
+       "shape": "xxx001"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "xxx001"
+      }
+     ]
+    },
+    {
+     "id": "down-on-the-beat",
+     "title": "Down on the beat",
+     "kind": "lesson",
+     "x": 2,
+     "y": 7,
+     "w": 2,
+     "branch": "strumming",
+     "next": [
+      "down-and-up"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 80
+      }
+     ]
+    },
+    {
+     "id": "reading-tab",
+     "title": "Reading tab",
+     "kind": "lesson",
+     "x": 4,
+     "y": 7,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "three-note-tunes"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "neck",
+       "text": "Tab says 2 on the G string. Tap it.",
+       "shape": "xxx2xx"
+      }
+     ]
+    },
+    {
+     "id": "changing-chords",
+     "title": "Changing chords",
+     "kind": "lesson",
+     "x": 0,
+     "y": 8,
+     "w": 2,
+     "branch": "chords",
+     "next": [
+      "skip-to-my-lou"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "xxx010"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "xxx001"
+      }
+     ]
+    },
+    {
+     "id": "down-and-up",
+     "title": "Down and up strums",
+     "kind": "lesson",
+     "x": 2,
+     "y": 8,
+     "w": 2,
+     "branch": "strumming",
+     "next": [
+      "skip-to-my-lou"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 80
+      }
+     ]
+    },
+    {
+     "id": "three-note-tunes",
+     "title": "Three-note tunes",
+     "kind": "lesson",
+     "x": 4,
+     "y": 8,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "hot-cross-buns"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "notes",
+       "notes": "G3 A3 B3"
+      }
+     ]
+    },
+    {
+     "id": "skip-to-my-lou",
+     "title": "Skip to My Lou",
+     "kind": "song",
+     "x": 0,
+     "y": 9,
+     "w": 4,
+     "branch": "chords",
+     "next": [
+      "full-chords",
+      "boom-chuck"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "Learn it"
+      },
+      {
+       "type": "video",
+       "title": "Play it with me"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 90
+      }
+     ]
+    },
+    {
+     "id": "hot-cross-buns",
+     "title": "Hot Cross Buns",
+     "kind": "song",
+     "x": 4,
+     "y": 9,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "g-scale"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "Learn it"
+      },
+      {
+       "type": "mic",
+       "check": "notes",
+       "notes": "B3 A3 G3 B3 A3 G3"
+      }
+     ]
+    },
+    {
+     "id": "full-chords",
+     "title": "Full G, C and D",
+     "kind": "lesson",
+     "x": 0,
+     "y": 10,
+     "w": 2,
+     "branch": "chords",
+     "next": [
+      "em-and-am"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "G"
+      },
+      {
+       "type": "neck",
+       "text": "Put your fingers where G goes.",
+       "shape": "320003"
+      },
+      {
+       "type": "video",
+       "title": "C"
+      },
+      {
+       "type": "neck",
+       "text": "Put your fingers where C goes.",
+       "shape": "x32010"
+      },
+      {
+       "type": "video",
+       "title": "D"
+      },
+      {
+       "type": "neck",
+       "text": "Put your fingers where D goes.",
+       "shape": "xx0232"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "320003"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "x32010"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "xx0232"
+      }
+     ]
+    },
+    {
+     "id": "boom-chuck",
+     "title": "Boom-chuck",
+     "kind": "lesson",
+     "x": 2,
+     "y": 10,
+     "w": 2,
+     "branch": "strumming",
+     "next": [
+      "rests-and-mutes"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 90
+      }
+     ]
+    },
+    {
+     "id": "g-scale",
+     "title": "G scale",
+     "kind": "lesson",
+     "x": 4,
+     "y": 10,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "playing-by-ear"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "notes",
+       "notes": "G3 A3 B3 C4 D4 E4 F#4 G4"
+      }
+     ]
+    },
+    {
+     "id": "em-and-am",
+     "title": "Em and Am",
+     "kind": "lesson",
+     "x": 0,
+     "y": 11,
+     "w": 2,
+     "branch": "chords",
+     "next": [
+      "boil-them-cabbage-down"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "Em"
+      },
+      {
+       "type": "neck",
+       "text": "Put your fingers where Em goes.",
+       "shape": "022000"
+      },
+      {
+       "type": "video",
+       "title": "Am"
+      },
+      {
+       "type": "neck",
+       "text": "Put your fingers where Am goes.",
+       "shape": "x02210"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "022000"
+      },
+      {
+       "type": "mic",
+       "check": "chord",
+       "shape": "x02210"
+      }
+     ]
+    },
+    {
+     "id": "rests-and-mutes",
+     "title": "Rests and mutes",
+     "kind": "lesson",
+     "x": 2,
+     "y": 11,
+     "w": 2,
+     "branch": "strumming",
+     "next": [
+      "boil-them-cabbage-down"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 90
+      }
+     ]
+    },
+    {
+     "id": "playing-by-ear",
+     "title": "Playing by ear",
+     "kind": "lesson",
+     "x": 4,
+     "y": 11,
+     "w": 2,
+     "branch": "melody",
+     "next": [
+      "boil-them-cabbage-down"
+     ],
+     "steps": [
+      {
+       "type": "video"
+      },
+      {
+       "type": "question",
+       "text": "Does it go up or down?",
+       "play": "G3 A3 B3",
+       "answers": [
+        {
+         "text": "Up",
+         "right": true
+        },
+        {
+         "text": "Down"
+        }
+       ]
+      },
+      {
+       "type": "mic",
+       "check": "notes",
+       "text": "Listen, then play it back.",
+       "notes": "G3 B3 D4"
+      }
+     ]
+    },
+    {
+     "id": "boil-them-cabbage-down",
+     "title": "Boil Them Cabbage Down",
+     "kind": "song",
+     "x": 0,
+     "y": 12,
+     "w": 6,
+     "branch": "start",
+     "next": [
+      "barre-chords",
+      "fingerpicking",
+      "reading-music"
+     ],
+     "steps": [
+      {
+       "type": "video",
+       "title": "The chords"
+      },
+      {
+       "type": "video",
+       "title": "The tune"
+      },
+      {
+       "type": "video",
+       "title": "Play it with me"
+      },
+      {
+       "type": "mic",
+       "check": "strum",
+       "bpm": 90
+      }
+     ]
+    },
+    {
+     "id": "barre-chords",
+     "title": "Barre chords",
+     "kind": "lesson",
+     "x": 0,
+     "y": 13,
+     "w": 2,
+     "branch": "chords",
+     "soon": true,
+     "next": [],
+     "steps": []
+    },
+    {
+     "id": "fingerpicking",
+     "title": "Fingerpicking",
+     "kind": "lesson",
+     "x": 2,
+     "y": 13,
+     "w": 2,
+     "branch": "strumming",
+     "soon": true,
+     "next": [],
+     "steps": []
+    },
+    {
+     "id": "reading-music",
+     "title": "Reading music",
+     "kind": "lesson",
+     "x": 4,
+     "y": 13,
+     "w": 2,
+     "branch": "melody",
+     "soon": true,
+     "next": [],
+     "steps": []
+    }
+   ]
+  }
+ ]
+}

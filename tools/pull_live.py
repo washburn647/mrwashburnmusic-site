@@ -29,6 +29,7 @@ is live and the repo stays a full copy:
     oldtime/audio/<tune>-<instrument>-<upload>.mp3 and its sheet music →
     oldtime/scores/<tune>-<upload>.musicxml (<upload>: the start of the upload's id, so a file
     is fetched once); a file in those folders no tune uses is deleted (git keeps it).
+  - the courses → courses/courses.json, each lesson's picture → courses/pics/<id>.jpg
   - the Hall of Fame → hall-of-fame/fame.json, each inductee's picture → hall-of-fame/pics/<id>.jpg
     (only the classes already revealed: the site sends the others sealed, without who is in them)
 Anything not published is left as it is.
@@ -262,6 +263,30 @@ def main():
         print('home: home/home.json')
     else:
         print('home: none published')
+
+    courses = get(base, '/api/live/courses.json')
+    if courses:
+        data = json.loads(courses)
+        pics = os.path.join(ROOT, 'courses', 'pics')
+        for step in (s for c in data['courses'] for t in c['tiles'] for s in t.get('steps', [])):
+            m = PIC.match(step.get('pic', ''))
+            if not m:
+                continue
+            path = os.path.join(pics, m.group(1) + '.jpg')
+            if not os.path.exists(path):
+                pic = get(base, step['pic'])
+                if pic is None:
+                    raise SystemExit(f'Missing {step["pic"]}')
+                os.makedirs(pics, exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(pic)
+            step['pic'] = f'/courses/pics/{m.group(1)}.jpg'
+        with open(os.path.join(ROOT, 'courses', 'courses.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('courses: courses/courses.json')
+    else:
+        print('courses: none published')
 
     news = get(base, '/api/live/news.json')
     if news:
