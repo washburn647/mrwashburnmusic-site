@@ -4,6 +4,8 @@
    - The recordings come by byte range through the Worker (long pieces, iPads).
    - The page: shelves, a shelf chip shows only that shelf, a track plays with its credit,
      and Next goes on through the same shelf. It plays what Kyle published first.
+   - What this device has heard and starred: a dot until enough has really played, stars on the
+     cards and in the player, a shelf of each, all kept on the device.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
    - The musicians over the player: a lineup for every recording, read from the credit when it
@@ -436,4 +438,84 @@ test('the studio: reorder, a new shelf, take away and put back, upload, publish'
   assert.ok(await publish.isEnabled());
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+/* ---------- Heard and starred, on this device ---------- */
+
+test('heard means enough of it really played', async () => {
+  const { listener, enough } = await import('../library/mine.js');
+  assert.equal(enough(200), 30);
+  assert.equal(enough(20), 10);
+  let now = 0;
+  const l = listener(() => now);
+  l.restart();
+  now = 5; assert.equal(l.to(5), 5);
+  now = 6; assert.equal(l.to(180), 6, 'a skip ahead counts only the second that passed');
+  now = 7; assert.equal(l.to(10), 6, 'going back takes nothing off');
+  now = 100; l.from(10); now = 101;
+  assert.equal(l.to(11), 7, 'a pause counts for nothing');
+  now = 131; assert.equal(l.to(41), 37, 'a locked screen that reports late still counts');
+  l.restart(); assert.equal(l.to(0), 0);
+});
+
+test('unheard dots and stars, kept on the device', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const page = await ctx.newPage();
+  const errors = [], sent = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.postData() || ''); });
+  // Two short ones, so half of one goes by quickly, and nothing else to hear.
+  const [a, b] = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  const small = { shelves: [SHELF], tracks: [{ ...a, shelves: [SHELF.id], secs: 2 }, { ...b, shelves: [SHELF.id], secs: 600 }] };
+  await page.route('**/api/live/library.json', (r) => r.fulfill({ json: small }));
+  await page.goto(mock.base + '/library/');
+  const card = (t) => page.locator(`.track[data-id="${t.id}"]`);
+  const starOn = (t) => page.locator(`.tracks .star[data-id="${t.id}"]`);
+  const chip = (name) => page.locator('.chip', { hasText: name });
+  await card(a).waitFor();
+  assert.equal(await page.locator('.track.unheard').count(), 2);
+  assert.match(await card(a).getAttribute('aria-label'), /not heard yet/);
+  assert.ok(await chip('Not heard yet').isVisible());
+  assert.ok(await chip('Starred').isHidden(), 'nothing starred yet');
+
+  await chip('Not heard yet').click();
+  await card(a).click();
+  await page.waitForFunction(() => document.querySelectorAll('.track.unheard').length === 1);
+  assert.equal(await page.locator('.track').count(), 2, 'the card stays put once heard');
+  assert.doesNotMatch(await card(a).getAttribute('aria-label'), /not heard/);
+  await page.click('#next');
+  assert.equal(await page.textContent('#now-title'), b.title, 'Next goes on through what was listed');
+
+  // Skipping through isn't hearing it.
+  await page.evaluate(() => { const s = document.getElementById('seek'); s.value = String(s.max * .9); s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator('.track.unheard').count(), 1);
+
+  // A star in the player shows on the card, and the other way round.
+  await page.click('#star');
+  assert.equal(await starOn(b).getAttribute('aria-pressed'), 'true');
+  await starOn(b).click();
+  assert.equal(await page.getAttribute('#star', 'aria-pressed'), 'false');
+  await starOn(b).click();
+  await page.reload();
+  await card(b).waitFor();
+  assert.equal(await page.locator('.track.unheard').count(), 1, 'remembered');
+  await page.locator('.chip[data-id=""]').click();
+  await chip('Starred').click();
+  assert.deepEqual(await page.locator('.t-title').allInnerTexts(), [b.title]);
+  await starOn(b).click();
+  assert.equal(await page.locator('.track').count(), 1, 'it can be starred again');
+  await starOn(b).click();
+
+  // Another tab follows along.
+  const other = await ctx.newPage();
+  await other.route('**/api/live/library.json', (r) => r.fulfill({ json: small }));
+  await other.goto(mock.base + '/library/');
+  await other.locator(`.tracks .star[data-id="${a.id}"]`).click();
+  await page.locator('.chip[data-id=""]').click();
+  await page.waitForFunction((id) => document.querySelector(`.tracks .star[data-id="${id}"]`)?.getAttribute('aria-pressed') === 'true', a.id);
+
+  assert.ok(sent.every((s) => !s.includes(a.id) && !s.includes(b.id)), 'never sent');
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

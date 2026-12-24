@@ -43,6 +43,7 @@ export const SECTIONS = [
       { id: 'news', name: 'News posts', icon: '📰' },
       { id: 'help', name: 'Help', icon: '❓' },
       { id: 'donate', name: 'Donation Station', icon: '🫙' },
+      { id: 'fresh', name: 'New and updated', icon: '✨' },
     ],
   },
   {

@@ -320,3 +320,16 @@ The Help block is on the homepage's grown-ups side.
 - A homepage published before Help gets its block from the repo (`NEW_PLACES` in
   `home/clean.js`); a later new place goes there too.
 - Tests: `tests/help.test.mjs`.
+
+## New and updated marks (`assets/fresh/`, `studio/fresh/`)
+
+"New!" and "Updated" on the homepage's places, the games page and Song Videos (cards, and a
+category's tile while a video inside has one).
+
+- Publishing Song Videos, Game options or the homepage marks New whatever it opened (`arrivals`
+  in `assets/fresh/stamps.js`); Kyle marks a tile Updated or New, or takes a mark off, at
+  `/studio/fresh/` (Live's `fresh*` methods in `worker/index.js`, `/api/live/fresh.json`).
+- A device shows a mark only if it first came before the mark was made, for 30 days at most,
+  and only till it opens that tile. What it opened stays in its localStorage; nothing is sent.
+- A new page with tiles loads `/assets/fresh/fresh.css` and tags them with `fresh.tag`.
+  Tests: `tests/fresh.test.mjs`.

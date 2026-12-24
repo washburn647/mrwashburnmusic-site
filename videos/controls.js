@@ -151,7 +151,40 @@
     size();
     new ResizeObserver(size).observe(stage);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+  // ---- watched: once this device has played a player past its intro, the intro is skipped
+  // (its #skip tapped as soon as it shows), unless the page was opened with ?intro (the card's
+  // Play intro). Song Videos marks the cards it hasn't. The list stays on this device.
+  const SEEN = 'videos.seen';
+  const here = location.pathname.replace(/index\.html$/, '');
+  const wantIntro = new URLSearchParams(location.search).has('intro');
+  const seenList = () => { try { const a = JSON.parse(localStorage.getItem(SEEN) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+  const markSeen = () => {
+    const a = seenList();
+    if (!a.includes(here)) try { localStorage.setItem(SEEN, JSON.stringify([...a, here].slice(-300))); } catch { /* private window */ }
+  };
+  function watchIntro() {
+    const skip = document.getElementById('skip');
+    if (!skip) return;
+    const up = () => !skip.hidden && !skip.classList.contains('hide');
+    let was = up();
+    // Only the first Skip after a tap on Play is the intro's (Closet Key's Hide has its own warm-up).
+    let armed = false;
+    document.addEventListener('click', (e) => { if (e.target.closest?.('#play')) armed = true; }, true);
+    // A microtask after the change: still inside Play's tap, so the song's video may start.
+    new MutationObserver(() => {
+      const now = up();
+      if (now && !was) {
+        const go = armed && !wantIntro && seenList().includes(here);
+        armed = false;
+        if (go) skip.click();
+      } else if (!now && was) markSeen();   // the intro is over (or skipped): watched
+      was = up();
+    }).observe(skip, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    document.addEventListener('videos:done', markSeen);
+  }
+
+  const ready = () => { build(); watchIntro(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
 
   window.VideoControls = { get volume() { return vol; }, setVolume };
 })();
