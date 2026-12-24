@@ -18,7 +18,8 @@ export function ac() {
     out.connect(comp);
     comp.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  // An iPad calls it interrupted after a call, or once it has been locked.
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume();
   return ctx;
 }
 

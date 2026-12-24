@@ -143,12 +143,13 @@ function sameNext(tune, pos) {
 }
 
 /** Writes a note (or a rest: no pitches) at a place, over what's there. One too long for its
-    measure goes on into the next, tied. In a triplet it takes that slot's length.
+    measure goes on into the next, tied. In a triplet it takes that slot's length (over: it goes
+    over the triplet).
     Returns { at: where it is, next: the place after it } (a new measure if the tune ran out). */
-export function write(tune, pos, { d, dots = 0, p }) {
+export function write(tune, pos, { d, dots = 0, p }, over = false) {
   const M = tune.measures[pos.m], e = M.ev[pos.i];
   const pitches = p.map((x) => ({ n: x.n, a: x.a }));
-  if (e.tup) {
+  if (e.tup && !over) {
     M.ev[pos.i] = { len: e.len, d: e.d, dots: e.dots, p: pitches, tup: e.tup };
     return { at: pos, next: after(tune, pos) };
   }
@@ -273,9 +274,13 @@ export function nearest(letter, to) {
 
 /* ---- Measures ---- */
 
+/** An empty measure before measure m (after the last, when m is one more). It doesn't come before
+    a pickup or between the halves of a split one. Returns where it went. */
 export function addMeasure(tune, m) {
-  tune.measures.splice(m + 1, 0, blank(full(tune)));
+  const to = m === 0 && tune.pickup ? 1 : tune.measures[m]?.cont ? m + 1 : m;
+  tune.measures.splice(to, 0, blank(full(tune)));
   tidyTies(tune);
+  return to;
 }
 export function deleteMeasure(tune, m) {
   if (m === 0) tune.pickup = 0;
@@ -371,6 +376,35 @@ export function crooked(tune, m) {
   return !((M.re || !N || (M.end && M.end !== N.end)) && M.len + tune.pickup === full(tune));
 }
 
+/* Writes a run of events from a place on, over what's there, barred again. Returns the place after. */
+function pour(tune, pos, stream) {
+  for (let k = 0; k < stream.length; k++) {
+    const e = stream[k];
+    if (e.tup === 's') {
+      let j = k, len = 0;
+      do len += stream[j].len; while (stream[j++].tup !== 'e' && j < stream.length);
+      const t0 = starts(tune.measures[pos.m])[pos.i];
+      if (t0 + len <= cap(tune, pos.m)) {
+        put(tune, pos.m, t0, t0 + len, stream.slice(k, j).map((x) => ({ ...x, p: x.p.map((y) => ({ ...y })) })));
+        pos = after(tune, { m: pos.m, i: indexAt(tune.measures[pos.m], t0 + len - 1) });
+        k = j - 1;
+        continue;
+      }
+      // A triplet a barline would cut is let go as two notes.
+      for (const x of stream.slice(k, k + 2)) pos = write(tune, pos, { ...(valueOf(len / 2) || { d: 24, dots: 0 }), p: x.p }, true).next;
+      k = j - 1;
+      continue;
+    }
+    const bits = e.full ? restsFor(tune, 0, e.len) : [e];
+    for (const b of bits) {
+      const w = write(tune, pos, { d: b.d, dots: b.dots, p: b.p }, true);
+      if (b.tie) at(tune, prev(tune, w.next)).tie = true;
+      pos = w.next;
+    }
+  }
+  return pos;
+}
+
 /** Another time signature: the notes stay as long and are barred again; repeats stay where a
     barline still falls. */
 export function setTime(tune, time) {
@@ -394,31 +428,7 @@ export function setTime(tune, time) {
   const empty = old.every(isBlank);
   for (let k = 0; k < (empty ? old.length - (pickup ? 1 : 0) : count); k++) tune.measures.push(blank(full(tune)));
   if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'end']) if (M[k] && tune.measures[m]) tune.measures[m][k] = M[k]; }); return; }
-  let pos = { m: 0, i: 0 };
-  for (let k = 0; k < stream.length; k++) {
-    const e = stream[k];
-    if (e.tup === 's') {
-      let j = k, len = 0;
-      do len += stream[j].len; while (stream[j++].tup !== 'e' && j < stream.length);
-      const t0 = starts(tune.measures[pos.m])[pos.i];
-      if (t0 + len <= cap(tune, pos.m)) {
-        put(tune, pos.m, t0, t0 + len, stream.slice(k, j).map((x) => ({ ...x })));
-        pos = after(tune, { m: pos.m, i: indexAt(tune.measures[pos.m], t0 + len - 1) });
-        k = j - 1;
-        continue;
-      }
-      // A triplet the new barline would cut is let go as two notes.
-      for (const x of stream.slice(k, k + 2)) pos = write(tune, pos, { ...(valueOf(len / 2) || { d: 24, dots: 0 }), p: x.p }).next;
-      k = j - 1;
-      continue;
-    }
-    const bits = e.full ? restsFor(tune, 0, e.len) : [e];
-    for (const b of bits) {
-      const w = write(tune, pos, { d: b.d, dots: b.dots, p: b.p });
-      if (b.tie) at(tune, prev(tune, w.next)).tie = true;
-      pos = w.next;
-    }
-  }
+  pour(tune, { m: 0, i: 0 }, stream);
   while (tune.measures.length > 1 && tune.measures.length > count + (tune.pickup ? 1 : 0) && isBlank(tune.measures.at(-1))) tune.measures.pop();
   tidyTies(tune);
   t = 0;
@@ -443,6 +453,168 @@ export function setTime(tune, time) {
     if (e) M.end = e.M.end;
     t = b;
   });
+}
+
+/* ---- A stretch of a tune: from one place to another, the last one included ---- */
+
+export const before = (p, q) => p.m < q.m || (p.m === q.m && p.i < q.i);
+/** From one place to another, whichever comes first, with any triplet at an end whole: [first, last]. */
+export function stretch(tune, p, q) {
+  const [a, b] = before(q, p) ? [q, p] : [p, q];
+  return [{ m: a.m, i: group(tune.measures[a.m], a.i)?.[0] ?? a.i }, { m: b.m, i: group(tune.measures[b.m], b.i)?.[1] ?? b.i }];
+}
+/** Every place in it. */
+export function places(tune, a, b) {
+  const out = [];
+  for (let q = a; q; q = next(tune, q)) { out.push(q); if (!before(q, b)) break; }
+  return out;
+}
+/** All of a measure. */
+export const measureAt = (tune, m) => [{ m, i: 0 }, { m, i: tune.measures[m].ev.length - 1 }];
+/* A pickup, or half of a measure split in two. */
+const half = (tune, m) => (m === 0 && !!tune.pickup) || !!tune.measures[m].cont || !!tune.measures[m + 1]?.cont;
+/** Is it whole measures? */
+export const isWhole = (tune, a, b) => a.i === 0 && b.i === tune.measures[b.m].ev.length - 1;
+
+/* Its ticks in each of its measures: [{ m, from, to }]. */
+function ticks(tune, a, b) {
+  const out = [];
+  for (let m = a.m; m <= b.m; m++) {
+    const M = tune.measures[m], s = starts(M), j = m === b.m ? b.i : M.ev.length - 1;
+    out.push({ m, from: s[m === a.m ? a.i : 0], to: s[j] + M.ev[j].len });
+  }
+  return out;
+}
+
+/** It as plain data, to paste: { time, len, ev, chords: [{ t, name }] }, and when it's whole
+    measures, bars: each one's { ev, chords, len? }. */
+export function copy(tune, a, b) {
+  const ev = [], chords = [], span = ticks(tune, a, b);
+  let len = 0;
+  for (const { m, from, to } of span) {
+    const M = tune.measures[m], s = starts(M);
+    M.ev.forEach((e, i) => { if (s[i] >= from && s[i] < to) ev.push(e); });
+    M.chords.forEach((c) => { if (c.t >= from && c.t < to) chords.push({ t: len + c.t - from, name: c.name }); });
+    len += to - from;
+  }
+  const out = structuredClone({ time: tune.time, len, ev, chords });
+  delete out.ev.at(-1).tie;
+  if (isWhole(tune, a, b) && !span.some(({ m }) => half(tune, m))) {
+    out.bars = structuredClone(tune.measures.slice(a.m, b.m + 1).map(({ ev, chords, len }) => ({ ev, chords, ...(len ? { len } : {}) })));
+    delete out.bars.at(-1).ev.at(-1).tie;
+  }
+  return out;
+}
+
+/** Puts a copy at a place, over what's there; whole measures at the start of a measure go over
+    whole measures. Returns { a, b, next }: where it is, and the place after it. */
+export function paste(tune, pos, clip) {
+  const bars = !pos.i && String(clip.time) === String(tune.time) ? clip.bars : null;
+  if (bars?.every((x, k) => pos.m + k >= tune.measures.length || !half(tune, pos.m + k))) {
+    bars.forEach((x, k) => {
+      if (pos.m + k >= tune.measures.length) tune.measures.push(blank(full(tune)));
+      const M = tune.measures[pos.m + k];
+      Object.assign(M, structuredClone({ ev: x.ev, chords: x.chords }));
+      if (x.len) M.len = x.len; else delete M.len;
+    });
+    tidyTies(tune);
+    const b = measureAt(tune, pos.m + bars.length - 1)[1];
+    return { a: { m: pos.m, i: 0 }, b, next: after(tune, b) };
+  }
+  const M = tune.measures[pos.m], i = group(M, pos.i)?.[0] ?? pos.i, from = starts(M)[i];
+  const end = pour(tune, { m: pos.m, i }, clip.ev);
+  for (let m = pos.m, t = from, done = 0; done < clip.len; m++, t = 0) {
+    const N = tune.measures[m], a = t, was = done, take = Math.min(clip.len - done, cap(tune, m) - t);
+    const here = clip.chords.filter((c) => c.t >= was && c.t < was + take).map((c) => ({ t: c.t - was + a, name: c.name }));
+    N.chords = [...N.chords.filter((c) => c.t < a || c.t >= a + take), ...here].sort((x, y) => x.t - y.t);
+    done += take;
+  }
+  tidyTies(tune);
+  return { a: { m: pos.m, i: indexAt(M, from) }, b: prev(tune, end), next: end };
+}
+
+/** Empties it: rests as long, and in whole measures no chords either. Returns where it begins. */
+export function clear(tune, a, b) {
+  const whole = isWhole(tune, a, b);
+  let first = null;
+  for (const { m, from, to } of ticks(tune, a, b)) {
+    const M = tune.measures[m];
+    if (whole) Object.assign(M, blank(cap(tune, m)));
+    else put(tune, m, from, to, restsFor(tune, phase(tune, m) + from, to - from));
+    if (M.ev.every(isRest) && !M.ev.some((e) => e.tup)) M.ev = [rest(cap(tune, m))];
+    first ??= { m, i: indexAt(M, from) };
+  }
+  tidyTies(tune);
+  return first;
+}
+
+/** Up or down by lines and spaces, sharps and flats kept as they were to the key. False when it
+    would go off the page. */
+export function moveAll(tune, a, b, by) {
+  const list = places(tune, a, b).map((q) => at(tune, q)).filter((e) => !isRest(e));
+  const to = (x) => { const n = x.n + by, bent = x.a - keyAlter(tune.key, x.n), k = keyAlter(tune.key, n); return { n, a: Math.abs(k + bent) > 2 ? k : k + bent }; };
+  if (!list.length || list.some((e) => e.p.some((x) => x.n + by < LOW || x.n + by > HIGH))) return false;
+  for (const e of list) e.p = e.p.map(to);
+  tidyTies(tune);
+  return true;
+}
+
+/* ---- Another key ---- */
+
+/** Another key signature: what's written stays on its lines and spaces, and reads as the new key
+    does. A note that had its own sharp, flat or natural keeps it. */
+export function setKey(tune, key, mode) {
+  for (const M of tune.measures) for (const e of M.ev) for (const x of e.p) if (x.a === keyAlter(tune.key, x.n)) x.a = keyAlter(key, x.n);
+  tune.key = key;
+  tune.mode = mode;
+  tidyTies(tune);
+}
+
+/* A pitch or chord letter moved by steps (letters) and semis (semitones), spelled again if that
+   takes more than a double sharp or flat. */
+function shift({ n, a }, steps, semis) {
+  const to = midi({ n, a }) + semis;
+  const [as, ...other] = [0, 1, -1, 2, -2].map((k) => ({ n: n + steps + k, a: to - midi({ n: n + steps + k, a: 0 }) }));
+  return Math.abs(as.a) <= 2 ? as : other.sort((x, y) => Math.abs(x.a) - Math.abs(y.a))[0];
+}
+const sung = (tune) => tune.measures.flatMap((M) => M.ev.flatMap((e) => e.p.map((x) => x.n)));
+const FIDDLE = [25, 46];      // G3 to G6
+
+/** The whole tune in another key, chords too: the nearer way, unless only the other keeps it on a
+    fiddle. False when neither fits on the page. */
+export function transpose(tune, key) {
+  const f = key - tune.key;
+  if (!f) return true;
+  const semis = ((7 * f) % 12 + 12) % 12, steps = ((4 * f) % 7 + 7) % 7;
+  const ways = [[steps, semis], [steps - 7, semis - 12]].sort((u, v) => Math.abs(u[1]) - Math.abs(v[1]));
+  const ns = sung(tune), low = Math.min(...ns), high = Math.max(...ns);
+  const within = ([by], [lo, hi]) => !ns.length || (low + by >= lo && high + by <= hi);
+  const way = ways.find((w) => within(w, FIDDLE)) || ways.find((w) => within(w, [LOW, HIGH]));
+  if (!way) return false;
+  for (const M of tune.measures) {
+    for (const e of M.ev) e.p = e.p.map((x) => shift(x, ...way));
+    for (const c of M.chords) {
+      c.name = c.name.replace(/^([A-G])([#b]?)|\/([A-G])([#b]?)$/g, (all, r, ra, b, ba) => {
+        const x = shift({ n: 28 + 'CDEFGAB'.indexOf(r || b), a: { '#': 1, b: -1 }[ra || ba] || 0 }, ...way);
+        // Chords are named plainly: Bb, not A#; E, not Fb.
+        const plain = Math.abs(x.a) > 1 || 'E#B#FbCb'.includes('CDEFGAB'[x.n % 7] + (x.a > 0 ? '#' : x.a < 0 ? 'b' : ' ')) ? spell(midi(x), key, tune.mode) : x;
+        return `${b ? '/' : ''}${'CDEFGAB'[plain.n % 7]}${plain.a > 0 ? '#' : plain.a < 0 ? 'b' : ''}`;
+      });
+    }
+  }
+  tune.key = key;
+  tidyTies(tune);
+  return true;
+}
+/** A semitone (midi) as a key would spell it: in C, C# Eb F# Ab Bb; in A minor G#; in D, F and C natural. */
+export function spell(m, key, mode = 'major') {
+  // Around the circle of fifths (C 0, G 1, F -1), from what's flatter than the key to what's sharper.
+  let q = key - (mode === 'minor' || mode === 'dorian' ? 3 : 4);
+  while ((q * 7 - m) % 12) q++;
+  const a = Math.floor((q + 1) / 7), k = ((q * 4) % 7 + 7) % 7;
+  // A double sharp or flat is plainer as a natural.
+  if (Math.abs(a) > 1) return { n: STEP_PC.indexOf(((m % 12) + 12) % 12) + (Math.floor(m / 12) - 1) * 7, a: 0 };
+  return { n: k + ((m - a - STEP_PC[k]) / 12 - 1) * 7, a };
 }
 
 /* ---- Chord symbols ---- */
@@ -503,14 +675,15 @@ export function order(tune) {
 }
 
 /** What to play: { notes: [{ t, dur, midi, m, i }], steps: [{ t, m, i }], length }, in quarter
-    notes from the start of measure `from`; tied notes are one. */
-export function performance(tune, from = 0) {
+    notes from the start of measure `from`, or just the stretch [a, b], once; tied notes are one. */
+export function performance(tune, from = 0, only = null) {
   const list = order(tune), notes = [], steps = [];
   let t = 0, held = new Map(), was = -1;
-  for (const m of list.slice(Math.max(0, list.indexOf(from)))) {
+  for (const m of only ? tune.measures.keys() : list.slice(Math.max(0, list.indexOf(from)))) {
     if (m !== was + 1) held = new Map();       // a tie doesn't follow a repeat back
     was = m;
     tune.measures[m].ev.forEach((e, i) => {
+      if (only && (before({ m, i }, only[0]) || before(only[1], { m, i }))) return;
       steps.push({ t: t / Q, m, i });
       const now = new Map();
       for (const x of e.p) {

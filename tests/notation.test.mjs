@@ -2,28 +2,12 @@
    Chromium with the site's headers, a tune written with the keyboard, mouse, finger and piano, its
    chords, repeats and endings, kept on the device, downloaded, read back the same, and taken by
    each studio tool that takes MusicXML. */
-import { test, before, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import { startMock } from './mock-server.mjs';
-
-const T = await import('../notation/tune.js');
-const { toXML } = await import('../notation/xml.js');
-const { chromium } = createRequire(import.meta.url)('playwright');
-
-const NAMES = 'CDEFGAB';
-const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '') + (e.tup ? '3' : '');
-const music = (tune) => tune.measures.map((M) => M.ev.map(say).join(' '));
-const n = (name) => ({ n: NAMES.indexOf(name[0]) + 7 * Number(name.at(-1)), a: name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0 });
-/* Writes notes one after another: 'D5:24 r:48'. */
-function fill(tune, text, pos = { m: 0, i: 0 }) {
-  for (const w of text.split(' ')) {
-    const [name, len] = w.split(':');
-    pos = T.write(tune, pos, { ...T.valueOf(Number(len)), p: name === 'r' ? [] : [n(name)] }).next;
-  }
-  return pos;
-}
+import * as T from '../notation/tune.js';
+import { toXML } from '../notation/xml.js';
+import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
   const t = T.newTune({ measures: 2, key: 0 });
@@ -116,20 +100,36 @@ test('chords are read as people type them', () => {
 
 test('hundreds of changes at random always leave measures full and triplets whole', () => {
   let seed = 7;
-  const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
-  for (let r = 0; r < 60; r++) {
+  const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
+  let clip = null;
+  // What was put there is there, and what comes after it is what was after it.
+  function paste(t, pos) {
+    if (!clip) return;
+    const { a, b, next } = T.paste(t, pos, clip);
+    const got = T.copy(t, a, b);
+    assert.equal(got.len, clip.len);
+    assert.deepEqual(got.chords, clip.chords);
+    if (clip.ev.every((e) => !e.tup)) assert.deepEqual(sounds(got), sounds(clip));
+    assert.deepEqual(T.next(t, b), next);
+  }
+  const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
+  for (let r = 0; r < 100; r++) {
     const t = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 });
     for (let k = 0; k < 50; k++) {
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
+      const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
       [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: 28 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
         () => T.setPickup(t, [0, 24, 48][R(3)]), () => T.setTime(t, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(t, m), () => T.deleteMeasure(t, m),
-        () => T.setEnding(t, m, 1 + R(2)), () => T.setChord(t, { m, t: 0 }, 'G')][R(13)]();
+        () => T.setEnding(t, m, 1 + R(2)), () => T.setChord(t, { m, t: 0 }, 'G'),
+        () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(t, R(13) - 6, 'major'), () => T.transpose(t, R(13) - 6),
+        () => { clip = T.copy(t, a, b); }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos)][R(21)]();
       t.measures.forEach((M, q) => {
         assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(t, q));
+        assert.ok(M.chords.every((c, k) => c.t < T.cap(t, q) && (!k || c.t > M.chords[k - 1].t)));
         let inside = false;
         for (const e of M.ev) {
-          if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, say(e));
+          if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, JSON.stringify(e));
           assert.equal(!!e.tup && e.tup !== 's', inside);
           inside = e.tup === 's' || e.tup === 'm';
         }
@@ -143,32 +143,8 @@ test('hundreds of changes at random always leave measures full and triplets whol
 
 /* ---- In the browser ---- */
 
-let browser, mock;
-const errors = [];
-before(async () => { mock = await startMock({ headers: true }); browser = await chromium.launch(); });
-after(async () => { await browser?.close(); await mock?.close(); });
-
-async function page(opts) {
-  const ctx = await browser.newContext(opts);
-  const p = await ctx.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
-  return p;
-}
-async function fresh(opts) {
-  const p = await page(opts);
-  await p.goto(mock.base + '/studio/notation/');
-  await p.click('button:text-is("New tune")');
-  await p.waitForSelector('.ns[data-drawn]');
-  return p;
-}
-const type = async (p, text) => { for (const k of text.split(' ')) await p.keyboard.press(k === '_' ? 'Space' : k); };
-/* The tune as it's kept on the device, once saved. */
-const kept = async (p) => {
-  await p.waitForTimeout(600);
-  return p.evaluate(async () => { const s = await import('/notation/store.js'); return (await s.get(location.hash.slice(1))).tune; });
-};
-const settled = async (p) => { for (let was = null; ;) { const now = await p.getAttribute('.ns', 'data-drawn'); if (now === was) return; was = now; await p.waitForTimeout(250); } };
+const S = station();
+const { page, fresh, done } = S;
 
 let file = '';    // the tune's MusicXML, for the tools' test
 
@@ -224,8 +200,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.click('button:text-is("Delete")');
   await p.click('button:text-is("Sure?")');
   await p.waitForSelector('.nt-list li', { state: 'detached' });
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('the mouse: a click on the staff writes, a click on a note picks it, a drag moves it, and typing over it keeps its rhythm', async () => {
@@ -254,8 +229,7 @@ test('the mouse: a click on the staff writes, a click on a note picks it, a drag
   assert.equal(music(await kept(p))[0], 'E5:48 F#5:48 A5:24 C#5:24 r:48');
   await type(p, 'Home 4 g');
   assert.equal(music(await kept(p))[0].split(' ').slice(0, 2).join(' '), 'G5:24 r:24');
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('on an iPad: the piano is out, taps write and pick, the picked note drags, and the page fits', async () => {
@@ -282,8 +256,109 @@ test('on an iPad: the piano is out, taps write and pick, the picked note drags, 
   await touch('touchEnd');
   assert.equal(music(await kept(p))[0], 'D5:48 B4:48 B4:48 r:48');
   assert.ok(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth));
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
+});
+
+test('two piano keys touched together are one chord; one after the other, two notes; on a phone the piano scrolls', async () => {
+  const p = await fresh({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  const key = async (name) => { const b = await p.locator(`.ns-piano [aria-label="${name}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height - 8 }; };
+  const [a, e, f] = [await key('A4'), await key('E5'), await key('F4 sharp')];
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (kind, ...at) => cdp.send('Input.dispatchTouchEvent', { type: kind, touchPoints: at.map((q, id) => ({ ...q, id })) });
+  await Promise.all([touch('touchStart', a), touch('touchStart', a, e)]);
+  await touch('touchEnd');
+  await touch('touchStart', f);
+  await touch('touchEnd');
+  await touch('touchStart', a);
+  await touch('touchEnd');
+  assert.equal(music(await kept(p))[0], 'A4+E5:24 F#4:24 A4:24 r:24 r:96');
+  await p.tap('[data-id="undo"]');
+  await p.tap('[data-id="undo"]');
+  await p.tap('[data-id="undo"]');                            // the chord is one thing to undo
+  assert.equal(music(await kept(p))[0], 'r:192');
+  await done(p);
+  // Too narrow for the whole piano: a swipe along it writes nothing, a tap does.
+  const q = await fresh({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const at = await q.locator('.ns-piano [aria-label="B3"]').boundingBox(), cdp2 = await q.context().newCDPSession(q);
+  for (let x = 200; x > 60; x -= 20) await cdp2.send('Input.dispatchTouchEvent', { type: x === 200 ? 'touchStart' : 'touchMove', touchPoints: [{ x, y: at.y + 90 }] });
+  await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(music(await kept(q))[0], 'r:192');
+  await q.tap('.ns-piano [aria-label="D5"]');
+  assert.equal(music(await kept(q))[0], 'D5:24 r:24 r:48 r:96');
+  await done(q);
+});
+
+test('a MIDI keyboard writes, spelled in the key, and keys down together are a chord; it’s remembered', async () => {
+  const p = await page({ viewport: { width: 1280, height: 900 } });
+  await p.addInitScript(() => {
+    const input = { name: 'My keys', state: 'connected', onmidimessage: null };
+    window.play = (...data) => input.onmidimessage?.({ data, timeStamp: performance.now() });
+    Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => ({ inputs: new Map([['1', input]]), onstatechange: null }) });
+    navigator.permissions.query = async ({ name }) => ({ state: name === 'midi' ? 'granted' : 'prompt' });
+  });
+  await p.goto(S.mock.base + '/studio/notation/');
+  await p.click('button:text-is("New tune")');
+  await p.waitForSelector('.ns[data-drawn]');
+  await p.evaluate(() => window.play(0x90, 74, 80));         // not on yet
+  await p.click('button:text-is("MIDI")');
+  assert.equal(await p.textContent('.ns-status'), 'Listening to My keys');
+  await p.evaluate(async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), tap = (k) => { window.play(0x90, k, 80); window.play(0x80, k, 0); };
+    tap(74);
+    tap(78);
+    await wait(130);
+    window.play(0x91, 69, 64); window.play(0x91, 73, 64); window.play(0x91, 76, 64);
+    window.play(0x91, 69, 0); window.play(0x91, 73, 0); window.play(0x91, 76, 0);     // a note on with no force is a note off
+    await wait(130);
+    window.play(0x90, 70, 80);
+    await wait(130);
+    window.play(0x90, 72, 80);                               // the last still down, but long since
+    window.play(0x90, 20, 80);
+  });
+  assert.equal(await p.textContent('.ns-status'), 'Too low for the staff');
+  assert.equal(music(await kept(p))[0], 'D5:24 F#5:24 A4+C#5+E5:24 Bb4:24 C5:24 r:24 r:48');
+  await p.reload();
+  await p.waitForSelector('button:text-is("MIDI")[aria-pressed="true"]');
+  await p.click('button:text-is("MIDI")');
+  await p.reload();
+  await p.waitForSelector('.ns[data-drawn]');
+  assert.equal(await p.getAttribute('button:text-is("MIDI")', 'aria-pressed'), 'false');
+  await done(p);
+});
+
+test('Print makes clean pages of just the music, on one page if it can be', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 } });
+  await p.evaluate(() => { window.print = () => { window.printed = document.title; window.dispatchEvent(new Event('afterprint')); }; });
+  await p.fill('[aria-label="Title"]', 'Cluck Old Hen');
+  await p.fill('[aria-label="Composer"]', 'Traditional');
+  await p.keyboard.press('Enter');
+  await type(p, '4 a b a g e g a b Control+Shift+ArrowLeft r r r');
+  const pages = async (how) => {
+    await p.evaluate(() => { window.printed = ''; });
+    await how();
+    await p.waitForFunction(() => window.printed);
+    return p.evaluate(() => [...document.querySelectorAll('.ns-print > div')].map((x) => ({ staves: x.querySelectorAll('.staffline').length, size: x.querySelector('svg').getAttribute('viewBox').split(' ')[2], text: [...x.querySelectorAll('text')].map((y) => y.textContent).join('|') })));
+  };
+  const one = await pages(() => p.click('button:text-is("Print")'));
+  assert.deepEqual(one.map((x) => [x.staves, x.size]), [[1, '1020']]);
+  assert.match(one[0].text, /Cluck Old Hen.*Traditional/);
+  assert.equal(await p.evaluate(() => window.printed), 'Cluck Old Hen');
+  assert.equal(await p.title(), 'Cluck Old Hen · Notation Station');
+  // On paper there's nothing else, and it's the width of the page.
+  await p.emulateMedia({ media: 'print' });
+  assert.deepEqual(await p.evaluate(() => [...document.body.children].filter((x) => x.getBoundingClientRect().height).map((x) => x.className)), ['ns-print']);
+  assert.equal(await p.evaluate(() => document.querySelector('.ns-print svg').getBoundingClientRect().width), 1280);
+  await p.emulateMedia({ media: 'screen' });
+  // Longer: a bit smaller to stay on one page, and when it can't, as big as ever on two.
+  const long = async (times) => { await type(p, 'Control+a Control+c'); for (let k = 0; k < times; k++) await type(p, 'End Control+v'); };
+  await long(1);
+  await long(3);
+  const more = await pages(() => p.keyboard.press('Control+p'));
+  assert.deepEqual([more.map((x) => x.staves), Number(more[0].size) >= 1020], [[8], true]);
+  await long(1);
+  const two = await pages(() => p.keyboard.press('Control+p'));
+  assert.deepEqual([two.length, two.reduce((n2, x) => n2 + x.staves, 0), two[0].size], [2, 16, '1020']);
+  await done(p);
 });
 
 test('the line stands where the next note lands, in an empty measure and while the drawing catches up', async () => {
@@ -333,8 +408,7 @@ test('the line stands where the next note lands, in an empty measure and while t
   });
   assert.ok(Math.max(...off.far) < 5, `within half a staff space: ${off.far}`);
   assert.ok(off.xs.length === 4 && off.xs.every((x, k) => x < off.ends && (!k || x > off.xs[k - 1] + off.sp)), `${off.xs}`);
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('an iPad in silent mode plays: the page says it plays music before its first sound', async () => {
@@ -347,14 +421,13 @@ test('an iPad in silent mode plays: the page says it plays music before its firs
     window.opened = [];
     window.AudioContext = class extends Was { constructor(...a) { super(...a); window.opened.push(session.type); } };
   });
-  await p.goto(mock.base + '/studio/notation/');
+  await p.goto(S.mock.base + '/studio/notation/');
   await p.click('button:text-is("New tune")');
   await p.waitForSelector('.ns[data-drawn]');
   assert.deepEqual(await p.evaluate(() => [navigator.audioSession.type, window.opened]), ['auto', []]);
   await p.tap('.ns-piano [aria-label="D5"]');
   assert.deepEqual(await p.evaluate(() => [navigator.audioSession.type, window.opened]), ['playback', ['playback']]);
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('Play goes through the repeat and stops at the end', async () => {
@@ -376,13 +449,12 @@ test('Play goes through the repeat and stops at the end', async () => {
   await p.click('.ns-play');
   await p.waitForSelector('.ns-now:not([hidden])');
   await p.waitForFunction(() => document.querySelector('.ns-play').textContent === 'Play', null, { timeout: 20000 });
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('a file from elsewhere opens as a copy, and says what it left out', async () => {
   const p = await page({ viewport: { width: 1280, height: 900 } });
-  await p.goto(mock.base + '/studio/notation/');
+  await p.goto(S.mock.base + '/studio/notation/');
   const note = (s, o, d, more = '') => `<note><pitch><step>${s}</step><octave>${o}</octave></pitch><duration>${d}</duration><voice>1</voice>${more}</note>`;
   const xml = `<score-partwise version="3.1"><movement-title>From Noteflight</movement-title><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">
 <measure number="1"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Slow</words></direction-type><sound tempo="90"/></direction>
@@ -395,14 +467,13 @@ ${note('B', 4, 5)}${note('C', 5, 1, '<lyric><text>la</text></lyric>')}<backup><d
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
   await p.waitForFunction(() => /Couldn’t open b.xml/.test(document.querySelector('.status').textContent));
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });
 
 test('each studio tool that takes MusicXML takes the file as it’s written', async () => {
   assert.ok(file, 'the file from the keyboard test');
   const p = await page({ viewport: { width: 1200, height: 1000 } });
-  await p.goto(mock.base + '/studio/notation/');
+  await p.goto(S.mock.base + '/studio/notation/');
   const got = await p.evaluate(async (xml) => {
     const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');
     const { melody } = await import('/studio/tunes/melody.js');
@@ -423,6 +494,5 @@ test('each studio tool that takes MusicXML takes the file as it’s written', as
   assert.equal(got.measures, got.numbers.at(-1));
   assert.deepEqual([got.lesson.title, got.lesson.parts], ['Rabbits & <Reels>', ['Melody']]);
   assert.equal(got.drawn, 2);
-  await p.context().close();
-  assert.deepEqual(errors.splice(0), []);
+  await done(p);
 });

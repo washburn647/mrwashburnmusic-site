@@ -10,6 +10,9 @@ const ready = async () => {
 };
 const strike = (...a) => (inst || snd).note(...a);
 
+/** Lets sound out again, from a tap, if the browser is holding it back. */
+export const wake = () => { snd.ac(); };
+
 let last = [];
 export function hear(pitches) {
   if (!inst) ready();
@@ -18,10 +21,11 @@ export function hear(pitches) {
   last = pitches.map((p) => strike(midi(p), t, 0.45, { vol: 0.22 }));
 }
 
-/** Plays from a measure. at({ m, i }) as each event sounds; done() at the end. Returns stop(). */
-export async function play(tune, from, { at, done }) {
+/** Plays from a measure, or only the stretch [a, b]. at({ m, i }) as each event sounds; done() at
+    the end. Returns stop(). */
+export async function play(tune, from, { only, at, done }) {
   await ready();
-  const { notes, steps, length } = perform(tune, from);
+  const { notes, steps, length } = perform(tune, from, only);
   const beat = 60 / (tune.tempo * beatOf(tune) / Q);     // seconds in a quarter note
   const bus = snd.bus(1);
   const t0 = snd.now() + 0.12;
