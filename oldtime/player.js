@@ -1,9 +1,14 @@
 /* Plays a tune's recordings together: each decoded whole and started on the same sample, so
    they never drift apart and can start anywhere, each through its own volume and a place in the
    room (the jam's seats). A compressor keeps the whole from clipping when sliders go up.
+   They play at any speed (speed: 1 as recorded, 0.5 half as fast) without changing pitch, on
+   the audio thread (stretch.js). A browser without that (no AudioWorklet) plays them as
+   recorded, as buffers (canSlow is false).
    Also keeps how loud each recording is over time, so the jam knows who is playing. */
 
 import { INSTRUMENTS, DEFAULT_LEVEL } from './clean.js';
+
+export const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.2];
 
 const PAN = { fiddle: 0, guitar: 0.35, banjo: -0.35, bass: 0.17, dulcimer: -0.17 };
 const STEP = 0.05;   // seconds per loudness reading
@@ -16,7 +21,12 @@ export class Mixer {
   constructor() {
     this.ctx = null;
     this.bufs = {};
+    this.lens = {};
     this.env = {};
+    this.speed = 1;
+    this.t0 = 0;
+    this.node = null;
+    this.worklet = null;
     this.gains = {};
     this.panners = {};
     this.pans = {};
@@ -55,9 +65,27 @@ export class Mixer {
         out.connect(this.comp);
         this.gains[inst] = g;
       }
+      // The recordings at any speed, on the audio thread; or else as buffers.
+      this.worklet = (async () => {
+        try {
+          if (!this.ctx.audioWorklet || typeof AudioWorkletNode !== 'function') return false;
+          await this.ctx.audioWorklet.addModule(new URL('./stretch.js', import.meta.url));
+          this.node = new AudioWorkletNode(this.ctx, 'oldtime-stretch', {
+            numberOfInputs: 0, numberOfOutputs: INSTRUMENTS.length, outputChannelCount: INSTRUMENTS.map(() => 1),
+          });
+          INSTRUMENTS.forEach((inst, i) => this.node.connect(this.gains[inst], i));
+          return true;
+        } catch (e) {
+          this.node = null;
+          return false;
+        }
+      })();
     }
     return this.ctx;
   }
+
+  /* Whether it can play slower or faster (once a tune has loaded). */
+  get canSlow() { return !!this.node; }
 
   /* Loads a tune's recordings (files: { inst: url }). progress(0..1) as they come. Resolves
      to the instruments that loaded; a newer load makes an older one give up. */
@@ -65,10 +93,13 @@ export class Mixer {
     const id = ++this.loadId;
     this.stop();
     this.bufs = {};
+    this.lens = {};
     this.env = {};
     this.pos = 0;
     this.duration = 0;
     const ctx = this.audio();
+    const slow = await this.worklet;
+    const stems = INSTRUMENTS.map(() => null);
     const list = Object.entries(files);
     let done = 0;
     const tick = () => progress(Math.min(1, ++done / (list.length * 2)));
@@ -88,15 +119,24 @@ export class Mixer {
       if (id !== this.loadId) return null;
       if (b) {
         try {
-          const buf = mono(ctx, await decode(ctx, b));
-          this.bufs[inst] = buf;
-          this.env[inst] = loudness(buf);
-          this.duration = Math.max(this.duration, buf.duration);
+          const data = mono(await decode(ctx, b));
+          this.env[inst] = loudness(data, ctx.sampleRate);
+          this.lens[inst] = data.length / ctx.sampleRate;
+          this.duration = Math.max(this.duration, this.lens[inst]);
+          if (slow) stems[INSTRUMENTS.indexOf(inst)] = data;
+          else {
+            const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+            buf.copyToChannel(data, 0);
+            this.bufs[inst] = buf;
+          }
         } catch (e) { /* a file that won't decode is left out */ }
       }
       tick();
     }
-    return id === this.loadId ? Object.keys(this.bufs) : null;
+    if (id !== this.loadId) return null;
+    // The recordings go over to the audio thread (moved, not copied).
+    if (slow) this.node.port.postMessage({ load: stems }, stems.filter(Boolean).map((d) => d.buffer));
+    return Object.keys(this.lens);
   }
 
   /* The time in the recording that is being heard now: where it started from, until the
@@ -104,34 +144,51 @@ export class Mixer {
   time() {
     if (!this.playing) return this.pos;
     const late = (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0);
-    return Math.max(this.pos, Math.min(this.duration, this.ctx.currentTime - this.startedAt - late));
+    return Math.max(this.pos, Math.min(this.duration, this.pos + (this.ctx.currentTime - this.t0 - late) * this.speed));
   }
+
+  /* When (on the audio context's clock) the recordings reach t seconds, while playing. */
+  when(t) { return this.t0 + (t - this.pos) / this.speed; }
 
   play() {
     const ctx = this.audio();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
     ctx.resume?.();
-    if (this.playing || !Object.keys(this.bufs).length) return;
+    if (this.playing || !Object.keys(this.lens).length) return;
     if (this.pos >= this.duration - 0.05) this.pos = 0;
     const t0 = ctx.currentTime + 0.06;
     this.sources = [];
-    for (const [inst, buf] of Object.entries(this.bufs)) {
-      if (this.pos >= buf.duration) continue;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(this.gains[inst]);
-      src.start(t0, this.pos);
-      this.sources.push(src);
+    if (this.node) this.node.port.postMessage({ play: { at: t0, pos: this.pos, speed: this.speed } });
+    else {
+      for (const [inst, buf] of Object.entries(this.bufs)) {
+        if (this.pos >= buf.duration) continue;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.gains[inst]);
+        src.start(t0, this.pos);
+        this.sources.push(src);
+      }
     }
-    this.startedAt = t0 - this.pos;
+    this.t0 = t0;
+    this.startedAt = t0 - this.pos / this.speed;
     this.playing = true;
     clearTimeout(this.endTimer);
-    this.endTimer = setTimeout(() => this.ended(), (this.duration - this.pos + 0.2) * 1000);
+    this.endTimer = setTimeout(() => this.ended(), ((this.duration - this.pos) / this.speed + 0.2) * 1000);
+  }
+
+  /* Slower or faster (SPEEDS), going on from where it is. */
+  setSpeed(v) {
+    const speed = this.node ? Math.max(0.25, Math.min(2, v)) : 1;
+    if (speed === this.speed) return;
+    const was = this.playing;
+    if (was) this.pause();
+    this.speed = speed;
+    if (was) this.play();
   }
 
   ended() {
     if (!this.playing) return;
-    if (this.ctx.currentTime - this.startedAt < this.duration - 0.02) {
+    if (this.pos + (this.ctx.currentTime - this.t0) * this.speed < this.duration - 0.02) {
       this.endTimer = setTimeout(() => this.ended(), 100);
       return;
     }
@@ -144,6 +201,7 @@ export class Mixer {
     clearTimeout(this.endTimer);
     for (const s of this.sources) { try { s.stop(); } catch (e) { /* not started */ } }
     this.sources = [];
+    if (this.playing) this.node?.port.postMessage({ stop: true });
     this.playing = false;
   }
 
@@ -189,24 +247,22 @@ function decode(ctx, bytes) {
   });
 }
 
-/* One channel: a stereo recording's two, together. */
-function mono(ctx, buf) {
-  if (buf.numberOfChannels === 1) return buf;
-  const out = ctx.createBuffer(1, buf.length, buf.sampleRate);
-  const o = out.getChannelData(0);
+/* One channel, a stereo recording's two together, as its own Float32Array. */
+function mono(buf) {
+  const o = new Float32Array(buf.length);
   const n = buf.numberOfChannels;
   for (let c = 0; c < n; c++) {
     const d = buf.getChannelData(c);
     for (let i = 0; i < d.length; i++) o[i] += d[i] / n;
   }
-  return out;
+  return o;
 }
 
-/* When the recording has sound in it: 1 for each STEP that is loud enough, next to the
-   loudest parts of this recording (a quiet instrument still counts as playing). */
-export function loudness(buf) {
-  const d = buf.getChannelData(0);
-  const step = Math.max(1, Math.round(buf.sampleRate * STEP));
+/* When the recording (d, at rate samples a second) has sound in it: 1 for each STEP that is
+   loud enough, next to the loudest parts of this recording (a quiet instrument still counts as
+   playing). */
+export function loudness(d, rate) {
+  const step = Math.max(1, Math.round(rate * STEP));
   const n = Math.ceil(d.length / step);
   const rms = new Float32Array(n);
   for (let k = 0; k < n; k++) {

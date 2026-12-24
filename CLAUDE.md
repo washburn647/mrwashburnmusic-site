@@ -262,8 +262,9 @@ homepage shows this month at a glance). Read `donate/README.md` first.
 ## Old Time Corner (`oldtime/`, `studio/oldtime/`)
 
 Kyle's old-time tunes to play along with: his recording of each instrument (fiddle, guitar, banjo,
-bass, dulcimer) with its own volume slider, a jam of Musician Maker animals (each as big as its
-slider), and the form, chords and sheet music following along. Read `oldtime/README.md` first.
+bass, dulcimer) with its own volume slider, at any speed (`oldtime/stretch.js`, pitch kept), a jam
+of Musician Maker animals or the Music Library's stick figures (each as big as its slider), and the
+form, chords and sheet music following along. Read `oldtime/README.md` first.
 
 - Kyle adds tunes at `/studio/oldtime/` (recordings, parts and chords, form, timing, MusicXML) and
   publishes them; uploads are kept in the LIVE namespace's object (`otfile`).

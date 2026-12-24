@@ -50,11 +50,17 @@ a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline:
 
 /* Parts and form. */
 .part-rows { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
-.p-row { display: flex; align-items: center; gap: 8px; }
+.p-row { display: flex; align-items: flex-start; gap: 8px; }
+.p-row > * { margin-top: 0; }
+.p-row textarea { font: inherit; color: inherit; border: 0; background: #F6F1E4; padding: 6px 10px; border-radius: 9px; min-width: 0; resize: vertical; line-height: 1.45; }
+.p-row textarea:focus { outline: 2px solid #2F4A3A; }
+.p-row .n { padding-top: 7px; }
+.hint { margin: 0 0 10px; color: #8A968C; font-size: 14px; }
+.hint.odd { color: #A8743A; }
 .p-row .p-in { width: 46px; text-align: center; font-weight: 600; font-size: 18px; }
 .p-row .chords-in { flex: 1; font-size: 17px; letter-spacing: .02em; }
 .p-row .range-in { width: 110px; }
-.p-row .n { width: 26px; text-align: right; color: #8A968C; font-variant-numeric: tabular-nums; }
+.p-row .n { min-width: 26px; text-align: right; color: #8A968C; font-variant-numeric: tabular-nums; }
 .form-in { width: 200px; font-weight: 600; letter-spacing: .04em; }
 
 .timing { display: grid; gap: 10px; }

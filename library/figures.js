@@ -255,7 +255,10 @@ const TAIL = `<path d="M-9 -8 Q-22 -8 -20 10 Q-15 6 -11 1 Z" fill="${INK}"/>`;  
 const HAT = {
   band: `<path d="M-13 -7 L-14 -19 Q0 -24 14 -19 L13 -7 Z" fill="#c4303f" stroke="${INK}" stroke-width="1.6"/><path d="M-13 -8 H13" stroke="${GOLD}" stroke-width="2.6"/>`,
   jazz: `<path d="M-11 -8 L-9 -19 Q0 -23 9 -19 L11 -8 Z" fill="#8a7350" stroke="${INK}" stroke-width="1.6"/><path d="M-19 -7 Q0 -12 19 -7" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M-10.6 -10.6 Q0 -14 10.6 -10.6" stroke="#c4303f" stroke-width="3" fill="none"/>`,
+  // The Old Time Corner's: a felt hat with a wide brim (porch), or none and no tie (plain).
+  porch: `<path d="M-11 -7 L-10 -20 Q-5 -24 0 -21 Q5 -24 10 -20 L11 -7 Z" fill="#6b4a2a" stroke="${INK}" stroke-width="1.6"/><path d="M-22 -6 Q0 -13 22 -6" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M-10.6 -10 Q0 -13 10.6 -10" stroke="#d9a54e" stroke-width="2.6" fill="none"/>`,
 };
+const NO_TIE = new Set(['jazz', 'band', 'porch', 'plain']);
 
 const ARM = 34;
 const LEG = 43;
@@ -270,10 +273,11 @@ function joint(a, b, bone, way) {
 }
 const P2 = (p) => `${f(p[0])} ${f(p[1])}`;
 
-/* A stick figure, the same as musician() in players.js: { el, part, pose(m, dt) }. i: which hair. */
-export function figure({ part, solo, i = 0 }, wear = 'concert') {
-  const F = FIGURES[part];
-  const P = PARTS[part];
+/* A stick figure, the same as musician() in players.js: { el, part, pose(m, dt) }. i: which hair.
+   def: a part of its own, shaped as FIGURES' are (the Old Time Corner's, oldtime/figures.js). */
+export function figure({ part, solo, i = 0, def }, wear = 'concert') {
+  const F = def || FIGURES[part];
+  const P = PARTS[part] || { notes: {} };
   if (!F) return null;   // it plays by itself: players.js draws it
   const el = document.createElement('div');
   el.className = 'musician figure';
@@ -302,7 +306,7 @@ export function figure({ part, solo, i = 0 }, wear = 'concert') {
     <g class="f-torso">${line('', 11, PAPER)}${line('', 7.4, INK)}</g>
     ${side ? '' : limb('f-shoulders', 6)}
     <g class="f-head"><circle r="${HEAD + 1.8}" fill="${PAPER}"/><circle r="${HEAD}" fill="${INK}"/>${nose}${hair}${HAT[wear] || ''}${F.sings ? `<ellipse class="f-mouth" cx="0" cy="5" rx="3.6" ry="4" fill="${PAPER}"/>` : ''}</g>
-    ${wear === 'jazz' || wear === 'band' || side ? '' : `<g class="f-tie"><path d="M0 0 L-6 -3.6 V3.6 Z M0 0 L6 -3.6 V3.6 Z" fill="#c4303f" stroke="${PAPER}" stroke-width="1"/></g>`}
+    ${NO_TIE.has(wear) || side ? '' : `<g class="f-tie"><path d="M0 0 L-6 -3.6 V3.6 Z M0 0 L6 -3.6 V3.6 Z" fill="#c4303f" stroke="${PAPER}" stroke-width="1"/></g>`}
     ${F.ground ? `<g class="f-ground">${F.ground}</g>` : `<g class="f-ins">${F.held}</g>`}
     ${near.map(hand).join('')}</svg>`;
 

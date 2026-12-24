@@ -90,6 +90,35 @@ main { max-width: 1000px; margin: 0 auto; padding: 4px 16px 56px; }
 .seat .avatar svg { width: 100%; height: 100%; overflow: visible; }
 .seat[aria-pressed="false"] .avatar { filter: saturate(.55) brightness(.92); }
 
+/* The stick figures (figures.js): in ink, on the animals' frame. */
+.seat .figure { position: relative; display: block; width: 94%; margin: 0 auto; aspect-ratio: 200 / 220; }
+.seat .figure > svg { width: 100%; height: 100%; overflow: visible; }
+/* Their chairs, darker than the library's to show on the floor. */
+.seat .figure svg > .f-tap + path { stroke: #3B2414; }
+.seat[aria-pressed="false"] .figure { opacity: .5; }
+/* None on its slider: asleep, its head down and a z over it. */
+.seat[aria-pressed="false"] .figure::after {
+  content: "z";
+  position: absolute;
+  top: 6%;
+  right: 22%;
+  color: #5A3A22;
+  font-weight: 600;
+  font-size: 22px;
+  animation: snooze 2.4s ease-in-out infinite;
+}
+@keyframes snooze { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-8px); opacity: 1; } }
+
+/* Animals or stick figures: the Music Library's two buttons, in the stage's corner. */
+.looks { position: absolute; top: 12px; right: 12px; z-index: 300; display: flex; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2.5px var(--wood), 0 3px 0 rgba(90, 58, 34, .16); overflow: hidden; }
+.looks button { display: grid; place-items: center; width: 44px; height: 40px; color: var(--wood); }
+.looks button:focus-visible { outline-offset: -5px; border-radius: 999px; }
+.looks svg { width: 24px; height: 24px; fill: currentColor; }
+.looks .v-face { fill: #fff; }
+.looks [aria-pressed="true"] { background: var(--wood); color: var(--cream); }
+.looks [aria-pressed="true"] .v-face { fill: var(--wood); }
+@media (prefers-reduced-motion: reduce) { .seat[aria-pressed="false"] .figure::after { animation: none; } }
+
 /* ---------- The list of tunes ---------- */
 
 .list {
@@ -206,7 +235,20 @@ main { max-width: 1000px; margin: 0 auto; padding: 4px 16px 56px; }
 .seek { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .seek input { flex: 1; min-width: 0; accent-color: var(--gold); height: 28px; }
 
+/* Speed: slower to learn it (its pitch stays), the middle back to as recorded. */
+.speed { display: flex; align-items: center; flex: none; border-radius: 999px; box-shadow: inset 0 0 0 2px rgba(246, 241, 228, .45); }
+.speed button { display: grid; place-items: center; height: 40px; color: var(--cream); }
+.speed button:disabled { opacity: .35; cursor: default; }
+.speed svg { width: 16px; height: 16px; }
+.speed #slower, .speed #faster { width: 38px; }
+.speed .at { min-width: 3.4em; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.speed.slow { background: var(--gold); box-shadow: none; }
+.speed.slow button { color: var(--deep); }
+
 @media (max-width: 560px) {
   .player { gap: 10px; }
   .seek { gap: 6px; font-size: 13px; }
+  .seek #at, .seek #len { display: none; }
+  .speed #slower, .speed #faster { width: 32px; }
+  .speed .at { min-width: 3em; font-size: 14px; }
 }

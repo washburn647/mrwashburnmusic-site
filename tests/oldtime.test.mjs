@@ -1,8 +1,9 @@
 /* The Old Time Corner (oldtime/, studio/oldtime/): what a tune may hold (clean.js), where its
    measures fall (timing.js), the Worker's uploads and publishing, and in Chromium the page (the
    list, playing along with the sliders, the jam, the chords and form following along, the sheet
-   music, the studio's Try) and the studio (a new tune, uploads, tapping the measures, sheet
-   music, Publish). The recordings here are made-up tones, never Kyle's. */
+   music, the studio's Try, slower and faster, the stick figures, crooked tunes) and the studio
+   (a new tune, uploads, phrases and odd measures, tapping the measures and tapping from partway,
+   sheet music, Publish). The recordings here are made-up tones, never Kyle's. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,6 +15,7 @@ const W = await import('../worker/index.js');
 const C = await import('../oldtime/clean.js');
 const T = await import('../oldtime/timing.js');
 const X = await import('../studio/oldtime/text.js');
+const S = await import('../oldtime/stretch.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -81,10 +83,10 @@ test('a tune is checked: what it needs, what it may have, and nothing else kept'
 
 test('where the measures fall: from the tempo, or from the measures Kyle tapped', () => {
   const t = FIXTURE.tunes.find((x) => x.id === 'test-tune');
-  assert.deepEqual(T.passes(t), [{ part: 'A', first: 0, n: 4 }, { part: 'B', first: 4, n: 4 }, { part: 'A', first: 8, n: 4 }, { part: 'B', first: 12, n: 4 }]);
+  assert.deepEqual(T.passes(t), [{ part: 'A', first: 0, n: 4, round: 0 }, { part: 'B', first: 4, n: 4, round: 0 }, { part: 'A', first: 8, n: 4, round: 1 }, { part: 'B', first: 12, n: 4, round: 1 }]);
   const ms = T.measures(t);
   assert.equal(ms.length, 16);
-  assert.deepEqual(ms[5], { pass: 1, part: 'B', i: 1, chord: 'C' });
+  assert.deepEqual(ms[5], { pass: 1, part: 'B', i: 1, chord: 'C', beats: 2 });
 
   // From the tempo: 120 a minute, 2 a measure, the first downbeat at 2 s.
   const even = T.barTimes({ ...t, bars: undefined }, 16);
@@ -117,11 +119,98 @@ test('the studio reads chords and form as Kyle types them', () => {
   assert.deepEqual(X.chordsOf('  '), []);
   assert.equal(X.chordsText(['D', 'G', 'D A']), 'D | G | D A');
   for (const [typed, form, shown] of [['AABB x3', 'AABBAABBAABB', 'AABB ×3'], ['A A B B ×3', 'AABBAABBAABB', 'AABB ×3'],
-    ['aabb x2 c', 'AABBAABBC', 'AABBAABBC'], ['A A2 B', 'AA2B', 'A A2 B'], ['AB', 'AB', 'AB'], ['', '', '']]) {
+    ['aabb x2 c', 'AABBAABBC', 'AABB ×2 C'], ['A A2 B', 'AA2B', 'A A2 B'], ['AB', 'AB', 'AB'], ['', '', ''],
+    ['(AABB)×2 C', 'AABBAABBC', 'AABB ×2 C'], ['A (BC)x2', 'ABCBC', 'ABCBC'], ['AABB x3 AA', 'AABBAABBAABBAA', 'AABB ×3 AA'], ['(AB', 'AB', 'AB']]) {
     assert.equal(X.formIn(typed).join(''), form, typed);
     assert.equal(X.formText(X.formIn(typed)), shown, typed);
   }
   assert.equal(X.formIn('ABx99').length, 40);
+
+  // Phrases on lines of their own; % the measure before; ×2 the line again; / marks and lengths.
+  assert.deepEqual(X.partOf('D | D | G | D\nD | D | A | D'), { chords: ['D', 'D', 'G', 'D', 'D', 'D', 'A', 'D'], rows: [4, 4] });
+  assert.deepEqual(X.partOf('D | G || A | D | E'), { chords: ['D', 'G', 'A', 'D', 'E'], rows: [2, 3] });
+  assert.deepEqual(X.partOf('D | % | G | %'), { chords: ['D', 'D', 'G', 'G'], rows: [4] });
+  assert.deepEqual(X.partOf('D % G'), { chords: ['D', 'D', 'G'], rows: [3] });
+  assert.deepEqual(X.partOf('D | G | D | A ×2'), { chords: ['D', 'G', 'D', 'A', 'D', 'G', 'D', 'A'], rows: [4, 4] });
+  assert.deepEqual(X.partOf('D D x2 E'), { chords: ['D', 'D', 'D', 'D', 'E'], rows: [2, 2, 1] });
+  assert.deepEqual(X.partOf('D / / A | 3/4 G | E / | %'), { chords: ['D / / A', '3/4 G', 'E /', 'E /'], rows: [4] });
+  assert.deepEqual(X.partOf('D / / A'), { chords: ['D / / A'], rows: [1] }, 'one measure, though no |');
+  assert.deepEqual(X.partOf('3/4 D'), { chords: ['3/4 D'], rows: [1] });
+  assert.deepEqual(X.partOf('\n  \n'), { chords: [], rows: [] });
+  assert.equal(X.chordsText(['D', 'D', 'G', 'D', 'A'], [2, 3]), 'D | D\nG | D | A');
+  assert.equal(X.chordsText(['D', 'G'], [2]), 'D | G');
+  for (const typed of ['D | D | G | D\nD | D | 3/4 A | D', 'A | D / / A\nE']) {
+    const p = X.partOf(typed);
+    assert.deepEqual(X.partOf(X.chordsText(p.chords, p.rows)), p, `back and forth: ${typed}`);
+  }
+  assert.deepEqual(X.badMeasures(['D', '20/4 D', 'D / / / / / / / / / / / / / / / / /', '']), [2, 3]);
+});
+
+test('a measure as Kyle writes it: chords, beat marks and its own length, on the chart and in time', () => {
+  const m = (text, beats = 2) => T.measureOf(text, beats);
+  assert.deepEqual(m('D'), { beats: 2, chords: [{ name: 'D', beats: 2 }] });
+  assert.deepEqual(m('D A', 4), { beats: 4, chords: [{ name: 'D', beats: 2 }, { name: 'A', beats: 2 }] });
+  assert.deepEqual(m('D / / A', 4), { beats: 4, chords: [{ name: 'D', beats: 3 }, { name: 'A', beats: 1 }] });
+  assert.deepEqual(m('D / /'), { beats: 3, chords: [{ name: 'D', beats: 3 }] }, 'a crooked measure: as many beats as marks');
+  assert.deepEqual(m('3/4 D A'), { beats: 3, chords: [{ name: 'D', beats: 1.5 }, { name: 'A', beats: 1.5 }] });
+  assert.deepEqual(m('/ A'), { beats: 2, chords: [{ name: '', beats: 1 }, { name: 'A', beats: 1 }] });
+  assert.deepEqual(m('D/F# G'), { beats: 2, chords: [{ name: 'D/F#', beats: 1 }, { name: 'G', beats: 1 }] }, 'a slash chord is a chord');
+  assert.deepEqual(m(''), { beats: 2, chords: [] });
+  for (const bad of ['20/4 D', '0/4 D', Array(18).fill('D').join(' ')]) assert.equal(m(bad), null, bad);
+  assert.deepEqual(T.beatsOf({ chords: ['D', '3/4 G', 'D / / /'] }, 2), [2, 3, 4]);
+
+  // A crooked tune: its third measure is three beats; tempo 120, first downbeat at 1 s.
+  const tune = { bpm: 120, beats: 2, start: 1, parts: [{ name: 'A', chords: ['D', 'G', '3/4 D', 'A'] }], form: ['A', 'A'] };
+  assert.deepEqual(T.beatList(tune), [2, 2, 3, 2, 2, 2, 3, 2]);
+  const times = T.barTimes(tune);
+  assert.deepEqual(times, [1, 2, 3, 4.5, 5.5, 6.5, 7.5, 9, 10]);
+  assert.equal(T.beatAt(times, T.beatList(tune), 3.25), 4.5);
+  assert.equal(T.beatAt(times, T.beatList(tune), 0.5), -1);
+  assert.deepEqual(T.beatOf(times, T.beatList(tune), 3.25), { first: 4, n: 3, secs: 0.5 });
+  const click = T.beatTimes(times, T.beatList(tune));
+  assert.deepEqual(click.filter((b) => b.t >= 3 && b.t < 5).map((b) => [b.t, b.down]), [[3, true], [3.5, false], [4, false], [4.5, true]]);
+  // Tapped: the tempo from the beats, and on past the taps a measure's own length.
+  assert.equal(T.tappedBpm([1, 2, 3, 4.5, 5.5], T.beatList(tune), 2), 120);
+  assert.deepEqual(T.barTimes({ ...tune, bars: [1, 2, 3, 4.5] }).slice(4, 8), [5.5, 6.5, 7.5, 9]);
+
+  // The chart's lines: as Kyle wrote them, or eight at most.
+  assert.deepEqual(T.rowsOf({ chords: Array(9).fill('D'), rows: [4, 5] }), [4, 5]);
+  assert.deepEqual(T.rowsOf({ chords: Array(9).fill('D'), rows: [4, 4] }), [8, 1], "rows that don't add up are left");
+  assert.deepEqual(T.rowsOf({ chords: Array(16).fill('D') }), [8, 8]);
+  // Times through the tune, for the form's gaps.
+  assert.equal(T.roundOf([...'AABBAABBAABB']), 4);
+  assert.equal(T.roundOf([...'AABBAABBAA']), 4);
+  assert.equal(T.roundOf([...'AABC']), 4);
+
+  // What's kept: rows that add up; chords that can be read.
+  const crooked = one({ parts: [{ name: 'A', chords: ['D', '3/4 D / A', 'G', 'D / / A'], rows: [2, 2] }, { name: 'B', chords: ['D'], rows: [1] }] }).tunes[0];
+  assert.deepEqual(crooked.parts, [{ name: 'A', chords: ['D', '3/4 D / A', 'G', 'D / / A'], rows: [2, 2] }, { name: 'B', chords: ['D'] }]);
+  assert.match(String(one({ parts: [{ name: 'A', chords: ['D', 'G'], rows: [1, 2] }, TUNE.parts[1]] })), /part/);
+  assert.match(String(one({ parts: [{ name: 'A', chords: ['D', '20/4 G'] }, TUNE.parts[1]] })), /chords/);
+});
+
+test('slower and faster without changing pitch: every instrument from the same places', () => {
+  const rate = 8000;
+  const tone = (f, secs = 3) => Float32Array.from({ length: rate * secs }, (_, i) => 0.5 * Math.sin((2 * Math.PI * f * i) / rate));
+  const pitch = (o) => { let c = 0; for (let i = 1; i < o.length; i++) if ((o[i - 1] < 0) !== (o[i] < 0)) c++; return c / 2 / (o.length / rate); };
+  const e = new S.Stretch(rate);
+  e.load([tone(440), null, tone(110)]);
+  for (const speed of [1, 0.5, 0.75, 1.2]) {
+    e.start(0.5, speed);
+    const n = rate;
+    const outs = [new Float32Array(n), null, new Float32Array(n)];
+    for (let i = 0; i < n; i += 128) e.fill(outs, i, Math.min(128, n - i));
+    const steady = (o) => o.subarray(rate * 0.1);
+    assert.ok(Math.abs(pitch(steady(outs[0])) - 440) < 3, `fiddle's pitch at ${speed}: ${pitch(steady(outs[0]))}`);
+    assert.ok(Math.abs(pitch(steady(outs[2])) - 110) < 3, `bass's pitch at ${speed}`);
+    // Smooth: no step bigger than the tone's own.
+    let step = 0;
+    for (let i = rate * 0.1 + 1; i < n; i++) step = Math.max(step, Math.abs(outs[0][i] - outs[0][i - 1]));
+    assert.ok(step < 0.5 * 2 * Math.PI * 440 / rate * 1.05, `smooth at ${speed}`);
+    // A second of it has gone by at its speed.
+    const at = speed === 1 ? e.read / rate : e.src / rate;
+    assert.ok(Math.abs(at - (0.5 + speed)) < 0.06, `where it is at ${speed}: ${at}`);
+  }
 });
 
 /* ---------- The Worker ---------- */
@@ -345,6 +434,105 @@ test('what is shown: animals, chords, sheet music (its measure lit), kept on the
   assert.deepEqual(errors, []);
 });
 
+test('slower and faster: the speed, the time and the chords go by at it, and back to as recorded', async () => {
+  const page = await open('/oldtime/#soldiers-joy');
+  await page.waitForSelector('#play:not([disabled])');
+  assert.equal(await page.locator('#speed').isVisible(), true, 'this browser can slow it');
+  assert.equal(await page.locator('#speed-at').textContent(), '100%');
+  for (let i = 0; i < 4; i++) await page.click('#slower');
+  assert.equal(await page.locator('#speed-at').textContent(), '75%');
+  for (let i = 0; i < 3; i++) await page.click('#slower');
+  assert.equal(await page.locator('#speed-at').textContent(), '50%');
+  assert.equal(await page.locator('#slower').isDisabled(), true);
+  // How fast the recording goes by, against the clock: measured in the page, so a busy machine
+  // doesn't throw it off.
+  const pace = () => page.evaluate(async () => {
+    const seek = document.getElementById('seek');
+    const a = [Number(seek.value), performance.now()];
+    await new Promise((done) => setTimeout(done, 2500));
+    return (Number(seek.value) - a[0]) / ((performance.now() - a[1]) / 1000);
+  });
+  await page.click('#play');
+  await page.waitForTimeout(500);
+  const half = await pace();
+  assert.ok(half > 0.4 && half < 0.6, `half speed: ${half}`);
+  // Tapping the speed puts it back as recorded, playing on.
+  await page.click('#speed-at');
+  assert.equal(await page.locator('#speed-at').textContent(), '100%');
+  await page.waitForTimeout(300);
+  const whole = await pace();
+  assert.ok(whole > 0.88 && whole < 1.12, `as recorded: ${whole}`);
+  // Another tune starts as recorded.
+  await page.click('#slower');
+  await page.goto(mock.base + '/oldtime/#test-tune');
+  await page.waitForSelector('#play:not([disabled])');
+  assert.equal(await page.locator('#speed-at').textContent(), '100%');
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the stick figures: picked on the stage, kept on the device, playing on the beat', async () => {
+  // Someone who picked the grown-ups' side gets the stick figures first.
+  const page = await open('/oldtime/#test-tune', { init: "localStorage.setItem('mwm-home-who', 'grownups')" });
+  await page.waitForSelector('#play:not([disabled])');
+  await page.waitForSelector('.seat[data-inst="fiddle"] .figure');
+  assert.equal(await page.getByRole('button', { name: 'Stick figures' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.seat:visible .figure').count(), 3);
+  // They move while it plays: the fiddler's bow hand goes back and forth.
+  const hand = () => page.locator('.seat[data-inst="fiddle"] .f-arm-l .f-hand').getAttribute('transform');
+  await page.click('#play');
+  await page.waitForTimeout(1500);
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) { seen.add(await hand()); await page.waitForTimeout(120); }
+  assert.ok(seen.size >= 4, 'the bow moves');
+  // None on its slider: asleep, and a tap wakes it.
+  await page.locator('.fader[data-inst="bass"] input').fill('0');
+  assert.equal(await page.locator('.seat[data-inst="bass"]').getAttribute('aria-pressed'), 'false');
+  await page.locator('.seat[data-inst="bass"]').click();
+  assert.equal(await page.locator('.fader[data-inst="bass"] input').inputValue(), '0.7');
+  await page.click('#play');
+
+  // The animals, picked, are kept.
+  await page.getByRole('button', { name: 'Animals' }).click();
+  assert.equal(await page.locator('.seat:visible .avatar').count(), 3);
+  assert.equal(await page.locator('.seat .figure').count(), 0);
+  await page.reload();
+  await page.waitForSelector('.seat[data-inst="fiddle"] .avatar');
+  assert.equal(await page.getByRole('button', { name: 'Animals' }).getAttribute('aria-pressed'), 'true');
+  // The stick figures play a dulcimer and a bass too.
+  await page.getByRole('button', { name: 'Stick figures' }).click();
+  await page.goto(mock.base + '/oldtime/#soldiers-joy');
+  await page.waitForSelector('.seat[data-inst="dulcimer"] .figure');
+  assert.equal(await page.locator('.seat:visible .figure').count(), 5);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test('a crooked tune: its phrases on lines, a measure of its own length marked, and timed by its beats', async () => {
+  const draft = { tunes: [{
+    id: 'crooked', title: 'Crooked', key: 'A', bpm: 120, beats: 2, start: 1, secs: 107,
+    stems: { fiddle: 'soldiers-joy-fiddle.mp3', guitar: 'soldiers-joy-guitar.mp3' },
+    parts: [{ name: 'A', chords: ['A', 'A', 'D', 'A', 'A', 'A', '3/4 E', 'A'], rows: [4, 4] }, { name: 'B', chords: ['A', 'D', 'E / / A', 'A', 'A'], rows: [2, 3] }],
+    form: ['A', 'A', 'B', 'B', 'A', 'A', 'B', 'B'],
+  }] };
+  const page = await open('/oldtime/?try#crooked', { init: `localStorage.setItem(${JSON.stringify(C.TRY)}, ${JSON.stringify(JSON.stringify(draft))})` });
+  await page.waitForSelector('#play:not([disabled])');
+  assert.deepEqual(await page.locator('#chart [data-part="B"] .measures').evaluateAll((l) => l.map((x) => x.children.length)), [2, 3]);
+  const odd = page.getByRole('button', { name: 'A 7, E, 3 beats' });
+  assert.equal(await odd.locator('.beats').textContent(), '3');
+  // E / / A: E three beats wide, A one.
+  const [e, a] = await page.getByRole('button', { name: 'B 3, E A, 4 beats' }).locator('.ch').evaluateAll((l) => l.map((x) => x.getBoundingClientRect().width));
+  assert.ok(e > a * 2.5, `${e} and ${a}`);
+  // The second time through starts apart from the first.
+  assert.deepEqual(await page.locator('#form .pass').evaluateAll((l) => l.map((x) => x.classList.contains('again'))), [false, false, false, false, true, false, false, false]);
+  // The second A's first measure: after 8 measures, one of them three beats: 1 + 7 + 1.5 = 9.5 s.
+  await page.getByRole('button', { name: 'A, 2 of 8' }).click();
+  assert.equal(await page.locator('#at').textContent(), '0:09');
+  assert.equal(await page.evaluate(() => Number(document.getElementById('seek').value)), 9.5);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
 test("the studio's Try shows its draft, hidden tunes too, and only whole ones", async () => {
   const draft = { tunes: [{ ...FIXTURE.tunes[0], id: 'mine', title: 'Mine', hidden: true }, { ...FIXTURE.tunes[0], id: 'half', title: 'Half', parts: [] }] };
   const init = `localStorage.setItem(${JSON.stringify(C.TRY)}, ${JSON.stringify(JSON.stringify(draft))})`;
@@ -439,6 +627,54 @@ test('the studio: a new tune, its uploads, tapping the measures, sheet music, Pu
   assert.equal(joe.bars.length, 4);
   assert.ok(joe.bars.every((b, i) => !i || b > joe.bars[i - 1]));
   assert.equal(joe.start, joe.bars[0]);
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the studio: phrases on lines, measures of their own length, and tapping on from partway', async () => {
+  const page = await open('/studio/oldtime/', { width: 1040, height: 1300 });
+  let sent = null;
+  await page.route('**/studio/api/live/oldtime', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.waitForSelector('.tabs button');
+  await page.locator('.tabs button', { hasText: 'Test Tune' }).click();
+  await page.waitForSelector('#p-play:not([disabled])');
+
+  // Two lines, the last measure three beats: the part is two phrases, and the odd one is named.
+  const chords = page.getByRole('textbox', { name: 'Chords, part A' });
+  await chords.fill('G | C G\nG | %\n3/4 D');
+  await chords.press('Tab');
+  assert.equal(await page.locator('.p-row .n').first().textContent(), '2+2+1');
+  assert.equal(await page.getByRole('textbox', { name: 'Chords, part A' }).inputValue(), 'G | C G\nG | G\n3/4 D');
+  assert.match(await page.locator('.hint.odd').textContent(), /A 5: 3\. The others have 2/);
+  assert.equal(await page.locator('.preview [data-part="A"] .measures').count(), 3);
+  assert.equal(await page.locator('.why').count(), 0);
+  await page.getByRole('textbox', { name: 'Form' }).fill('(AB)x2 A');
+  await page.getByRole('textbox', { name: 'Form' }).press('Tab');
+  assert.equal(await page.getByRole('textbox', { name: 'Form' }).inputValue(), 'AB ×2 A');
+
+  // Tap from here: the measures before where the player is stay; the taps go on from them.
+  await page.locator('#p-seek').fill('6.5');
+  await page.getByRole('button', { name: 'Tap from here' }).click();
+  assert.equal(await page.locator('#tap-n').textContent(), '4', 'kept: 2, 3, 4 and 5 s');
+  const tap = page.getByRole('button', { name: 'Tap', exact: true });
+  await page.waitForTimeout(2000);
+  for (let i = 0; i < 3; i++) {
+    await tap.dispatchEvent('pointerdown');
+    await page.waitForTimeout(600);
+  }
+  assert.equal(await page.locator('#tap-n').textContent(), '7');
+  await page.getByRole('button', { name: 'Done' }).click();
+  assert.match(await page.locator('.timing .muted').textContent(), /^7 of 23 tapped/);
+
+  await page.getByRole('button', { name: 'Publish to site' }).click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  assert.deepEqual(C.cleanOldTime(sent), sent);
+  const t = sent.tunes.find((x) => x.id === 'test-tune');
+  assert.deepEqual(t.parts[0], { name: 'A', chords: ['G', 'C G', 'G', 'G', '3/4 D'], rows: [2, 2, 1] });
+  assert.equal(t.form.join(''), 'ABABA');
+  assert.deepEqual(t.bars.slice(0, 4), [2, 3, 4, 5]);
+  assert.ok(t.bars[4] > 5.6 && t.bars[4] < 6.8, `the first tap: ${t.bars[4]}`);
+  assert.equal(t.bars.length, 7);
   await page.close();
   assert.deepEqual(errors, []);
 });

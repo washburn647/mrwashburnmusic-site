@@ -5,10 +5,13 @@
      it plays on the site once the tunes are published with it. Each one's slider is where its
      slider starts on the site.
    - Parts: a name (A, B, C, A2...) and its chords, a measure each, with | between measures
-     ("D | D | G | D A"; one chord a measure can go with just spaces). Form: the parts in the
-     order they're played ("AABB ×3").
+     ("D | D | G | D A"; one chord a measure can go with just spaces), a line for each phrase,
+     and the rest that text.js reads (% for the measure before, D / / A for beats, 3/4 D for a
+     measure of its own length, ×2). Form: the parts in the order they're played ("AABB ×3",
+     "(AABB)×2 C").
    - Timing: the tempo, the beats in a measure and the first downbeat (Now: the time playing),
-     or Tap the measures: it plays from the start, and Kyle taps each downbeat. Click plays the
+     or Tap the measures: it plays from the start, and Kyle taps each downbeat. Tap from here
+     keeps the measures tapped before where the player is, and taps on from there. Click plays the
      beats over the recordings, and the chords light up as they go, to check them by.
    - Sheet music: a MusicXML file (or .mxl), uploaded right away like the recordings. A part's
      Measures say which measures of it are that part's, when they aren't simply the next ones
@@ -19,11 +22,11 @@
 
 import { h, confirmButton } from '../dom.js';
 import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, fileSrc } from '../../oldtime/clean.js';
-import { measures, barTimes, where, scoreMap, beatTimes, rangeText } from '../../oldtime/timing.js';
+import { measures, barTimes, beatList, beatsOf, tappedBpm, where, scoreMap, beatTimes, rangeText } from '../../oldtime/timing.js';
 import { Mixer } from '../../oldtime/player.js';
 import { chart } from '../../oldtime/chart.js';
 import { readPieceFile, slimXML } from '/lesson/score.js';
-import { chordsOf, chordsText, formIn, formText } from './text.js';
+import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
@@ -41,14 +44,14 @@ let ready = false;
 let lens = {};        // each recording's length, once loaded
 let board = null;     // the preview's form and chords (chart.js)
 let plan = null;      // the preview's measure and beat times
-let tapping = null;   // the downbeats tapped so far, while tapping
+let tapping = null;   // while tapping: { kept (the measures kept from before), taps (the downbeats tapped) }
 let clickOn = false;
 let dragging = false;
 let typing = null;    // a field being typed in (or a slider held), not changed yet
 let later = false;    // a redraw put off till then
 
 /* A redraw while Kyle types would lose what he typed: it waits for the field's change. */
-app.addEventListener('input', (e) => { if (e.target.matches('input:not([type=file])')) typing = e.target; });
+app.addEventListener('input', (e) => { if (e.target.matches('input:not([type=file]), textarea')) typing = e.target; });
 app.addEventListener('change', () => { typing = null; }, true);
 app.addEventListener('focusout', (e) => {
   if (e.target !== typing) return;
@@ -74,7 +77,14 @@ function packTune(t) {
       if (!Object.keys(v).length) continue;
     }
     if (k === 'bars' && !(Array.isArray(v) && v.length >= 2)) continue;
-    if (k === 'parts') v = v.map((p) => (p.score ? { name: p.name, chords: p.chords, score: p.score } : { name: p.name, chords: p.chords }));
+    if (k === 'parts') {
+      v = v.map((p) => {
+        const o = { name: p.name, chords: p.chords };
+        if (p.rows?.length > 1 && p.rows.reduce((a, b) => a + b, 0) === p.chords.length) o.rows = p.rows;
+        if (p.score) o.score = p.score;
+        return o;
+      });
+    }
     if (k === 'title' || k === 'key') v = v.trim();
     if (v === '') continue;
     o[k] = v;
@@ -101,6 +111,10 @@ function problems(t) {
   if (!t.parts.length) out.push('Needs a part');
   if (badName) out.push('Each part needs its own name (A, B, C, A2…)');
   if (t.parts.some((p) => !p.chords.length)) out.push('Each part needs its chords');
+  for (const p of t.parts) {
+    const bad = badMeasures(p.chords);
+    if (bad.length) out.push(`Part ${p.name}: measure ${bad.join(', ')} can't be read (a length is 1/4 to 16/4, and up to 16 beats)`);
+  }
   if (!t.form.length) out.push('Needs its form');
   else {
     const missing = [...new Set(t.form.filter((n) => !names.has(n)))];
@@ -129,7 +143,7 @@ function unpacked(d) {
   return {
     tunes: (d?.tunes || []).map((t) => ({
       ...clone(t), key: t.key || '', stems: { ...t.stems }, mix: { ...(t.mix || {}) },
-      parts: t.parts.map((p) => ({ name: p.name, chords: [...p.chords], score: p.score || '' })),
+      parts: t.parts.map((p) => ({ name: p.name, chords: [...p.chords], rows: [...(p.rows || [])], score: p.score || '' })),
     })),
   };
 }
@@ -209,7 +223,7 @@ function freeId(title, t) {
 function addTune() {
   const t = {
     id: '', title: '', key: '', bpm: 100, beats: 2, start: 0, secs: 0, stems: {}, mix: {},
-    parts: [{ name: 'A', chords: [], score: '' }, { name: 'B', chords: [], score: '' }],
+    parts: [{ name: 'A', chords: [], rows: [], score: '' }, { name: 'B', chords: [], rows: [], score: '' }],
     form: ['A', 'A', 'B', 'B', 'A', 'A', 'B', 'B', 'A', 'A', 'B', 'B'],
   };
   t.id = freeId('new-tune', t);
@@ -301,7 +315,7 @@ function setMix(t, inst, v) {
 function addPart(t) {
   const used = new Set(t.parts.map((p) => p.name));
   const name = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((n) => !used.has(n)) || 'Z';
-  t.parts.push({ name, chords: [], score: '' });
+  t.parts.push({ name, chords: [], rows: [], score: '' });
   fresh = `Chords, part ${name}`;
   changed();
 }
@@ -366,7 +380,7 @@ async function prepare(t) {
   const got = await mixer.load(files);
   if (key !== loaded || !got) return;
   ready = got.length > 0;
-  lens = Object.fromEntries(got.map((i) => [i, mixer.bufs[i].duration]));
+  lens = Object.fromEntries(got.map((i) => [i, mixer.lens[i]]));
   const tune = current();
   if (tune && ready && Math.abs(mixer.duration - tune.secs) > 0.05) {
     tune.secs = round(mixer.duration);
@@ -430,19 +444,19 @@ let nextBeat = 0;
 let blips = [];
 function clickFrom() {
   if (!plan || !mixer.ctx) return;
-  const t = mixer.ctx.currentTime - mixer.startedAt;
+  const t = mixer.time();
   nextBeat = plan.beats.findIndex((b) => b.t >= t);
   if (nextBeat < 0) nextBeat = plan.beats.length;
 }
 function clicks() {
   if (!clickOn || !mixer.playing || !plan) return;
   const ctx = mixer.ctx;
-  const now = ctx.currentTime - mixer.startedAt;
+  const now = mixer.time();
   blips = blips.filter((b) => b.end > ctx.currentTime);
   while (nextBeat < plan.beats.length && plan.beats[nextBeat].t < now + 0.25) {
     const b = plan.beats[nextBeat++];
     if (b.t < now) continue;
-    const at = mixer.startedAt + b.t;
+    const at = mixer.when(b.t);
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.frequency.value = b.down ? 1760 : 1175;
@@ -460,34 +474,55 @@ function stopClicks() {
   blips = [];
 }
 
-/* Tap the measures: from the start, a tap on each downbeat. */
-function startTapping() {
-  tapping = [];
-  mixer.seek(0);
+/* Tap the measures: from the start, a tap on each downbeat. From here: the measures tapped
+   before where the player is are kept (back to the one before, to tap into it), and the taps
+   go on from them. */
+function startTapping(here = false) {
+  const t = current();
+  let kept = [];
+  if (here && t) {
+    // The measures as they are now (tapped, or from the tempo), up to the one before the
+    // player's: the taps go on from there, after two measures to get going.
+    const now = mixer.time();
+    kept = barTimes(t).filter((b) => b < now - 0.05).map((b) => round(b, 1000));
+    kept.pop();
+  }
+  mixer.seek(kept.length >= 2 ? Math.max(0, kept[kept.length - 2] - 0.05) : 0);
+  tapping = { kept, taps: [] };
   play();
   fresh = 'Tap';
   render();
+  lightTap();
+}
+
+/* The measure the last tap started, lit, so Kyle can see where his taps are. */
+function lightTap() {
+  const n = document.getElementById('tap-n');
+  const k = tapping.kept.length + tapping.taps.length;
+  if (n) n.textContent = String(k);
+  if (board && k) { litAt = k - 1; board.light(k - 1); }
 }
 
 function tap(e) {
   if (!tapping || !mixer.playing) return;
   e?.preventDefault();
-  tapping.push(mixer.time());
-  const n = document.getElementById('tap-n');
-  if (n) n.textContent = String(tapping.length);
+  const now = mixer.time();
+  const all = [...tapping.kept, ...tapping.taps];
+  if (all.length && now - all[all.length - 1] < 0.15) return;
+  tapping.taps.push(now);
+  lightTap();
 }
 
 function doneTapping() {
   const t = current();
-  const list = (tapping || []).filter((x, i, a) => i === 0 || x - a[i - 1] > 0.15);
+  const list = tapping ? [...tapping.kept, ...tapping.taps] : [];
   tapping = null;
   mixer.pause();
   stopClicks();
   if (t && list.length >= 2) {
     t.bars = list.map((x) => round(x, 1000));
     t.start = round(t.bars[0], 1000);
-    const steps = list.slice(1).map((x, i) => x - list[i]).sort((a, b) => a - b);
-    t.bpm = Math.min(320, Math.max(30, round((60 * t.beats) / steps[steps.length >> 1], 10)));
+    t.bpm = Math.min(320, Math.max(30, round(tappedBpm(t.bars, beatList(t), t.beats), 10)));
     fresh = 'Tap the measures';
     changed();
   } else render();
@@ -532,16 +567,35 @@ function recordings(t) {
   }));
 }
 
+/* A part's chords: a line for each phrase (Enter starts the next). It grows with its lines. */
+function chordsBox(p) {
+  const text = chordsText(p.chords, p.rows);
+  const box = h('textarea', { class: 'chords-in', rows: String(Math.max(1, text.split('\n').length)), placeholder: 'D | D | G | D\nD | D | A | D', spellcheck: false, autocapitalize: 'characters', 'aria-label': `Chords, part ${p.name}`,
+    oninput: (e) => { e.target.rows = Math.max(1, e.target.value.split('\n').length); },
+    onchange: (e) => { Object.assign(p, partOf(e.target.value)); changed(); } });
+  box.value = text;
+  return box;
+}
+
+/* The measures that aren't the tune's length, said plainly, so a slip ("D / A /" in a tune of
+   two beats is four) shows before it's published. */
+function oddNote(t) {
+  const odd = t.parts.flatMap((p) => beatsOf(p, t.beats).map((n, i) => (n !== t.beats ? `${p.name} ${i + 1}: ${n}` : null)).filter(Boolean));
+  if (!odd.length) return null;
+  return h('p', { class: 'hint odd' }, `Measures of their own length (beats): ${odd.join(', ')}. The others have ${t.beats}.`);
+}
+
 function partsBox(t) {
   return h('section', { class: 'box parts-box', 'aria-label': 'Parts and form' },
     h('ul', { class: 'part-rows' }, t.parts.map((p, k) => h('li', { class: 'p-row' },
       h('input', { class: 'p-in', value: p.name, maxLength: 2, 'aria-label': `Name, part ${k + 1}`, onchange: (e) => renamePart(t, p, e.target.value) }),
-      h('input', { class: 'chords-in', value: chordsText(p.chords), placeholder: 'D | D | G | D | D | D | A | D', spellcheck: false, autocapitalize: 'characters', 'aria-label': `Chords, part ${p.name}`,
-        onchange: (e) => { p.chords = chordsOf(e.target.value); changed(); } }),
-      h('span', { class: 'n', title: 'Measures' }, String(p.chords.length)),
+      chordsBox(p),
+      h('span', { class: 'n', title: 'Measures on each line' }, (p.rows?.length > 1 ? p.rows : [p.chords.length]).join('+')),
       t.score ? h('input', { class: 'range-in', value: p.score || '', placeholder: scoreDefault(t, p), spellcheck: false, 'aria-label': `Sheet music measures, part ${p.name}`, title: 'Its measures in the sheet music',
         onchange: (e) => { p.score = e.target.value.replace(/[^\d,\s-]/g, '').trim(); changed(); } }) : null,
       h('button', { class: 'icon', 'aria-label': `Remove part ${p.name}`, title: 'Remove part', onclick: () => removePart(t, p) }, '×')))),
+    h('p', { class: 'hint' }, 'A line for each phrase. | between measures, % the measure before, D / / A a beat a mark, 3/4 D a measure of its own length, ×2 the line again.'),
+    oddNote(t),
     h('div', { class: 'line' },
       h('button', { onclick: () => addPart(t) }, '+ Part'),
       field('Form', h('input', { class: 'form-in', value: formText(t.form), spellcheck: false, autocapitalize: 'characters', 'aria-label': 'Form', placeholder: 'AABB ×3',
@@ -562,12 +616,13 @@ function timingBox(t) {
     tapping
       ? h('div', { class: 'line tapping' },
         h('button', { class: 'tap', 'aria-label': 'Tap', onpointerdown: tap, onkeydown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) tap(e); } }, 'Tap'),
-        h('span', { class: 'tap-n', id: 'tap-n' }, String(tapping.length)),
+        h('span', { class: 'tap-n', id: 'tap-n' }, String(tapping.kept.length + tapping.taps.length)),
         h('button', { class: 'primary', onclick: doneTapping }, 'Done'),
         h('button', { onclick: () => { tapping = null; pause(); } }, 'Cancel'))
       : h('div', { class: 'line' },
-        h('button', { disabled: !ready, onclick: startTapping, 'aria-label': 'Tap the measures' }, 'Tap the measures'),
-        tapped ? h('span', { class: 'muted' }, `${t.bars.length} tapped`) : null,
+        h('button', { disabled: !ready, onclick: () => startTapping(), 'aria-label': 'Tap the measures' }, 'Tap the measures'),
+        h('button', { disabled: !ready, onclick: () => startTapping(true), 'aria-label': 'Tap from here', title: 'Keep the measures before where the player is, and tap on from there' }, 'Tap from here'),
+        tapped ? h('span', { class: 'muted' }, `${t.bars.length} of ${measures(t).length} tapped`) : null,
         tapped ? h('button', { onclick: () => { delete t.bars; changed(); } }, 'Clear') : null));
 }
 
@@ -579,7 +634,7 @@ function previewBox(t) {
   if (t.parts.length && t.form.length && t.bpm >= 30 && t.parts.every((p) => p.chords.length)) {
     const n = measures(t).length;
     const times = barTimes(t, n);
-    plan = { times, beats: beatTimes(times, t.beats) };
+    plan = { times, beats: beatTimes(times, beatList(t)) };
     board = chart(formEl, chartEl, t, (m) => go(times[m] ?? 0));
     litAt = -2;
     if (mixer.ctx) clickFrom();

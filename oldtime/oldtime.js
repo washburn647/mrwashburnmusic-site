@@ -1,16 +1,17 @@
 /* Old Time Corner: Kyle's old-time tunes to play along with. Each tune is his recordings of
    fiddle, guitar, banjo, bass and dulcimer, played together (player.js), each with its own
-   volume; the jam (jam.js) shows an animal for each, as big as its volume, playing when it
-   plays. Under it, the tune's form and chords follow along (timing.js), and its sheet music
-   if Kyle added it (sheet.js).
+   volume, at any speed (slower to learn it, keeping its pitch); the jam (jam.js) shows an
+   animal or a stick figure for each, as big as its volume, playing when it plays. Under it, the
+   tune's form and chords follow along (timing.js), and its sheet music if Kyle added it
+   (sheet.js).
    The tunes are what Kyle publishes from the studio (/api/live/oldtime.json), or else the repo's
    oldtime.json (clean.js has their shape); the studio's Try opens the page with Kyle's draft
    (?try, kept on his device). What is shown (animals, chords, sheet music) is kept on the
    device; nothing else is kept or sent, but the site's counts (assets/count.js). */
 
 import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, TRY, cleanOldTime, fileSrc } from './clean.js';
-import { measures, barTimes, where, beatAt, scoreMap } from './timing.js';
-import { Mixer } from './player.js';
+import { measures, barTimes, beatList, where, beatAt, beatOf, scoreMap } from './timing.js';
+import { Mixer, SPEEDS } from './player.js';
 import { jam } from './jam.js';
 import { chart } from './chart.js';
 
@@ -35,7 +36,7 @@ const views = (() => {
 const keepViews = () => { try { localStorage.setItem(VIEWS_KEY, JSON.stringify(views)); } catch (e) { /* private window */ } };
 
 const mixer = new Mixer();
-const stage = jam($('stage'), { onTap: (inst) => tap(inst) });
+const stage = jam($('stage'), { onTap: (inst) => tap(inst), clock: () => clock() });
 let tunes = [];
 let tune = null;       // the tune open
 let plan = null;       // its measures, times and sheet music measures
@@ -71,7 +72,9 @@ async function open(t) {
   $('tune-key').textContent = t.key || '';
   $('tune-key').hidden = !t.key;
   const ms = measures(t);
-  plan = { ms, times: barTimes(t, ms.length), score: scoreMap(t), at: { m: -2 }, beat: null };
+  plan = { ms, times: barTimes(t, ms.length), beats: beatList(t), score: scoreMap(t), at: { m: -2 }, beat: null };
+  mixer.setSpeed(1);
+  showSpeed();
   const have = INSTRUMENTS.filter((i) => t.stems[i]);
   levels = Object.fromEntries(have.map((i) => [i, t.mix?.[i] ?? DEFAULT_LEVEL]));
   lastOn = {};
@@ -101,6 +104,7 @@ async function open(t) {
     $('len').textContent = time(mixer.duration);
   }
   setReady();
+  showSpeed();
   follow();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -184,9 +188,12 @@ function follow(jump = false) {
     plan.at = at;
     light(jump);
   }
-  const b = Math.floor(beatAt(plan.times, tune.beats, t) + 0.02);
+  const b = Math.floor(beatAt(plan.times, plan.beats, t) + 0.02);
   if (mixer.playing && b !== plan.beat) {
-    if (plan.beat !== null && views.jam) stage.beat(((b % tune.beats) + tune.beats) % tune.beats === 0);
+    if (plan.beat !== null && views.jam) {
+      const bar = beatOf(plan.times, plan.beats, t);
+      stage.beat(Math.round(b - bar.first) % bar.n === 0);
+    }
     plan.beat = b;
   }
   if (performance.now() - lastMood > 120 || jump) moods();
@@ -200,8 +207,14 @@ function moods() {
   const t = mixer.time();
   const playing = {};
   for (const inst of INSTRUMENTS) playing[inst] = mixer.playing && mixer.sounding(inst, t);
-  const m = Math.max(0, Math.min(plan.times.length - 2, plan.at.m));
-  stage.moods(playing, (plan.times[m + 1] - plan.times[m]) / tune.beats);
+  stage.moods(playing, beatOf(plan.times, plan.beats, t).secs / mixer.speed);
+}
+
+/* Where the tune is, for the stick figures (jam.js). */
+function clock() {
+  if (!tune || !plan) return { beat: performance.now() / 600, secs: 0.6, running: false };
+  const t = mixer.time();
+  return { beat: beatAt(plan.times, plan.beats, t), secs: beatOf(plan.times, plan.beats, t).secs / mixer.speed, running: mixer.playing };
 }
 
 /* The pass, part and measure being played, lit. */
@@ -229,6 +242,7 @@ function unlock() {
 function play() {
   if (!ready) return;
   mixer.play();
+  stage.wake();
   if (!counted.has(tune.id)) {
     counted.add(tune.id);
     document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'play', key: tune.id } }));
@@ -240,6 +254,7 @@ function play() {
 
 function pause() {
   mixer.pause();
+  stage.wake();
   unlock();
   mark();
   follow(true);
@@ -255,6 +270,27 @@ mixer.onended = () => {
 };
 
 $('play').addEventListener('click', toggle);
+
+/* ---------- speed: slower to learn it, keeping its pitch ---------- */
+
+function showSpeed() {
+  $('speed').hidden = !mixer.canSlow;
+  const v = mixer.speed;
+  $('speed-at').textContent = `${Math.round(v * 100)}%`;
+  $('speed-at').setAttribute('aria-label', v === 1 ? 'Speed: as recorded' : `Speed: ${Math.round(v * 100)}%, back to as recorded`);
+  $('speed').classList.toggle('slow', v !== 1);
+  $('slower').disabled = v <= SPEEDS[0];
+  $('faster').disabled = v >= SPEEDS[SPEEDS.length - 1];
+}
+function setSpeed(v) {
+  mixer.setSpeed(v);
+  showSpeed();
+  follow(true);
+}
+const near = () => SPEEDS.reduce((k, v, i) => (Math.abs(v - mixer.speed) < Math.abs(SPEEDS[k] - mixer.speed) ? i : k), 0);
+$('slower').addEventListener('click', () => setSpeed(SPEEDS[Math.max(0, near() - 1)]));
+$('faster').addEventListener('click', () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, near() + 1)]));
+$('speed-at').addEventListener('click', () => setSpeed(1));
 $('restart').addEventListener('click', () => go(0));
 
 let dragging = false;
@@ -314,7 +350,7 @@ for (const [id, key] of [['v-jam', 'jam'], ['v-chords', 'chords'], ['v-sheet', '
     views[key] = !views[key];
     keepViews();
     showViews();
-    if (key === 'jam') moods();
+    if (key === 'jam') { moods(); stage.wake(); }
   });
 }
 let resizing = 0;

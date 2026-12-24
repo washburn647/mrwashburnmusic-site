@@ -1,13 +1,15 @@
 # Old Time Corner (`/oldtime/`)
 
 Kyle's old-time tunes to play along with. Each tune is his own recording of each instrument
-(fiddle, guitar, banjo, bass, dulcimer), played together, each with its own volume slider. Above
-them is the jam: an animal for each instrument round a rug, as big as its slider, playing while
-its recording has sound in it (at 0 it dozes; tapping it hushes it, and again brings it back).
-Below, the tune's form and chords follow along, and its sheet music if Kyle added it, with the
-measure being played lit. Tapping a pass of the form or a measure goes there. Animals, Chords and
-Sheet music each turn on and off, and that is kept on the device. Nothing else is kept or sent
-(only the site's counts, `assets/count.js`).
+(fiddle, guitar, banjo, bass, dulcimer), played together, each with its own volume slider, at any
+speed from half to 120% (slower to learn it; its pitch stays). Above them is the jam: a player for
+each instrument round a rug, as big as its slider, playing while its recording has sound in it
+(at 0 it dozes; tapping it hushes it, and again brings it back). The two buttons on the stage
+pick Musician Maker's animals or the Music Library's stick figures, as the library does (it
+starts as the library's pick, or the homepage's side). Below, the tune's form and chords follow
+along, and its sheet music if Kyle added it, with the measure being played lit. Tapping a pass of
+the form or a measure goes there. Jam, Chords and Sheet music each turn on and off. What's shown
+is kept on the device; nothing else is kept or sent (only the site's counts, `assets/count.js`).
 
 - `oldtime.json`: the tunes (`clean.js` says what a tune holds, and checks it). The page reads
   what Kyle publishes (`/api/live/oldtime.json`) ahead of it.
@@ -16,11 +18,21 @@ Sheet music each turn on and off, and that is kept on the device. Nothing else i
 - `player.js`: plays the recordings, each decoded whole and started on the same sample (so they
   never drift apart), each through its own volume and its seat's place left or right, then a
   compressor. It also notes when each recording has sound, for the jam.
+- `stretch.js`: the recordings at any speed, on the audio thread (an AudioWorklet, so it plays
+  on with the screen locked): as they are at full speed; slower or faster, in short overlapping
+  pieces (WSOLA) taken from the same places in every recording, so the pitch stays and they stay
+  together. A browser without AudioWorklet plays them as recorded, and shows no speed.
 - `jam.js`, `jam.css`, `art.js`: the jam: Musician Maker's animals (`musician-maker/avatar.js`,
   its `held` option) with `art.js`'s instruments, and how each one plays.
-- `timing.js`: where each measure falls in the recording (from the tempo and first downbeat, or
-  the measures Kyle tapped), and which measures of the sheet music each part is.
-- `chart.js`, `chart.css`: the form and chords, lit as they play (the studio's preview uses them).
+- `figures.js`: the jam's stick figures: the library's (`library/figures.js`) fiddle, guitar and
+  banjo, a plucked bass, and a dulcimer across a lap. They move to the tune's beats (timing.js),
+  so they keep time at any speed.
+- `timing.js`: how a measure is written (`measureOf`), where each measure falls in the recording
+  (from the tempo and first downbeat, or the measures Kyle tapped, each measure as many beats as
+  it has), and which measures of the sheet music each part is.
+- `chart.js`, `chart.css`: the form and chords, lit as they play (the studio's preview uses them):
+  each part's phrases on lines of their own, a chord as wide as its beats, a measure of its own
+  length marked with its beats, and a little gap before each time through the tune.
 - `sheet.js`: the sheet music, drawn by OpenSheetMusicDisplay (`/lesson/vendor`), its measure lit.
   Measures are counted as players count them: a pickup isn't one.
 
@@ -32,12 +44,25 @@ Sheet music each turn on and off, and that is kept on the device. Nothing else i
 2. **+** (new tune): its title and key. Upload each instrument's MP3. An instrument's slider sets
    where that slider starts on the site.
 3. Parts: each part's name (A, B, C; A2 for a part played another way, like a second ending) and
-   its chords, one for each measure, with `|` between measures: `D | D | G | D A`. A part with
-   one chord in every measure can go with spaces: `D D G D`. Form: the parts in the order they're
-   played: `AABB ×3`.
-4. Timing: **Tap the measures** plays from the start: tap on each downbeat, then Done. Or set the
-   beats per minute, beats in a measure and the first downbeat (**Now** puts in where the player
-   is). **Click** plays the beats over the recordings while the chords light up: check by it.
+   its chords, one for each measure, with `|` between measures, and a line for each phrase (the
+   chart shows them so; 4 and 5 measures is fine):
+
+       D | D | G | D            a chord a measure (or with spaces alone: D D G D)
+       D | D | A | D A          D A: the measure split between them
+       D | % | G | %            %: the measure before again
+       D / / A | G / D /        a beat a mark: D for three beats, then A
+       D | G | 3/4 D | A        a measure of its own length (a crooked tune's), here three beats
+       D | G | D | A ×2         the line twice (each time a line of its own)
+
+   With `/` marks a measure is as many beats as its marks, so `D / A /` in a tune of two beats is
+   four: under the parts, the studio names every measure that isn't the tune's length. Form: the
+   parts in the order they're played: `AABB ×3`, `AABB ×3 AA`, `(AABB)×2 C`, `A (BC)×2`.
+4. Timing: **Tap the measures** plays from the start: tap on each downbeat, then Done (the
+   measure each tap starts lights up). A recording that speeds up or slows down is fine this way.
+   To fix a stretch, put the player where it goes wrong and **Tap from here**: the measures before
+   it stay, and it plays from two measures back for the taps to go on from. Or set the beats per
+   minute, beats in a measure and the first downbeat (**Now** puts in where the player is).
+   **Click** plays the beats over the recordings while the chords light up: check by it.
 5. Sheet music, if there is some: a MusicXML file (or .mxl). Each part's measures are the ones
    after the part before; give a part its own (`1-7, 9`) when they aren't, as with first and
    second endings.

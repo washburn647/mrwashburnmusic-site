@@ -2,7 +2,7 @@
    measures for each part), as buttons that go there, with the one being played lit. The page
    (/oldtime/) and the studio's preview draw them the same (chart.css). */
 
-import { measures, passes } from './timing.js';
+import { measures, passes, measureOf, rowsOf } from './timing.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -21,6 +21,8 @@ export function chart(formEl, chartEl, tune, go) {
     const b = el('button', 'pass', p.part);
     b.type = 'button';
     b.dataset.k = String(k);
+    // Each time through the tune starts a little apart from the one before.
+    if (k && p.round !== ps[k - 1].round) b.classList.add('again');
     b.setAttribute('aria-label', `${p.part}, ${k + 1} of ${ps.length}`);
     b.addEventListener('click', () => go(p.first));
     return b;
@@ -30,23 +32,45 @@ export function chart(formEl, chartEl, tune, go) {
     const row = el('div', 'part');
     row.dataset.part = p.name;
     row.append(el('span', 'p-name', p.name));
-    const bars = el('div', 'measures');
-    bars.style.setProperty('--cols', String(Math.min(8, p.chords.length)));
-    bars.style.setProperty('--cols-narrow', String(Math.min(4, p.chords.length)));
-    p.chords.forEach((c, i) => {
-      const b = el('button', 'measure');
-      b.type = 'button';
-      b.dataset.i = String(i);
-      const words = c.split(' ').filter(Boolean);
-      if (words.length > 1) b.classList.add('split');
-      b.append(...(words.length ? words : ['']).map((w) => el('span', null, w)));
-      b.setAttribute('aria-label', `${p.name} ${i + 1}${c ? `, ${c}` : ''}`);
-      b.addEventListener('click', () => toMeasure(p.name, i));
-      bars.append(b);
-    });
-    row.append(bars);
+    const lines = el('div', 'lines');
+    let i = 0;
+    for (const n of rowsOf(p)) {
+      // A line for each phrase: as many boxes as it has measures (up to eight across).
+      const bars = el('div', 'measures');
+      bars.style.setProperty('--cols', String(Math.min(8, n)));
+      bars.style.setProperty('--cols-narrow', String(n <= 6 ? n : Math.min(4, n)));
+      for (const end = i + n; i < end; i++) bars.append(box(p, i));
+      lines.append(bars);
+    }
+    row.append(lines);
     return row;
   }));
+
+  /* A measure's box: its chords (each as wide as its beats), and its beats when they aren't
+     the tune's. */
+  function box(p, i) {
+    const c = p.chords[i];
+    const read = measureOf(c, tune.beats) || { beats: tune.beats, chords: [{ name: c, beats: tune.beats }] };
+    const b = el('button', 'measure');
+    b.type = 'button';
+    b.dataset.i = String(i);
+    const shown = read.chords.length ? read.chords : [{ name: '', beats: read.beats }];
+    if (shown.length > 1) b.classList.add('split');
+    b.append(...shown.map((ch) => {
+      const s = el('span', 'ch', ch.name);
+      s.style.flexGrow = String(ch.beats);
+      return s;
+    }));
+    const odd = read.beats !== tune.beats;
+    if (odd) {
+      b.classList.add('odd');
+      b.append(el('span', 'beats', String(read.beats)));
+    }
+    const words = read.chords.map((ch) => ch.name).filter(Boolean).join(' ');
+    b.setAttribute('aria-label', `${p.name} ${i + 1}${words ? `, ${words}` : ''}${odd ? `, ${read.beats} beats` : ''}`);
+    b.addEventListener('click', () => toMeasure(p.name, i));
+    return b;
+  }
 
   /* A part's measure: in the pass of it being played, or the next one, or the first. */
   function toMeasure(part, i) {

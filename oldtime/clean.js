@@ -9,13 +9,17 @@
    - bpm and beats (a measure's beats) and start (seconds to the first downbeat of the form) say
      where each measure falls. bars, if Kyle tapped them in the studio, are the measures' start
      times themselves (timing.js).
-   - parts: { name (A, B, C, A2...), chords (one per measure; "D G" for two in one), score? }.
-     score: the part's measures in the sheet music ("1-8", "1-7, 9"), when they aren't simply
-     the next ones.
+   - parts: { name (A, B, C, A2...), chords (one per measure, as timing.js measureOf() reads it:
+     "D G" for two in one, "D / / A" a beat a mark, "3/4 D" a measure of its own length), rows?,
+     score? }. rows: how many measures are on each line of the chart, when Kyle wrote the part's
+     phrases on lines of their own ([4, 5]). score: the part's measures in the sheet music
+     ("1-8", "1-7, 9"), when they aren't simply the next ones.
    - form: the parts in the order they're played (["A", "A", "B", "B", ...]).
    - score: the sheet music (MusicXML), the repo's (oldtime/scores/<name>.musicxml) or uploaded
      (/api/live/oldtime/<id>.musicxml).
    - hidden: published but not shown on the page. */
+
+import { measureOf } from './timing.js';
 
 export const INSTRUMENTS = ['fiddle', 'guitar', 'banjo', 'bass', 'dulcimer'];
 export const NAMES = { fiddle: 'Fiddle', guitar: 'Guitar', banjo: 'Banjo', bass: 'Bass', dulcimer: 'Dulcimer' };
@@ -29,6 +33,7 @@ const REPO_AUDIO = /^[\w-]+\.mp3$/;
 const REPO_SCORE = /^[\w-]+\.musicxml$/;
 const LIVE = /^\/api\/live\/oldtime\/([0-9a-f]{16,32})\.(mp3|musicxml)$/;
 const RANGE = /^[\d\s,-]*$/;
+export const CHORD_LEN = 32;
 
 /* The upload id a file names, or null when it's one of the repo's. */
 export function uploadOf(file) {
@@ -95,7 +100,13 @@ export function cleanOldTime(data) {
       if (!p || typeof p !== 'object' || !PART.test(p.name) || names.has(p.name)) return `bad part: ${title}`;
       names.add(p.name);
       if (!Array.isArray(p.chords) || !p.chords.length || p.chords.length > 64) return `bad part: ${title}`;
-      const o = { name: p.name, chords: p.chords.map((c) => str(c, 16)) };
+      const o = { name: p.name, chords: p.chords.map((c) => str(c, CHORD_LEN)) };
+      if (o.chords.some((c) => !measureOf(c, 4))) return `bad chords: ${title}, part ${p.name}`;
+      if (Array.isArray(p.rows) && p.rows.length > 1) {
+        const rows = p.rows.map((n) => num(n, 1, 64));
+        if (rows.some((n) => n === null || !Number.isInteger(n)) || rows.reduce((a, b) => a + b, 0) !== o.chords.length) return `bad part: ${title}`;
+        o.rows = rows;
+      }
       const score = str(p.score, 40);
       if (score && RANGE.test(score) && rangeOf(score).length) o.score = score;
       parts.push(o);
