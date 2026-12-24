@@ -20,13 +20,20 @@ public site: **both** the piece and the performance are public domain, CC0, or C
 While a recording plays, the ones playing it pop up over the bar (`stage.js`): Musician Maker's
 animals with real instruments, a pianist, a string quartet, an orchestra with its conductor. They
 bow, blow and strike on the recording's own notes, rest when it's paused, and duck down when
-another starts. They're only to look at: taps go through them, and with reduced motion they stand still.
+another starts. With reduced motion they stand still.
+
+The two buttons at the top pick animals or stick figures. It starts as the side picked on the
+homepage (Kids or Grown-ups) and is kept on the device. Tapping a musician opens a card about the
+instrument, linked to its exhibit in the museum; taps between them go through to the list.
 
 - `ensembles.js`: who plays on each recording (`TRACKS`), from its credit and what the piece is
   scored for. A recording not listed there is read from its "Played by" in the studio (`guess`):
   "Someone, cello, and Someone, piano", "Berlin Philharmonic Orchestra", "... String Quartet".
   One that names nobody it knows gets a gramophone.
-- `players.js`: each instrument's drawing, who plays it and how it moves.
+- `players.js`: the animals. Each instrument's drawing, who plays it and how it moves.
+- `figures.js`: the same parts as stick figures. A new part goes in both; `parts.js` is what they share.
+- `about.js`: the card. Its words are the museum's (with Kyle's published changes), except for the
+  few players the museum has no exhibit of.
 - `moves/<track id>.json`: the beats, louds and notes they move to, measured ahead of time by
   `tools/library_moves.py` (the page never touches the sound, so it still plays with the screen
   locked). After adding recordings, run it (`pip install librosa`) and commit what it writes;

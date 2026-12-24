@@ -1,14 +1,17 @@
 /* The band over the player: the musicians on the recording pop up from behind the bar, play in
    time with it, rest when it's paused or quiet, and duck down when another recording starts.
-   Who comes out is ensembles.js; what they look like and how they play is players.js.
+   Who comes out is ensembles.js; what they look like and how they play is players.js (the kids'
+   animals) or figures.js (the grown-ups' stick figures).
    What they hear is moves/<track id>.json: beats, louds and notes measured from the recording
    ahead of time (tools/library_moves.py), so the sound itself is never touched and still plays
    with the screen locked. A recording without one gets a steady beat.
-   They're only to look at: hidden from screen readers, and taps go through them. With reduced
-   motion they stand still. */
+   Tapping one tells about their instrument (about.js); taps between them go through to the
+   list. With reduced motion they stand still. */
 
 import { lineupFor, row } from './ensembles.js';
 import { cast, musician } from './players.js';
+import { figure } from './figures.js';
+import { nameOf } from './about.js';
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
 const BACK = 104;     // how much higher the back row stands, in the drawing's units
@@ -57,10 +60,15 @@ export function notesFor(hits, { gap = 0.15, low = false } = {}) {
   return out;
 }
 
-export function makeStage(audio, bar) {
+/* view: 'kids' or 'grownups'. tell(part): someone tapped that player. */
+export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
   const root = document.createElement('div');
   root.className = 'stage';
-  root.setAttribute('aria-hidden', 'true');
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', 'The musicians');
+  const picked = (e) => { const m = e.target.closest?.('.musician[role=button]'); if (m) { e.preventDefault(); tell?.(m.dataset.part); } };
+  root.addEventListener('click', picked);
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') picked(e); });
   bar.append(root);
 
   let show = null;     // { track, box, players, heard, roomy }
@@ -128,7 +136,10 @@ export function makeStage(audio, bar) {
     const W = root.clientWidth, short = innerHeight < 480;
     const front = show.players.filter((p) => !p.back), back = show.players.filter((p) => p.back);
     const H = Math.min(short ? 84 : back.length ? 190 : 148, innerHeight * (back.length ? 0.27 : 0.23));
-    const tall = SHOWN - TOP + (back.length ? BACK : 0);
+    // The figures leave more room over their heads, so the row starts at the tallest one there.
+    const topOf = (list) => Math.min(...list.map((p) => SHOWN - (SHOWN - (p.top ?? TOP)) * (p.solo ? 1.14 : 1)));
+    const tall = view === 'kids' ? SHOWN - TOP + (back.length ? BACK : 0)
+      : SHOWN - (back.length ? Math.min(topOf(front), topOf(back) - BACK) : topOf(front));
     // Neighbors overlap a little (more on a phone, as an orchestra sits) and spread out where there's room.
     const snug = back.length ? 0.8 : 0.94;
     const scale = Math.min(H / tall, (W - 12) / (Math.max(widthOf(front), widthOf(back)) * snug));
@@ -160,11 +171,12 @@ export function makeStage(audio, bar) {
     const old = show;
     if (old) {
       old.box.classList.add('off');
+      old.box.inert = true;
       if (still || calm.matches) old.box.remove(); else setTimeout(() => old.box.remove(), 320);
     }
     const lineup = lineupFor(track);
     const box = document.createElement('div');
-    box.className = `cast${still ? ' still' : ''}`;
+    box.className = `cast ${view}${still ? ' still' : ''}`;
     let front = row(lineup.front, roomy()), back = row(lineup.back, roomy());
     // Six or more in one row would be tiny on a phone: the ones who stand go behind.
     if (!back.length && front.length > 5 && innerWidth < 700) {
@@ -172,7 +184,7 @@ export function makeStage(audio, bar) {
       front = front.filter((p) => LOW.has(p.part));
     }
     const who = cast([...front, ...back]);
-    const players = who.map((w, i) => Object.assign(musician(w, lineup.wear), { back: i >= front.length, on: 0 }));
+    const players = who.map((w, i) => Object.assign((view === 'grownups' && figure({ ...w, i }, lineup.wear)) || musician(w, lineup.wear), { back: i >= front.length, on: 0 }));
     // The back row first, so the front row is drawn over it; they pop up from the middle out.
     const riser = document.createElement('div');
     riser.className = 'riser';
@@ -182,6 +194,12 @@ export function makeStage(audio, bar) {
       p.el.style.setProperty('--wait', `${Math.round((old ? 200 : 0) + far * 55 + (p.back ? 140 : 0))}ms`);
       p.el.style.setProperty('--blink', `${(-Math.random() * 5).toFixed(2)}s`);
       p.el.classList.toggle('back', p.back);
+      if (p.part !== 'listener') {
+        p.el.setAttribute('role', 'button');
+        p.el.tabIndex = 0;
+        p.el.setAttribute('aria-label', nameOf(p.part));
+      }
+      p.el.querySelector('svg').setAttribute('aria-hidden', 'true');
       if (!p.back && !riser.parentNode && back.length) box.append(riser);
       box.append(p.el);
     }
@@ -202,6 +220,7 @@ export function makeStage(audio, bar) {
   calm.addEventListener?.('change', wake);
 
   return {
+    look(v) { if (v !== view) { view = v; if (show) build(show.track); } },
     async play(track) {
       if (show?.track.id === track.id) return;
       heard = hear(null, track.secs);
