@@ -513,6 +513,26 @@
   {
    "file": "video-charlie.jpg",
    "y": 20
+  },
+  {
+   "file": "video-chop-chop.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-grandmas-glasses.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-no-more-pie.jpg",
+   "y": 25
+  },
+  {
+   "file": "video-green-hills.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-spectrogram.jpg",
+   "y": 25
   }
  ],
  "shuffle": true,
