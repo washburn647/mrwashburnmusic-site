@@ -9,6 +9,7 @@ import * as T from '../notation/tune.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
+import * as St from '../notation/staves.js';
 import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
@@ -100,52 +101,60 @@ test('chords are read as people type them', () => {
   for (const bad of ['H', 'Dx', '7', 'D/']) assert.equal(T.chordOf(bad), null, bad);
 });
 
-test('hundreds of changes at random always leave measures full and triplets whole', () => {
+test('hundreds of changes at random, on one staff or several, always leave measures full and triplets whole', () => {
   let seed = 7;
   const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
   let clip = null;
-  // What was put there is there, and what comes after it is what was after it.
+  // What was put there is there, and what comes after it is what was after it. Chords go only from
+  // the first line to the first.
   function paste(t, pos) {
     if (!clip) return;
     const { a, b, next } = T.paste(t, pos, clip);
     const got = T.copy(t, a, b);
     assert.equal(got.len, clip.len);
-    assert.deepEqual(got.chords, clip.chords);
+    if (got.chords && clip.chords) assert.deepEqual(got.chords, clip.chords);
     if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
   for (let r = 0; r < 100; r++) {
-    const t = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 });
+    // One staff and voice, or up to three staves, some with two.
+    const all = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 }), lines = r % 2;
     for (let k = 0; k < 50; k++) {
+      const v = R(T.count(all)), t = T.line(all, v);
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
       const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
       [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
-        () => T.setPickup(t, [0, 24, 48][R(3)]), () => T.setTime(t, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(t, m), () => T.deleteMeasure(t, m),
-        () => T.setEnding(t, m, 1 + R(2)), () => T.setChord(t, { m, t: 0 }, 'G'),
-        () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(t, R(13) - 6, 'major'), () => T.transpose(t, R(13) - 6),
+        () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m),
+        () => T.setEnding(all, m, 1 + R(2)), () => T.setChord(all, { m, t: 0 }, 'G'),
+        () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
         () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
-        () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(t, Object.keys(T.CLEFS)[R(5)])][R(28)]();
-      t.measures.forEach((M, q) => {
-        assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(t, q));
-        assert.ok(M.chords.every((c, k) => c.t < T.cap(t, q) && (!k || c.t > M.chords[k - 1].t)));
-        let inside = false;
-        for (const e of M.ev) {
-          if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, JSON.stringify(e));
-          assert.equal(!!e.tup && e.tup !== 's', inside);
-          inside = e.tup === 's' || e.tup === 'm';
-        }
-        assert.equal(inside, false);
+        () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
+        () => T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
+        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v)][R(33)]();
+      const tidy = structuredClone(all);
+      T.every(all).forEach((L, w) => {
+        L.measures.forEach((M, q) => {
+          assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(all, q));
+          assert.ok(M.chords.every((c, k) => c.t < T.cap(all, q) && (!k || c.t > M.chords[k - 1].t)));
+          let inside = false;
+          for (const e of M.ev) {
+            if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, JSON.stringify(e));
+            assert.equal(!!e.tup && e.tup !== 's', inside);
+            inside = e.tup === 's' || e.tup === 'm';
+          }
+          assert.equal(inside, false);
+        });
+        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)))));
+        T.tidy(T.line(tidy, w));
       });
       // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
-      const tidy = structuredClone(t);
-      T.tidy(tidy);
-      assert.deepEqual(t, tidy);
-      assert.ok(t.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(t, x.n)))));
-      toXML(t);
-      perform(t);
+      assert.deepEqual(all, tidy);
+      assert.ok(all.measures.every((M) => (M.lines?.length || 0) === (all.lines?.length || 0)));
+      toXML(all);
+      perform(all);
     }
   }
 });
@@ -198,7 +207,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:text-is("Download MusicXML")')]);
   assert.equal(d.suggestedFilename(), 'Rabbits & Reels.musicxml');
   file = fs.readFileSync(await d.path(), 'utf8');
-  const back = await p.evaluate(async (xml) => (await import('/notation/xml.js')).fromXML(new DOMParser().parseFromString(xml, 'application/xml')), file);
+  const back = await p.evaluate(async (xml) => (await import('/notation/read.js')).fromXML(new DOMParser().parseFromString(xml, 'application/xml')), file);
   assert.deepEqual(back.lost, []);
   // The empty measures at the end aren't in the file.
   assert.deepEqual(back.tune, { ...tune, measures: tune.measures.slice(0, back.tune.measures.length) });
@@ -470,9 +479,9 @@ test('a file from elsewhere opens as a copy, and says what it left out', async (
 ${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><scoop/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
   await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
   await p.waitForSelector('.ns[data-drawn]');
-  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes, written directions and the other voices');
+  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes and written directions');
   const t = await kept(p);
-  assert.deepEqual([t.title, t.key, t.tempo, ...music(t)], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24']);
+  assert.deepEqual([t.title, t.key, t.tempo, ...music(t), ...music(T.line(t, 1))], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24', 'C4:144']);
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
   await p.waitForFunction(() => /Couldn’t open b.xml/.test(document.querySelector('.status').textContent));

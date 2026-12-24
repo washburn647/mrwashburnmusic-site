@@ -7,7 +7,7 @@ import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
 import { newTune, keyName } from '/notation/tune.js';
-import { fromXML } from '/notation/xml.js';
+import { fromXML } from '/notation/read.js';
 import * as tunes from '/notation/store.js';
 import { readPieceFile, parseXML } from '/lesson/score.js';
 import { sync, beforeSync } from './sync.js';

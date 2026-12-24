@@ -3,7 +3,8 @@
    a measure over. */
 import { parseXML } from '/lesson/score.js';
 import { toXML } from './xml.js';
-import { lastUsed } from './tune.js';
+import { lastUsed, count, evOf } from './tune.js';
+import { staves } from './staves.js';
 
 /* The line each measure would be on, all of them as long, and which it is on that line; a pickup,
    or the second half of a measure split in two, goes with the measure it's next to. */
@@ -16,11 +17,12 @@ function groups(tune, measures, per) {
   });
 }
 /* How much there is on each line, to know when one may fit again. */
-function weigh(measures, list) {
+function weigh(tune, measures, list) {
   const out = [];
   measures.forEach((M, m) => {
-    const n = M.ev.reduce((s, e) => s + 1 + (e.grace?.length || 0) + (e.ly || []).reduce((t, w) => t + (w?.t.length || 0), 0) / 4, 0);
-    out[list[m].line] = (out[list[m].line] || 0) + n + M.chords.length;
+    let n = M.chords.length;
+    for (let v = 0; v < count(tune); v++) for (const e of evOf(M, v)) n += 1 + (e.grace?.length || 0) + (e.ly || []).reduce((t, w) => t + (w?.t.length || 0), 0) / 4;
+    out[list[m].line] = (out[list[m].line] || 0) + n;
   });
   return out;
 }
@@ -30,8 +32,10 @@ function weigh(measures, list) {
     whether the last line is as long as it can be. */
 export async function drawLines(osmd, tune, per, { zoom, tight = new Map(), keepBlank = false, before = () => {} }) {
   const measures = keepBlank ? tune.measures : tune.measures.slice(0, lastUsed(tune) + 1);
-  const list = groups(tune, measures, per), weights = weigh(measures, list);
+  const list = groups(tune, measures, per), weights = weigh(tune, measures, list);
   const size = (line) => Math.max(1, Math.ceil(per / 2 ** (tight.get(line)?.cuts || 0)));
+  // The staves are named once there's more than one.
+  osmd.EngravingRules.RenderPartNames = staves(tune).length > 1;
   for (const [line, was] of tight) if (!(weights[line] >= was.weight)) tight.delete(line);
   for (;;) {
     const lines = new Set([...list.keys()].filter((m) => m && !list[m].part && list[m].nth % size(list[m].line) === 0 && !(m === 1 && list[0].part)));

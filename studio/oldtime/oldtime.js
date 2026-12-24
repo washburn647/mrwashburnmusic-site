@@ -30,7 +30,7 @@ import { measures, barTimes, beatList, beatsOf, tappedBpm, where, scoreMap, beat
 import { Mixer } from '../../oldtime/player.js';
 import { chart } from '../../oldtime/chart.js';
 import { readPieceFile, slimXML, parseXML } from '/lesson/score.js';
-import { fromXML } from '/notation/xml.js';
+import { fromXML } from '/notation/read.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 import { partsOf, formFor } from './tune.js';
 import { pickTune, origin, live } from '../notation/from.js';

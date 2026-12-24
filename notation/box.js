@@ -6,7 +6,8 @@ import * as K from './marks.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's. Returns { chord(at), words(at, verse), lay, el }. */
+    follow: the editor's. Returns { chord(at), words(v, at, verse), lay, el }, v being the line of the
+    tune the words are in. */
 export function boxes({ tune, area, page, change, say, follow }) {
   let open = null;
   // A button in the box leaves the typing where it is.
@@ -51,7 +52,8 @@ export function boxes({ tune, area, page, change, say, follow }) {
       } };
     el.append(...kind.build(b));
     input.addEventListener('keydown', (e) => {
-      const does = { Enter: () => b.keep(), Escape: shut, ...kind.keys(b, e) }[e.key];
+      // Escape is done typing, as in other notation programs: what's there stays, if it can.
+      const does = { Enter: () => b.keep(), Escape: () => b.keep(null, true), ...kind.keys(b, e) }[e.key];
       if (does && !e.isComposing) { e.preventDefault(); does(); }
       e.stopPropagation();
     });
@@ -71,7 +73,7 @@ export function boxes({ tune, area, page, change, say, follow }) {
     get: (at) => T.chordAt(tune, at),
     put: (at, text) => T.setChord(tune, at, text),
     bad: (text) => `${text} isn’t a chord I know`,
-    where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.y - 3.4 * b.sp]; },
+    where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.on[0].y - 3.4 * b.sp]; },
     keys: (b, e) => ({ ' ': beat(b), Tab: () => b.keep(bar(b.at, e.shiftKey ? -1 : 1)) }),
     build: (b) => [b.input, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
   };
@@ -79,9 +81,10 @@ export function boxes({ tune, area, page, change, say, follow }) {
   /* ---- Words ----
      A syllable, as it's typed: "Su-" when its word goes on over the next note, "la_" when it's held. */
 
-  let verse = 0;
+  let verse = 0, v = 0;
+  const line = () => T.line(tune, v);
   const which = h('button', { type: 'button', title: 'Verse (↑ ↓)' });
-  const on = (b, by = 1) => () => b.keep(K.sung(tune, b.at, by));
+  const on = (b, by = 1) => () => b.keep(K.sung(line(), b.at, by));
   /* Space goes on to the next note, and so do a hyphen and a line, which stay with the word. */
   function sign(b, x) {
     const text = b.input.value.trim().replace(/[-_]+$/, '');
@@ -91,15 +94,15 @@ export function boxes({ tune, area, page, change, say, follow }) {
   /* Another verse on the same note: around those there are, and one more. */
   function turn(b, by) {
     b.keep(b.at);
-    const all = Math.min(8, K.verses(tune) + 1);
+    const all = Math.min(8, K.verses(line()) + 1);
     verse = (verse + by + all) % all;
     b.go(b.at);
   }
   const words = {
     name: 'Words', attrs: { maxLength: 60 },
-    get: (at) => { const w = K.wordAt(tune, at, verse); return w ? w.t + (w.to || '') : ''; },
-    put: (at, text) => { const [, t, to] = /^(.*?)([-_]?)[-_]*$/.exec(text); K.word(tune, at, verse, t, to); },
-    where: (at) => { const p = page(), { sp } = p.boxes[at.m]; return [p.xAt(at.m, T.starts(tune.measures[at.m])[at.i]) - 1.8 * sp, p.wordsY(at.m, verse) - 0.7 * sp]; },
+    get: (at) => { const w = K.wordAt(line(), at, verse); return w ? w.t + (w.to || '') : ''; },
+    put: (at, text) => { const [, t, to] = /^(.*?)([-_]?)[-_]*$/.exec(text); K.word(line(), at, verse, t, to); },
+    where: (at) => { const p = page(), { sp } = p.boxes[at.m]; return [p.xAt(at.m, T.starts(line().measures[at.m])[at.i]) - 1.8 * sp, p.wordsY(line(), at.m, verse) - 0.7 * sp]; },
     shown: () => { which.textContent = `${verse + 1}.`; which.setAttribute('aria-label', `Verse ${verse + 1}`); },
     keys: (b, e) => {
       const { value, selectionStart: from, selectionEnd: to } = b.input, all = !from && to === value.length;
@@ -108,7 +111,7 @@ export function boxes({ tune, area, page, change, say, follow }) {
         ...(e.shiftKey ? {} : { ArrowLeft: all || !to ? on(b, -1) : null, ArrowRight: all || from === value.length ? on(b) : null }) };
     },
     build(b) {
-      verse = Math.min(verse, Math.max(0, K.verses(tune) - 1));
+      verse = Math.min(verse, Math.max(0, K.verses(line()) - 1));
       which.onpointerdown = which.onmousedown = (e) => e.preventDefault();
       which.onclick = () => turn(b, 1);
       // As they go in rather than as keys, which an iPad's or a phone's own keyboard may not name.
@@ -123,12 +126,16 @@ export function boxes({ tune, area, page, change, say, follow }) {
         if (!/[\s-]/.test(text)) return;
         e.preventDefault();
         let to = null;
-        change(() => { to = K.words(tune, b.at, verse, text); });
+        change(() => { to = K.words(line(), b.at, verse, text); });
         if (to) b.go(to); else shut();
       });
       return [which, b.input, button('The word goes on (-)', '-', () => sign(b, '-')), button('Next note (Space)', '›', on(b))];
     },
   };
 
-  return { chord: (at) => start(chord, at), words(at, of) { if (of !== undefined) verse = of; start(words, at); }, lay: () => open?.lay(), get el() { return open?.el; } };
+  return {
+    chord: (at) => start(chord, at),
+    words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
+    lay: () => open?.lay(), get el() { return open?.el; },
+  };
 }

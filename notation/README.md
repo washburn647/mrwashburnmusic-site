@@ -1,29 +1,39 @@
 # Notation Station (`/studio/notation/`)
 
-Kyle's notation editor: tunes on one staff, with chord symbols, words, slurs, bowings and other
-marks, dynamics, repeats, first and second endings and playback, saved as MusicXML for the site's
-other tools (and Noteflight, MuseScore).
+Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
+needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
+second endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
 The studio's page comes first; the editor is kept apart from it, for a public page later.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
   measure's events always fill it, so writing a note takes the place of what was there and rests
-  make up the difference; a note too long for its measure goes on into the next, tied.
+  make up the difference; a note too long for its measure goes on into the next, tied. Each staff, and
+  a second voice on one, is a line of music: `line(tune, v)` gives one as if it were a tune by itself,
+  and what changes notes takes that. What changes measures takes the tune, and changes every line.
+- `staves.js`: which staff each line is on, its clef and its name; adding and taking out staves and
+  second voices. A second voice with nothing in it is let go when he leaves it.
 - `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
   dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
   barred again or played over.
-- `xml.js`: a tune as MusicXML (`toXML`), and a MusicXML file as a tune (`fromXML`, with what it
-  couldn't keep, in words). Pickups and the second half of a split measure are `implicit`, as
-  the Old Time Corner counts them; a measure of its own length gets a time signature.
+- `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
+  `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
+  Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
+  the tune, for the tools that want only that, so the chords are over it.
+- `read.js`: a MusicXML file as a tune (`fromXML`), with what it couldn't keep, in words. It takes
+  what other programs write: several parts, two voices on a staff, clefs that change, and instruments
+  written higher or lower than they sound, which come in as they sound.
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
   word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
   lines stay put while he types, and cuts a line in half when that's too much to fit.
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
-  the pictures on the buttons.
+  the pictures on the buttons. He's always on one line of music; in a second voice the band and the
+  line are green.
 - `box.js`: the box that chords and words are typed in, over the music.
-- `perform.js`: what a tune sounds like, as it's marked: repeats, how loud, slurs and staccato, trills,
-  grace notes. `play.js` plays it on the lesson pages' piano (`lesson/sound.js`). It tells an iPad that the page
+- `perform.js`: what a tune sounds like, as it's marked, every staff together: repeats, how loud, slurs
+  and staccato, trills, grace notes. A second voice or a piano's other hand with no dynamics of its own
+  goes by the one above it. `play.js` plays it on the lesson pages' piano (`lesson/sound.js`). It tells an iPad that the page
   plays music (`navigator.audioSession`), or silent mode would mute it.
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
   pages. The print window can save them as a PDF.
@@ -54,6 +64,12 @@ before the note he's on; `/` twice takes its grace notes off.
 Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
 goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
 syllable to a note (`Oh Su-san-na`). A click or a tap on a word or a chord opens it.
+
+L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
+Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
+and picks a note of either voice. The Staff menu has these, and the staff's name and clef, another
+staff under it, a left hand (a bass staff joined to it) and taking it out. Copying, transposing by an
+octave and playing what's selected are for the line he's on; Transpose to a key is for all of them.
 
 Shift with ← → selects by the note, with Ctrl or ⌘ too by the measure; Ctrl or ⌘ with C, X, V and A
 copy, cut, paste and select everything, from one tune to another as well. R writes the measure just
@@ -86,10 +102,5 @@ chord to another key, the near way unless that goes off a fiddle, or by an octav
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-## Next
-
-More than one staff or voice.
-
-Tests: `tests/notation.test.mjs`, `tests/notation-select.test.mjs`, `tests/notation-marks.test.mjs`,
-`tests/notation-sync.test.mjs` and `tests/notation-tools.test.mjs`; `tests/notation-page.mjs` is what
-they share.
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-sync` and
+`-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

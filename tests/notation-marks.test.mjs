@@ -128,7 +128,7 @@ test('it plays as it’s marked', () => {
 
 const S = station();
 const { page, fresh, done } = S;
-const back = (p, xml) => p.evaluate(async (x) => { const { fromXML, toXML } = await import('/notation/xml.js'); const got = fromXML(new DOMParser().parseFromString(x, 'application/xml')); return { ...got, xml: toXML(got.tune) }; }, xml);
+const back = (p, xml) => p.evaluate(async (x) => { const { toXML } = await import('/notation/xml.js'), { fromXML } = await import('/notation/read.js'); const got = fromXML(new DOMParser().parseFromString(x, 'application/xml')); return { ...got, xml: toXML(got.tune) }; }, xml);
 
 test('everything a note can carry is the same after MusicXML and back, and other programs’ ways are read too', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
@@ -228,8 +228,13 @@ test('words are typed under the notes: on with Space or a hyphen, back, another 
   assert.equal(await p.textContent('.ns-box [title^="Verse"]'), '2.');
   await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', 'I come from\n Al-a-'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.deepEqual(carried(await kept(p)).slice(0, 7), ['Oh I', 'Su- come', 'san- from', '', '. Al-', '. a', '']);
-  await type(p, 'x Escape');                                // not kept
-  assert.equal(carried(await kept(p))[6], '');
+  // Escape is done, and keeps the word; a chord that isn't one is let go.
+  await type(p, 'x Escape');
+  assert.deepEqual([carried(await kept(p))[6], await p.locator(box).count()], ['. x', 0]);
+  await type(p, 'Home k h Enter');
+  assert.equal(await p.getAttribute('.ns-box', 'class'), 'ns-box bad');
+  await type(p, 'Escape');
+  assert.deepEqual([(await kept(p)).measures[0].chords, await p.locator(box).count()], [[], 0]);
   // The box is where the words are drawn, and stays there as they spread the notes out.
   await type(p, 'Home Control+l');
   await p.keyboard.type('Strengths ');
@@ -286,18 +291,19 @@ test('on an iPad: marks from their row, a grace note from the piano or the staff
 
 test('a bass clef: letters, the piano and taps go by it, and the tune sounds as it did where it can', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  await p.selectOption('[aria-label="Clef"]', 'bass');
+  const clef = async (name) => { await p.click('summary:text-is("Staff")'); await p.click(`.ns-clefs button:text-is("${name}")`); };
+  await clef('Bass');
   await type(p, '5 d a f');
   assert.equal(music(await kept(p))[0], 'D3:48 A2:48 F#2:48 r:48');
   await p.click('button:text-is("Piano")');
   assert.deepEqual(await p.$$eval('.ns-piano .w', (l) => [l[0].ariaLabel, l.at(-1).ariaLabel]), ['B1', 'E4']);
   await p.click('.ns-piano [aria-label="C4"]');
   assert.equal(music(await kept(p))[0], 'D3:48 A2:48 F#2:48 C4:48');
-  await p.selectOption('[aria-label="Clef"]', 'treble');    // that low, it goes up an octave
+  await clef('Treble');                                     // that low, it goes up an octave
   const t = await kept(p);
   assert.deepEqual([music(t)[0], t.clef], ['D4:48 A3:48 F#3:48 C5:48', undefined]);
   await type(p, 'Control+z');
-  assert.equal(await p.inputValue('[aria-label="Clef"]'), 'bass');
+  assert.equal(await p.getAttribute('.ns-clefs button:text-is("Bass")', 'aria-pressed'), 'true');
   await done(p);
 });
 
