@@ -505,3 +505,6 @@ main { max-width: 1160px; margin: 0 auto; padding: 6px 16px 56px; overflow-x: cl
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
   .confetti { display: none; }
 }
+
+/* "New!" and "Updated" (/assets/fresh/fresh.css): inside a category's tile, which clips. */
+.tile > .fresh-mark { top: 14px; left: auto; right: 14px; font-size: clamp(14px, 1.6vw, 17px); }

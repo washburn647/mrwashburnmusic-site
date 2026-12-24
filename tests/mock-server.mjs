@@ -83,6 +83,8 @@ export function startMock({ headers = false } = {}) {
         if (u.pathname === '/api/count') { state.counts = [...(state.counts || []), body]; return j({ ok: true }); }   // assets/count.js
         // The museum asks before every visit; nothing published is the same as the repo's
         // museum.json, answered without the 404 the browser would log as an error.
+        // The tiles' New and Updated marks (assets/fresh/): none, unless a test sets state.fresh.
+        if (u.pathname === '/api/live/fresh.json') return j(state.fresh || { stamps: {} });
         if (u.pathname === '/api/live/museum.json') return j(fixed('museum/museum.json'));
         if (u.pathname === '/api/live/library.json') return j(fs.readFileSync(path.join(ROOT, 'library', 'library.json'), 'utf8'));
         // The radio's link finder (radioFind in worker/index.js): a made-up station site.
