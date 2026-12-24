@@ -43,6 +43,7 @@ export const TRACKS = {
   'sousa-semper-fidelis': march,
   'sousa-el-capitan': march,
   'offenbach-genevieve-galop': march,
+  'joplin-maple-leaf-rag-1906': march,
 
   'bach-goldberg-aria': piano,
   'bach-goldberg-var-1': piano,
@@ -54,9 +55,12 @@ export const TRACKS = {
   'joplin-pleasant-moments': { front: ['pianola', 'listener'] },
 
   'haydn-lark-quartet-1': quartet,
+  'haydn-lark-quartet-2': quartet,
   'haydn-lark-quartet-4': quartet,
   'dvorak-american-quartet-1': quartet,
   'dvorak-american-quartet-3': quartet,
+  'dvorak-american-quartet-4': quartet,
+  'borodin-nocturne': quartet,
 
   'bach-brandenburg-3-adagio': { front: ['harpsichord', ...strings] },
   'mozart-eine-kleine-nachtmusik-1': LINEUPS.strings,
@@ -67,9 +71,22 @@ export const TRACKS = {
   'vivaldi-winter-2': spring,
   'vivaldi-winter-3': spring,
 
+  // The Carnival of the Animals: each movement's own players (its glass harmonica isn't drawn).
+  'saint-saens-lions-march': { front: ['piano', 'violin', 'violin', 'viola', 'cello', 'bass', 'piano'] },
+  'saint-saens-hens-and-roosters': { front: ['piano', 'clarinet', 'violin', 'violin', 'viola', 'piano'] },
+  'saint-saens-kangaroos': { front: ['piano', 'piano'] },
+  'saint-saens-aviary': { front: ['piano', 'flute!', 'violin', 'violin', 'viola', 'cello', 'bass', 'piano+'] },
+  'saint-saens-fossils': { front: ['piano', 'violin', 'violin+', 'viola', 'cello', 'bass', 'piano'], back: ['clarinet', 'xylophone!'] },
+  'saint-saens-finale': { front: ['piano', 'violin', 'violin+', 'viola', 'cello', 'bass', 'piano'], back: ['flute', 'clarinet', 'xylophone'] },
   'saint-saens-tortues': { front: ['piano', 'violin', 'violin', 'viola', 'cello', 'bass'] },
   'saint-saens-elephant': { front: ['bass', 'piano'] },
   'saint-saens-aquarium': { front: ['piano', 'flute', 'violin', 'violin', 'viola', 'cello', 'piano+'] },
+  'chaminade-concertino': { front: ['flute!', 'piano'] },
+  // Paul Whiteman's big jazz orchestra, with Gershwin at the piano.
+  'gershwin-rhapsody-1924': { front: ['piano!', 'violin', 'violin+', 'sax', 'sax+', 'banjo'], back: ['clarinet', 'horn+', 'trumpet', 'trombone', 'tuba', 'drums'], wear: 'jazz' },
+  'fisk-swing-low-1909': LINEUPS.choir,
+  'fisk-balm-in-gilead-1909': LINEUPS.choir,
+  'tuskegee-go-down-moses-1914': LINEUPS.choir,
   'saint-saens-swan-kindler-1916': { front: ['cello', 'piano'] },
   'dvorak-songs-my-mother-kreisler-1916': { front: ['violin', 'piano'] },
   'arkansaw-traveler-gilliland-robertson-1922': { front: ['fiddle', 'fiddle'] },
@@ -84,6 +101,9 @@ export const TRACKS = {
   'beethoven-eroica-3-scherzo': orchestra('flute', 'oboe', 'clarinet+', 'horn', 'horn', 'horn', 'trumpet+', 'timpani'),
   'smetana-vltava': orchestra('harp', 'flute', 'flute', 'clarinet+', 'bassoon+', 'horn', 'trumpet+', 'tuba', 'timpani'),
   'mendelssohn-hebrides': orchestra(...winds, 'trumpet+', 'timpani'),
+  'mendelssohn-italian-1': orchestra('flute', 'oboe+', 'clarinet', 'bassoon', 'horn', 'trumpet', 'timpani'),
+  'mendelssohn-scottish-2': orchestra(...winds, 'horn+', 'trumpet+', 'timpani'),
+  'beethoven-coriolan-overture': orchestra(...winds, 'trumpet+', 'timpani'),
   'mendelssohn-italian-4-saltarello': orchestra('flute', 'flute', 'oboe+', 'clarinet', 'bassoon', 'horn', 'trumpet+', 'timpani'),
   'mozart-magic-flute-overture': orchestra('flute', 'oboe', 'clarinet+', 'bassoon', 'horn+', 'trumpet', 'trombone', 'timpani'),
   'mozart-marriage-of-figaro-overture': orchestra(...winds, 'trumpet+', 'timpani'),
@@ -108,6 +128,7 @@ const NAMED = [
   [/\btrombone\b/i, 'trombone'], [/\btuba\b/i, 'tuba'],
   [/\bharmonica\b/i, 'harmonica'], [/\bbanjo\b/i, 'banjo'], [/\b(guitar|lute|ukulele)\b/i, 'guitar'], [/\bharp\b/i, 'harp'],
   [/\b(piano|fortepiano|pianist)\b/i, 'piano'],
+  [/\bxylophone\b/i, 'xylophone'],
   [/\b(drums?|percussion)\b/i, 'drums'],
 ];
 

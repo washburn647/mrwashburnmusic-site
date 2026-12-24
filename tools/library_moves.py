@@ -1,7 +1,7 @@
 """Hear what the Music Library's musicians move to (library/stage.js).
 
   pip install librosa
-  python tools/library_moves.py            the recordings that have none yet
+  python tools/library_moves.py            the recordings that have none yet (new.json's too)
   python tools/library_moves.py --all      every recording
   python tools/library_moves.py <id> ...   only these
 
@@ -75,8 +75,12 @@ def listen(track):
 
 
 def main():
-    with open(os.path.join(ROOT, 'library.json'), encoding='utf-8') as f:
-        tracks = json.load(f)['tracks']
+    tracks = []
+    # new.json: recordings waiting in the studio, not on the site yet.
+    for name in ('library.json', 'new.json'):
+        if os.path.exists(os.path.join(ROOT, name)):
+            with open(os.path.join(ROOT, name), encoding='utf-8') as f:
+                tracks += json.load(f)['tracks']
     os.makedirs(MOVES, exist_ok=True)
     ids = {t['id'] for t in tracks}
     for name in os.listdir(MOVES):

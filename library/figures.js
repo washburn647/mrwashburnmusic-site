@@ -12,7 +12,7 @@
 
 import {
   f, clamp, mix, ease, dice, line, shape, tube, GOLD, GOLD_D, SILVER, SILVER_D, FIDDLE, CELLO, BOW,
-  bowed, mixp, sway, finger, TRUMPET, pipe, drum, STICK, MALLET, strike, shiver, CYMBAL, NECK, PEGS,
+  bowed, mixp, sway, finger, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS,
 } from './parts.js';
 import { PARTS } from './players.js';
 
@@ -194,6 +194,14 @@ export const FIGURES = {
     ground: line(`M124 176 L116 ${FLOOR} M156 176 L164 ${FLOOR} M116 ${FLOOR} H164`, 3.4, SILVER_D) + shape('M126 94 H154 Q168 112 168 138 Q168 164 154 182 H126 Z', '#c4505f', 2.6, INK) + line('M154 95 Q168 112 168 138 Q168 164 154 181', 3, GOLD)
       + '<g data-bit="skin"><ellipse cx="0" cy="0" rx="13" ry="44" fill="#fbf6e8" stroke="#8a4f2a" stroke-width="3.6"/></g>',
     move: (m) => ({ l: [120, 98], r: strike(m, true, [98, 126, 26], [82, 122, -34]), lean: 3 + sway(m, 1.5), nod: 4 + sway(m, 4), bits: { skin: { t: `translate(${f(126 + shiver(m) * 1.4)} 138)` } } }),
+  },
+  xylophone: {
+    ext: [42, 158], top: 20, l: small(MALLET), r: small(MALLET),
+    ground: line(`M58 142 V${FLOOR} M142 142 V${FLOOR} M58 186 H142`, 3, SILVER_D) + shape('M50 133 L150 128 V152 L50 147 Z', '#6b3a1e', 2.2, INK) + BARS(52, 140, 96, 30),
+    move: (m) => {
+      const x = [mix(62, 94, bar(m, 0)), mix(106, 138, bar(m, 1))];
+      return { l: strike(m, m.n % 2, [x[0] - 5, 115, 78], [x[0] - 4, 104, 30]), r: strike(m, !(m.n % 2), [x[1] + 5, 115, 102], [x[1] + 4, 104, 150]), lean: sway(m, 1.5), nod: 6 + sway(m, 4) };
+    },
   },
   cymbals: {
     ext: [34, 166], top: 20, l: small(CYMBAL), r: small(CYMBAL),

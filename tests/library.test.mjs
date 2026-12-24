@@ -201,10 +201,12 @@ test('sticks land on their drums and bows slide along themselves, in both views'
   const LANDS = [
     ['timpani', PARTS, 'l', 30, 52, 183, 44, 11], ['timpani', PARTS, 'r', 30, 148, 183, 44, 11],
     ['snare', PARTS, 'l', 28, 100, 182, 42, 12], ['snare', PARTS, 'r', 28, 100, 182, 42, 12],
+    ['xylophone', PARTS, 'l', 30, 63, 185, 35, 14], ['xylophone', PARTS, 'r', 30, 137, 185, 35, 18],
     ['bassdrum', PARTS, 'r', 30, 96, 200, 46, 46],
     ['drums', PARTS, 'l', 28, 48, 186, 28, 8], ['drums', PARTS, 'r', 28, 178, 146, 28, 7],
     ['timpani', FIGURES, 'l', 25.8, 64, 139, 33, 7.6], ['timpani', FIGURES, 'r', 25.8, 136, 139, 33, 7.6],
     ['snare', FIGURES, 'l', 24, 100, 134, 24, 6.7], ['snare', FIGURES, 'r', 24, 100, 134, 24, 6.7],
+    ['xylophone', FIGURES, 'l', 25.8, 76, 140, 23, 10], ['xylophone', FIGURES, 'r', 25.8, 124, 140, 23, 13],
     ['bassdrum', FIGURES, 'r', 25.8, 126, 138, 13, 44],
     ['drums', FIGURES, 'l', 24, 56, 150, 21, 5.9], ['drums', FIGURES, 'r', 24, 162, 113, 22, 5],
   ];

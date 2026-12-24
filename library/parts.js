@@ -61,6 +61,13 @@ export const STICK = line('M-6 0 H27', 4.6, INK) + line('M-6 0 H27', 2.8, '#e9c6
 export const MALLET = line('M-6 0 H27', 4.4, INK) + line('M-6 0 H27', 2.6, '#e9c68f') + `<circle cx="30" cy="0" r="6" fill="#fffdf6" stroke="${INK}" stroke-width="1.8"/>`;
 /* A paw that strikes: on its spot as the note starts, up between notes. down, up: [x, y, turn]. */
 export const strike = (m, mine, down, up) => mixp(down, up, mine ? clamp(Math.min(m.since / 0.16, m.next / 0.1)) * m.on * 0.85 + (1 - m.on) * 0.3 : 0.55);
+/* Which bar of a xylophone a hand is over, a new one each time it strikes: 0 to 1. */
+export const bar = (m, k) => dice(Math.floor((m.n + k) / 2), 7 + k);
+/* A xylophone from the audience's side: the long low bars at the player's left, our right. */
+export const BARS = (x, y, wide, tall, n = 11) => Array.from({ length: n }, (_, i) => {
+  const w = wide / n, h = tall * (0.62 + (0.38 * i) / (n - 1));
+  return `<rect x="${f(x + i * w + w * 0.08)}" y="${f(y - h / 2)}" width="${f(w * 0.84)}" height="${f(h)}" rx="${f(w * 0.2)}" fill="${i % 2 ? '#a3522c' : '#b5643a'}" stroke="#4a1f0e" stroke-width="1.4"/>`;
+}).join('') + line(`M${x + 2} ${f(y - tall * 0.17)} L${x + wide - 2} ${f(y - tall * 0.27)} M${x + 2} ${f(y + tall * 0.17)} L${x + wide - 2} ${f(y + tall * 0.27)}`, 1.4, '#f1dfc0', 'opacity=".7"');
 export const shiver = (m, mine = true) => (mine ? Math.sin(m.since * 60) * clamp(1 - m.since / 0.3) * m.on : 0);
 export const CYMBAL = `<ellipse cx="0" cy="0" rx="14" ry="37" fill="${GOLD}" stroke="${GOLD_D}" stroke-width="2.2"/><ellipse cx="1" cy="0" rx="6" ry="13" fill="#f7dc93" stroke="${GOLD_D}" stroke-width="1"/><path d="M-7 -22 Q-11 0 -7 22" stroke="#fff" stroke-width="1.8" fill="none" opacity=".6"/>`;
 

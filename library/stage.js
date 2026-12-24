@@ -17,7 +17,7 @@ const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
 const BACK = 104;     // how much higher the back row stands, in the drawing's units
 const TOP = 26;      // the drawing's empty space over the ears
 const SHOWN = 205;   // what's below this is behind the bar
-const LOW = new Set(['piano', 'harpsichord', 'drums', 'cello', 'bass', 'banjo', 'tuba', 'triangle']);
+const LOW = new Set(['piano', 'harpsichord', 'drums', 'cello', 'bass', 'banjo', 'tuba', 'triangle', 'xylophone']);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 

@@ -21,7 +21,7 @@
 import { avatarSvg, limbOf } from '../musician-maker/avatar.js';
 import {
   bowed, INK, f, clamp, mix, ease, dice, line, shape, tube, GOLD, FIDDLE, CELLO, BOW, stroke, mixp, sway,
-  finger, TRUMPET, pipe, drum, STICK, MALLET, strike, shiver, CYMBAL, NECK, PEGS, GOLD_D, SILVER, SILVER_D,
+  finger, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS, GOLD_D, SILVER, SILVER_D,
 } from './parts.js';
 
 function violin(size, wood, dark, kinds) {
@@ -218,6 +218,14 @@ export const PARTS = {
     ext: [42, 192], kinds: [['bear'], ['panda']], elbows: 'up', notes: { gap: 0.3, low: true }, r: MALLET,
     front: `<g data-bit="skin"><circle cx="0" cy="0" r="46" fill="#fbf6e8" stroke="#c4505f" stroke-width="9"/><circle cx="0" cy="0" r="51" fill="none" stroke="${INK}" stroke-width="2.4"/><circle cx="0" cy="0" r="41" fill="none" stroke="${INK}" stroke-width="1.2" opacity=".5"/><path d="M0 -18 L4.4 -6 H17 L7 1.6 L10.6 14 L0 6.6 L-10.6 14 L-7 1.6 L-17 -6 H-4.4 Z" fill="${GOLD}"/></g>`,
     move: (m) => ({ l: [58, 162], r: strike(m, true, [150, 172, 168], [168, 146, 214]), head: sway(m, 6), bits: { skin: { t: `translate(96 200) scale(${f(100 + shiver(m) * 2.5) / 100})` } } }),
+  },
+  xylophone: {
+    ext: [18, 182], kinds: [['tiger'], ['raccoon']], elbows: 'up', notes: { gap: 0.11 }, l: MALLET, r: MALLET,
+    front: line('M34 196 V222 M166 196 V222', 6, '#4a1f0e') + shape('M24 176 L176 168 V204 L24 197 Z', '#6b3a1e', 2.4, INK) + BARS(26, 186, 148, 44),
+    move: (m) => {
+      const x = [mix(40, 92, bar(m, 0)), mix(108, 160, bar(m, 1))];
+      return { l: strike(m, m.n % 2, [x[0] - 6, 157, 78], [x[0] - 4, 144, 40]), r: strike(m, !(m.n % 2), [x[1] + 6, 157, 102], [x[1] + 4, 144, 140]), head: ((m.n % 2 ? x[0] : x[1]) - 100) * 0.08 + sway(m, 4) };
+    },
   },
   cymbals: {
     ext: [18, 182], kinds: [['monkey']], notes: { gap: 0.45, need: 0.72 }, l: CYMBAL, r: CYMBAL,
