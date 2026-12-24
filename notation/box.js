@@ -1,0 +1,134 @@
+/* Typing over the music: a chord above a beat, or the words under the notes. There's one box at a
+   time. It goes along from place to place, keeping what's typed, and stays with the music as that's
+   drawn again. */
+import * as T from './tune.js';
+import * as K from './marks.js';
+import { h } from './parts.js';
+
+/** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
+    follow: the editor's. Returns { chord(at), words(at, verse), lay, el }. */
+export function boxes({ tune, area, page, change, say, follow }) {
+  let open = null;
+  // A button in the box leaves the typing where it is.
+  const button = (label, body, does) => h('button', { type: 'button', title: label, 'aria-label': label.replace(/ \(.*/, ''), onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: does }, body);
+
+  /* kind: { name, attrs, get(at) → text, put(at, text) → false when it can't, bad(text) → why not,
+     where(at) → [x, y], shown(), keys(b, e) → { key: does }, build(b) → what's in the box }. */
+  function start(kind, at) {
+    open?.keep(null, true);
+    if (!page()?.boxes[at?.m]) return;
+    const input = h('input', { 'aria-label': kind.name, autocomplete: 'off', autocapitalize: 'none', ...kind.attrs });
+    for (const [k, v] of [['autocorrect', 'off'], ['spellcheck', 'false']]) input.setAttribute(k, v);
+    const el = h('div', { class: 'ns-box' });
+    const b = open = { el, input, at, was: '',
+      lay() {
+        if (!page().boxes[b.at.m]) return;
+        const [x, y] = kind.where(b.at);
+        Object.assign(el.style, { left: `${Math.max(0, Math.min(x - input.offsetLeft, area.clientWidth - 20 - el.offsetWidth))}px`, top: `${y - input.offsetHeight / 2}px` });
+      },
+      go(to) {
+        b.at = to;
+        b.was = input.value = kind.get(to);
+        kind.shown?.();
+        b.lay();
+        input.focus({ preventScroll: true });
+        input.select();
+        follow();
+      },
+      /* Keeps what's typed, then goes on to another place, or closes. False when it can't be kept;
+         on leaving, that's let go. */
+      keep(to = null, leaving = false) {
+        if (open !== b) return true;
+        const text = input.value.trim();
+        if (text !== b.was && change(() => kind.put(b.at, text)) === false && !leaving) {
+          el.classList.add('bad');
+          say(kind.bad(text));
+          input.select();
+          return false;
+        }
+        if (to) b.go(to); else shut();
+        return true;
+      } };
+    el.append(...kind.build(b));
+    input.addEventListener('keydown', (e) => {
+      const does = { Enter: () => b.keep(), Escape: shut, ...kind.keys(b, e) }[e.key];
+      if (does && !e.isComposing) { e.preventDefault(); does(); }
+      e.stopPropagation();
+    });
+    input.addEventListener('input', () => el.classList.remove('bad'));
+    input.addEventListener('blur', () => setTimeout(() => { if (!el.contains(document.activeElement) && document.hasFocus()) b.keep(null, true); }));
+    area.append(el);
+    b.go(at);
+  }
+  function shut() { const b = open; open = null; b?.el.remove(); }
+
+  /* ---- Chords ---- */
+
+  const bar = (at, k) => (tune.measures[at.m + k] ? { m: at.m + k, t: 0 } : null);
+  const beat = (b) => () => b.keep(T.nextBeat(tune, b.at));
+  const chord = {
+    name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' },
+    get: (at) => T.chordAt(tune, at),
+    put: (at, text) => T.setChord(tune, at, text),
+    bad: (text) => `${text} isn’t a chord I know`,
+    where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.y - 3.4 * b.sp]; },
+    keys: (b, e) => ({ ' ': beat(b), Tab: () => b.keep(bar(b.at, e.shiftKey ? -1 : 1)) }),
+    build: (b) => [b.input, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
+  };
+
+  /* ---- Words ----
+     A syllable, as it's typed: "Su-" when its word goes on over the next note, "la_" when it's held. */
+
+  let verse = 0;
+  const which = h('button', { type: 'button', title: 'Verse (↑ ↓)' });
+  const on = (b, by = 1) => () => b.keep(K.sung(tune, b.at, by));
+  /* Space goes on to the next note, and so do a hyphen and a line, which stay with the word. */
+  function sign(b, x) {
+    const text = b.input.value.trim().replace(/[-_]+$/, '');
+    if (x !== ' ' && text) b.input.value = text + x;
+    on(b)();
+  }
+  /* Another verse on the same note: around those there are, and one more. */
+  function turn(b, by) {
+    b.keep(b.at);
+    const all = Math.min(8, K.verses(tune) + 1);
+    verse = (verse + by + all) % all;
+    b.go(b.at);
+  }
+  const words = {
+    name: 'Words', attrs: { maxLength: 60 },
+    get: (at) => { const w = K.wordAt(tune, at, verse); return w ? w.t + (w.to || '') : ''; },
+    put: (at, text) => { const [, t, to] = /^(.*?)([-_]?)[-_]*$/.exec(text); K.word(tune, at, verse, t, to); },
+    where: (at) => { const p = page(), { sp } = p.boxes[at.m]; return [p.xAt(at.m, T.starts(tune.measures[at.m])[at.i]) - 1.8 * sp, p.wordsY(at.m, verse) - 0.7 * sp]; },
+    shown: () => { which.textContent = `${verse + 1}.`; which.setAttribute('aria-label', `Verse ${verse + 1}`); },
+    keys: (b, e) => {
+      const { value, selectionStart: from, selectionEnd: to } = b.input, all = !from && to === value.length;
+      return { Tab: on(b, e.shiftKey ? -1 : 1), ArrowDown: () => turn(b, 1), ArrowUp: () => turn(b, -1), Backspace: value ? null : on(b, -1),
+        // From either end of a word, to the note next to it.
+        ...(e.shiftKey ? {} : { ArrowLeft: all || !to ? on(b, -1) : null, ArrowRight: all || from === value.length ? on(b) : null }) };
+    },
+    build(b) {
+      verse = Math.min(verse, Math.max(0, K.verses(tune) - 1));
+      which.onpointerdown = which.onmousedown = (e) => e.preventDefault();
+      which.onclick = () => turn(b, 1);
+      // As they go in rather than as keys, which an iPad's or a phone's own keyboard may not name.
+      b.input.addEventListener('beforeinput', (e) => {
+        if (![' ', '-', '_'].includes(e.data) || b.input.selectionEnd < b.input.value.length) return;
+        e.preventDefault();
+        sign(b, e.data);
+      });
+      // Whole lines of them at once go a syllable to a note.
+      b.input.addEventListener('paste', (e) => {
+        const text = e.clipboardData.getData('text').trim();
+        if (!/[\s-]/.test(text)) return;
+        e.preventDefault();
+        let to = null;
+        change(() => { to = K.words(tune, b.at, verse, text); });
+        if (to) b.go(to); else shut();
+      });
+      return [which, b.input, button('The word goes on (-)', '-', () => sign(b, '-')), button('Next note (Space)', '›', on(b))];
+    },
+  };
+
+  return { chord: (at) => start(chord, at), words(at, of) { if (of !== undefined) verse = of; start(words, at); }, lay: () => open?.lay(), get el() { return open?.el; } };
+}

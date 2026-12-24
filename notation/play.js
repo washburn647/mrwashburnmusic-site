@@ -1,6 +1,7 @@
 /* Plays a tune on the lesson pages' piano (lesson/sound.js), and the note just written. */
 import * as snd from '/lesson/sound.js';
-import { performance as perform, midi, beatOf, Q } from './tune.js';
+import { midi, beatOf, Q } from './tune.js';
+import { performance as perform } from './perform.js';
 
 let inst = null;       // the recorded piano once it's in; until then, and without it, sound.js's own tone
 const ready = async () => {
@@ -35,7 +36,7 @@ export async function play(tune, from, { only, at, done }) {
     const now = snd.now() - t0;
     while (n < notes.length && notes[n].t * beat < now + 0.3) {
       const x = notes[n++];
-      stops.add(strike(x.midi, t0 + x.t * beat, x.dur * beat * 0.96, { vol: 0.25, dest: bus }));
+      stops.add(strike(x.midi, t0 + x.t * beat, x.dur * beat * x.gate, { vol: 0.25 * x.vol, dest: bus }));
     }
     let shown = null;
     while (s < steps.length && steps[s].t * beat <= now) shown = steps[s++];

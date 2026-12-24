@@ -38,3 +38,16 @@ export const REST = '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6
 export const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
 /* Play the last measure again: the sign for it in a part. */
 export const SAME = '<path d="M22 4h4L10 28H6z"/><circle cx="9" cy="10" r="2.6"/><circle cx="23" cy="22" r="2.6"/>';
+export const SLUR = '<path d="M3 13Q14 0 29 7Q15 4 3 13z"/><ellipse cx="4.5" cy="20" rx="4" ry="3" transform="rotate(-20 4.5 20)"/><ellipse cx="27.5" cy="14" rx="4" ry="3" transform="rotate(-20 27.5 14)"/>';
+/* The marks a note can have (marks.js), how loud, and a grace note. */
+const line = (d, more = '') => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" ${more}/>`;
+const word = (t) => `<text x="16" y="17.5" text-anchor="middle" font-family="Times New Roman, Times, serif" font-style="italic" font-weight="700" font-size="21">${t}</text>`;
+export const MARK = {
+  staccato: '<circle cx="16" cy="12" r="2.8"/>', tenuto: line('M8 12h16'), accent: line('M8 6l16 6-16 6'), 'strong-accent': line('M10 19l6-14 6 14'),
+  'down-bow': '<path d="M8 4h16v16h-2.4V9.5H10.4V20H8z"/>', 'up-bow': line('M10 4l6 16 6-16'),
+  'trill-mark': word('tr'), mordent: line('M5 14l4-5 5 6 4-6 5 6 4-5M16 4v17'), turn: line('M6 12c0-6 6-6 10 0s10 6 10 0M6 12a1 1 0 1 0 2 1M26 12a1 1 0 1 0-2-1'),
+  fermata: `${line('M5 18a11 11 0 0 1 22 0')}<circle cx="16" cy="16.5" r="2.4"/>`,
+};
+export const LOUD = Object.fromEntries(['pp', 'p', 'mp', 'mf', 'f', 'ff'].map((d) => [d, word(d)]));
+export const HAIR = { '<': line('M28 5L4 12l24 7'), '>': line('M4 5l24 7-24 7') };
+export const GRACE = `<ellipse cx="12" cy="19" rx="4.4" ry="3.2" transform="rotate(-22 12 19)"/><path d="M15.2 3h1.5v15h-1.5zM15.5 3c1 4 6 4 4.5 9 0-2.5-2-4-4.5-4.5z"/>${line('M9 13l13-7', 'style="stroke-width:1.5"')}`;

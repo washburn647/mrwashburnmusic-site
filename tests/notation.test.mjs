@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../notation/tune.js';
 import { toXML } from '../notation/xml.js';
+import { performance as perform } from '../notation/perform.js';
+import * as K from '../notation/marks.js';
 import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
@@ -109,7 +111,7 @@ test('hundreds of changes at random always leave measures full and triplets whol
     const got = T.copy(t, a, b);
     assert.equal(got.len, clip.len);
     assert.deepEqual(got.chords, clip.chords);
-    if (clip.ev.every((e) => !e.tup)) assert.deepEqual(sounds(got), sounds(clip));
+    if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
@@ -118,12 +120,14 @@ test('hundreds of changes at random always leave measures full and triplets whol
     for (let k = 0; k < 50; k++) {
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
       const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
-      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: 28 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
+      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
         () => T.setPickup(t, [0, 24, 48][R(3)]), () => T.setTime(t, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(t, m), () => T.deleteMeasure(t, m),
         () => T.setEnding(t, m, 1 + R(2)), () => T.setChord(t, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(t, R(13) - 6, 'major'), () => T.transpose(t, R(13) - 6),
-        () => { clip = T.copy(t, a, b); }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos)][R(21)]();
+        () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
+        () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
+        () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(t, Object.keys(T.CLEFS)[R(5)])][R(28)]();
       t.measures.forEach((M, q) => {
         assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(t, q));
         assert.ok(M.chords.every((c, k) => c.t < T.cap(t, q) && (!k || c.t > M.chords[k - 1].t)));
@@ -135,8 +139,13 @@ test('hundreds of changes at random always leave measures full and triplets whol
         }
         assert.equal(inside, false);
       });
+      // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
+      const tidy = structuredClone(t);
+      T.tidy(tidy);
+      assert.deepEqual(t, tidy);
+      assert.ok(t.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(t, x.n)))));
       toXML(t);
-      T.performance(t);
+      perform(t);
     }
   }
 });
@@ -179,7 +188,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.keyboard.type('Q'); await p.keyboard.press('Enter');
   assert.equal(await p.textContent('.ns-status'), 'Q isn’t a chord I know');
   await p.keyboard.type('G'); await p.keyboard.press('Enter');
-  await p.waitForSelector('.ns-chord', { state: 'detached' });
+  await p.waitForSelector('.ns-box', { state: 'detached' });
   const tune = await kept(p);
   assert.deepEqual(tune.measures.slice(0, 3).map((M) => M.chords), [[], [{ t: 0, name: 'D' }, { t: 48, name: 'A7/C#' }], [{ t: 0, name: 'G' }]]);
   // Still there after a reload, and in the list.
@@ -441,8 +450,8 @@ test('Play goes through the repeat and stops at the end', async () => {
     const s = await import('/notation/store.js');
     await new Promise((ok) => setTimeout(ok, 600));
     const { tune } = await s.get(location.hash.slice(1));
-    const T2 = await import('/notation/tune.js');
-    return T2.performance(tune).notes.slice(0, 5).map((x) => x.midi);
+    const P = await import('/notation/perform.js');
+    return P.performance(tune).notes.slice(0, 5).map((x) => x.midi);
   });
   assert.deepEqual(heard, [74, 78, 74, 78]);
   await p.keyboard.press('Home');
@@ -458,10 +467,10 @@ test('a file from elsewhere opens as a copy, and says what it left out', async (
   const note = (s, o, d, more = '') => `<note><pitch><step>${s}</step><octave>${o}</octave></pitch><duration>${d}</duration><voice>1</voice>${more}</note>`;
   const xml = `<score-partwise version="3.1"><movement-title>From Noteflight</movement-title><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">
 <measure number="1"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Slow</words></direction-type><sound tempo="90"/></direction>
-${note('B', 4, 5)}${note('C', 5, 1, '<lyric><text>la</text></lyric>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
+${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><scoop/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
   await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
   await p.waitForSelector('.ns[data-drawn]');
-  assert.equal(await p.textContent('.status'), 'Opened a copy without lyrics, written directions and the other voices');
+  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes, written directions and the other voices');
   const t = await kept(p);
   assert.deepEqual([t.title, t.key, t.tempo, ...music(t)], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24']);
   await p.click('a:text-is("‹ Tunes")');

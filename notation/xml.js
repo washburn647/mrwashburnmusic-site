@@ -1,5 +1,6 @@
 /* A tune (tune.js) as MusicXML, and MusicXML as a tune. */
-import { Q, VALUES, VALUE_NAMES, KINDS, MODES, full, cap, phase, starts, isRest, lastUsed, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, LOW, HIGH } from './tune.js';
+import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, phase, starts, isRest, lastUsed, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, within, tidy, carried } from './tune.js';
+import { MARKS, DYNAMICS } from './marks.js';
 
 const STEPS = 'CDEFGAB';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -42,23 +43,37 @@ function harmony(c, offset) {
   return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${x.kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
 }
 
-/** The tune as MusicXML text. perLine: also says where each line of music starts (the editor's
-    own view, so the lines stay put while he types). keepBlank: with the empty measures at the
-    end, which a finished file leaves out. */
-export function toXML(tune, { perLine = 0, keepBlank = false } = {}) {
+const direction = (inside, more = '') => `<direction placement="below"><direction-type>${inside}</direction-type>${more}</direction>`;
+/* A note's marks, inside its <notations>. */
+function marksXML(marks = []) {
+  const list = (where) => marks.filter((x) => MARKS[x].in === where).map((x) => `<${x}/>`).join('');
+  return ['ornaments', 'technical', 'articulations'].map((where) => (list(where) ? `<${where}>${list(where)}</${where}>` : '')).join('') + (marks.includes('fermata') ? '<fermata/>' : '');
+}
+/* Its words: a syllable is the start, middle or end of a word by what the one before it does. */
+function wordsXML(e, joined) {
+  return (e.ly || []).map((w, v) => {
+    if (!w) return '';
+    const on = w.to === '-', from = joined[v];
+    joined[v] = on;
+    return `<lyric number="${v + 1}"><syllabic>${from ? (on ? 'middle' : 'end') : on ? 'begin' : 'single'}</syllabic><text>${esc(w.t)}</text>${w.to === '_' ? '<extend/>' : ''}</lyric>`;
+  }).join('');
+}
+
+/** The tune as MusicXML text. lines: also says which measures start a line of music (for the
+    editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end,
+    which a finished file leaves out. */
+export function toXML(tune, { lines = null, keepBlank = false } = {}) {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune);
   const beat = beatOf(tune);
-  let number = 0, shown = full(tune), line = 0, out = '';
-  let held = new Set();
+  let number = 0, shown = full(tune), out = '';
+  let held = new Set(), before = null, slurs = 1;          // before: the event before this one, in any measure
+  const joined = [], clef = CLEFS[tune.clef || 'treble'];
   for (let m = 0; m <= last; m++) {
     const M = tune.measures[m], s = starts(M), size = cap(tune, m);
     const part = (m === 0 && !!tune.pickup) || !!M.cont;
     if (!part) number++;
     let x = `<measure number="${part ? (m ? `X${number}` : 0) : number}"${part ? ' implicit="yes"' : ''}>`;
-    if (perLine && m && !part) {
-      if (line === perLine) { x += '<print new-system="yes"/>'; line = 0; }
-    }
-    if (!part) line++;
+    if (lines?.has(m)) x += '<print new-system="yes"/>';
     const attrs = [];
     if (!m) {
       attrs.push(`<divisions>${Q}</divisions><key><fifths>${tune.key}</fifths><mode>${tune.mode}</mode></key>`);
@@ -69,7 +84,7 @@ export function toXML(tune, { perLine = 0, keepBlank = false } = {}) {
       attrs.push(`<time><beats>${want / (4 * Q / unit)}</beats><beat-type>${unit}</beat-type></time>`);
       shown = want;
     }
-    if (!m) attrs.push('<clef><sign>G</sign><line>2</line></clef>');
+    if (!m) attrs.push(`<clef><sign>${clef.sign}</sign><line>${clef.line}</line>${clef.octave ? `<clef-octave-change>${clef.octave}</clef-octave-change>` : ''}</clef>`);
     const starting = M.end && tune.measures[m - 1]?.end !== M.end;
     if (M.rs || starting) x += `<barline location="left">${M.rs ? '<bar-style>heavy-light</bar-style>' : ''}${starting ? `<ending number="${M.end}" type="start"/>` : ''}${M.rs ? '<repeat direction="forward"/>' : ''}</barline>`;
     if (attrs.length) x += `<attributes>${attrs.join('')}</attributes>`;
@@ -79,29 +94,48 @@ export function toXML(tune, { perLine = 0, keepBlank = false } = {}) {
     }
     const bm = beams(tune, m);
     const reads = new Map();
+    /* A pitch, with the accidental it needs here. */
+    const pitchXML = (q) => `<pitch><step>${STEPS[q.n % 7]}</step>${q.a ? `<alter>${q.a}</alter>` : ''}<octave>${Math.floor(q.n / 7)}</octave></pitch>`;
+    const accidental = (q) => {
+      const was = reads.has(q.n) ? reads.get(q.n) : keyAlter(tune.key, q.n);
+      reads.set(q.n, q.a);
+      return was !== q.a ? `<accidental>${ACC[q.a]}</accidental>` : '';
+    };
+    const graceXML = (list = []) => list.map((q, k) => {
+      const beam = list.length < 2 ? '' : [1, 2].map((l) => `<beam number="${l}">${k ? (k < list.length - 1 ? 'continue' : 'end') : 'begin'}</beam>`).join('');
+      return `<note><grace${list.length < 2 ? ' slash="yes"' : ''}/>${pitchXML(q)}<voice>1</voice><type>${list.length < 2 ? 'eighth' : '16th'}</type>${accidental(q)}${beam}</note>`;
+    }).join('');
     M.ev.forEach((e, i) => {
+      const reached = before?.slur, hair = before?.hair;
+      const following = M.ev[i + 1] || tune.measures[m + 1]?.ev[0];
+      before = e;
       for (const c of M.chords) if (c.t >= s[i] && c.t < s[i] + e.len) x += harmony(c, c.t - s[i]);
+      if (e.dyn) x += direction(`<dynamics><${e.dyn}/></dynamics>`);
+      if (e.hair && e.hair !== hair) x += direction(`<wedge type="${e.hair === '<' ? 'crescendo' : 'diminuendo'}"/>`);
+      const lull = e.hair && (e.hair !== following?.hair || (m === last && i === M.ev.length - 1)) ? direction('<wedge type="stop"/>') : '';
       const type = e.full ? '' : `<type>${VALUE_NAMES[e.d]}</type>${'<dot/>'.repeat(e.dots)}`;
       const tup = e.tup ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : '';
       const mark = e.tup === 's' ? '<tuplet type="start" bracket="yes"/>' : e.tup === 'e' ? '<tuplet type="stop"/>' : '';
       if (isRest(e)) {
-        x += `<note><rest${e.full ? ' measure="yes"' : ''}/><duration>${e.len}</duration><voice>1</voice>${type}${tup}${mark ? `<notations>${mark}</notations>` : ''}</note>`;
+        x += `<note><rest${e.full ? ' measure="yes"' : ''}/><duration>${e.len}</duration><voice>1</voice>${type}${tup}${mark ? `<notations>${mark}</notations>` : ''}</note>${lull}`;
         held = new Set();
         return;
       }
+      // One slur ends before another starts on the same note, so they're numbered 1 and 2 in turn.
+      const ends = reached && e.slur !== true ? `<slur type="stop" number="${slurs % 2 + 1}"/>` : '';
+      const begins = e.slur && (!reached || e.slur === 's') ? `<slur type="start" number="${++slurs % 2 + 1}"/>` : '';
+      x += graceXML(e.grace);
       const now = new Set();
-      const following = M.ev[i + 1] || tune.measures[m + 1]?.ev[0];
       e.p.forEach((q, k) => {
         const id = midi(q), stop = held.has(id), start = !!e.tie && !!following?.p.some((y) => midi(y) === id);
         if (start) now.add(id);
-        const was = reads.has(q.n) ? reads.get(q.n) : keyAlter(tune.key, q.n);
-        const acc = was !== q.a && !stop ? `<accidental>${ACC[q.a]}</accidental>` : '';
-        if (!stop) reads.set(q.n, q.a);
-        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${k ? '' : mark}`;
-        x += `<note>${k ? '<chord/>' : ''}<pitch><step>${STEPS[q.n % 7]}</step>${q.a ? `<alter>${q.a}</alter>` : ''}<octave>${Math.floor(q.n / 7)}</octave></pitch><duration>${e.len}</duration>`
+        const acc = stop ? '' : accidental(q);
+        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${k ? '' : ends + begins + mark + marksXML(e.marks)}`;
+        x += `<note>${k ? '<chord/>' : ''}${pitchXML(q)}<duration>${e.len}</duration>`
           + `${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}<voice>1</voice>${type}${acc}${tup}`
-          + `${k ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks ? `<notations>${marks}</notations>` : ''}</note>`;
+          + `${k ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks ? `<notations>${marks}</notations>` : ''}${k ? '' : wordsXML(e, joined)}</note>`;
       });
+      x += lull;
       held = now;
     });
     const stopping = M.end && (m === last || tune.measures[m + 1].end !== M.end);
@@ -127,11 +161,8 @@ export function fromXML(doc) {
   if (!parts.length || !parts[0].querySelector('measure')) throw new Error('There’s no music in that file');
   if (parts.length > 1) lost.add('the other parts');
   const has = (sel) => parts[0].querySelector(sel);
-  if (has('lyric')) lost.add('lyrics');
-  if (has('slur')) lost.add('slurs');
-  if (has('dynamics, wedge')) lost.add('dynamics');
-  if (has('articulations, ornaments, technical, fermata')) lost.add('articulations and ornaments');
-  if (has('grace')) lost.add('grace notes');
+  if ([...parts[0].querySelectorAll('articulations > *, ornaments > *, technical > *')].some((x) => !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark')) lost.add('some marks on notes');
+  if ([...parts[0].querySelectorAll('dynamics > *')].some((x) => !DYNAMICS.includes(x.nodeName))) lost.add('some dynamics');
   if (has('segno, coda, sound[dacapo], sound[dalsegno]')) lost.add('D.C., D.S. and coda marks');
   if (has('direction words, rehearsal')) lost.add('written directions');
   const credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
@@ -139,7 +170,10 @@ export function fromXML(doc) {
     composer: text(doc, 'identification > creator[type="composer"]'), key: 0, mode: 'major', time: [4, 4], tempo: 100, pickup: 0, measures: [] };
   const sound = Number(doc.querySelector('sound[tempo]')?.getAttribute('tempo'));
   const met = doc.querySelector('metronome');
-  let div = 1, voice = null, staff = null, keyed = false, timed = false, size = 192, ending = 0;
+  let div = 1, voice = null, staff = null, keyed = false, timed = false, clefed = false, size = 192, ending = 0;
+  let began = 0;                               // when this measure starts, in ticks from the first
+  const loud = [], wedges = [], slurs = [];    // dynamics { t, how }, hairpins { t, to, way }, slurs [first note, last]
+  const openSlurs = new Map(), graces = [];
   for (const el of parts[0].querySelectorAll(':scope > measure')) {
     const M = { ev: [], chords: [] };
     const notes = [];                          // { t, len, d, dots, p, tie, tup }
@@ -160,8 +194,14 @@ export function fromXML(doc) {
           size = time[0] * 192 / time[1];
           if (!timed) { tune.time = time; timed = true; }
         }
-        const c = kid(x, 'clef');
-        if (c && text(c, 'sign') !== 'G') lost.add('the clef (it’s in treble clef here)');
+        const c = [...x.querySelectorAll('clef')].find((y) => (y.getAttribute('number') || '1') === '1');
+        if (c) {
+          const is = Object.keys(CLEFS).find((k) => CLEFS[k].sign === text(c, 'sign') && CLEFS[k].line === (num(c, 'line') || CLEFS[k].line) && (CLEFS[k].octave || 0) === num(c, 'clef-octave-change'));
+          if (clefed && is !== (tune.clef || 'treble')) lost.add('changes of clef');
+          else if (!is) lost.add('the clef (it’s in treble clef here)');
+          else if (!clefed && is !== 'treble') tune.clef = is;
+          clefed = true;
+        }
         if (x.querySelector('transpose')) lost.add('the instrument’s transposition');
       } else if (x.nodeName === 'backup') t -= num(x, 'duration') / div * Q;
       else if (x.nodeName === 'forward') t += num(x, 'duration') / div * Q;
@@ -183,8 +223,17 @@ export function fromXML(doc) {
         if (x.querySelector('degree')) lost.add('added notes in chord symbols');
         const o = kid(x, 'offset');
         M.chords.push({ t: Math.round(t + (o ? Number(o.textContent) / div * Q : 0)), name });
+      } else if (x.nodeName === 'direction') {
+        if ((text(x, 'staff') || '1') !== (staff || '1')) continue;
+        const o = kid(x, 'offset'), when = began + t + (o ? Number(o.textContent) / div * Q : 0);
+        const how = DYNAMICS.find((d) => x.querySelector(`dynamics > ${d}`));
+        if (how) loud.push({ t: when, how });
+        for (const w of x.querySelectorAll('wedge')) {
+          const kind = w.getAttribute('type');
+          if (kind === 'stop') { const open = wedges.findLast((y) => y.to === undefined); if (open) open.to = when; } else if (kind !== 'continue') wedges.push({ t: when, way: kind === 'crescendo' ? '<' : '>' });
+        }
       } else if (x.nodeName === 'note') {
-        if (kid(x, 'grace') || kid(x, 'cue')) continue;
+        if (kid(x, 'cue')) continue;
         const len = num(x, 'duration') / div * Q, chord = !!kid(x, 'chord');
         const v = text(x, 'voice') || '1', st = text(x, 'staff') || '1';
         voice ??= v; staff ??= st;
@@ -193,11 +242,28 @@ export function fromXML(doc) {
         const pitch = kid(x, 'pitch');
         if (kid(x, 'unpitched')) throw new Error('That’s a drum part, and tunes here need pitches');
         const q = pitch && { n: num(pitch, 'octave') * 7 + STEPS.indexOf(text(pitch, 'step')), a: Math.round(num(pitch, 'alter')) || 0 };
-        if (q && (q.n < LOW || q.n > HIGH)) throw new Error('That goes lower or higher than a tune can here');
+        if (q && !within(tune, q.n)) throw new Error('That goes lower or higher than a tune can here');
+        if (kid(x, 'grace')) { if (q) graces.push(q); continue; }
         const tie = !!x.querySelector('tie[type="start"]');
         if (chord) { const e = notes.at(-1); if (e && q && !e.p.some((y) => y.n === q.n)) { e.p.push(q); e.p.sort((a, b) => a.n - b.n); if (tie) e.tie = true; } continue; }
         const mod = kid(x, 'time-modification');
         const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}) };
+        const marks = Object.keys(MARKS).filter((k) => x.querySelector(`notations ${k}`));
+        if (marks.length) e.marks = marks;
+        if (graces.length) e.grace = graces.splice(0);
+        const ly = [];
+        for (const w of x.querySelectorAll('lyric')) {
+          const v = Math.max(0, Math.min(7, (parseInt(w.getAttribute('number'), 10) || 1) - 1));
+          const t2 = [...w.children].filter((y) => /^(text|elision)$/.test(y.nodeName)).map((y) => y.textContent || ' ').join('').trim();
+          while (ly.length < v) ly.push(null);
+          ly[v] = t2 ? { t: t2, ...(/begin|middle/.test(text(w, 'syllabic')) ? { to: '-' } : kid(w, 'extend') ? { to: '_' } : {}) } : null;
+        }
+        if (ly.some(Boolean)) e.ly = ly;
+        for (const s of x.querySelectorAll('slur')) {
+          const id = s.getAttribute('number') || '1', kind = s.getAttribute('type');
+          if (kind === 'stop' && openSlurs.has(id)) { slurs.push([openSlurs.get(id), e]); openSlurs.delete(id); }
+          if (kind === 'start') openSlurs.set(id, e);
+        }
         if (mod) {
           const a = num(mod, 'actual-notes'), b = num(mod, 'normal-notes');
           if (!((a === 3 && b === 2) || (a === 6 && b === 4))) throw new Error(`It has ${a} notes in the time of ${b}, which can’t be written here yet`);
@@ -222,19 +288,20 @@ export function fromXML(doc) {
     const m = tune.measures.length - 1;
     // Fill it: gaps as rests, and any length no single note has as notes tied together.
     let at = 0;
-    const bits = (p, from, n, tie) => {
+    const bits = (n, e = { p: [] }) => {
       const v = valueOf(n);
       const list = v ? [{ len: n, ...v }] : pieces(n);
-      list.forEach((b, k) => M.ev.push({ ...b, p: p.map((y) => ({ ...y })), ...(p.length && (tie || k < list.length - 1) ? { tie: true } : {}) }));
+      e.at = list.map((b, k) => ({ ...b, p: e.p.map((y) => ({ ...y })), ...(e.p.length && (e.tie || k < list.length - 1) ? { tie: true } : {}), ...(k ? {} : carried(e)) }));
+      M.ev.push(...e.at);
     };
     for (const e of notes) {
       const a = Math.round(e.t);
-      if (a > at) bits([], at, a - at);
-      if (e.tup) { M.ev.push({ len: Math.round(e.len), d: e.d, dots: e.dots, p: e.p, tup: 'm', ...(e.tie ? { tie: true } : {}) }); at = Math.round(e.t + e.len); continue; }
-      bits(e.p, a, Math.round(e.len), e.tie);
+      if (a > at) bits(a - at);
+      if (e.tup) { e.at = [{ len: Math.round(e.len), d: e.d, dots: e.dots, p: e.p, tup: 'm', ...(e.tie ? { tie: true } : {}), ...carried(e) }]; M.ev.push(...e.at); at = Math.round(e.t + e.len); continue; }
+      bits(Math.round(e.len), e);
       at = a + Math.round(e.len);
     }
-    if (at < cap(tune, m)) bits([], at, cap(tune, m) - at);
+    if (at < cap(tune, m)) bits(cap(tune, m) - at);
     // Triplets, in groups that fill a plain note's time.
     let sum = 0;
     M.ev.forEach((e) => {
@@ -246,7 +313,23 @@ export function fromXML(doc) {
     if (sum) throw new Error('It has a triplet that isn’t whole');
     if (M.ev.every((e) => isRest(e) && !e.tup)) M.ev = [{ len: cap(tune, m), d: 0, dots: 0, p: [], full: true }];
     M.chords.sort((a, b) => a.t - b.t);
+    began += cap(tune, m);
   }
+  // A short first measure is a pickup, unless the next one is the rest of it.
+  if (tune.pickup && tune.measures[1]?.cont && tune.pickup + cap(tune, 1) === full(tune)) tune.pickup = 0;
+  // Dynamics, hairpins and slurs go on the events they're over, wherever those ended up.
+  const list = [];
+  let when = 0;
+  for (const M of tune.measures) for (const e of M.ev) { list.push({ e, t: when }); when += e.len; }
+  const from = (t) => list.findIndex((x) => x.t >= t - 1);
+  for (const { t, how } of loud) { const k = from(t); if (k >= 0) list[k].e.dyn = how; }
+  for (const { t, to = Infinity, way } of wedges) { const k = from(t); for (let j = k; j >= 0 && list[j] && (j === k || list[j].t < to - 1); j++) list[j].e.hair = way; }
+  for (const [x, y] of slurs) {
+    const a = list.findIndex((q) => q.e === x.at[0]), b = list.findIndex((q) => q.e === y.at.at(-1));
+    if (list.slice(a, b).some((q) => q.e.slur)) { lost.add('slurs inside other slurs'); continue; }
+    for (let k = a; k < b; k++) list[k].e.slur = k === a && list[k - 1]?.e.slur ? 's' : true;
+  }
+  tidy(tune);
   const unit = VALUES.find((d) => VALUE_NAMES[d] === text(met, 'beat-unit'));
   const quarters = sound > 0 ? sound : num(met, 'per-minute') && unit ? num(met, 'per-minute') * unit * (met.querySelector('beat-unit-dot') ? 1.5 : 1) / Q : 0;
   if (quarters) tune.tempo = Math.max(20, Math.min(300, Math.round(quarters * Q / beatOf(tune))));
