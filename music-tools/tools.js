@@ -13,7 +13,7 @@ export const TOOLS = [
   { id: 'transpose', name: 'Transposer & Capo', icon: '🔀', c: '#B5577A' },
   { id: 'fifths', name: 'Circle of Fifths', icon: '⭕', c: '#4F7F3A' },
   { id: 'paper', name: 'Printable Paper', icon: '🖨️', c: '#6B6B6B' },
-  { id: 'spectrogram', name: 'Spectrogram', icon: '🌈', c: '#E07A2E', href: '/videos/spectrogram/' },
+  { id: 'spectrogram', name: 'Spectrogram', icon: '🌈', c: '#E07A2E' },
 ];
 
 const main = document.getElementById('main');

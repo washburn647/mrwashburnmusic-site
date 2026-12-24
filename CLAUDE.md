@@ -315,9 +315,9 @@ reveal the page counts down over rests on a staff (the inductees are its notes).
 ## Music Tools (`music-tools/`)
 
 Tuner, metronome, drone, pitch pipe, chord finder, slow-downer, transposer and capo, circle of
-fifths and printable paper, on one page with a tile each. Read `music-tools/README.md` first.
+fifths, printable paper and a spectrogram, on one page with a tile each. Read `music-tools/README.md` first.
 
-- The tuner listens under the same mic rules as the echo videos: measured in memory only, never
+- The tuner and spectrogram listen under the same mic rules as the echo videos: measured in memory only, never
   recorded, kept or sent, and closed when stopped or left (`tests/music-tools.test.mjs` checks its
   code). A Slow-Downer file never leaves the device.
 - A new tool is a module and a line in `TOOLS` in `music-tools/tools.js`.
