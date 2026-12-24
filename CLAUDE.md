@@ -332,6 +332,8 @@ main `README.md`.
 - A grid's canvas is never bigger than the screen: an iPad draws nothing on a huge one.
 - Two devices can change the same groove: `join` in `book.js` keeps both changes. The groove open
   can be replaced at any moment, so what's typed looks it up again (`current`).
+- A download that fails, or is cut off as Kyle leaves the page, is never taken for an empty answer:
+  a blank groove kept in place of his grooves would go to his other devices.
 - Tests: `tests/groove-*.test.mjs`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)

@@ -5,7 +5,7 @@
    (join), and the Worker keeps it as each one had it. The settings (the groove open, tempo,
    zoom...) stay on the device. */
 
-import { checkGrooves, loadGrooves } from '/musician-maker/sound.js';
+import { checkGrooves } from '/musician-maker/sound.js';
 import { createSync } from '../sync.js';
 
 const KEY = 'mwm-groove-lab-1';
@@ -33,10 +33,10 @@ export function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ grooves, settings, stamps, bases })); } catch { /* not kept */ }
 }
 
-/* Opens what this device has, or the game's grooves. elsewhere(): called after another device, or
+/* Opens what this device has or, the first time here, what game() gives: the game's grooves. If it
+   can't get them it throws, and nothing is kept. elsewhere(): called after another device, or
    Groove Lab in another tab, changed them. */
-export async function open(elsewhere) {
-  changedElsewhere = elsewhere;
+export async function open(elsewhere, game) {
   let was = null;
   try { was = JSON.parse(localStorage.getItem(KEY)); } catch { /* none */ }
   grooves = checkGrooves(was?.grooves);
@@ -44,14 +44,20 @@ export async function open(elsewhere) {
     Object.assign(settings, was.settings);
     stamps = was.stamps || null;
     bases = was.bases || {};
-  } else grooves = structuredClone(await loadGrooves());
+  } else {
+    const list = await game();
+    // Groove Lab in another tab can have kept some by now (storage, below).
+    if (!grooves.length) grooves = structuredClone(list);
+  }
   kept = pack();
+  changedElsewhere = elsewhere;
 }
 
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY || !e.newValue) return;
   const was = JSON.parse(e.newValue);
   const list = checkGrooves(was.grooves);
+  if (!list.length) return; // that tab is still taking in another device's
   stamps = was.stamps || null;
   bases = was.bases || {};
   const now = pack(list);
@@ -239,7 +245,9 @@ async function adopt(game, ask) {
   const differ = [];
   for (const G of grooves) {
     const there = site[G.id];
-    const theirs = there && !there.gone ? text((await get(`grooves/${encodeURIComponent(G.id)}`))?.groove) : null;
+    const rec = there && !there.gone ? await get(`grooves/${encodeURIComponent(G.id)}`) : {};
+    if (!rec) return false; // no answer, which doesn't say what's there
+    const theirs = text(rec.groove);
     const [here, live] = [text(G), published.get(G.id)];
     if (here === theirs) mine[G.id] = there.u;
     else if (here === live) mine[G.id] = OLD;

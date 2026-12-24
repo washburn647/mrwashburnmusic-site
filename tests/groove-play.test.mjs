@@ -1,7 +1,8 @@
 /* The studio's Groove Lab (studio/groove/) on a computer, in Chromium: playing (Stop, tempo,
    another groove, the breather), the keyboard after the mouse, sliders, Undo's place on the page,
-   a missing 6/8 version, and zoomed-in grids whose beats still line up. The note editing is in
-   groove-lab.test.mjs, the iPad in groove-ipad.test.mjs, syncing in groove-sync.test.mjs. */
+   two tabs, grooves that don't load, a missing 6/8 version, and zoomed-in grids whose beats still
+   line up. The note editing is in groove-lab.test.mjs, the iPad in groove-ipad.test.mjs, syncing
+   in groove-sync.test.mjs. */
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -207,6 +208,45 @@ test('open in two tabs: a setting changed in one leaves the notes written in the
   const count = (p) => p.locator('.layer-tab:has-text("Drums") small').innerText();
   await other.waitForFunction((text) => [...document.querySelectorAll('.layer-tab small')].some((el) => el.innerText === text), await count(page));
   await other.close();
+  assert.deepEqual(errors, []);
+});
+
+test('open in two tabs: a list still coming in from another device to one isn\'t all there is to the other', async () => {
+  await page.click('.tempo button:has-text("126")'); // kept
+  const all = await saved();
+  const other = await page.context().newPage();
+  await other.goto(mock.base + '/studio/groove/groove.css');
+  const keep = (grooves) => other.evaluate((was) => localStorage.setItem('mwm-groove-lab-1', JSON.stringify(was)), { ...all, grooves });
+  await keep([]);
+  await wait(200);
+  // It used to put a blank groove there.
+  assert.deepEqual((await saved()).grooves, []);
+  await keep(all.grooves.slice(1));
+  await page.waitForFunction((n) => document.querySelectorAll('select.pick option').length === n, all.grooves.length - 1);
+  await other.close();
+  assert.deepEqual(errors, []);
+});
+
+test('the first time on a device, grooves that don\'t arrive leave nothing in their place', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 700 } });
+  const mine = await ctx.newPage();
+  mine.setDefaultTimeout(8000);
+  mine.on('pageerror', (e) => errors.push(e.message));
+  // No connection: it says so.
+  await mine.route('**/grooves.json', (route) => route.abort());
+  await mine.goto(mock.base + '/studio/groove/');
+  await mine.waitForSelector('button:has-text("Try again")');
+  assert.equal(await mine.evaluate(() => localStorage.getItem('mwm-groove-lab-1')), null);
+  // Left while they're on their way: a blank groove used to be kept, the only one there from then on.
+  await mine.unrouteAll();
+  const asked = new Promise((ok) => { mine.route('**/musician-maker/grooves.json', ok); }); // never answered
+  await mine.click('button:has-text("Try again")');
+  await asked;
+  await mine.unrouteAll();
+  await mine.goto(mock.base + '/studio/groove/');
+  await mine.waitForSelector('canvas.grid');
+  assert.deepEqual(await mine.locator('select.pick option').allInnerTexts(), fixed('musician-maker/grooves.json').grooves.map((G) => G.name));
+  await ctx.close();
   assert.deepEqual(errors, []);
 });
 

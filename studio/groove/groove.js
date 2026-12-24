@@ -1399,22 +1399,22 @@ function setLength(g, beats) {
 let live = null; // what the game plays now: { list, at, from: 'live' | 'repo', ok: false if the site didn't answer }
 let shopPrice = 60; // a groove's price in the record shop when it has none (the avatar shop editor's)
 async function loadLive() {
-  try { shopPrice = (await siteShop()).groovePrice; } catch { /* keep the last */ }
+  const shop = siteShop();
   try {
     const r = await fetch('/api/live/grooves.json', { cache: 'no-store' });
     if (!r.ok && r.status !== 404) throw new Error(`the site said ${r.status}`);
     const data = r.ok ? await r.json() : null;
-    if (data?.grooves?.length) {
-      live = { list: snd.checkGrooves(data.grooves), at: r.headers.get('Last-Modified'), from: 'live', ok: true };
-      return;
+    if (data?.grooves?.length) live = { list: snd.checkGrooves(data.grooves), at: r.headers.get('Last-Modified'), from: 'live', ok: true };
+    else {
+      // Nothing published: the game plays the repo's grooves.
+      const repo = await fetch('/musician-maker/grooves.json', { cache: 'no-store' });
+      if (!repo.ok) throw new Error(`the site said ${repo.status}`);
+      live = { list: snd.checkGrooves((await repo.json())?.grooves || []), at: null, from: 'repo', ok: true };
     }
-    // Nothing published: the game plays the repo's grooves.
-    const repo = await fetch('/musician-maker/grooves.json', { cache: 'no-store' });
-    if (!repo.ok) throw new Error(`the site said ${repo.status}`);
-    live = { list: snd.checkGrooves((await repo.json())?.grooves || []), at: null, from: 'repo', ok: true };
   } catch {
     live = { list: live?.list || [], at: live?.at || null, from: live?.from || 'repo', ok: false };
   }
+  shopPrice = (await shop).groovePrice;
 }
 const sameGroove = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // The free one: the first with a 2/4 version (the game's Unit 1 meter), or Basic.
@@ -1622,13 +1622,23 @@ function arrived() {
 }
 
 async function start() {
-  try { index = await samples.list(); } catch (e) { app.textContent = `Couldn't load the sounds: ${e.message}`; return; }
-  await book.open(arrived);
+  try {
+    index = await samples.list();
+    await book.open(arrived, async () => {
+      await loadLive();
+      if (!live.ok) throw new Error('no answer');
+      return live.list;
+    });
+  } catch {
+    // Not a blank groove instead: it would be kept, and go to his other devices.
+    app.replaceChildren(h('div', { class: 'empty' }, h('p', {}, 'Couldn\'t load the grooves.'), h('button', { class: 'primary', onclick: () => location.reload() }, 'Try again')));
+    return;
+  }
   arrived();
   for (const q of [touch, narrow]) q.addEventListener('change', render);
   document.fonts?.ready.then(() => lanes.draw()); // the names on the keys
   if (settings.midi && midi.supported()) midiStart(true);
-  await loadLive();
+  if (!live) await loadLive();
   if (settings.view === 'game') render();
   await book.startSync(live.ok ? live.list : null, (names) => ask(`${names.length === 1 ? 'This groove is' : 'These grooves are'} different on this device`, names,
     ['site', 'Use the site\'s'], ['keep', 'Keep this device\'s', 'primary']));

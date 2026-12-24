@@ -53,15 +53,18 @@ after(async () => {
 });
 
 /* A device: its own profile, with /studio/api/grooves/ answered by the Worker's code. had: the
-   grooves it has from before sync existed. offline(on): the site can't be reached.
-   beforePut(fn): fn() before its Basic next gets there. */
-async function device(bucket, { had = null } = {}) {
+   grooves it has from before sync existed. lost: a path whose first answer doesn't come (missed:
+   once it hasn't). offline(on): the site can't be reached. beforePut(fn): fn() before its Basic
+   next gets there. */
+async function device(bucket, { had = null, lost = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
-  let down = false, first = null;
+  let down = false, first = null, miss;
+  const missed = new Promise((ok) => { miss = ok; });
   await ctx.route('**/studio/api/grooves/**', async (route) => {
     if (down) { await route.abort(); return; }
     const q = route.request();
     const path = new URL(q.url()).pathname.slice('/studio/api/grooves/'.length);
+    if (path === lost) { lost = null; await route.abort(); miss(); return; }
     if (first && q.method() === 'PUT' && path === 'grooves/basic') { const fn = first; first = null; await fn(); }
     const res = await W.recordsApi(new Request(q.url(), { method: q.method(), body: q.postData() || undefined }),
       bucket, W.RECORDS.grooves, path.split('/').map(decodeURIComponent));
@@ -72,6 +75,7 @@ async function device(bucket, { had = null } = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.offline = (on) => { down = on; };
   page.beforePut = (fn) => { first = fn; };
+  page.missed = missed;
   const open = async () => { await page.goto(mock.base + '/studio/groove/'); await page.waitForSelector('canvas.grid'); };
   if (had) {
     await page.goto(mock.base + '/studio/groove/groove.css');
@@ -235,6 +239,28 @@ test('a device whose grooves are older than sync: as published they give way, it
   await synced(pc);
   await pc.waitForFunction(() => [...document.querySelectorAll('select.pick option')].some((o) => o.textContent === 'Only here'));
   assert.equal((await grooves(pc)).find((G) => G.name === 'Kyle').key, 9);
+  assert.deepEqual(errors, []);
+});
+
+test('a device whose grooves are older than sync, and one from the site that doesn\'t come: it isn\'t written over', async () => {
+  const bucket = memBucket();
+  const pc = await device(bucket);
+  await synced(pc);
+  await layer(pc, 'Bass');
+  await note(pc, 31, 1);
+  await synced(pc);
+  const basic = bucket.m.get('studio/grooves/basic').body;
+
+  const had = game();
+  had[0].key = 9;
+  const old = await device(bucket, { had, lost: 'grooves/basic' });
+  await old.missed;
+  await old.waitForTimeout(600);
+  assert.equal(bucket.m.get('studio/grooves/basic').body, basic);
+  // Next time it comes, and it's asked about.
+  await old.open();
+  await old.waitForSelector('dialog.ask');
+  assert.deepEqual(await old.locator('dialog.ask li').allInnerTexts(), ['Basic']);
   assert.deepEqual(errors, []);
 });
 
