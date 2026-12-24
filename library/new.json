@@ -220,50 +220,6 @@
     "instruments"
    ],
    "secs": 538
-  },
-  {
-   "id": "fisk-swing-low-1909",
-   "file": "fisk-swing-low-1909.mp3",
-   "title": "Swing Low, Sweet Chariot",
-   "composer": "Traditional",
-   "by": "Fisk University Jubilee Singers (1909)",
-   "license": "public domain",
-   "source": "https://archive.org/details/loc-jukebox-128141-swing-low-sweet-chariot",
-   "era": "early",
-   "shelves": [
-    "roots",
-    "quiet"
-   ],
-   "secs": 180
-  },
-  {
-   "id": "fisk-balm-in-gilead-1909",
-   "file": "fisk-balm-in-gilead-1909.mp3",
-   "title": "There Is a Balm in Gilead",
-   "composer": "Traditional",
-   "by": "Fisk University Jubilee Singers (1909)",
-   "license": "public domain",
-   "source": "https://archive.org/details/loc-jukebox-128181-there-is-a-balm-in-gilead",
-   "era": "early",
-   "shelves": [
-    "roots",
-    "quiet"
-   ],
-   "secs": 144
-  },
-  {
-   "id": "tuskegee-go-down-moses-1914",
-   "file": "tuskegee-go-down-moses-1914.mp3",
-   "title": "Go Down, Moses",
-   "composer": "Traditional",
-   "by": "Tuskegee Institute Singers (1914)",
-   "license": "public domain",
-   "source": "https://archive.org/details/loc-jukebox-11026-go-down-moses",
-   "era": "early",
-   "shelves": [
-    "roots"
-   ],
-   "secs": 211
   }
  ]
 }

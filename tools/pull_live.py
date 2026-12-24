@@ -19,7 +19,7 @@ is live and the repo stays a full copy:
   - the Music Library → library/library.json, each recording uploaded from the studio →
     library/audio/<track id>.mp3; a file in library/audio/ it no longer plays is deleted (git
     keeps it), unless it's waiting in library/new.json, which drops what has been
-    published. Add each new recording's row to library/README.md by hand.
+    published or removed from the studio's New tab. Add each new recording's row to library/README.md by hand.
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
   - Help → help/help.json, each how-to's picture → help/pics/<id>.jpg
   - the games page's options → games/options.json
@@ -171,12 +171,19 @@ def main():
         with open(new_path, encoding='utf-8') as f:
             new = json.load(f)
         published = {t['id'] for t in data.get('tracks', [])}
-        waiting = [t for t in new['tracks'] if t['id'] not in published]
+        # Ones Kyle removed from New go too; the list of them is only for this.
+        passed = set(data.pop('passed', []))
+        waiting = [t for t in new['tracks'] if t['id'] not in published | passed]
         if len(waiting) != len(new['tracks']):
             with open(new_path, 'w', encoding='utf-8', newline='\n') as f:
                 json.dump({'tracks': waiting}, f, indent=1, ensure_ascii=False)
                 f.write('\n')
             print('library: library/new.json')
+        for t in new['tracks']:
+            moves = os.path.join(ROOT, 'library', 'moves', t['id'] + '.json')
+            if t['id'] in passed - published and os.path.exists(moves):
+                os.remove(moves)
+                print(f'library: removed library/moves/{t["id"]}.json')
         playing = {t['file'] for t in data.get('tracks', []) + waiting}
         for name in sorted(os.listdir(audio)):
             if name.endswith('.mp3') and name not in playing:

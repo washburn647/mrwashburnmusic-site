@@ -82,6 +82,9 @@ export function createSync(API, BOOK, KINDS, { from = { store, onWrite }, past =
       const res = await api('state');
       if (!res.ok) throw new Error(`state ${res.status}`);
       const server = await res.json();
+      // Opened before the book is read: a store the browser had cleared clears the book as it's made
+      // (notation/sync.js), and with the old book its records would look removed by hand.
+      for (const kind of KINDS) await stores[kind].get('');
       const b = book();
       for (const kind of KINDS) {
         try { await syncKind(kind, server[kind] || {}, b); } finally { write(b); }
