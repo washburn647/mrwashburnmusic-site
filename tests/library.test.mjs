@@ -6,10 +6,17 @@
      and Next goes on through the same shelf. It plays what Kyle published first.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
-   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
+   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish;
+     recordings waiting in new.json are added from New.
+   - The nightly backup keeps those until they're published. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { register, createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 
@@ -19,6 +26,7 @@ const { cleanLibrary, LICENSE } = await import('../library/clean.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../library/', import.meta.url);
+const waiting = JSON.parse(fs.readFileSync(new URL('new.json', ROOT), 'utf8')).tracks;
 const lib = JSON.parse(fs.readFileSync(new URL('library.json', ROOT), 'utf8'));
 // A shelf to try things on: the first with a few tracks, whatever Kyle has published.
 const SHELF = lib.shelves.find((s) => lib.tracks.filter((t) => t.shelves.includes(s.id)).length >= 3);
@@ -27,7 +35,7 @@ test('every track is complete, free to use, and on a shelf', () => {
   const shelves = new Set(lib.shelves.map((s) => s.id));
   const ids = new Set();
   const files = new Set(fs.readdirSync(new URL('audio/', ROOT)));
-  for (const t of lib.tracks) {
+  for (const t of [...lib.tracks, ...waiting]) {
     assert.ok(!ids.has(t.id), `${t.id} twice`);
     ids.add(t.id);
     for (const k of ['title', 'composer', 'by', 'license', 'source']) assert.ok(t[k], `${t.id}: ${k}`);
@@ -40,7 +48,8 @@ test('every track is complete, free to use, and on a shelf', () => {
   }
   for (const s of shelves) assert.ok(lib.tracks.some((t) => t.shelves.includes(s)), `${s} empty`);
   assert.deepEqual(cleanLibrary(lib), lib, 'the repo\'s file passes the Worker\'s check as it is');
-  for (const f of files) assert.ok(lib.tracks.some((t) => t.file === f), `${f} not in library.json`);
+  if (waiting.length) assert.deepEqual(cleanLibrary({ shelves: lib.shelves, tracks: waiting }).tracks, waiting);
+  for (const f of files) assert.ok([...lib.tracks, ...waiting].some((t) => t.file === f), `${f} not in library.json or new.json`);
 });
 
 test('the recordings come by byte range', async () => {
@@ -219,4 +228,58 @@ test('the studio: reorder, a new shelf, take away and put back, upload, publish'
   assert.ok(await publish.isEnabled());
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+test('the studio: recordings waiting in the repo are heard, added and published', async () => {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const one = (id) => ({ ...T({ id, title: `Piece ${id}`, shelves: [SHELF.id] }), file: lib.tracks[0].file });
+  // One of them is published already, so it isn't new.
+  await page.route('**/library/new.json', (r) => r.fulfill({ json: { tracks: [one('n1'), one('n2'), one('n3'), lib.tracks[0]] } }));
+  let sent = null;
+  await page.route('**/studio/api/live/library', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ json: { ok: true } }); });
+  await page.goto(mock.base + '/studio/library/');
+  await page.locator('.seg button', { hasText: 'New' }).click();
+  assert.deepEqual(await page.locator('.gone-title').allInnerTexts(), ['Piece n1', 'Piece n2', 'Piece n3']);
+  assert.doesNotMatch(await page.locator('#app').innerText(), /\bnull\b/);
+  await page.getByRole('button', { name: 'Listen to Piece n1' }).click();
+  await page.getByRole('button', { name: 'Stop Piece n1' }).waitFor();
+  await page.getByRole('button', { name: 'Add, Piece n2' }).click();
+  assert.deepEqual(await page.locator('.gone-title').allInnerTexts(), ['Piece n1', 'Piece n3']);
+  await page.getByRole('button', { name: 'Add all' }).click();
+  assert.equal(await page.locator('.seg button', { hasText: 'New' }).count(), 0);
+  await page.getByRole('button', { name: 'Publish to site' }).click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  assert.deepEqual(sent.tracks.slice(-3).map((t) => t.id), ['n2', 'n1', 'n3']);
+  assert.deepEqual(cleanLibrary(sent), sent);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the nightly backup keeps recordings waiting in new.json, and drops the published ones', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
+  fs.mkdirSync(path.join(dir, 'library/audio'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'tools'));
+  fs.mkdirSync(path.join(dir, 'assets/sounds'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets/sounds/index.json'), '{}');
+  fs.copyFileSync(new URL('../tools/pull_live.py', ROOT), path.join(dir, 'tools/pull_live.py'));
+  for (const f of ['old', 'gone', 'in', 'wait']) fs.writeFileSync(path.join(dir, `library/audio/${f}.mp3`), f);
+  const t = (id) => T({ id, file: `${id}.mp3` });
+  fs.writeFileSync(path.join(dir, 'library/new.json'), JSON.stringify({ tracks: [t('in'), t('wait')] }));
+  const live = http.createServer((q, r) => {
+    if (q.url !== '/api/live/library.json') { r.writeHead(404); r.end(); return; }
+    r.end(JSON.stringify({ shelves: [{ id: 's', name: 'S' }], tracks: [t('old'), t('in')] }));
+  });
+  await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
+  try {
+    await promisify(execFile)('python3', [path.join(dir, 'tools/pull_live.py'), `http://127.0.0.1:${live.address().port}`]);
+    const ids = (f) => JSON.parse(fs.readFileSync(path.join(dir, 'library', f), 'utf8')).tracks.map((x) => x.id);
+    assert.deepEqual(ids('new.json'), ['wait']);
+    assert.deepEqual(ids('library.json'), ['old', 'in']);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'library/audio')).sort(), ['in.mp3', 'old.mp3', 'wait.mp3']);
+  } finally {
+    live.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

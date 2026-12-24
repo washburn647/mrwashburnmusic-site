@@ -3,6 +3,8 @@
    - Tracks: move up and down, edit the credit, put on shelves, listen, take away.
    - Removed: what the repo's library.json or the site has that the draft doesn't; Put back
      returns it.
+   - New: recordings waiting in the repo (library/new.json) that the site doesn't have yet;
+     listen, then Add (or Add all) puts them in the draft, to publish.
    - + Recording uploads an MP3 right away (/studio/api/live/library/<id>.mp3); it plays on the
      site once the library is published with it. Make it the README's way first (loudness, VBR).
    - Kept on this device as a draft; "Publish to site" puts it on the library right away
@@ -15,7 +17,7 @@ import { cleanLibrary, uploadOf } from '../../library/clean.js';
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-library-draft';
 const TAB_KEY = 'studio-library-tab';
-const ALL = '', REMOVED = '~removed';
+const ALL = '', REMOVED = '~removed', NEW = '~new';
 export const LICENSES = ['public domain', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY 3.0', 'CC BY-SA 3.0', 'CC BY-SA 2.0'];
 const PALETTE = ['#E8A87C', '#C3B1E1', '#9DB58C', '#F2C14E', '#8FC1D4', '#B7C9E2', '#E3B5A4', '#D9B26F'];
 // The page's own colors for the shelves it started with (library/library.js).
@@ -26,6 +28,7 @@ const COLORS = {
 
 let site = null;     // what is on the site now
 let repo = null;     // the repo's library.json
+let waiting = [];    // the repo's new.json: recordings to listen to and add
 let draft = null;    // what is being edited
 let status = '';
 let tab = load(TAB_KEY) ?? ALL;
@@ -92,6 +95,7 @@ async function getJson(u) {
 
 async function start() {
   repo = (await getJson('/library/library.json')) || { shelves: [], tracks: [] };
+  waiting = unpacked((await getJson('/library/new.json')) || {}).tracks;
   site = unpacked((await getJson('/api/live/library.json')) || repo);
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
@@ -186,9 +190,19 @@ function removed() {
   return [...out.values()];
 }
 
+/* Recordings waiting to be added. Once published, taking one away puts it under Removed. */
+function unheard() {
+  const have = new Set([...draft.tracks, ...site.tracks, ...repo.tracks].map((t) => t.id));
+  return waiting.filter((t) => !have.has(t.id));
+}
+
 function putBack(t) {
   draft.tracks.push({ ...clone(t), shelves: t.shelves.filter((id) => draft.shelves.some((s) => s.id === id)) });
   changed();
+}
+
+function addAll(list) {
+  for (const t of list) putBack(t);
 }
 
 function listen(t) {
@@ -231,12 +245,12 @@ async function addRecording(file) {
       throw new Error(r.status === 401 ? 'Sign in again' : `Could not upload (${why || r.status})`);
     }
     const title = file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
-    const ids = new Set([...draft.tracks, ...removed()].map((t) => t.id));
+    const ids = new Set([...draft.tracks, ...removed(), ...waiting].map((t) => t.id));
     let id = slug(title), n = 2;
     while (ids.has(id)) id = `${slug(title)}-${n++}`;
     const shelf = draft.shelves.some((s) => s.id === tab) ? [tab] : [];
     draft.tracks.push({ id, file: `/api/live/library/${up}.mp3`, title, composer: '', by: '', license: '', source: '', shelves: shelf, secs });
-    if (tab === REMOVED) { tab = ALL; save(TAB_KEY, ALL); }
+    if (tab === REMOVED || tab === NEW) { tab = ALL; save(TAB_KEY, ALL); }
     fresh = `Title, ${title}`;
     keep();
     status = '';
@@ -291,11 +305,11 @@ function trackRow(t, list) {
       confirmButton('Remove', 'Remove it?', () => removeTrack(t))));
 }
 
-function removedRow(t) {
+function removedRow(t, add) {
   return h('li', { class: 'track gone' },
     h('button', { class: 'play' + (playing === t.id ? ' on' : ''), 'aria-label': `${playing === t.id ? 'Stop' : 'Listen to'} ${t.title}`, onclick: () => listen(t) }, playing === t.id ? '■' : '▶'),
     h('div', { class: 'fields' }, h('p', { class: 'gone-title' }, t.title), h('p', { class: 'gone-by' }, `${t.composer} · ${t.by}`)),
-    h('div', { class: 'end' }, h('span', { class: 'len' }, time(t.secs)), h('button', { onclick: () => putBack(t) }, 'Put back')));
+    h('div', { class: 'end' }, h('span', { class: 'len' }, time(t.secs)), h('button', { 'aria-label': `${add}, ${t.title}`, onclick: () => putBack(t) }, add)));
 }
 
 function shelfBar(s) {
@@ -319,8 +333,10 @@ function render() {
   const pending = !same(packed(draft), packed(site));
   const bad = draft.tracks.filter(problem).length + draft.shelves.filter(shelfProblem).length;
   const gone = removed();
-  if (tab !== ALL && tab !== REMOVED && !draft.shelves.some((s) => s.id === tab)) tab = ALL;
+  const news = unheard();
+  if (tab !== ALL && tab !== REMOVED && tab !== NEW && !draft.shelves.some((s) => s.id === tab)) tab = ALL;
   if (tab === REMOVED && !gone.length) tab = ALL;
+  if (tab === NEW && !news.length) tab = ALL;
   const shelf = draft.shelves.find((s) => s.id === tab);
   const list = shelf ? draft.tracks.filter((t) => t.shelves.includes(shelf.id)) : draft.tracks;
   const pick = (id, name, n, color) => {
@@ -331,7 +347,7 @@ function render() {
   };
   const fileIn = h('input', { type: 'file', accept: '.mp3,audio/mpeg', hidden: true, onchange: (e) => { addRecording(e.target.files[0]); e.target.value = ''; } });
 
-  app.replaceChildren(...top,
+  app.replaceChildren(...[...top,
     h('div', { class: 'bar' },
       h('button', { class: 'primary', disabled: !pending || bad > 0, onclick: publish }, 'Publish to site'),
       pending ? h('button', { onclick: () => { draft = clone(site); changed(); } }, 'Discard changes') : null,
@@ -342,12 +358,16 @@ function render() {
     h('div', { class: 'seg tabs' },
       pick(ALL, 'All', draft.tracks.length),
       draft.shelves.map((s) => pick(s.id, s.name || 'New shelf', draft.tracks.filter((t) => t.shelves.includes(s.id)).length, s.color || '#9DB58C')),
+      news.length ? pick(NEW, 'New', news.length) : null,
       gone.length ? pick(REMOVED, 'Removed', gone.length) : null,
       h('button', { class: 'add-shelf', 'aria-label': 'New shelf', title: 'New shelf', onclick: addShelf }, '+')),
     shelf ? shelfBar(shelf) : null,
-    tab === REMOVED
-      ? h('ul', { class: 'tracks' }, gone.map(removedRow))
-      : h('ul', { class: 'tracks' }, list.map((t) => trackRow(t, list))));
+    tab === NEW ? h('div', { class: 'bar' }, h('button', { onclick: () => addAll(news) }, 'Add all')) : null,
+    tab === NEW
+      ? h('ul', { class: 'tracks' }, news.map((t) => removedRow(t, 'Add')))
+    : tab === REMOVED
+      ? h('ul', { class: 'tracks' }, gone.map((t) => removedRow(t, 'Put back')))
+      : h('ul', { class: 'tracks' }, list.map((t) => trackRow(t, list)))].filter(Boolean));
 
   if (focus) {
     const el = [...app.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === focus);
