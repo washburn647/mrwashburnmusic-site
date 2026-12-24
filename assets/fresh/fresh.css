@@ -1,0 +1,22 @@
+/* The "New!" and "Updated" marks on tiles (fresh.js). A tile is position: relative. */
+.fresh-mark {
+  position: absolute;
+  z-index: 2;
+  top: -10px;
+  left: -8px;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  background: #F2C230;
+  color: #2F4A3A;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .02em;
+  box-shadow: 0 3px 0 rgba(47, 74, 58, .25);
+  transform: rotate(-8deg);
+  pointer-events: none;
+  animation: fresh-pop .5s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.fresh-mark.updated { background: #7FC8E8; }
+@keyframes fresh-pop { from { transform: rotate(-8deg) scale(0); } }
+@media (prefers-reduced-motion: reduce) { .fresh-mark { animation: none; } }

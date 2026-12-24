@@ -50,6 +50,7 @@ import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
 import { clean as cleanDonate } from '../donate/ledger.js';
+import { cleanStamps, applyStamps, arrivals, KEY as FRESH_KEY, KINDS as FRESH_KINDS } from '../assets/fresh/stamps.js';
 import { nowSource, splitTitle, cleanNow } from '../radio/now.js';
 
 const KINDS = new Set(['decks', 'plans', 'library']);
@@ -837,6 +838,9 @@ async function boxApi(request, env, [, studio, id, results]) {
    GET  /api/live/library.json              the Music Library's shelves and tracks (library/library.json's shape)
    GET  /api/live/library/:id.mp3           a recording uploaded for the Music Library (byte ranges too)
    GET  /api/live/donate.json               the Donation Station's months: costs, charity, what came in (donate/ledger.js)
+   GET  /api/live/fresh.json                the tiles marked New or Updated (assets/fresh/stamps.js): a publish of
+                                            Song Videos, Game options or the homepage marks what it opened New,
+                                            and Kyle marks tiles Updated (or New, or takes a mark off) in the studio
    GET  /api/live/shop.json                 the avatar shop: items, prices, prizes, what runs pay
                                             (musician-maker/shop.json's shape)
    GET  /api/live/voice/:voice.json         a voice's takes (index.json "voices" entry's shape)
@@ -862,6 +866,8 @@ async function boxApi(request, env, [, studio, id, results]) {
                                             museum placard or a how-to (a JPEG without camera data)  (Kyle)
    PUT  /studio/api/live/donate             publish the Donation Station (checked by clean in donate/ledger.js)  (Kyle)
    PUT  /studio/api/live/shop               publish the avatar shop                   (Kyle)
+   POST /studio/api/live/fresh              mark one tile: { key, kind } (kind 'new', 'updated', or null to
+                                            take its mark off); answers every mark     (Kyle)
    PUT  /studio/api/live/videos             publish Song Videos (checked by cleanVideos in videos/links.js)  (Kyle)
    PUT  /studio/api/live/library/:id.mp3    upload a recording for the Music Library  (Kyle)
    PUT  /studio/api/live/library            publish the Music Library (checked by cleanLibrary in library/clean.js);
@@ -905,6 +911,11 @@ function isMp3(b) {
   return b.length === 3 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0));
 }
 
+/* What was published before, read (null for nothing, or not JSON). */
+function parsed(text) {
+  try { return text ? JSON.parse(text) : null; } catch { return null; }
+}
+
 function liveHeaders(type, cache = 'no-cache') {
   return { 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' };
 }
@@ -937,6 +948,7 @@ async function liveApi(request, env, studio, path) {
     }
     if (path === 'library.json') return live.text('library');
     if (path === 'donate.json') return live.text('donate');
+    if (path === 'fresh.json') return live.fresh();
     if ((m = LIB_AUDIO.exec(path))) return live.libAudio(m[1], request.headers.get('Range') || '', method === 'HEAD');
     if ((m = PIC.exec(path))) return live.pic(m[1]);
     if (path === 'radio.json') {
@@ -977,7 +989,9 @@ async function liveApi(request, env, studio, path) {
     try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
     const clean = cleanGameOptions(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
+    const before = await live.raw('game-options');
     const out = await live.putText('game-options', JSON.stringify(clean));
+    await live.freshArrive(arrivals('game-options', parsed(before), clean));
     // The leaderboards of a game that's off, or has them off, take and show no scores.
     await env.LIVE.get(env.LIVE.idFromName('scores')).lbSetGames(boardsOff(clean));
     return out;
@@ -1026,7 +1040,10 @@ async function liveApi(request, env, studio, path) {
     if (typeof clean === 'string') return reply({ error: clean }, 400);
     const pics = [...clean.photos.map((p) => p.file), ...(clean.tour || []).map((t) => t.pic || '')]
       .map((f) => LIVE_PIC.exec(f)).filter(Boolean).map((x) => x[1]);
-    return live.putWithPics('home', JSON.stringify(clean), pics);
+    const before = await live.raw('home');
+    const out = await live.putWithPics('home', JSON.stringify(clean), pics);
+    if (out.ok) await live.freshArrive(arrivals('home', parsed(before), clean));
+    return out;
   }
   if (path === 'news' && method === 'PUT') {
     const text = await request.text();
@@ -1077,6 +1094,14 @@ async function liveApi(request, env, studio, path) {
     const out = keepSealed(clean, old);
     return live.putWithPics('fame', JSON.stringify(out), famePics(out));
   }
+  if (path === 'fresh' && method === 'POST') {
+    const text = await request.text();
+    if (text.length > 1024) return reply({ error: 'too big' }, 413);
+    let data;
+    try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
+    if (!data || !FRESH_KEY.test(data.key) || !(data.kind === null || FRESH_KINDS.includes(data.kind))) return reply({ error: 'bad mark' }, 400);
+    return live.freshSet([{ key: data.key, kind: data.kind }]);
+  }
   if ((m = PIC.exec(path)) && method === 'PUT') {
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > MAX_PIC) return reply({ error: 'too big' }, 413);
@@ -1099,7 +1124,10 @@ async function liveApi(request, env, studio, path) {
     try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
     const clean = cleanVideos(data);
     if (typeof clean === 'string') return reply({ error: clean }, 400);
-    return live.putText('videos', JSON.stringify(clean));
+    const before = await live.raw('videos');
+    const out = await live.putText('videos', JSON.stringify(clean));
+    await live.freshArrive(arrivals('videos', parsed(before), clean));
+    return out;
   }
   if (path === 'library' && method === 'PUT') {
     const text = await request.text();
@@ -1539,6 +1567,23 @@ export class Live extends DurableObject {
     await this.ctx.storage.put(put);
     if (old && old.chunks > chunks) await this.ctx.storage.delete([...Array(old.chunks - chunks).keys()].map((i) => `text:${name}:${chunks + i}`));
     return reply({ ok: true, at: put[`text:${name}`].at });
+  }
+
+  /* The New and Updated marks (assets/fresh/stamps.js), kept under 'fresh'. */
+  async fresh() {
+    const d = cleanStamps(await this.ctx.storage.get('fresh'));
+    return new Response(JSON.stringify(d), { headers: liveHeaders('application/json') });
+  }
+
+  async freshSet(changes) {
+    const d = applyStamps(await this.ctx.storage.get('fresh'), changes);
+    await this.ctx.storage.put('fresh', d);
+    return reply(d);
+  }
+
+  /* What a publish opened: marked New. */
+  async freshArrive(keys) {
+    if (keys.length) await this.freshSet(keys.map((key) => ({ key, kind: 'new' })));
   }
 
   async pic(id) {
