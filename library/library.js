@@ -6,6 +6,13 @@
 
 import { audioSrc } from './clean.js';
 
+/* The musicians over the player (stage.js), fetched when something first plays. */
+let stage = null;
+const band = (t) => {
+  stage ||= import('./stage.js').then((m) => m.makeStage(audio, $('player')));
+  stage.then((s) => { if (current?.track === t) s.play(t); }).catch(() => {});
+};
+
 const COLORS = {
   marches: '#E8A87C', stories: '#C3B1E1', animals: '#9DB58C', beat: '#F2C14E',
   instruments: '#8FC1D4', quiet: '#B7C9E2', roots: '#E3B5A4', orchestra: '#D9B26F',
@@ -117,6 +124,7 @@ function start(t, shelf) {
     });
   }
   mark();
+  band(t);
 }
 
 function step(by) {

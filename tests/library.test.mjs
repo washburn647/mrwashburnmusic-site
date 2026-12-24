@@ -6,6 +6,9 @@
      and Next goes on through the same shelf. It plays what Kyle published first.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
+   - The musicians over the player: a lineup for every recording, read from the credit when it
+     isn't listed; they pop up, move while it plays, rest when it's paused, let taps through,
+     and stand still with reduced motion.
    - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,6 +86,108 @@ test('shelves, a credited track, and on through the shelf', async () => {
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('audio').paused);
   assert.deepEqual(errors, []);
+  await page.close();
+});
+
+/* ---------- The musicians over the player ---------- */
+
+test('every recording has its musicians, and a new one is read from its credit', async () => {
+  const E = await import('../library/ensembles.js');
+  const { PARTS, cast } = await import('../library/players.js');
+  const parts = (l) => [...E.row(l.front), ...E.row(l.back)].map((p) => p.part);
+  for (const l of [...Object.values(E.TRACKS), ...Object.values(E.LINEUPS), ...lib.tracks.map(E.lineupFor)]) {
+    assert.ok(E.row(l.front, false).length, 'someone comes out on a phone');
+    for (const p of parts(l)) assert.ok(PARTS[p], p);
+  }
+  const by = (credit) => parts(E.guess({ by: credit, title: 'X' }));
+  assert.deepEqual(by('Someone, piano'), ['piano']);
+  assert.deepEqual(by('Someone, cello, and Someone Else, piano'), ['cello', 'piano']);
+  assert.deepEqual(by('Someone and Someone Else, fiddles (1922)'), ['fiddle', 'fiddle']);
+  assert.deepEqual(by('Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello']);
+  assert.deepEqual(by('Someone, clarinet, with the Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello', 'clarinet']);
+  assert.ok(by('Berlin Philharmonic').includes('conductor'));
+  assert.ok(by('Someone, piano, with the Berlin Philharmonic').includes('piano'));
+  assert.ok(by('United States Navy Band').includes('tuba'));
+  assert.ok(by('Original Dixieland Jazz Band').includes('banjo'));
+  assert.ok(by('Westminster Choir').every((p) => p === 'singer'));
+  assert.deepEqual(by('Unknown'), ['gramophone', 'listener']);
+  const who = cast(E.row(E.LINEUPS.quartet.front)).map((p) => p.kind);
+  assert.equal(new Set(who).size, 4, 'four different animals');
+});
+
+test('what the musicians move to fits its recording', () => {
+  const dir = new URL('moves/', ROOT);
+  for (const file of fs.readdirSync(dir)) {
+    const m = JSON.parse(fs.readFileSync(new URL(file, dir), 'utf8'));
+    assert.equal(m.how.length, m.hits.length, file);
+    assert.match(m.how, /^[a-o]+$/, file);
+    assert.match(m.level, /^[0-9a-z]+$/, file);
+    const t = lib.tracks.find((x) => `${x.id}.json` === file);
+    if (!t) continue;   // taken out of the library since
+    assert.ok(Math.abs(m.level.length / 10 - t.secs) < 3, `${file}: as long as its recording`);
+    assert.ok(m.hits.reduce((a, b) => a + b, 0) / 100 <= t.secs + 1, file);
+  }
+});
+
+test('the musicians pop up, play, rest when paused, and change with the recording', async () => {
+  const { lineupFor, row } = await import('../library/ensembles.js');
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/library/');
+  await page.waitForSelector('.track');
+  assert.equal(await page.locator('.stage').count(), 0, 'nobody before something plays');
+  await page.click(`.chip[href="#${SHELF.id}"]`);
+  const onShelf = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  const want = (t) => { const l = lineupFor(t); return [...row(l.front, false), ...row(l.back, false)].map((p) => p.part).sort(); };
+  const out = () => page.locator('.cast:not(.off) .musician').evaluateAll((l) => l.map((e) => e.dataset.part).sort());
+  const pose = () => page.locator('.cast:not(.off)').evaluate((e) => [...e.querySelectorAll('.m-all, .m-arm path, [data-bit]')].map((n) => (n.getAttribute('transform') || '') + (n.getAttribute('d') || '')).join());
+
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  assert.deepEqual(await out(), want(onShelf[0]));
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 1.5, null, { timeout: 15000 });
+  const one = await pose();
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 2.2);
+  assert.notEqual(await pose(), one, 'they move with it');
+
+  // They stand on the bar, inside the page, and a tap goes through to the list.
+  const seen = await page.evaluate(() => {
+    const bar = document.getElementById('player').getBoundingClientRect();
+    const stage = document.querySelector('.stage').getBoundingClientRect();
+    const m = document.querySelector('.musician').getBoundingClientRect();
+    return { gap: bar.top - stage.bottom, wide: document.documentElement.scrollWidth, hidden: document.querySelector('.stage').getAttribute('aria-hidden'),
+      through: !document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 3)?.closest('.stage') };
+  });
+  assert.ok(Math.abs(seen.gap - 6) < 1);
+  assert.equal(seen.wide, 390);
+  assert.equal(seen.hidden, 'true');
+  assert.ok(seen.through);
+
+  await page.click('#play');
+  await page.waitForTimeout(2200);
+  const resting = await pose();
+  await page.waitForTimeout(400);
+  assert.equal(await pose(), resting, 'still when paused');
+
+  await page.click('#next');
+  await page.waitForFunction(() => document.querySelectorAll('.cast').length === 1 && document.querySelector('.cast:not(.off)'));
+  assert.deepEqual(await out(), want(onShelf[1]));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('with reduced motion the musicians stand still', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+  await page.goto(mock.base + '/library/');
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 0.5, null, { timeout: 10000 });
+  const pose = () => page.locator('.m-all').evaluateAll((l) => l.map((n) => n.getAttribute('transform')).join());
+  const one = await pose();
+  await page.waitForTimeout(700);
+  assert.equal(await pose(), one);
+  assert.equal(await page.locator('.musician').first().evaluate((e) => getComputedStyle(e).animationName), 'none');
   await page.close();
 });
 
