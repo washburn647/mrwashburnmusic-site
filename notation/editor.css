@@ -5,7 +5,8 @@
 .ns button:disabled { opacity: .35; cursor: default; }
 .ns-head, .ns-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ns-title { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 26px; font-weight: 600; color: inherit; border: 0; border-radius: 10px; padding: 4px 8px; margin-left: -8px; background: transparent; }
-.ns-title:hover, .ns-title:focus { background: #fff; outline: none; }
+.ns-composer { flex: 0 1 190px; min-width: 0; font: inherit; color: inherit; border: 0; border-radius: 10px; padding: 9px 8px; background: transparent; text-align: right; }
+.ns-title:hover, .ns-title:focus, .ns-composer:hover, .ns-composer:focus { background: #fff; outline: none; }
 .ns-set { margin: 8px 0 12px; }
 .ns-set select, .ns-set input { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 7px 10px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-height: 40px; box-sizing: border-box; }
 .ns-set select:focus-visible, .ns-set input:focus-visible { outline: 2px solid var(--ink); }
@@ -15,11 +16,13 @@
 .ns-tempo input { width: 76px; }
 .ns-beat { display: inline-flex; align-items: center; }
 .ns-beat svg { height: 24px; fill: currentColor; }
-.ns-sheet { position: relative; flex: 1; background: #fff; border-radius: 18px; padding: 10px 0 40px; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-sheet { position: relative; flex: 1; background: #fff; border-radius: 18px; padding: 10px 0 40px; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-paper { position: relative; margin: 0 10px; min-height: 200px; pointer-events: none; }
 .ns-paper * { pointer-events: none; }
 .ns-paper svg { display: block; }
-.ns-band, .ns-line, .ns-now, .ns-ghost, .ns-quick { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
+.ns-band, .ns-line, .ns-now, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
+.ns-marks div { margin: 0; background: #CFE0F2; border-radius: 8px; }
+.ns-grip { position: absolute; z-index: 1; width: 44px; height: 44px; margin: -12px 0 0 -12px; border-radius: 50%; background: radial-gradient(circle, var(--blue) 8px, transparent 9px); touch-action: none; cursor: ew-resize; }
 .ns-band { background: #CFE0F2; border-radius: 8px; pointer-events: auto; touch-action: none; cursor: ns-resize; }
 .ns-line { background: #C46A5A; border-radius: 3px; animation: ns-blink 1.1s steps(1) infinite; }
 .ns-now { background: #F6DFA6; border-radius: 8px; }
@@ -27,32 +30,53 @@
 @media (prefers-reduced-motion: reduce) { .ns-line { animation: none; } }
 .ns-ghost, .ns-quick { border-radius: 50%; background: var(--blue); opacity: .55; transform: translate(-50%, -50%) rotate(-20deg); }
 .ns-quick { background: #000; opacity: 1; }
+.ns-callout { position: absolute; z-index: 3; margin: 10px 0 0 10px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); cursor: default; }
+.ns-callout button { height: 42px; padding: 0 14px; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; white-space: nowrap; }
 .ns-chord { position: absolute; z-index: 3; margin: 10px 0 0 10px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); cursor: default; }
 .ns-chord input { width: 66px; font: 600 17px "Fredoka", system-ui, sans-serif; border: 0; border-radius: 9px; padding: 5px 8px; color: var(--ink); background: #fff; outline: none; }
 .ns-chord.bad input { background: #F8D9D2; }
 .ns-chord button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
-.ns-status { min-height: 1.3em; margin: 0 0 4px; color: #A8743A; }
+/* What he's told shows over the bottom of the music, and takes no room when there's nothing to say. */
+.ns-status { position: absolute; bottom: calc(100% + 8px); left: 16px; max-width: calc(100% - 64px); margin: 0; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: #F6F1E4; pointer-events: none; }
+.ns-status:empty { display: none; }
 .ns-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .ns-tools > span { display: inline-flex; gap: 3px; }
 .ns-tools > span:last-child { margin-left: auto; }
-.ns-tools button, .ns-menu summary { min-width: 38px; height: 44px; padding: 0 5px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 19px; line-height: 1; touch-action: manipulation; }
+.ns-tools button, .ns-tools summary { min-width: 38px; height: 44px; padding: 0 5px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 19px; line-height: 1; touch-action: manipulation; }
 .ns-tools svg { height: 27px; max-width: 30px; fill: currentColor; }
-.ns-tools button[data-id="chord"], .ns-menu summary, .ns-tools .ns-play { font-size: 16px; padding: 0 9px; }
+.ns-tools button[data-id="chord"], .ns-tools button[data-id="paste"], .ns-tools summary, .ns-tools .ns-play { font-size: 16px; padding: 0 9px; }
 .ns-tools .ns-play { min-width: 56px; }
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-menu summary::-webkit-details-marker { display: none; }
 .ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
 .ns-menu > div button { justify-content: start; box-shadow: none; white-space: nowrap; font-size: 16px; }
-.ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; }
-.ns-piano span { position: relative; flex: 1 0 44px; }
+.ns-menu.down summary { min-height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; }
+.ns-menu.down > div { top: 46px; bottom: auto; left: 0; right: auto; z-index: 4; }
+.ns-menu.down > div button { min-height: 44px; padding: 0 12px; text-align: left; }
+.ns-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.ns-menu.down .ns-keys button { min-width: 52px; text-align: center; font-weight: 600; }
+.ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-piano span { position: relative; flex: 1 0 38px; }
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
 .ns-piano .b { position: absolute; z-index: 1; top: 0; right: -30%; width: 60%; height: 62px; padding: 0; border-radius: 0 0 6px 6px; background: #26302A; }
 .ns-piano button:active { background: #CFE0F2; }
 .ns-help { border: 0; border-radius: 18px; padding: 18px 22px; color: var(--ink); font: inherit; }
 .ns-help::backdrop { background: rgba(47,74,58,.35); }
-.ns-help table { width: auto; border-spacing: 0; margin-bottom: 14px; }
+.ns-help > div { display: flex; flex-wrap: wrap; gap: 0 44px; margin-bottom: 14px; }
+.ns-help table { width: auto; border-spacing: 0; align-self: start; }
 .ns-help th { font: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; color: inherit; padding: 4px 24px 4px 0; }
 .ns-help td { padding: 4px 0; }
+/* Its printed pages (print.js), off to the side until then. */
+.ns-print { position: absolute; left: -9999px; top: 0; }
+@media print {
+  @page { margin: 0; }
+  body:has(> .ns-print) { margin: 0; padding: 0; }
+  body:has(> .ns-print) > :not(.ns-print) { display: none; }
+  .ns-print { position: static; width: auto !important; }
+  .ns-print div { break-after: page; }
+  .ns-print div:last-child { break-after: auto; }
+  .ns-print svg { display: block; width: 100%; height: auto; }
+}
 @media (max-width: 560px) { .ns-tools { gap: 6px 8px; } .ns-tools button { min-width: 36px; padding: 0 5px; } }

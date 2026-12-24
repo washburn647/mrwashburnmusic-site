@@ -1,7 +1,8 @@
 /* Hall of Fame (/studio/fame/): each year's class, when it is revealed, and its inductees: name,
    what they are, their years, a picture (from this device: drawn afresh without what a camera
    keeps, and uploaded straight away, ../pics.js) and who it's by, the blurb, stats, links and
-   their music: up to three tunes from MusicXML files, a few bars each (hall-of-fame/music.js).
+   their music: up to three tunes from MusicXML files or Notation Station (../notation/from.js), a
+   few bars each (hall-of-fame/music.js).
    "Open file" fills a class from a .json file ({ year, reveal?, inductees }, or a whole fame.json),
    whose pictures may come inside it as data: URLs (picData), uploaded the same way, and whose
    tunes are { title, xml (MusicXML), bars? }, kept the same way.
@@ -15,6 +16,7 @@ import { cleanFame, fromEditor, inducteeProblem, isOpen, slug, MAX_INDUCTEES, MA
 import { snippet, barsIn } from '/hall-of-fame/music.js';
 import { readPieceFile } from '/lesson/score.js';
 import { uploadPicture } from '../pics.js';
+import { pickTune, origin } from '../notation/from.js';
 
 const app = document.getElementById('app');
 const DRAFT = 'studio-fame-draft';   // /hall-of-fame/?preview reads this too
@@ -47,7 +49,7 @@ function normal(c) {
         ...blank(), ...Object.fromEntries(Object.entries(p).filter(([key]) => key in blank())),
         stats: (p.stats || []).map((s) => ({ label: s.label || '', value: s.value || '' })),
         links: (p.links || []).map((l) => ({ label: l.label || '', href: l.href || '' })),
-        music: (p.music || []).map((t) => ({ title: t.title || '', xml: t.xml || '', bars: t.bars || 0 })),
+        music: (p.music || []).map((t) => ({ title: t.title || '', xml: t.xml || '', bars: t.bars || 0, from: t.from || '' })),
       })),
     })).sort((a, b) => b.year - a.year),
   };
@@ -126,16 +128,29 @@ function pairs(list, keys, what, max, k) {
 
 /* Their music: each tune's title and how many of its bars show; + Music adds MusicXML files. */
 function musicPart(p, k) {
-  const fileIn = h('input', { type: 'file', accept: '.musicxml,.xml,.mxl', multiple: true, hidden: true, onchange: async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
+  async function add(files) {
     status = '';
     for (const f of files) {
       if (p.music.length >= MAX_TUNES) break;
-      try { p.music.push(snippet(await readPieceFile(f), f.name)); } catch (err) { status = err.message; }
+      try { p.music.push({ ...snippet(await readPieceFile(f), f.name), from: f.from || '' }); } catch (err) { status = err.message; }
     }
     keep();
     draw();
+  }
+  // A tune from Notation Station as it is there now, with its title and bars as they are here.
+  async function again(t, f) {
+    status = '';
+    try {
+      const got = snippet(await readPieceFile(f), f.name);
+      Object.assign(t, { xml: got.xml, bars: Math.min(t.bars || got.bars, barsIn(got.xml)), from: f.from });
+    } catch (err) { status = err.message; }
+    keep();
+    draw();
+  }
+  const fileIn = h('input', { type: 'file', accept: '.musicxml,.xml,.mxl', multiple: true, hidden: true, onchange: (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    add(files);
   } });
   return h('div', { class: 'pairs' },
     p.music.map((t, i) => {
@@ -145,10 +160,12 @@ function musicPart(p, k) {
         h('label', { class: 'bars' }, 'Bars',
           h('input', { type: 'number', min: 1, max: most, value: String(t.bars || most), 'aria-label': `Tune ${i + 1} bars`, dataset: { k: `${k}.music.${i}.bars` },
             onchange: (e) => { const n = Math.round(Number(e.target.value)); t.bars = n >= 1 && n <= most ? n : t.bars; changed(); } })),
+        t.from ? origin(t.from, (f) => again(t, f)) : null,
         h('button', { class: 'icon', 'aria-label': `Remove tune ${i + 1}`, onclick: () => { p.music.splice(i, 1); changed(); } }, '✕'));
     }),
     fileIn,
-    p.music.length < MAX_TUNES ? h('button', { class: 'add', onclick: () => fileIn.click() }, '+ Music') : null);
+    p.music.length < MAX_TUNES ? h('div', { class: 'row' }, h('button', { class: 'add', onclick: () => fileIn.click() }, '+ Music'),
+      h('button', { class: 'add', onclick: async () => { const f = await pickTune(); if (f) add([f]); } }, '+ From Notation Station')) : null);
 }
 
 function card(c, p, i) {

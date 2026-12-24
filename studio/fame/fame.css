@@ -30,6 +30,7 @@ textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; 
 .main-col h3 { margin: 8px 0 0; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
 .pairs { display: grid; gap: 6px; }
 .pairs .add { justify-self: start; }
+.pairs input.grow { min-width: 9em; }
 .add { align-self: flex-start; }
 .why { color: #A33B2B; margin: 10px 0 0; }
 label.bars { display: inline-flex; align-items: center; gap: 6px; color: #5B6B5F; }

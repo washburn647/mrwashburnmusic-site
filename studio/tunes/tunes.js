@@ -1,5 +1,6 @@
 /* Name That Tune's songs (/studio/tunes/): Copy Cat's, each on or off, and Kyle's own, added from
-   MusicXML files (melody.js finds the tune in one), each with its name, a picture, how much of
+   MusicXML files (melody.js finds the tune in one) or from Notation Station (../notation/from.js;
+   one that's here already is brought up to date), each with its name, a picture, how much of
    it Mookie plays first (its opening, in notes) and how fast. Kept on this device as a draft
    until "Publish to site" puts them in the game (/api/live/tunes.json, see worker/index.js;
    games/name-that-tune/tunes.js says what a song is). ▶ plays a song's opening here; Try opens
@@ -10,6 +11,8 @@ import { readPieceFile, parseXML } from '/lesson/score.js';
 import * as samples from '/assets/sounds/samples.js';
 import { LIMITS, TRY, all, clean, cleanPic, cleanTune, fetchTunes, slug } from '/games/name-that-tune/tunes.js';
 import { TRY as TRY_OPTIONS, complete, fetchSite } from '/games/options.js';
+import { sameTune } from '/notation/from.js';
+import { pickTune, origin } from '../notation/from.js';
 import { melody } from './melody.js';
 
 const DRAFT = 'tunes-draft';
@@ -65,21 +68,24 @@ function freeId(name) {
 
 async function add(files) {
   const added = [];
+  const updated = [];
   const bad = [];
   for (const f of files) {
     try {
-      if (data.tunes.length >= LIMITS.tunes) throw new Error(`there are already ${LIMITS.tunes}`);
+      const was = data.tunes.find((t) => sameTune(t.from, f.from));
+      if (!was && data.tunes.length >= LIMITS.tunes) throw new Error(`there are already ${LIMITS.tunes}`);
       const m = melody(parseXML(await readPieceFile(f)));
       const name = (m.name || f.name.replace(/\.(musicxml|xml|mxl)$/i, '')).slice(0, LIMITS.name);
-      const t = cleanTune({ id: freeId(name), name, pic: '🎵', on: true, bpm: m.bpm, open: m.open, notes: m.notes });
+      // One that's here already gets the notes, and keeps the rest as Kyle has set it.
+      const t = cleanTune({ ...(was || { id: freeId(name), name, pic: '🎵', on: true, bpm: m.bpm, open: m.open }), notes: m.notes, from: f.from });
       if (!t) throw new Error('no tune in it');
-      data.tunes.push(t);
-      added.push(t.name);
+      if (was) Object.assign(was, t); else data.tunes.push(t);
+      (was ? updated : added).push(t.name);
     } catch (err) {
       bad.push(`${f.name} (${err.message})`);
     }
   }
-  status = [added.length ? `Added ${added.join(', ')}.` : '', bad.length ? `Couldn't read ${bad.join(', ')}.` : ''].join(' ').trim();
+  status = [added.length ? `Added ${added.join(', ')}.` : '', updated.length ? `Updated ${updated.join(', ')}.` : '', bad.length ? `Couldn't read ${bad.join(', ')}.` : ''].join(' ').trim();
   keep();
   draw();
 }
@@ -151,7 +157,8 @@ function row(t) {
       own ? confirmButton('Delete', 'Sure?', () => change(() => { data.tunes = data.tunes.filter((x) => x.id !== t.id); })) : null),
     own ? h('div', { class: 'tn-more' },
       h('span', { class: 'tn-set' }, h('span', {}, 'Opening'), stepper(t.open, 2, t.notes.length, 1, (v) => set({ open: v }), `${k}.open`, `${t.name}: opening`)),
-      h('span', { class: 'tn-set' }, h('span', {}, 'Speed'), stepper(t.bpm, LIMITS.bpm[0], LIMITS.bpm[1], 5, (v) => set({ bpm: v }), `${k}.bpm`, `${t.name}: speed`))) : null,
+      h('span', { class: 'tn-set' }, h('span', {}, 'Speed'), stepper(t.bpm, LIMITS.bpm[0], LIMITS.bpm[1], 5, (v) => set({ bpm: v }), `${k}.bpm`, `${t.name}: speed`)),
+      t.from ? origin(t.from, (f) => add([f])) : null) : null,
     own && picking === t.id ? h('div', { class: 'tn-pics' },
       PICS.map((p) => h('button', { class: `tn-pick${p === t.pic ? ' on' : ''}`, 'aria-pressed': String(p === t.pic), dataset: { k: `${k}.pic.${p}` },
         onclick: () => { picking = null; set({ pic: p }); } }, p)),
@@ -217,7 +224,8 @@ async function start() {
       h('a', { class: 'button', href: '/games/name-that-tune/?try', target: '_blank', onclick: tryIt }, 'Try'),
       h('button', { class: 'primary', onclick: publish }, 'Publish to site')),
     statusEl,
-    h('div', { class: 'tn-add' }, h('button', { onclick: () => files.click() }, 'Add from MusicXML'), files),
+    h('div', { class: 'tn-add' }, h('button', { onclick: () => files.click() }, 'Add from MusicXML'), files,
+      h('button', { onclick: async () => { const f = await pickTune(); if (f) add([f]); } }, 'Add from Notation Station')),
     list);
   draw();
 }

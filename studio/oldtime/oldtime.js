@@ -15,7 +15,11 @@
      beats over the recordings, and the chords light up as they go, to check them by.
    - Sheet music: a MusicXML file (or .mxl), uploaded right away like the recordings. A part's
      Measures say which measures of it are that part's, when they aren't simply the next ones
-     (first and second endings: a part for each, A and A2).
+     (first and second endings: a part for each, A and A2). From Notation Station
+     (../notation/from.js) brings one of Kyle's tunes, with whatever isn't here yet: the title, the
+     key, and the parts, chords and form (tune.js), for him to check. Update, once he has changed
+     the tune, does the same for what's still as the tune had it. When the parts aren't the
+     tune's, Fill in from the tune makes them so.
    - Kept on this device as a draft; "Publish to site" puts it on the site right away
      (/api/live/oldtime.json, checked by cleanOldTime in oldtime/clean.js); Try opens the page
      with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes. */
@@ -25,13 +29,16 @@ import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, file
 import { measures, barTimes, beatList, beatsOf, tappedBpm, where, scoreMap, beatTimes, rangeText } from '../../oldtime/timing.js';
 import { Mixer } from '../../oldtime/player.js';
 import { chart } from '../../oldtime/chart.js';
-import { readPieceFile, slimXML } from '/lesson/score.js';
+import { readPieceFile, slimXML, parseXML } from '/lesson/score.js';
+import { fromXML } from '/notation/xml.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
+import { partsOf, formFor } from './tune.js';
+import { pickTune, origin, live } from '../notation/from.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
 const PICK_KEY = 'studio-oldtime-tune';
-const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'hidden'];
+const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'from', 'hidden'];
 
 let site = null;      // what is on the site now
 let draft = null;     // what is being edited
@@ -346,10 +353,13 @@ async function addScore(t, file) {
   status = 'Uploading the sheet music…';
   render();
   try {
+    const was = file.tune && t.from ? await tuneIn(t.score) : null;
     let text;
     try { text = slimXML(await readPieceFile(file)); } catch (e) { throw new Error('That isn’t a MusicXML file'); }
     if (text.length > 4 * 1024 * 1024) throw new Error('That file is over 4 MB');
     t.score = await upload(new Blob([text], { type: 'application/vnd.recordare.musicxml+xml' }), 'musicxml', 'application/vnd.recordare.musicxml+xml');
+    t.from = file.from || '';
+    if (file.tune) takeFrom(t, file.tune, was);
     keep();
     status = '';
   } catch (e) {
@@ -358,8 +368,28 @@ async function addScore(t, file) {
   render();
 }
 
+/* Notation Station's tune in some sheet music, or null. */
+const tuneIn = (score) => fetch(fileSrc(score)).then((r) => r.text()).then((x) => fromXML(parseXML(x)).tune).catch(() => null);
+
+/* The title, key, parts and form from Kyle's tune in Notation Station, where there's nothing here
+   yet or it's still what the tune had when it last came (was). What he has changed here stays. */
+function takeFrom(t, tune, was) {
+  const now = partsOf(tune), then = was && partsOf(was);
+  if (!t.key || t.key === then?.key) t.key = now.key;
+  if (!t.parts.some((p) => p.chords.length) || (then && plays(t, then))) fillIn(t, now);
+  if (!t.title.trim() || (tune.title && t.title === was?.title)) retitle(t, tune.title);
+}
+const partsText = ({ beats, parts }) => JSON.stringify(packTune({ beats, parts }));
+/* Does it have these parts, chords and form (partsOf)? */
+const plays = (t, got) => partsText(t) === partsText(got) && formFor(t.form, got.form) === t.form;
+function fillIn(t, { parts, beats, form }) {
+  Object.assign(t, { parts, beats, form: formFor(t.form, form) });
+}
+
+const fromStation = async (t) => { const f = await pickTune(); if (f) addScore(t, f); };
+
 function removeScore(t) {
-  t.score = '';
+  t.score = t.from = '';
   for (const p of t.parts) p.score = '';
   changed();
 }
@@ -537,6 +567,7 @@ function head(t) {
   return h('div', { class: 'tune-head' },
     h('input', { class: 'title', value: t.title, placeholder: 'Title', 'aria-label': 'Title', onchange: (e) => retitle(t, e.target.value) }),
     h('input', { class: 'key-in', value: t.key || '', placeholder: 'Key', 'aria-label': 'Key', maxLength: 12, onchange: (e) => { t.key = e.target.value; changed(); } }),
+    t.title.trim() || t.score ? null : h('button', { onclick: () => fromStation(t) }, 'From Notation Station'),
     h('button', { class: 'pill' + (t.hidden ? ' on' : ''), 'aria-pressed': String(!!t.hidden), 'aria-label': 'Hidden', onclick: () => { t.hidden = !t.hidden; fresh = 'Hidden'; changed(); } }, 'Hidden'),
     h('button', { class: 'icon', 'aria-label': 'Move tune left', title: 'Move tune left', disabled: i === 0, onclick: () => moveTune(t, -1) }, '←'),
     h('button', { class: 'icon', 'aria-label': 'Move tune right', title: 'Move tune right', disabled: i === draft.tunes.length - 1, onclick: () => moveTune(t, 1) }, '→'),
@@ -599,7 +630,11 @@ function partsBox(t) {
     h('div', { class: 'line' },
       h('button', { onclick: () => addPart(t) }, '+ Part'),
       field('Form', h('input', { class: 'form-in', value: formText(t.form), spellcheck: false, autocapitalize: 'characters', 'aria-label': 'Form', placeholder: 'AABB ×3',
-        onchange: (e) => { t.form = formIn(e.target.value); changed(); } }))));
+        onchange: (e) => { t.form = formIn(e.target.value); changed(); } })),
+      t.from ? live(t.from, ({ tune }) => {
+        const got = partsOf(tune);
+        return !plays(t, got) && confirmButton('Fill in from the tune', 'Replace them?', () => { fillIn(t, got); changed(); });
+      }) : null));
 }
 
 function timingBox(t) {
@@ -647,9 +682,11 @@ function sheetBox(t) {
   return h('section', { class: 'box line sheet-box', 'aria-label': 'Sheet music' },
     h('span', { class: 'name' }, 'Sheet music'),
     t.score ? h('a', { href: fileSrc(t.score), target: '_blank', rel: 'noopener', class: 'muted' }, 'MusicXML') : null,
+    t.from ? origin(t.from, (f) => addScore(t, f)) : null,
     h('span', { class: 'grow' }),
     h('button', { 'aria-label': t.score ? 'Replace the sheet music' : 'Upload sheet music', onclick: () => fileIn.click() }, t.score ? 'Replace' : 'Upload'),
     fileIn,
+    h('button', { onclick: () => fromStation(t) }, 'From Notation Station'),
     t.score ? confirmButton('Remove', 'Remove it?', () => removeScore(t)) : null);
 }
 

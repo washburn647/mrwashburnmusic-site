@@ -281,7 +281,10 @@ computer keyboard, the mouse or an iPad, as MusicXML. Read `notation/README.md` 
 - Anything a tune can hold goes in `tune.js`, the writer and the reader (`xml.js`) and the tests
   together, so no file loses anything on the way through.
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
-- Tests: `tests/notation.test.mjs`.
+- Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
+  `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).
+  A tool that takes them keeps `from` with the music, through its `clean.js`.
+- Tests: `tests/notation*.test.mjs` (what they share is `tests/notation-page.mjs`).
 
 ## Hall of Fame (`hall-of-fame/`, `studio/fame/`)
 
@@ -294,6 +297,16 @@ reveal the page counts down over rests on a staff (the inductees are its notes).
   (names, blurbs, pictures) in the repo, a commit, a PR or any public file: Kyle publishes them
   from the studio (a thread hands them over as a file for its Open file, in project files).
 - Pictures need a credit (most come from Wikimedia Commons). Tests: `tests/fame.test.mjs`.
+
+## Music Tools (`music-tools/`)
+
+Tuner, metronome, drone, pitch pipe, chord finder, slow-downer, transposer and capo, circle of
+fifths and printable paper, on one page with a tile each. Read `music-tools/README.md` first.
+
+- The tuner listens under the same mic rules as the echo videos: measured in memory only, never
+  recorded, kept or sent, and closed when stopped or left (`tests/music-tools.test.mjs` checks its
+  code). A Slow-Downer file never leaves the device.
+- A new tool is a module and a line in `TOOLS` in `music-tools/tools.js`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)
 

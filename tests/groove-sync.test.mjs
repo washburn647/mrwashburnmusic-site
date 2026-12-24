@@ -19,6 +19,7 @@ function memBucket() {
     async get(k) { const o = m.get(k); return o && { body: o.body, customMetadata: o.customMetadata }; },
     async head(k) { const o = m.get(k); return o && { customMetadata: o.customMetadata }; },
     async put(k, body, opts = {}) { m.set(k, { body: String(body), customMetadata: opts.customMetadata || {} }); },
+    async delete(keys) { for (const k of [].concat(keys)) m.delete(k); },
     async list({ prefix = '' } = {}) {
       const objects = [...m.keys()].filter((k) => k.startsWith(prefix)).sort().map((key) => ({ key, customMetadata: m.get(key).customMetadata }));
       return { objects, truncated: false };
@@ -158,6 +159,8 @@ test('the same groove changed on both: the notes of both stay, on both', async (
   assert.equal(now.length, was.length + 2);
   assert.deepEqual(now.slice(-2).map((n) => n.s), [30, 31]);
   assert.equal((await grooves(pc))[0].key, 7);
+  // The Worker keeps it as each device had it, too.
+  assert.equal([...bucket.m.keys()].filter((k) => k.startsWith('studio/past/grooves/basic/')).length, 2);
   await ipad.open();
   await ipad.waitForFunction(() => document.querySelector('details[data-pop=groove] summary').textContent.startsWith('G major'));
   await synced(ipad);

@@ -2,7 +2,8 @@
    step, and the grooves stay in step with Kyle's other devices through his private copy on the
    website (../sync.js, recordsApi in worker/index.js). A groove syncs as one record and their
    order as another. When two devices have changed the same groove, both devices' changes stay
-   (join). The settings (the groove open, tempo, zoom...) stay on the device. */
+   (join), and the Worker keeps it as each one had it. The settings (the groove open, tempo,
+   zoom...) stay on the device. */
 
 import { checkGrooves, loadGrooves } from '/musician-maker/sound.js';
 import { createSync } from '../sync.js';
@@ -24,6 +25,7 @@ let bases = {}; // the grooves changed since they last synced, as they were then
 let past = [];
 let future = [];
 let changedElsewhere = () => {};
+let wrote = () => {}; // tells sync there's something new, once it's running
 
 const pack = () => new Map(grooves.map((G) => [G.id, JSON.stringify(G)]));
 
@@ -97,7 +99,7 @@ function keep(now, ids, moved) {
   }
   kept = now;
   save();
-  if (stamps) sync.soon();
+  wrote();
 }
 
 export const canUndo = () => past.length > 0;
@@ -133,12 +135,9 @@ function arrange(order) {
 
 /* ---------- Kyle's other devices ---------- */
 
-let read = {}; // the stamps when this sync read the grooves
 let order = null; // the order that came down in this sync
 const lastSynced = () => { try { return JSON.parse(localStorage.getItem(SYNCED))?.grooves || {}; } catch { return {}; } };
 
-// Changed here since this sync read them: that stays, and the next sync settles it.
-const newer = (id) => stamps[id] !== read[id];
 const sameOrder = () => { kept = new Map(grooves.map((G) => [G.id, kept.get(G.id)])); };
 
 /* A groove another device changed (json, u) or removed (null) takes this device's place. Its undo
@@ -175,20 +174,16 @@ function join(was, older, newer) {
 }
 const byPlace = (notes) => Object.fromEntries(notes.map((n) => [`${n.s}:${n.m ?? ''}`, n]));
 
+/* The grooves as sync.js reads and writes them. */
 const shelf = {
-  async all() {
-    read = { ...stamps };
-    return [...[...kept].map(([id, json]) => ({ id, u: stamps[id], groove: JSON.parse(json) })), { id: ORDER, u: stamps[ORDER], order: [...kept.keys()] }];
-  },
+  all: async () => [...[...kept].map(([id, json]) => ({ id, u: stamps[id], groove: JSON.parse(json) })), { id: ORDER, u: stamps[ORDER], order: [...kept.keys()] }],
+  get: async (id) => (stamps[id] ? { u: stamps[id] } : undefined),
   async putAsIs({ id, u, groove, order: list }) {
-    if (newer(id)) return;
     if (id === ORDER) { order = list; stamps[ORDER] = u; save(); return; }
     const [G] = checkGrooves([groove]);
     if (G) take(id, JSON.stringify(G), u);
   },
-  async deleteAsIs(id) {
-    if (!newer(id)) take(id, null);
-  },
+  deleteAsIs: async (id) => take(id, null),
   async merge({ id }, rec, since) {
     const base = bases[id];
     const here = kept.get(id);
@@ -197,13 +192,12 @@ const shelf = {
     const mine = JSON.parse(here);
     const [groove] = checkGrooves([join(JSON.parse(base.json), ...(stamps[id] > rec.u ? [theirs, mine] : [mine, theirs]))]);
     const u = Math.max(Date.now(), stamps[id] + 1, rec.u + 1);
-    read[id] = u;
     take(id, JSON.stringify(groove), u);
     return { id, u, groove };
   },
 };
 
-export const sync = createSync(API, SYNCED, ['grooves'], { grooves: shelf });
+export const sync = createSync(API, SYNCED, ['grooves'], { from: { store: () => shelf, onWrite: (fn) => { wrote = () => fn('grooves'); } }, past: true });
 sync.onPulled(() => {
   // Now, with every new groove here.
   if (order) arrange(order);

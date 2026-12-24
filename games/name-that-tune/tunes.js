@@ -1,7 +1,8 @@
 /* Name That Tune's tunes: Copy Cat's songs (copy-cat/songs.js), and the ones Kyle adds in the
    studio from MusicXML files (/studio/tunes/). A tune is its name, a picture (an emoji), its
    speed (bpm, quarter notes), its notes ([midi, beats]; midi 0 is a rest) and how many of them
-   Mookie plays first (open, its opening).
+   Mookie plays first (open, its opening); and from, when it's from one of his tunes in Notation
+   Station, for the studio (notation/from.js).
    What Kyle publishes is { off: [Copy Cat songs turned off], tunes: [his own, each on or off] },
    at /api/live/tunes.json (the Worker checks it with clean()); tunes.json is the repo's copy,
    which tools/pull_live.py brings up to date.
@@ -10,6 +11,7 @@
    Pure: the Worker and the tests import it too. */
 
 import { SONGS } from '../copy-cat/songs.js';
+import { cleanFrom } from '../../notation/from.js';
 
 /** Copy Cat's songs, as tunes, each opening with its first phrase. */
 export const BUILT_IN = SONGS.map((s) => ({ id: s.id, name: s.name, pic: s.pic, bpm: 115, open: s.phrases[0].length, notes: s.phrases.flat() }));
@@ -55,7 +57,8 @@ export function cleanTune(t) {
   if (notes.filter(([m]) => m).length < 3) return null;
   const bpm = typeof t.bpm === 'number' && Number.isFinite(t.bpm) ? clamp(Math.round(t.bpm), ...LIMITS.bpm) : 100;
   const open = Number.isInteger(t.open) ? clamp(t.open, 2, notes.length) : Math.min(8, notes.length);
-  return { id, name, pic: cleanPic(t.pic), on: typeof t.on === 'boolean' ? t.on : true, bpm, open, notes };
+  const from = cleanFrom(t.from);
+  return { id, name, pic: cleanPic(t.pic), on: typeof t.on === 'boolean' ? t.on : true, bpm, open, notes, ...(from ? { from } : {}) };
 }
 
 /** What the studio publishes, made right, or why it can't be (a string). */

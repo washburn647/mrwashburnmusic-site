@@ -1,10 +1,6 @@
 {
  "shelves": [
   {
-   "id": "marches",
-   "name": "Marches"
-  },
-  {
    "id": "stories",
    "name": "Stories in Sound"
   },
@@ -25,12 +21,16 @@
    "name": "Quiet Listening"
   },
   {
+   "id": "orchestra",
+   "name": "Big Orchestra"
+  },
+  {
    "id": "roots",
    "name": "Ragtime, Jazz and Fiddle"
   },
   {
-   "id": "orchestra",
-   "name": "Big Orchestra"
+   "id": "marches",
+   "name": "Marches"
   }
  ],
  "tracks": [
