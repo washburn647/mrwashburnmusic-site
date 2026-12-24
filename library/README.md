@@ -7,7 +7,13 @@ public site: **both** the piece and the performance are public domain, CC0, or C
   `license`, `source` (the page it came from, which the credit links to), `era`, `shelves`, `secs`).
 - `audio/`: the files, served by byte range through the Worker (`CLIPS` in `worker/index.js`), so
   long pieces can be skipped through on iPads.
-- The page shows each track's credit while it plays. Nothing is kept or sent.
+- The page shows each track's credit while it plays.
+- A recording this device hasn't heard yet has a red dot on its play button, until 30 seconds of it
+  have played (half, for one under a minute; skipping ahead doesn't count). Every recording can be
+  starred, on its card or in the player. "Starred" and "Not heard yet" lead the shelf buttons while
+  they have something in them. Both lists stay in that browser (`mine.js`: `library.heard` and
+  `library.stars` in localStorage) and are never sent. They go by a track's `id`, so never change
+  the `id` of a published track.
 - Kyle edits the library in the studio (`/studio/library/`): shelves (name, color, order), and
   each track's credit, shelves and place in line; he takes tracks away and puts them back, and
   adds recordings by uploading an MP3. "Publish to site" puts it on the page right away

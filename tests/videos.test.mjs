@@ -313,6 +313,36 @@ test('the intro: ⏩ jumps over it; after the first time it is skipped, and Play
   assert.deepEqual(errors.splice(0), []);
 });
 
+test('a player not watched yet is marked; once watched, its card plays from the song, or the intro with Play intro', async () => {
+  const p = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await guest(p);
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  const data = { categories: [{ id: 'songtales', name: 'Songtales', icon: '📖', color: '#5E9E2E', items: [
+    { id: 'charlie', title: 'Charlie', link: '/videos/charlie/' },
+    { id: 'fox', title: 'Fox', link: '/videos/fox/' }] }] };
+  await p.route('**/api/live/videos.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await p.goto(mock.base + '/videos/#/c/songtales');
+  await p.waitForSelector('.card[data-id="charlie"].unwatched .dot');
+  assert.equal(await p.isVisible('.card[data-id="charlie"] .dot'), true);
+  assert.equal(await p.isVisible('.intro[data-id="charlie"]'), false);
+  // Watched on the player (controls.js keeps its path): the dot goes, Play intro comes.
+  await p.evaluate(() => localStorage.setItem('videos.seen', JSON.stringify(['/videos/charlie/'])));
+  await p.reload();
+  await p.waitForSelector('.intro[data-id="charlie"]:not([hidden])');
+  assert.equal(await p.isVisible('.card[data-id="charlie"] .dot'), false);
+  assert.equal(await p.isVisible('.card[data-id="fox"] .dot'), true);
+  assert.equal(await p.isVisible('.intro[data-id="fox"]'), false);
+  await p.click('.intro[data-id="charlie"]');
+  await p.waitForURL(/\/videos\/charlie\/\?intro$/);
+  await p.goBack();
+  await p.waitForSelector('.card[data-id="charlie"]');
+  await p.click('.card[data-id="charlie"]');
+  await p.waitForURL(/\/videos\/charlie\/$/);
+  assert.deepEqual(errs, []);
+  await p.close();
+});
+
 test('the studio: add a video, see what is wrong, publish the cleaned file', async () => {
   const p = await browser.newPage({ viewport: { width: 1100, height: 800 } });
   let sent = null;

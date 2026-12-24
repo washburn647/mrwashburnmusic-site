@@ -50,6 +50,13 @@ width, 12% of the height) and of the bottom right corner.
 - When the ending starts, hide End and Skip. Again (or Play) shows End again.
 - On a plain video in Song Videos, End is up all the way through and closes the video.
 
+## Skip intro once watched
+
+Once a device has played a song past its intro (Skip, or the intro ending), `controls.js` taps
+`#skip` when it first shows after a tap on `#play` from then on, so the song starts at once; `?intro` on the address (the
+card's Play intro in Song Videos) plays the intro. A player needs nothing for this beyond showing
+`#skip` (the `hide` class) for its intro only, and its Skip working the moment it shows.
+
 ## Volume
 
 `controls.js` adds the slider and makes it reach everything the page plays: every `<video>` and

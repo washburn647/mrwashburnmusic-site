@@ -69,6 +69,8 @@ svg { display: block; }
   font-size: 16px;
   transition: background .15s, color .15s;
 }
+.chip.mine { display: inline-flex; align-items: center; gap: 7px; }
+.chip.mine svg { width: 18px; height: 18px; margin: -2px 0; fill: var(--gold); }
 .chip:hover { background: #EFE5CC; }
 .chip[aria-current="true"] { background: var(--forest); color: var(--cream); }
 
@@ -102,7 +104,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 8px 16px 56px; }
 }
 .track {
   display: grid;
-  grid-template-columns: 48px 1fr auto;
+  grid-template-columns: 48px 1fr 32px;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -129,9 +131,35 @@ main { max-width: 1160px; margin: 0 auto; padding: 8px 16px 56px; }
 .dot .i-pause, .track.on .dot .i-play { display: none; }
 .track.on .dot .i-pause { display: inline; }
 .track.on .dot { background: var(--forest); color: var(--cream); }
+.tracks li { position: relative; }
+.new-dot, .track.unheard .dot::after { width: 14px; height: 14px; border-radius: 50%; background: #D9573F; }
+.track.unheard .dot { position: relative; }
+.track.unheard .dot::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 17px;
+  height: 17px;
+  border: 2.5px solid #fff;
+}
+.star { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.star svg { width: 26px; height: 26px; fill: none; transition: transform .15s; }
+.star:hover svg { transform: scale(1.15); }
+.star[aria-pressed="true"] svg { fill: var(--gold); }
+.tracks .star { position: absolute; top: 4px; right: 6px; color: #7C8A80; }
+.tracks .star[aria-pressed="true"] { color: #8A6410; }
+.controls .star { flex: none; color: var(--cream); }
+.controls .star svg { width: 30px; height: 30px; }
+.controls .star[aria-pressed="true"] { color: var(--gold); }
+@media (max-width: 560px) {
+  .controls { position: relative; }
+  .controls .star { position: absolute; right: 0; }
+}
+
 .t-title { display: block; font-weight: 500; font-size: 17px; line-height: 1.2; }
 .t-composer { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; }
-.t-len { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.t-len { align-self: end; justify-self: center; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* ---------- Player ---------- */
 
