@@ -261,7 +261,8 @@ homepage shows this month at a glance). Read `donate/README.md` first.
 
 ## Hall of Fame (`hall-of-fame/`, `studio/fame/`)
 
-Kyle's yearly class of inductees, each with a blurb, picture, stats and links; before a class's
+Kyle's yearly class of inductees, each with a blurb, picture, stats, links and a few bars of their
+music (MusicXML); before a class's
 reveal the page counts down over rests on a staff (the inductees are its notes). Read `hall-of-fame/README.md` first.
 
 - **The picks are secret until the reveal.** The Worker sends the public a class only once its

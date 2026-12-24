@@ -1,15 +1,19 @@
 /* Hall of Fame (/studio/fame/): each year's class, when it is revealed, and its inductees: name,
    what they are, their years, a picture (from this device: drawn afresh without what a camera
-   keeps, and uploaded straight away, ../pics.js) and who it's by, the blurb, stats and links.
+   keeps, and uploaded straight away, ../pics.js) and who it's by, the blurb, stats, links and
+   their music: up to three tunes from MusicXML files, a few bars each (hall-of-fame/music.js).
    "Open file" fills a class from a .json file ({ year, reveal?, inductees }, or a whole fame.json),
-   whose pictures may come inside it as data: URLs (picData); they are uploaded the same way.
+   whose pictures may come inside it as data: URLs (picData), uploaded the same way, and whose
+   tunes are { title, xml (MusicXML), bars? }, kept the same way.
    Kept on this device as a draft ("Preview" shows it on the Hall of Fame, every class open, in
    this browser only); "Publish to site" puts it on the site (/studio/api/live/fame, see
    worker/index.js). The site shows a class's inductees only once its reveal time has come;
    until then it counts down to it. hall-of-fame/clean.js says what it may hold. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanFame, fromEditor, inducteeProblem, isOpen, slug, MAX_INDUCTEES, MAX_BLURB, MAX_STATS, MAX_LINKS } from '/hall-of-fame/clean.js';
+import { cleanFame, fromEditor, inducteeProblem, isOpen, slug, MAX_INDUCTEES, MAX_BLURB, MAX_STATS, MAX_LINKS, MAX_TUNES, MAX_BARS } from '/hall-of-fame/clean.js';
+import { snippet, barsIn } from '/hall-of-fame/music.js';
+import { readPieceFile } from '/lesson/score.js';
 import { uploadPicture } from '../pics.js';
 
 const app = document.getElementById('app');
@@ -31,7 +35,7 @@ function keep() {
 
 function changed() { status = ''; keep(); draw(); }
 
-const blank = () => ({ id: '', name: '', role: '', years: '', pic: '', credit: '', creditHref: '', blurb: '', stats: [], links: [] });
+const blank = () => ({ id: '', name: '', role: '', years: '', pic: '', credit: '', creditHref: '', blurb: '', stats: [], links: [], music: [] });
 
 /* Any fame file, as the editor holds it: every field there, '' for none. */
 function normal(c) {
@@ -43,6 +47,7 @@ function normal(c) {
         ...blank(), ...Object.fromEntries(Object.entries(p).filter(([key]) => key in blank())),
         stats: (p.stats || []).map((s) => ({ label: s.label || '', value: s.value || '' })),
         links: (p.links || []).map((l) => ({ label: l.label || '', href: l.href || '' })),
+        music: (p.music || []).map((t) => ({ title: t.title || '', xml: t.xml || '', bars: t.bars || 0 })),
       })),
     })).sort((a, b) => b.year - a.year),
   };
@@ -119,6 +124,33 @@ function pairs(list, keys, what, max, k) {
     list.length < max ? h('button', { class: 'add', onclick: () => { list.push({ [keys[0][0]]: '', [keys[1][0]]: '' }); changed(); } }, `+ ${what}`) : null);
 }
 
+/* Their music: each tune's title and how many of its bars show; + Music adds MusicXML files. */
+function musicPart(p, k) {
+  const fileIn = h('input', { type: 'file', accept: '.musicxml,.xml,.mxl', multiple: true, hidden: true, onchange: async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    status = '';
+    for (const f of files) {
+      if (p.music.length >= MAX_TUNES) break;
+      try { p.music.push(snippet(await readPieceFile(f), f.name)); } catch (err) { status = err.message; }
+    }
+    keep();
+    draw();
+  } });
+  return h('div', { class: 'pairs' },
+    p.music.map((t, i) => {
+      const most = Math.min(MAX_BARS, barsIn(t.xml)) || 1;
+      return h('div', { class: 'row' },
+        field(t, 'title', `Tune ${i + 1} title`, { placeholder: 'Title', max: 80, class: 'grow', k: `${k}.music.${i}.title` }),
+        h('label', { class: 'bars' }, 'Bars',
+          h('input', { type: 'number', min: 1, max: most, value: String(t.bars || most), 'aria-label': `Tune ${i + 1} bars`, dataset: { k: `${k}.music.${i}.bars` },
+            onchange: (e) => { const n = Math.round(Number(e.target.value)); t.bars = n >= 1 && n <= most ? n : t.bars; changed(); } })),
+        h('button', { class: 'icon', 'aria-label': `Remove tune ${i + 1}`, onclick: () => { p.music.splice(i, 1); changed(); } }, '✕'));
+    }),
+    fileIn,
+    p.music.length < MAX_TUNES ? h('button', { class: 'add', onclick: () => fileIn.click() }, '+ Music') : null);
+}
+
 function card(c, p, i) {
   const k = `${c.year}.${i}`;
   const why = (p.name || p.blurb || p.pic) ? inducteeProblem(p) : '';
@@ -140,7 +172,9 @@ function card(c, p, i) {
         h('h3', {}, 'Stats'),
         pairs(p.stats, [['label', 'Label', 40], ['value', 'Value', 60]], 'Stat', MAX_STATS, `${k}.stats`),
         h('h3', {}, 'Links'),
-        pairs(p.links, [['label', 'Label', 60], ['href', 'https://', 500]], 'Link', MAX_LINKS, `${k}.links`))),
+        pairs(p.links, [['label', 'Label', 60], ['href', 'https://', 500]], 'Link', MAX_LINKS, `${k}.links`),
+        h('h3', {}, 'Music'),
+        musicPart(p, k))),
     why ? h('p', { class: 'why' }, why) : null);
 }
 
@@ -174,6 +208,13 @@ async function openFile(file) {
           p.pic = await uploadPicture(dataBlob(p.picData), 1200);
         }
         delete p.picData;
+        if (Array.isArray(p.music)) {
+          p.music = p.music.filter((t) => typeof t?.xml === 'string').slice(0, MAX_TUNES).map((t) => {
+            const got = snippet(t.xml, t.title || p.name || '');
+            const bars = Math.round(Number(t.bars));
+            return { ...got, title: t.title || got.title, bars: bars >= 1 && bars <= barsIn(got.xml) ? bars : got.bars };
+          });
+        }
       }
       const got = normal({ classes: [{ year: y, reveal: k.reveal || '', inductees: k.inductees }] }).classes[0];
       const old = draft.classes.find((x) => x.year === y);

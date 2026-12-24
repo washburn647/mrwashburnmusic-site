@@ -200,29 +200,14 @@ main { position: relative; max-width: 1120px; margin: 0 auto; padding: 8px 16px 
 .inductee .role { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
 .inductee .years { margin-top: -8px; font-family: var(--serif); font-style: italic; font-size: 20px; }
 
-/* The class's notes on a short staff, this one in gold. */
-.line {
-  --l: 13px;
-  position: relative;
-  height: calc(var(--l) * 7.4);
-  margin: 6px 0 22px;
-  background:
-    linear-gradient(var(--ink), var(--ink)) 0 calc(var(--l) * 1.6) / 2px calc(var(--l) * 4 + 1.5px) no-repeat,
-    repeating-linear-gradient(var(--ink) 0 1.5px, transparent 1.5px var(--l)) 0 calc(var(--l) * 1.6) / 100% calc(var(--l) * 4 + 1.5px) no-repeat;
-}
-.line::before, .line::after { content: ''; position: absolute; right: 0; top: calc(var(--l) * 1.6); height: calc(var(--l) * 4 + 1.5px); width: calc(var(--l) * .45); background: var(--ink); }
-.line::after { right: calc(var(--l) * .8); width: 2px; }
-.line > svg { position: absolute; left: calc(var(--l) * .3); top: calc(var(--l) * .09); height: calc(var(--l) * 7.26); width: auto; fill: var(--ink); }
-.line ol { position: absolute; top: 0; bottom: 0; left: calc(var(--l) * 3.4); right: calc(var(--l) * 1.4); display: flex; justify-content: space-around; margin: 0; padding: 0; list-style: none; }
-.line li { position: relative; width: 44px; }
-.line a { position: absolute; left: 0; top: calc(var(--l) * (3.6 - var(--pos) / 2) - 22px); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
-.line a svg { height: var(--l); width: auto; fill: var(--ink); overflow: visible; transition: transform .2s, fill .2s; }
-.line a::after { content: ''; position: absolute; width: 1.6px; height: calc(var(--l) * 3.4); background: var(--ink); }
-.line .up a::after { left: calc(22px + var(--l) * .56); bottom: 22px; }
-.line .down a::after { left: calc(22px - var(--l) * .59); top: 22px; }
-.line a:hover svg, .line a:focus-visible svg { fill: var(--leaf); }
-.line a[aria-current] svg { fill: var(--leaf); transform: scale(1.4); }
-.line a[aria-current]::after { background: var(--leaf); }
+/* Their music, under the picture: a few bars, and the tunes' titles. */
+.music { margin: 4px 0 26px; text-align: center; }
+.bars > div:empty { height: 76px; }
+.bars svg { display: block; margin: 0 auto; }
+.tunes { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin: 4px 0 0; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--soft); }
+.tunes button { font: inherit; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 4px 2px; cursor: pointer; }
+.tunes button:hover { color: var(--ink); }
+.tunes button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--leaf); }
 
 .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; margin: 0 0 24px; text-align: center; }
 .stats dt { font-family: var(--serif); font-style: italic; color: var(--soft); font-size: 16px; }
@@ -240,10 +225,6 @@ main { position: relative; max-width: 1120px; margin: 0 auto; padding: 8px 16px 
   .lyric { font-size: 14px; }
   .note .role { font-size: 10px; letter-spacing: .06em; }
   .portrait.big { width: 150px; height: 188px; }
-  .line li { width: 36px; }
-  .line a { width: 36px; height: 36px; top: calc(var(--l) * (3.6 - var(--pos) / 2) - 18px); }
-  .line .up a::after { left: calc(18px + var(--l) * .56); bottom: 18px; }
-  .line .down a::after { left: calc(18px - var(--l) * .59); top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rest-glyph, .landing .head, .landing .words { animation: none; }

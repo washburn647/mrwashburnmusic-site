@@ -7,7 +7,9 @@
      time; '' for not set yet) and its inductees, in order.
    - An inductee: id, name, role (what they are: "Composer"), years ("1685–1750"), a picture (one
      uploaded from the studio, or on this site) and who it's by (credit, creditHref), the blurb
-     (a blank line starts a new paragraph), stats (label and value) and links (https).
+     (a blank line starts a new paragraph), stats (label and value), links (https) and their
+     music: a few tunes, each a few bars of MusicXML (the studio keeps a file's first part's first
+     bars, slimmed: music.js), its title and how many of its bars show.
 
    Until its reveal, a class's inductees are Kyle's secret: the Worker sends the public only
    sealed(), which keeps the year, the reveal and how many (sealed: true, count). A sealed class
@@ -20,6 +22,9 @@ export const MAX_INDUCTEES = 10;
 export const MAX_BLURB = 4000;
 export const MAX_STATS = 8;
 export const MAX_LINKS = 8;
+export const MAX_TUNES = 3;
+export const MAX_BARS = 8;
+export const MAX_XML = 48000;
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -55,6 +60,18 @@ export function slug(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'inductee';
 }
 
+/* A tune: { title, xml, bars? }, or null when its xml isn't a MusicXML score (as the studio
+   slims it: no doctype) or is too long. */
+export function fameTune(t) {
+  if (!t || typeof t !== 'object') return null;
+  const xml = typeof t.xml === 'string' ? t.xml.trim() : '';
+  if (!xml || xml.length > MAX_XML || !/<score-partwise[\s>]/.test(xml) || /<!(DOCTYPE|ENTITY)/i.test(xml)) return null;
+  const out = { title: str(t.title, 80), xml };
+  const bars = Number(t.bars);
+  if (Number.isInteger(bars) && bars >= 1 && bars <= MAX_BARS) out.bars = bars;
+  return out;
+}
+
 /* What is wrong with an inductee, or ''. */
 export function inducteeProblem(p) {
   const name = str(p?.name, 80);
@@ -64,6 +81,13 @@ export function inducteeProblem(p) {
   for (const l of Array.isArray(p.links) ? p.links : []) {
     if (!l || typeof l !== 'object') return `${name} has a bad link`;
     if ((str(l.label, 60) || str(l.href, 500)) && !fameLink(l.href)) return `${name}'s link "${str(l.label, 60) || l.href}" is not an https link`;
+  }
+  const music = Array.isArray(p.music) ? p.music : [];
+  if (music.length > MAX_TUNES) return `${name} has more than ${MAX_TUNES} tunes`;
+  for (const t of music) {
+    if (fameTune(t)) continue;
+    const what = `${name}'s music${str(t?.title, 80) ? ` "${str(t.title, 80)}"` : ''}`;
+    return typeof t?.xml === 'string' && t.xml.length > MAX_XML ? `${what} is too long: a few bars, please` : `${what} is not a MusicXML score`;
   }
   return '';
 }
@@ -88,6 +112,8 @@ function inductee(p) {
     .map((l) => ({ label: str(l.label, 60), href: fameLink(l.href) })).filter((l) => l.href)
     .map((l) => ({ label: l.label || new URL(l.href).hostname.replace(/^www\./, ''), href: l.href }));
   if (links.length) out.links = links.slice(0, MAX_LINKS);
+  const music = (Array.isArray(p.music) ? p.music : []).map(fameTune).filter(Boolean);
+  if (music.length) out.music = music.slice(0, MAX_TUNES);
   return out;
 }
 
@@ -133,7 +159,7 @@ export function fromEditor(draft) {
   const out = JSON.parse(JSON.stringify(draft || {}));
   for (const c of Array.isArray(out.classes) ? out.classes : []) {
     if (!c || !Array.isArray(c.inductees)) continue;
-    c.inductees = c.inductees.filter((p) => p && (str(p.name, 80) || str(p.blurb, MAX_BLURB) || p.pic));
+    c.inductees = c.inductees.filter((p) => p && (str(p.name, 80) || str(p.blurb, MAX_BLURB) || p.pic || p.music?.length));
     const ids = new Set();
     for (const p of c.inductees) {
       let id = ID.test(p.id) && !ids.has(p.id) ? p.id : slug(p.name);

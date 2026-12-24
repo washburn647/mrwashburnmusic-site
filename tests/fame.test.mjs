@@ -1,8 +1,8 @@
 /* Hall of Fame (hall-of-fame/, studio/fame/): what its content may hold (clean.js, which the
    Worker checks every publish with), the Worker never sending a class's inductees before its
    reveal (sealed), a sealed copy never wiping them, and in Chromium with the site's headers:
-   the countdown in measures over rests, a class's notes landing when its time comes, an inductee's page,
-   and the studio's tool writing, previewing and publishing. */
+   the countdown in measures over rests, a class's notes landing when its time comes, an inductee's page
+   with their music, and the studio's tool writing (MusicXML files too), previewing and publishing. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,6 +30,18 @@ const SECRET = {
 };
 const full = () => ({ classes: [clone(SECRET), clone(FIX.classes[1])] });
 
+/* A MusicXML score of n bars, with what a real file carries besides: a doctype, a title, credits,
+   layout, and any more parts. */
+function score(title, n, parts = 1) {
+  const notes = ['C', 'D', 'E', 'F'].map((s) => `<note default-x="12"><pitch><step>${s}</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>`).join('');
+  const bar = (i) => `<measure number="${i + 1}" width="200"><print/>${i ? '' : '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'}${notes}</measure>`;
+  const ids = Array.from({ length: parts }, (_, i) => `P${i + 1}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
+    + `<score-partwise version="3.1"><work><work-title>${title}</work-title></work><identification><encoding><software>Test</software></encoding></identification><credit page="1"><credit-words>${title}</credit-words></credit>`
+    + `<part-list>${ids.map((id) => `<score-part id="${id}"><part-name>${id}</part-name></score-part>`).join('')}</part-list>`
+    + `${ids.map((id) => `<part id="${id}">${Array.from({ length: n }, (_, i) => bar(i)).join('')}</part>`).join('')}</score-partwise>`;
+}
+
 test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.deepEqual(cleanFame(FIX), FIX);
   const d = full();
@@ -38,12 +50,15 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   d.classes[0].inductees[0].secret = 'x';
   d.classes[0].inductees[0].stats = [{ label: 'Born', value: '1685', x: 1 }, { label: '', value: 'gone' }];
   d.classes[0].inductees[0].links = [{ href: 'https://www.example.com/a' }, { label: '', href: '' }];
+  const tune = FIX.classes[1].inductees[0].music[1].xml;
+  d.classes[0].inductees[0].music = [{ title: ' Reel ', xml: tune, bars: 2, x: 1 }, { title: 'Jig', xml: tune, bars: 9 }];
   const c = cleanFame(d);
   assert.deepEqual(Object.keys(c), ['classes']);
   assert.deepEqual(Object.keys(c.classes[0]), ['year', 'reveal', 'inductees']);
   assert.equal(c.classes[0].inductees[0].secret, undefined);
   assert.deepEqual(c.classes[0].inductees[0].stats, [{ label: 'Born', value: '1685' }]);
   assert.deepEqual(c.classes[0].inductees[0].links, [{ label: 'example.com', href: 'https://www.example.com/a' }]);
+  assert.deepEqual(c.classes[0].inductees[0].music, [{ title: 'Reel', xml: tune, bars: 2 }, { title: 'Jig', xml: tune }]);
   assert.deepEqual(famePics(c), [PIC]);
   assert.deepEqual(c.classes.map((x) => x.year), [2099, 2026]);
 
@@ -59,6 +74,11 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.match(bad((x) => { x.classes[0].inductees[0].links = [{ label: 'x', href: 'http://example.com' }]; }), /is not an https link/);
   assert.match(bad((x) => { x.classes[0].inductees[0].creditHref = 'ftp://x'; }), /credit link/);
   assert.equal(bad((x) => { x.classes[0].inductees = Array.from({ length: 11 }, (_, i) => ({ id: `p${i}`, name: 'P' })); }), 'Too many inductees in the class of 2099');
+  // Music: a few bars of a MusicXML score, as the studio slims it (no doctype), up to three tunes.
+  assert.equal(bad((x) => { x.classes[0].inductees[0].music = [{ title: 'Reel', xml: '<html><script>x</script></html>' }]; }), 'Secret One\'s music "Reel" is not a MusicXML score');
+  assert.equal(bad((x) => { x.classes[0].inductees[0].music = [{ xml: score('Reel', 2) }]; }), 'Secret One\'s music is not a MusicXML score');
+  assert.equal(bad((x) => { x.classes[0].inductees[0].music = [{ title: 'Long', xml: `<score-partwise>${'<measure/>'.repeat(5000)}</score-partwise>` }]; }), 'Secret One\'s music "Long" is too long: a few bars, please');
+  assert.equal(bad((x) => { x.classes[0].inductees[0].music = Array.from({ length: 4 }, () => ({ xml: tune })); }), 'Secret One has more than 3 tunes');
   assert.equal(slug('Antonín Dvořák'), 'antonin-dvorak');
 });
 
@@ -160,16 +180,23 @@ test('the Hall of Fame: a countdown over rests, last year\'s notes, an inductee 
   await p.click('a.head:has-text("Fiddler Test")');
   await p.waitForSelector('.inductee');
   assert.equal(await p.locator('.inductee h1').innerText(), 'Fiddler Test');
-  // The class's notes again, this one marked; the next opens the next.
-  assert.equal(await p.locator('.line a').count(), 2);
-  assert.equal(await p.getAttribute('.line a >> nth=0', 'aria-current'), 'page');
+  // Their music under the picture: the first tune's one bar Kyle picked; the other tune, both bars.
+  await p.waitForSelector('.music svg');
+  assert.equal(await p.locator('.music .vf-measure').count(), 1);
+  assert.deepEqual(await p.locator('.music .tunes button').allTextContents(), ['Reel', 'Hornpipe']);
+  assert.equal(await p.getAttribute('.tunes button >> nth=0', 'aria-pressed'), 'true');
+  await p.click('.tunes button >> nth=1');
+  await p.waitForFunction(() => document.querySelectorAll('.music .vf-measure').length === 2);
+  assert.equal(await p.getAttribute('.tunes button >> nth=1', 'aria-pressed'), 'true');
   assert.equal(await p.locator('.blurb p').count(), 2);
   assert.deepEqual(await p.locator('.stats dd').allInnerTexts(), ['300', 'Vermont']);
   assert.equal(await p.getAttribute('.links a', 'href'), 'https://en.wikipedia.org/wiki/Fiddle');
   assert.equal(await p.getAttribute('.links a', 'rel'), 'noopener noreferrer');
   assert.match(await p.title(), /^Fiddler Test · Hall of Fame/);
-  await p.click('.line a >> nth=1');
+  // No music, no staff.
+  await p.goto(mock.base + '/hall-of-fame/#2026/composer');
   await p.waitForSelector('.inductee h1:text-is("Composer Test")');
+  assert.equal(await p.locator('.music').count(), 0);
   // A sealed class's inductee can't be opened by its address.
   await p.goto(mock.base + '/hall-of-fame/#2099/secret-one');
   await p.waitForSelector('.countdown');
@@ -206,13 +233,13 @@ test('on a phone: three notes a staff, nothing wider than the screen', async () 
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(await p.locator('.newest .system').evaluateAll((l) => l.map((x) => x.querySelectorAll('.note').length)), [3, 2]);
   await p.goto(mock.base + '/hall-of-fame/#2026/fiddler');
-  await p.waitForSelector('.inductee');
+  await p.waitForSelector('.music svg');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('the studio’s Hall of Fame: fill a class, open a file, preview, publish', async () => {
+test('the studio’s Hall of Fame: fill a class, open a file, add music, preview, publish', async () => {
   const { p, ctx, errors } = await open('/studio/fame/', { studio: null, repo: true });
   let sent = null;
   await p.route('**/studio/api/live/fame', async (r) => {
@@ -245,23 +272,43 @@ test('the studio’s Hall of Fame: fill a class, open a file, preview, publish',
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
   const file = { year: 2027, inductees: [
     { name: 'Clara Schumann', role: 'Pianist and composer', years: '1819–1896', picData: png, credit: 'Public domain', blurb: 'One.\n\nTwo.', stats: [{ label: 'Concerts', value: '1,300+' }] },
-    { name: 'Woody Guthrie', role: 'Songwriter' },
+    { name: 'Woody Guthrie', role: 'Songwriter', music: [{ title: 'A Song', xml: score('Untitled', 3), bars: 2 }] },
   ] };
   await p.setInputFiles('input[type=file][accept^=".json"]', { name: 'class.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
   await p.waitForSelector('.inductee img.thumb', { state: 'attached' });
   assert.equal(await p.locator('.inductee').count(), 2);
   assert.match(await p.getAttribute('.inductee img.thumb', 'src'), /^\/api\/live\/pic\/[0-9a-f]{16}\.jpg$/);
+  assert.equal(await p.inputValue('[aria-label="Tune 1 title"]'), 'A Song');
+
+  // A MusicXML file: its first part's first eight bars, four of them showing.
+  await p.setInputFiles('.inductee >> nth=0 >> input[type=file][accept^=".musicxml"]', { name: 'romance.musicxml', mimeType: 'application/xml', buffer: Buffer.from(score('Romance', 12, 2)) });
+  await p.waitForSelector('.inductee >> nth=0 >> [aria-label="Tune 1 title"]');
+  assert.equal(await p.inputValue('.inductee >> nth=0 >> [aria-label="Tune 1 title"]'), 'Romance');
+  assert.equal(await p.inputValue('.inductee >> nth=0 >> [aria-label="Tune 1 bars"]'), '4');
+  assert.equal(await p.getAttribute('.inductee >> nth=0 >> [aria-label="Tune 1 bars"]', 'max'), '8');
+  await p.setInputFiles('.inductee >> nth=0 >> input[type=file][accept^=".musicxml"]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not music') });
+  await p.waitForSelector('.status:has-text("notes.txt is not a MusicXML score")');
 
   const view = await ctx.newPage();
   await view.goto(mock.base + '/hall-of-fame/?preview');
   await view.waitForSelector('a.head');
   assert.deepEqual(await view.locator('a.head .sr').allTextContents(), ['Clara Schumann', 'Woody Guthrie']);
+  await view.click('a.head:has-text("Clara Schumann")');
+  await view.waitForSelector('.music svg');
+  assert.equal(await view.locator('.music .vf-measure').count(), 4);
+  assert.equal(await view.locator('.music .tunes').innerText(), 'Romance');
   await view.close();
 
   await p.click('button.primary');
   await p.waitForSelector('.status:text-is("Published.")');
   assert.deepEqual(sent, cleanFame(sent));
   assert.deepEqual(sent.classes[0].inductees.map((x) => x.id), ['clara-schumann', 'woody-guthrie']);
+  const [romance] = sent.classes[0].inductees[0].music;
+  assert.equal(romance.title, 'Romance');
+  assert.equal(romance.bars, 4);
+  assert.equal(romance.xml.match(/<measure[\s>]/g).length, 8);
+  assert.doesNotMatch(romance.xml, /DOCTYPE|<credit|<work|<print|default-x|width=|P2/);
+  assert.deepEqual(sent.classes[0].inductees[1].music.map((t) => [t.title, t.bars]), [['A Song', 2]]);
   assert.equal(sent.classes[0].reveal, '2027-01-01T05:00:00.000Z');
   assert.equal(await p.evaluate(() => localStorage.getItem('studio-fame-draft')), null);
   assert.deepEqual(errors, []);

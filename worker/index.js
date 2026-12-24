@@ -1064,7 +1064,7 @@ async function liveApi(request, env, studio, path) {
   }
   if (path === 'fame' && method === 'PUT') {
     const text = await request.text();
-    if (text.length > 512 * 1024) return reply({ error: 'too big' }, 413);
+    if (text.length > 2 * 1024 * 1024) return reply({ error: 'too big' }, 413);
     let data;
     try { data = JSON.parse(text); } catch { return reply({ error: 'not JSON' }, 400); }
     const clean = cleanFame(data);

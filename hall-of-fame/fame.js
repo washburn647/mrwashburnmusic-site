@@ -3,13 +3,14 @@
    at zero the page asks again, and the Worker sends the inductees once their time has come
    (sealed in clean.js), so who they are isn't in the page or its data before then. Then each
    inductee is a note, the portrait its notehead and the name the words under it. A note opens
-   its inductee (#<year>/<id>), whose page has the class's notes again to step between them; the
-   browser's back comes back. The content is what Kyle published from the studio (/studio/fame/,
+   its inductee (#<year>/<id>), with a few bars of their music under the picture if Kyle added
+   any (music.js); the browser's back comes back. The content is what Kyle published from the studio (/studio/fame/,
    /api/live/fame.json), or fame.json. ?preview shows the studio's unpublished draft, every class
    open, in this browser only. Nothing here is kept or sent. The clef, rest, fermata and
    noteheads are Bravura's (games/memory/symbols.js). */
 import { cleanFame, fromEditor, isOpen } from './clean.js';
 import { G } from '../games/memory/symbols.js';
+import { draw } from './music.js';
 
 const main = document.getElementById('main');
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -145,16 +146,42 @@ function hall() {
 
 /* ---------- One inductee: the first page of the score ---------- */
 
-/* A short staff with the class's notes on it, this one in gold; each opens its inductee. */
-function line(c, p) {
-  return el('nav', { class: 'line', 'aria-label': `Class of ${c.year}` }, CLEF(),
-    el('ol', {}, c.inductees.map((x, i) => el('li', { class: MELODY[i % MELODY.length] >= 0 ? 'down' : 'up', style: `--pos:${MELODY[i % MELODY.length]}` },
-      el('a', { href: `#${c.year}/${x.id}`, 'aria-label': x.name, 'aria-current': x === p ? 'page' : null }, glyph('noteheadBlack', '0 -180 425 360'))))));
+/* Their music: a few bars of one tune, and the tunes' titles to pick another. */
+let redraw = null;
+function music(p) {
+  const box = el('div', { class: 'bars' });
+  const sec = el('section', { class: 'music', 'aria-label': 'Music' }, box);
+  const show = async (i) => {
+    redraw = null;
+    sec.querySelectorAll('.tunes button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+    const into = el('div');
+    box.replaceChildren(into);
+    try {
+      const r = await draw(into, p.music[i]);
+      if (into.isConnected) redraw = r;
+    } catch { if (into.isConnected) sec.remove(); }
+  };
+  const titles = p.music.map((t) => t.title);
+  if (titles.length > 1) sec.append(el('div', { class: 'tunes' }, titles.map((t, i) => el('button', { type: 'button', onclick: () => show(i) }, t || `${i + 1}`))));
+  else if (titles[0]) sec.append(el('p', { class: 'tunes' }, titles[0]));
+  show(0);
+  return sec;
 }
+// A new width lays the bars out again.
+let wide = 0;
+let later = 0;
+addEventListener('resize', () => {
+  const w = document.querySelector('.music .bars')?.clientWidth;
+  if (!redraw || !w || w === wide) return;
+  wide = w;
+  clearTimeout(later);
+  later = setTimeout(() => redraw?.(), 150);
+});
 
 function inductee(c, p) {
   clearInterval(timer);
   timer = 0;
+  redraw = null;
   document.title = `${p.name} · Hall of Fame · Mr. Washburn Music`;
   main.replaceChildren(el('article', { class: 'inductee' },
     el('a', { class: 'back', href: `#class-${c.year}` }, `‹ Class of ${c.year}`),
@@ -164,7 +191,7 @@ function inductee(c, p) {
         el('h1', {}, p.name),
         p.role ? el('p', { class: 'role' }, p.role) : null,
         p.years ? el('p', { class: 'years' }, p.years) : null),
-      line(c, p),
+      p.music ? music(p) : null,
       p.stats ? el('dl', { class: 'stats' }, p.stats.map((s) => el('div', {}, el('dt', {}, s.label), el('dd', {}, s.value)))) : null,
       el('div', { class: 'blurb' }, words(p.blurb)),
       p.links ? el('ul', { class: 'links' }, p.links.map((l) => el('li', {}, el('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer' }, l.label)))) : null,

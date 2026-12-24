@@ -32,4 +32,6 @@ textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; 
 .pairs .add { justify-self: start; }
 .add { align-self: flex-start; }
 .why { color: #A33B2B; margin: 10px 0 0; }
+label.bars { display: inline-flex; align-items: center; gap: 6px; color: #5B6B5F; }
+label.bars input { width: 4.2em; }
 @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } .pic-col { max-width: 260px; } }
