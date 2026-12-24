@@ -8,6 +8,11 @@
      cards and in the player, a shelf of each, all kept on the device.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
+   - The musicians over the player: a lineup for every recording, read from the credit when it
+     isn't listed; they pop up, move while it plays, rest when it's paused, let taps
+     between them through, and stand still with reduced motion. Animals or stick figures; every
+     stick lands on its drum, every bow slides along itself and no arm is out of reach in either.
+   - A tapped musician tells about the instrument, with a link to its museum exhibit.
    - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,6 +89,218 @@ test('shelves, a credited track, and on through the shelf', async () => {
   assert.equal(await page.textContent('#now-title'), onShelf[1].title);
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('audio').paused);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+/* ---------- The musicians over the player ---------- */
+
+test('every recording has its musicians, and a new one is read from its credit', async () => {
+  const E = await import('../library/ensembles.js');
+  const { PARTS, cast } = await import('../library/players.js');
+  const parts = (l) => [...E.row(l.front), ...E.row(l.back)].map((p) => p.part);
+  for (const l of [...Object.values(E.TRACKS), ...Object.values(E.LINEUPS), ...lib.tracks.map(E.lineupFor)]) {
+    assert.ok(E.row(l.front, false).length, 'someone comes out on a phone');
+    for (const p of parts(l)) assert.ok(PARTS[p], p);
+  }
+  const by = (credit) => parts(E.guess({ by: credit, title: 'X' }));
+  assert.deepEqual(by('Someone, piano'), ['piano']);
+  assert.deepEqual(by('Someone, cello, and Someone Else, piano'), ['cello', 'piano']);
+  assert.deepEqual(by('Someone and Someone Else, fiddles (1922)'), ['fiddle', 'fiddle']);
+  assert.deepEqual(by('Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello']);
+  assert.deepEqual(by('Someone, clarinet, with the Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello', 'clarinet']);
+  assert.ok(by('Berlin Philharmonic').includes('conductor'));
+  assert.ok(by('Someone, piano, with the Berlin Philharmonic').includes('piano'));
+  assert.ok(by('United States Navy Band').includes('tuba'));
+  assert.ok(by('Original Dixieland Jazz Band').includes('banjo'));
+  assert.ok(by('Westminster Choir').every((p) => p === 'singer'));
+  assert.deepEqual(by('Unknown'), ['gramophone', 'listener']);
+  const who = cast(E.row(E.LINEUPS.quartet.front)).map((p) => p.kind);
+  assert.equal(new Set(who).size, 4, 'four different animals');
+});
+
+test('what the musicians move to fits its recording', () => {
+  const dir = new URL('moves/', ROOT);
+  for (const file of fs.readdirSync(dir)) {
+    const m = JSON.parse(fs.readFileSync(new URL(file, dir), 'utf8'));
+    assert.equal(m.how.length, m.hits.length, file);
+    assert.match(m.how, /^[a-o]+$/, file);
+    assert.match(m.level, /^[0-9a-z]+$/, file);
+    const t = lib.tracks.find((x) => `${x.id}.json` === file);
+    if (!t) continue;   // taken out of the library since
+    assert.ok(Math.abs(m.level.length / 10 - t.secs) < 3, `${file}: as long as its recording`);
+    assert.ok(m.hits.reduce((a, b) => a + b, 0) / 100 <= t.secs + 1, file);
+  }
+});
+
+test('the musicians pop up, play, rest when paused, and change with the recording', async () => {
+  const { lineupFor, row } = await import('../library/ensembles.js');
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/library/');
+  await page.waitForSelector('.track');
+  assert.equal(await page.locator('.stage').count(), 0, 'nobody before something plays');
+  await page.click(`.chip[href="#${SHELF.id}"]`);
+  const onShelf = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  const want = (t) => { const l = lineupFor(t); return [...row(l.front, false), ...row(l.back, false)].map((p) => p.part).sort(); };
+  const out = () => page.locator('.cast:not(.off) .musician').evaluateAll((l) => l.map((e) => e.dataset.part).sort());
+  const pose = () => page.locator('.cast:not(.off)').evaluate((e) => [...e.querySelectorAll('.m-all, .m-arm path, [data-bit]')].map((n) => (n.getAttribute('transform') || '') + (n.getAttribute('d') || '')).join());
+
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  assert.deepEqual(await out(), want(onShelf[0]));
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 1.5, null, { timeout: 15000 });
+  const one = await pose();
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 2.2);
+  assert.notEqual(await pose(), one, 'they move with it');
+
+  // They stand on the bar, inside the page, and a tap beside them goes through to the list.
+  const seen = await page.evaluate(() => {
+    const bar = document.getElementById('player').getBoundingClientRect();
+    const stage = document.querySelector('.stage').getBoundingClientRect();
+    const m = document.querySelector('.musician').getBoundingClientRect();
+    return { gap: bar.top - stage.bottom, wide: document.documentElement.scrollWidth, 
+      through: !document.elementFromPoint(3, m.top + 2)?.closest('.stage') };
+  });
+  assert.ok(Math.abs(seen.gap - 6) < 1);
+  assert.equal(seen.wide, 390);
+  assert.ok(seen.through);
+
+  await page.click('#play');
+  await page.waitForTimeout(2200);
+  const resting = await pose();
+  await page.waitForTimeout(400);
+  assert.equal(await pose(), resting, 'still when paused');
+
+  await page.click('#next');
+  await page.waitForFunction(() => document.querySelectorAll('.cast').length === 1 && document.querySelector('.cast:not(.off)'));
+  assert.deepEqual(await out(), want(onShelf[1]));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('with reduced motion the musicians stand still', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+  await page.goto(mock.base + '/library/');
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 0.5, null, { timeout: 10000 });
+  const pose = () => page.locator('.m-all').evaluateAll((l) => l.map((n) => n.getAttribute('transform')).join());
+  const one = await pose();
+  await page.waitForTimeout(700);
+  assert.equal(await pose(), one);
+  assert.equal(await page.locator('.musician').first().evaluate((e) => getComputedStyle(e).animationName), 'none');
+  await page.close();
+});
+
+const at = (o = {}) => ({ time: 3, on: 1, loud: 0.9, beat: 4, n: 6, p: 0, len: 0.6, since: 0, next: 0.6, low: false, hit: 1, ...o });
+
+test('sticks land on their drums and bows slide along themselves, in both views', async () => {
+  const { PARTS } = await import('../library/players.js');
+  const { FIGURES } = await import('../library/figures.js');
+  // Where each stick lands: [hand, stick length, x, y, half width, half height] of what it hits.
+  const LANDS = [
+    ['timpani', PARTS, 'l', 30, 52, 183, 44, 11], ['timpani', PARTS, 'r', 30, 148, 183, 44, 11],
+    ['snare', PARTS, 'l', 28, 100, 182, 42, 12], ['snare', PARTS, 'r', 28, 100, 182, 42, 12],
+    ['xylophone', PARTS, 'l', 30, 63, 185, 35, 14], ['xylophone', PARTS, 'r', 30, 137, 185, 35, 18],
+    ['bassdrum', PARTS, 'r', 30, 96, 200, 46, 46],
+    ['drums', PARTS, 'l', 28, 48, 186, 28, 8], ['drums', PARTS, 'r', 28, 178, 146, 28, 7],
+    ['timpani', FIGURES, 'l', 25.8, 64, 139, 33, 7.6], ['timpani', FIGURES, 'r', 25.8, 136, 139, 33, 7.6],
+    ['snare', FIGURES, 'l', 24, 100, 134, 24, 6.7], ['snare', FIGURES, 'r', 24, 100, 134, 24, 6.7],
+    ['xylophone', FIGURES, 'l', 25.8, 76, 140, 23, 10], ['xylophone', FIGURES, 'r', 25.8, 124, 140, 23, 13],
+    ['bassdrum', FIGURES, 'r', 25.8, 126, 138, 13, 44],
+    ['drums', FIGURES, 'l', 24, 56, 150, 21, 5.9], ['drums', FIGURES, 'r', 24, 162, 113, 22, 5],
+  ];
+  for (const [part, view, hand, len, x, y, w, h] of LANDS) {
+    const [px, py, turn] = view[part].move(at({ n: hand === 'l' ? 7 : 6 }))[hand];
+    const a = (turn * Math.PI) / 180;
+    const off = [px + len * Math.cos(a) - x, py + len * Math.sin(a) - y];
+    // The tip's own size counts: a mallet's head is a few units across.
+    assert.ok((off[0] / (w + 2)) ** 2 + (off[1] / (h + 2)) ** 2 <= 1, `${view === PARTS ? 'animal' : 'figure'} ${part} ${hand}: ${off.map(Math.round)}`);
+  }
+  for (const view of [PARTS, FIGURES]) for (const part of ['violin', 'fiddle', 'viola', 'cello', 'bass']) {
+    const [a, b] = [0, 1].map((p) => view[part].move(at({ p, len: 1.2 })).l);
+    const a1 = (a[2] * Math.PI) / 180;
+    assert.equal(a[2], b[2]);
+    assert.ok(Math.abs((b[0] - a[0]) * Math.sin(a1) - (b[1] - a[1]) * Math.cos(a1)) < 0.5, part);
+    assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 15, `${part} bows`);
+  }
+});
+
+test('stick figures: every part has one, and no arm is out of reach', async () => {
+  const { PARTS } = await import('../library/players.js');
+  const { FIGURES } = await import('../library/figures.js');
+  for (const [part, P] of Object.entries(PARTS)) if (!P.thing) assert.ok(FIGURES[part], part);
+  const page = await browser.newPage();
+  await page.goto(mock.base + '/library/');
+  const bad = await page.evaluate(async (moments) => {
+    const { FIGURES, figure } = await import('/library/figures.js');
+    const out = [];
+    for (const part of Object.keys(FIGURES)) for (const solo of [false, true]) {
+      const x = figure({ part, solo });
+      for (const m of moments) {
+        x.pose(m, null);
+        for (const s of ['l', 'r']) {
+          const n = x.el.querySelector(`.f-arm-${s} .f-limb path`).getAttribute('d').match(/-?[\d.]+/g).map(Number);
+          const long = Math.max(Math.hypot(n[2] - n[0], n[3] - n[1]), Math.hypot(n[4] - n[2], n[5] - n[3]));
+          if (!(long < 37)) out.push(`${part} ${s} ${Math.round(long)}`);
+        }
+      }
+    }
+    return [...new Set(out)];
+  }, [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [0, 0.5, 1].map((p) => at({ n, p, beat: n + p, since: p * 0.6, next: (1 - p) * 0.6, on: n === 7 ? 0 : 1 }))));
+  assert.deepEqual(bad, []);
+  await page.close();
+});
+
+test('animals or stick figures, and a tapped musician tells about the instrument', async () => {
+  const { EXHIBITS } = await import('../museum/data.js');
+  const { PARTS } = await import('../library/players.js');
+  const { about } = await import('../library/about.js');
+  for (const part of Object.keys(PARTS).filter((p) => p !== 'listener')) {
+    const a = about(part);
+    assert.ok(a.name && a.facts.length >= 3, part);
+    if (a.id) assert.ok(EXHIBITS.some((e) => e.id === a.id), part);
+  }
+  assert.deepEqual(Object.keys(PARTS).filter((p) => p !== 'listener' && !about(p).id).sort(), ['conductor', 'gramophone', 'harmonica', 'singer']);
+  assert.equal(about('violin', { violin: { facts: ['Kyle’s own.'] } }).facts[0], 'Kyle’s own.');
+
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/library/');
+  await page.waitForSelector('.track');
+  assert.equal(await page.locator('[data-view=kids]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  const track = lib.tracks.find((t) => t.id === 'haydn-lark-quartet-1') || lib.tracks[0];
+  await page.locator(`.track[data-id="${track.id}"]`).first().click();
+  await page.waitForSelector('.musician .m-all');
+  assert.equal(await page.locator('.figure').count(), 0);
+  await page.click('[data-view=grownups]');
+  await page.waitForSelector('.cast.grownups:not(.off) .figure');
+  await page.waitForFunction(() => document.querySelectorAll('.cast').length === 1);
+
+  const first = page.locator('.musician[role=button]').first();
+  const part = await first.getAttribute('data-part');
+  await page.waitForTimeout(900);
+  await first.locator('.f-tap').click();
+  await page.waitForSelector('dialog.about[open]');
+  assert.equal(await page.locator('.about h2').textContent(), about(part).name);
+  assert.equal(await page.locator('.about-go').getAttribute('href'), `/museum/#${about(part).id}`);
+  assert.ok(await page.evaluate(() => !document.getElementById('audio').paused), 'the music plays on');
+  await page.click('.about-x');
+  assert.equal(await page.locator('dialog.about[open]').count(), 0);
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('dialog.about[open]');
+
+  // It's remembered here; the homepage's side is where it starts.
+  await page.reload();
+  assert.equal(await page.locator('[data-view=grownups]').getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('mwm-home-who', 'grownups'); });
+  await page.reload();
+  assert.equal(await page.locator('[data-view=grownups]').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(errors, []);
   await page.close();
 });

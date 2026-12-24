@@ -195,8 +195,9 @@
   function feed() {
     const on = cur?.video();
     if (on && !on.paused && inHand(on) < IN_HAND) return;
-    const v = loading !== cur && loading?.vids[0];
-    if (v && !v.error && v.networkState !== v.NETWORK_IDLE) return; // the browser still wants more of it
+    const vids = loading && loading !== cur ? loading.vids : [];
+    // the browser still wants more of it, or a loop's other video hasn't asked for its file yet
+    if (vids.length && !vids[0].error && vids.some((v) => !v.error && (!v.src || v.networkState !== v.NETWORK_IDLE))) return;
     while (line.length && line[0].loaded()) line.shift();
     loading = line.shift() || null;
     loading?.load();

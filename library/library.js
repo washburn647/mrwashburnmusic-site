@@ -8,6 +8,31 @@
 import { isHeard, isStarred, setHeard, setStar, onOtherTab, enough, listener } from './mine.js';
 import { audioSrc } from './clean.js';
 
+/* Who plays over the bar: the kids' animals or the grown-ups' stick figures. It starts as the side
+   picked on the homepage, and is kept on this device. */
+const recall = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+let view = (recall('mwm-library-view') || recall('mwm-home-who')) === 'grownups' ? 'grownups' : 'kids';
+const views = [...document.querySelectorAll('[data-view]')];
+const pressed = () => { for (const b of views) b.setAttribute('aria-pressed', String(b.dataset.view === view)); };
+for (const b of views) {
+  b.addEventListener('click', () => {
+    view = b.dataset.view;
+    try { localStorage.setItem('mwm-library-view', view); } catch (e) {}
+    pressed();
+    stage?.then((s) => s.look(view)).catch(() => {});
+  });
+}
+pressed();
+/* A tapped musician: about their instrument (about.js). */
+const tell = (part) => import('./about.js').then((m) => m.openAbout(part)).catch(() => {});
+
+/* The musicians over the player (stage.js), fetched when something first plays. */
+let stage = null;
+const band = (t) => {
+  stage ||= import('./stage.js').then((m) => m.makeStage(audio, $('player'), { view, tell }));
+  stage.then((s) => { if (current?.track === t) s.play(t); }).catch(() => {});
+};
+
 const COLORS = {
   marches: '#E8A87C', stories: '#C3B1E1', animals: '#9DB58C', beat: '#F2C14E',
   instruments: '#8FC1D4', quiet: '#B7C9E2', roots: '#E3B5A4', orchestra: '#D9B26F',
@@ -163,6 +188,7 @@ function start(t, shelf, list) {
   }
   mineMarks();
   mark();
+  band(t);
 }
 
 function step(by) {

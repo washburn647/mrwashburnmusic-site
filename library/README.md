@@ -21,6 +21,30 @@ public site: **both** the piece and the performance are public domain, CC0, or C
   the page reads that ahead of `library.json`. Run `python tools/pull_live.py` before changing
   `library.json` here: it brings the published list and its uploads into the repo.
 
+## The musicians over the player
+
+While a recording plays, the ones playing it pop up over the bar (`stage.js`): Musician Maker's
+animals with real instruments, a pianist, a string quartet, an orchestra with its conductor. They
+bow, blow and strike on the recording's own notes, rest when it's paused, and duck down when
+another starts. With reduced motion they stand still.
+
+The two buttons at the top pick animals or stick figures. It starts as the side picked on the
+homepage (Kids or Grown-ups) and is kept on the device. Tapping a musician opens a card about the
+instrument, linked to its exhibit in the museum; taps between them go through to the list.
+
+- `ensembles.js`: who plays on each recording (`TRACKS`), from its credit and what the piece is
+  scored for. A recording not listed there is read from its "Played by" in the studio (`guess`):
+  "Someone, cello, and Someone, piano", "Berlin Philharmonic Orchestra", "... String Quartet".
+  One that names nobody it knows gets a gramophone.
+- `players.js`: the animals. Each instrument's drawing, who plays it and how it moves.
+- `figures.js`: the same parts as stick figures. A new part goes in both; `parts.js` is what they share.
+- `about.js`: the card. Its words are the museum's (with Kyle's published changes), except for the
+  few players the museum has no exhibit of.
+- `moves/<track id>.json`: the beats, louds and notes they move to, measured ahead of time by
+  `tools/library_moves.py` (the page never touches the sound, so it still plays with the screen
+  locked). After adding recordings, run it (`pip install librosa`) and commit what it writes;
+  until then they keep a steady beat.
+
 ## Adding a recording
 
 1. Check both layers. The piece: in the US, published before 1931 (or traditional). The
@@ -40,6 +64,8 @@ public site: **both** the piece and the performance are public domain, CC0, or C
 
 5. Add it in the studio (+ Recording), fill in its credit, put it on a shelf, and publish. Or
    add it to `library.json` with its `secs` and one or more shelves.
+6. Run `python tools/library_moves.py` for the musicians, and give it a lineup in `ensembles.js`
+   if its "Played by" doesn't say enough.
 
 Changes from the sources: format and volume only (CC BY-SA files stay under their license).
 
