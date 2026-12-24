@@ -1,11 +1,12 @@
 /* A tune from Notation Station (notation/tune.js) as the Old Time Corner has one, for Kyle to
    check: its parts, each with its chords (a measure each, as text.js reads them) and its measures
    in the sheet music, and the form, once through.
-   A part is what's between two repeat signs. One with two endings is two parts (A and A2), since
-   each is played with its own last measures; a tune with no repeats is one part. A measure with no
-   chord over it goes on with the one before; those before the first chord are just their beats
-   ("/ /"). */
-import { full, beatOf, starts, order, lastUsed, crooked, tonic, Q } from '../../notation/tune.js';
+   A part is what's between two repeat signs, or a section he marked, which gives it its letter, or a
+   coda. One with two endings is two parts (A and A2), since each is played with its own last
+   measures; a tune with none of these is one part. A measure with no chord over it goes on with the
+   one before; those before the first chord are just their beats ("/ /"). */
+import { full, beatOf, starts, lastUsed, crooked, tonic, Q } from '../../notation/tune.js';
+import { order } from '../../notation/form.js';
 import { BEATS, CHORD_LEN } from '../../oldtime/clean.js';
 import { rangeText, roundOf, scoreMap } from '../../oldtime/timing.js';
 
@@ -32,7 +33,7 @@ export function partsOf(tune) {
       for (const c of M[k].chords) list.push({ t: len + c.t, name: c.name });
       len += M[k].ev.reduce((a, e) => a + e.len, 0);
     }
-    if (!crooked(tune, m)) len = whole;
+    if (!crooked(tune, m)) len = full(tune, m);
     words[number[m]] = measure(list, len);
     going = list.at(-1).name;
   }
@@ -49,23 +50,23 @@ export function partsOf(tune) {
 
   /* ---- The parts, in the order they're played ---- */
 
-  const begins = (m) => M[m].rs || (m > 0 && !M[m].end && (M[m - 1].re || M[m - 1].end));
+  const begins = (m) => M[m].rs || M[m].sec || M[m].sign === 'coda' || (m > 0 && !M[m].end && (M[m - 1].re || M[m - 1].end));
   const MOST = 64;          // measures in a part (oldtime/clean.js)
   const passes = [];
   order(tune).filter((m) => m <= last).forEach((m, k, list) => {
-    if (!k || m <= list[k - 1] || begins(m) || passes.at(-1).length === MOST) passes.push([]);
-    const pass = passes.at(-1);
+    if (!k || m <= list[k - 1] || begins(m) || passes.at(-1).pass.length === MOST) passes.push({ pass: [], sec: M[m].sec });
+    const { pass } = passes.at(-1);
     // The second half of a split measure, at the start of a part, is its pickup.
     if (number[m] && !(M[m].cont && !pass.length) && pass.at(-1) !== number[m]) pass.push(number[m]);
   });
   const chords = M.some((x) => x.chords.length);
-  const parts = [], form = [];
-  for (const pass of passes) {
+  const parts = [], form = [], letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  for (const { pass, sec } of passes) {
     if (!pass.length) continue;
     let p = parts.find((x) => String(x.pass) === String(pass));
     if (!p) {
-      const kin = parts.filter((x) => x.pass[0] === pass[0]);
-      const letter = kin[0]?.name[0] || String.fromCharCode(65 + new Set(parts.map((x) => x.name[0])).size);
+      const kin = parts.filter((x) => x.pass[0] === pass[0]), free = letters.filter((x) => !parts.some((q) => q.name[0] === x));
+      const letter = kin[0]?.name[0] || (free.includes(sec) ? sec : free.find((x) => !M.some((q) => q.sec === x)) || free[0] || 'Z');
       p = { name: letter + (kin.length ? kin.length + 1 : ''), pass, score: '' };
       parts.push(p);
       // Its measures in the sheet music are said when they aren't the ones after the part before.

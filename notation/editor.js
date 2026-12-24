@@ -8,6 +8,7 @@
    are in one line of music, the one he's on: a staff, or the second voice of one. */
 import * as T from './tune.js';
 import * as K from './marks.js';
+import * as F from './form.js';
 import * as S from './staves.js';
 import { sheet } from './draw.js';
 import * as sound from './play.js';
@@ -16,7 +17,7 @@ import { printTune } from './print.js';
 import { share, saveFile } from './share.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
-import { h, svg, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE } from './parts.js';
+import { h, svg, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, SIGN, DOUBLE } from './parts.js';
 
 /* What this device remembers for the editor (nothing, in a private window). */
 const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
@@ -31,7 +32,7 @@ const HELP = [[
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ], [
   ['S', 'Slur'], ['K', 'Chord'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
-  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['{ }', 'Repeat marks'],
+  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
   ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
@@ -63,8 +64,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const target = () => (sel ? null : typed && ev(typed) && !T.isRest(ev(typed)) ? typed : ev(c) && !T.isRest(ev(c)) ? c : null);
   const measure = () => (typed || c).m;
   const span = () => T.stretch(own(), sel.a, sel.b);
-  /* The measures he means: the first and last he selected, or the one he's in. */
+  /* The measures he means: the first and last he selected, or the one he's in; and the one where
+     something that goes at the start of a measure goes, which is where the next note does. */
   const bars = () => (sel ? span().map((q) => q.m) : [measure(), measure()]);
+  const startBar = () => (sel ? bars()[0] : c.m);
 
   /* A note he wrote or picked, as his staff sounds. */
   const hear = (p) => sound.hear(p, S.staves(tune)[S.staffOf(tune, v)].sound);
@@ -413,6 +416,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const add = (m) => { change(() => goIn(T.addMeasure(tune, m))); follow(); };
   const deleteMeasures = () => { const [a, b] = bars(); change(() => { for (let m = b; m >= a; m--) T.deleteMeasure(tune, m); goIn(a); }); };
   const splitting = () => { const q = sel ? span()[0] : typed || c; if (change(() => { const r = T.split(own(), q); if (r) goIn(q.m); return r; }) === false) say('Pick the note the second half starts on'); };
+  /* A sign, a jump or a double bar on one of them, or off it. */
+  const putSign = (sign) => change(() => F.toggle(tune, startBar(), 'sign', sign));
+  const putJump = (jump) => change(() => F.putJump(tune, bars()[1], jump));
   /* Puts them in an ending, or if they're all in it, out of it. */
   const ending = (n) => change(() => { const all = each((m) => tune.measures[m].end === n); each((m) => { if ((tune.measures[m].end === n) === all) T.setEnding(tune, m, n); }); });
 
@@ -430,7 +436,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const chordB = btn('Chord', 'Chord', () => openChord(), { key: 'K', id: 'chord' });
   const wordsB = btn('Lyrics', 'Lyrics', () => openWords(), { key: `${CTRL}L`, id: 'lyrics' });
   const repeatAt = (m, which) => change(() => T.toggleRepeat(tune, m, which));
-  const rsB = btn('Repeat from here', svg('0 0 24 32', repeat()), () => repeatAt(sel ? bars()[0] : c.m, 'rs'), { key: '{', id: 'rs' });
+  const rsB = btn('Repeat from here', svg('0 0 24 32', repeat()), () => repeatAt(startBar(), 'rs'), { key: '{', id: 'rs' });
   const reB = btn('Repeat back', svg('0 0 24 32', repeat(true)), () => repeatAt(bars()[1], 're'), { key: '}', id: 're' });
   const endB = [1, 2].map((n) => btn(n === 1 ? 'First ending' : 'Second ending', `${n}.`, () => ending(n), { id: `end-${n}` }));
   const splitB = h('button', { type: 'button', onclick: splitting }, 'Split');
@@ -446,7 +452,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!change(() => {
       const [m] = bars();
       if (!each((q) => {
-        const to = T.cap(tune, q) + k * (tune.time[1] === 8 ? 24 : T.Q);
+        const to = T.cap(tune, q) + k * (T.timeAt(tune, q)[1] === 8 ? 24 : T.Q);
         if (to <= 0 || to > 768 || (q === 0 && tune.pickup)) return false;
         T.resize(tune, q, to);
         return true;
@@ -465,17 +471,66 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   const playB = h('button', { type: 'button', class: 'primary ns-play', title: 'Play (P)', onclick: () => toggle() }, 'Play');
   const undoB = btn('Undo', '↶', undo, { key: `${CTRL}Z`, id: 'undo' }), redoB = btn('Redo', '↷', redo, { id: 'redo' });
-  /* A row under the tools that he shows or hides, which this device remembers. */
-  const rows = [];
-  function row(label, name, el, first = false, always = () => false) {
+  /* A row under the tools that he shows or hides, which this device remembers. In turns: when one of
+     those comes out, the others are put away. */
+  const rows = [], turns = [];
+  function row(label, name, el, { first = false, always = () => false, inTurn = false } = {}) {
     let out = (recall(name) ?? String(first)) === 'true';
     const show = () => { el.hidden = !out && !always(); b.setAttribute('aria-pressed', out); };
-    const b = h('button', { type: 'button', onclick: () => { out = !out; remember(name, out); show(); } }, label);
+    const put = (to) => { if (out !== to) { out = to; remember(name, out); show(); } };
+    const b = h('button', { type: 'button', onclick: () => { if (inTurn) for (const other of turns) if (other !== put) other(false); put(!out); } }, label);
     rows.push(show);
+    if (inTurn) turns.push(put);
     show();
     return b;
   }
   const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), markB.slice(4, 6), [...markB.slice(6), ['grace', graceB]], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
+
+  /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
+
+  const sectionB = btn('Section', 'Section', () => change(() => F.section(tune, startBar())), { key: 'M', id: 'section' });
+  const textB = btn('Text', 'Text', () => openOver(), { key: 'W', id: 'text' });
+  const signB = Object.keys(F.SIGNS).map((k) => [k, btn(F.SIGNS[k], icon(SIGN[k]), () => putSign(k), { id: k })]);
+  const jumpB = Object.keys(F.JUMPS).map((k) => [k, btn(F.JUMPS[k], k === 'to' ? ['To', icon(SIGN.coda)] : F.JUMPS[k], () => putJump(k), { id: k })]);
+  const dblB = btn('Double bar', svg('0 0 24 32', DOUBLE), () => change(() => F.toggle(tune, bars()[1], 'dbl')), { id: 'dbl' });
+  /* What says the key, the time signature or the tempo, to see and to change: { el, show(what it is) }.
+     Once it's changed the keyboard writes notes again. */
+  function keyPick(label, set) {
+    const el = h('select', { 'aria-label': label, onchange: () => { const [k, mode] = el.value.split(' '); set(Number(k), mode); el.blur(); } },
+      ['major', 'minor', 'mixolydian', 'dorian'].map((mode) => h('optgroup', { label: mode[0].toUpperCase() + mode.slice(1) },
+        [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, T.keyName(k, mode))))));
+    return { el, show(k, mode) {
+      const now = `${k} ${mode}`;
+      if (![...el.options].some((o) => o.value === now)) el.append(h('option', { value: now }, T.keyName(k, mode)));
+      el.value = now;
+    } };
+  }
+  function timePick(label, set) {
+    const el = h('select', { 'aria-label': label, onchange: () => { set(el.value.split('/').map(Number)); el.blur(); } });
+    return { el, show(time) {
+      const now = time.join('/');
+      if (![...el.options].some((o) => o.value === now)) el.replaceChildren(...[...new Set([...T.TIMES, now])].map((t) => h('option', { value: t }, t)));
+      el.value = now;
+    } };
+  }
+  function tempoPick(label, set) {
+    const box = h('input', { type: 'number', min: 20, max: 300, 'aria-label': label, onchange: () => { set(box.value && Math.max(20, Math.min(300, Math.round(Number(box.value)) || 100))); fields(); refresh(); } });
+    const beat = h('span', { class: 'ns-beat' });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
+    return { el: h('label', { class: 'ns-tempo' }, beat, box), show(tempo, ticks) {
+      if (document.activeElement !== box || box.value) box.value = tempo;
+      const { d, dots } = T.valueOf(ticks);
+      beat.replaceChildren(noteIcon(d), dots ? '.' : '', ' =');
+    } };
+  }
+  /* From the measure he's at to the next change. What it was before that takes the change off, and
+     so does no tempo. */
+  const keyHere = keyPick('Key from here', (k, mode) => { change(() => T.setKey(tune, k, mode, startBar())); fields(); });
+  const timeHere = timePick('Time signature from here', (time) => { change(() => { const m = startBar(); T.setTime(tune, time, m); goIn(m); }); fields(); });
+  const tempoHere = tempoPick('Tempo from here', (tempo) => change(() => { const m = startBar(); T.setTempo(tune, tempo || T.tempoAt(tune, Math.max(0, m - 1)), m); }));
+  const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el));
+  const formRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Form' },
+    h('span', {}, sectionB, textB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB), h('span', {}, hereM));
 
   /* The piano, from under the staff to over it, each black key spelled as the key would. Where it
      all fits on the screen a key writes the moment it's touched; a narrow one scrolls, so there it
@@ -507,7 +562,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const pressed = new Set();
   let struck = 0;
   function strike(key, when, finger) {
-    const x = T.spell(key, tune.key, tune.mode), q = typed, together = pressed.size > 0 && when - struck < 100;
+    const x = T.spell(key, T.keyAt(tune, c.m), T.modeAt(tune, c.m)), q = typed, together = pressed.size > 0 && when - struck < 100;
     struck = when;
     if (finger !== undefined) pressed.add(finger);
     if (!T.within(own(), x.n)) { say(x.n < T.topOf(own()) ? 'Too low for the staff' : 'Too high for the staff'); return; }
@@ -517,7 +572,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     hear(ev(q).p);
   }
 
-  const pianoB = row('Piano', 'notation-piano', piano, matchMedia('(pointer: coarse)').matches, () => few), marksB = row('Marks', 'notation-marks', markRow);
+  const pianoB = row('Piano', 'notation-piano', piano, { first: matchMedia('(pointer: coarse)').matches, always: () => few });
+  const marksB = row('Marks', 'notation-marks', markRow, { inTurn: true }), formB = row('Form', 'notation-form', formRow, { inTurn: true });
 
   const goB = [btn('Move left', '←', left, { key: '←', id: 'left' }), btn('Move right', '→', right, { key: '→', id: 'right' })];
   /* Puts away all but the first tools, or gets them out again. */
@@ -529,7 +585,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       btn('Down a step', '↓', () => move(-1), { key: '↓', id: 'down' }), btn('Up a step', '↑', () => move(1), { key: '↑', id: 'up' })),
     h('span', {}, sameB, pasteB));
   const tools2 = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Music' },
-    h('span', {}, chordB, wordsB, marksB, rsB, reB, endB, menu),
+    h('span', {}, chordB, wordsB, marksB, formB, rsB, reB, endB, menu),
     h('span', { class: 'ns-go' }, goB, btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, moreB, playB));
 
   let keyboard = null;
@@ -550,9 +606,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const composer = h('input', { class: 'ns-composer', 'aria-label': 'Composer', placeholder: 'Composer', maxLength: 120, oninput: () => wide(), onchange: () => change(() => { tune.composer = composer.value.trim(); }) });
   // It's as wide as what's in it, and the title has the rest.
   const wide = () => { composer.size = Math.max(8, Math.min(26, composer.value.length)); };
-  const keyS = h('select', { 'aria-label': 'Key', onchange: () => { const [k, mode] = keyS.value.split(' '); change(() => T.setKey(tune, Number(k), mode)); fields(); keyS.blur(); } },
-    ['major', 'minor', 'mixolydian', 'dorian'].map((mode) => h('optgroup', { label: mode[0].toUpperCase() + mode.slice(1) },
-      [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, T.keyName(k, mode))))));
+  const keyS = keyPick('Key', (k, mode) => { change(() => T.setKey(tune, k, mode)); fields(); });
   const staffName = h('input', { 'aria-label': 'Staff name', placeholder: 'Name', maxLength: 40, onchange: () => change(() => S.nameStaff(tune, v, staffName.value.trim())) });
   const clefB = Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', onclick: () => { if (!change(() => T.setClef(tune, k, v))) say(NO); } }, name)]);
   const voiceB = h('button', { type: 'button', title: 'Second voice (L, and U to go back)', onclick: () => voice(v === T.headOf(tune, v)) }, 'Second voice');
@@ -561,10 +615,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const outB = h('button', { type: 'button', onclick: removeStaff }, 'Take out this staff');
   const staffIs = h('summary');
   const staffM = h('details', { class: 'ns-menu down' }, staffIs, h('div', {}, staffName, h('div', { class: 'ns-clefs' }, clefB.map(([, b]) => b)), voiceB, addB, leftB, outB));
-  const timeS = h('select', { 'aria-label': 'Time signature', onchange: () => { change(() => { T.setTime(tune, timeS.value.split('/').map(Number)); goIn(0); }); fields(); timeS.blur(); } });
+  const timeS = timePick('Time signature', (time) => { change(() => { T.setTime(tune, time); goIn(0); }); fields(); });
   const pickS = h('select', { 'aria-label': 'Pickup', onchange: () => { change(() => { T.setPickup(tune, Number(pickS.value)); goIn(0); }); pickS.blur(); } });
-  const tempo = h('input', { type: 'number', min: 20, max: 300, 'aria-label': 'Tempo', onchange: () => {
-    change(() => { tune.tempo = Math.max(20, Math.min(300, Math.round(Number(tempo.value)) || 100)); }); fields(); } });
+  const tempoS = tempoPick('Tempo', (tempo) => change(() => T.setTempo(tune, tempo || 100)));
   /* Every note into another key; or his staff's up or down an octave (only what's selected, if anything is). */
   const NO = 'That goes too high or too low';
   const transposeTo = (k) => { if (!change(() => T.transpose(tune, k))) say(NO); fields(); };
@@ -580,26 +633,20 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const mix = mixer(tune, (fn, join) => { change(fn, { join, heard: true }); playing?.mix(); });
   const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, clicks)));
   // Enter goes back to the music.
-  for (const box of [title, composer, tempo, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
-  const beat = h('span', { class: 'ns-beat' });
+  for (const box of [title, composer, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
   function fields() {
     if (title.value !== tune.title) title.value = tune.title;
     if (composer.value !== tune.composer) composer.value = tune.composer;
     wide();
-    if (![...keyS.options].some((o) => o.value === `${tune.key} ${tune.mode}`)) keyS.append(h('option', { value: `${tune.key} ${tune.mode}` }, T.keyName(tune.key, tune.mode)));
-    keyS.value = `${tune.key} ${tune.mode}`;
+    keyS.show(tune.key, tune.mode);
     toKeys.replaceChildren(...[0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5].map((k) => k - T.MODES[tune.mode]).map((k) => (k < -6 ? k + 12 : k)).map((k) => h('button', {
       type: 'button', title: T.keyName(k, tune.mode), 'aria-label': `To ${T.keyName(k, tune.mode)}`, 'aria-pressed': String(k === tune.key), onclick: () => transposeTo(k) }, T.tonic(k, tune.mode))));
-    const now = tune.time.join('/');
-    timeS.replaceChildren(...[...new Set([...T.TIMES, now])].map((t) => h('option', { value: t }, t)));
-    timeS.value = now;
+    timeS.show(tune.time);
     const sizes = [...new Set([12, ...Array.from({ length: T.full(tune) / 24 - 1 }, (_, k) => (k + 1) * 24), ...(tune.pickup ? [tune.pickup] : [])])].filter((x) => x < T.full(tune)).sort((a, b) => a - b);
     const say1 = (x) => (x === 12 ? '16th' : x % 24 ? `${x / 12} 16ths` : tune.time[1] !== 8 && x % 48 === 0 ? `${x / 48} beat${x > 48 ? 's' : ''}` : `${x / 24} eighth${x > 24 ? 's' : ''}`);
     pickS.replaceChildren(h('option', { value: 0 }, 'No pickup'), ...sizes.map((x) => h('option', { value: x }, `Pickup: ${say1(x)}`)));
     pickS.value = tune.pickup;
-    tempo.value = tune.tempo;
-    const b = T.valueOf(T.beatOf(tune));
-    beat.replaceChildren(noteIcon(b.d), b.dots ? '.' : '', ' =');
+    tempoS.show(tune.tempo, T.beatOf(tune));
     mix.fill();
   }
 
@@ -621,17 +668,17 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
   const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, ghost, grips, callout);
-  const foot = h('div', { class: 'ns-foot' }, status, markRow, tools, tools2, piano);
+  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
-    h('div', { class: 'ns-set' }, staffM, keyS, transposeM, timeS, pickS, h('label', { class: 'ns-tempo' }, beat, tempo), soundM, pianoB, midiB),
+    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, pianoB, midiB),
     area, foot, help);
   host.append(root);
 
   // What a first tune doesn't need, put away at first on the public page.
   if (simple) {
-    for (const x of [lengths.at(-1), tripB, tieB, slurB, sameB.parentNode, tools2.firstChild, ...goB, staffM, transposeM, pickS, pianoB, midiB, markRow]) if (x) x.classList.add('ns-more');
+    for (const x of [lengths.at(-1), tripB, tieB, slurB, sameB.parentNode, tools2.firstChild, ...goB, staffM, transposeM, pickS, pianoB, midiB, markRow, formRow]) if (x) x.classList.add('ns-more');
     fewer();
   }
 
@@ -716,7 +763,15 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     on(slurB, slurred && T.places(own(), ...slurred).slice(0, -1).every((x) => ev(x).slur));
     on(graceB, waiting());
     accB.forEach((b) => on(b, acc === b.a));
-    on(rsB, tune.measures[sel ? bars()[0] : c.m].rs); on(reB, M.re);
+    const from = startBar(), N = tune.measures[from];
+    on(rsB, N.rs); on(reB, M.re);
+    on(sectionB, N.sec); on(dblB, M.dbl);
+    on(textB, F.textAt(tune, overAt()));
+    signB.forEach(([k, b]) => on(b, N.sign === k));
+    jumpB.forEach(([k, b]) => on(b, M.jump === k));
+    keyHere.show(T.keyAt(tune, from), T.modeAt(tune, from));
+    timeHere.show(T.timeAt(tune, from));
+    tempoHere.show(T.tempoAt(tune, from), T.beatOf(tune, from));
     endB.forEach((b, k) => on(b, M.end === k + 1));
     splitB.textContent = M.cont || tune.measures[bars()[1] + 1]?.cont ? 'Join' : 'Split';
     undoB.disabled = !past.length; redoB.disabled = !future.length;
@@ -741,7 +796,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const inside = (n) => { const [low, high] = T.range(own()); return Math.max(low, Math.min(high, n)); };
   let tap = null;           // the last one: { t, x, y, wrote }
   let tapped = null;        // a finger's, till its click comes
-  let text = null;          // the chord or word he pressed on, which a click opens
+  let text = null;          // the chord, word or section he pressed on, which a click opens
   const textAt = (e) => { const r = paper.getBoundingClientRect(); return page?.textAt(e.clientX - r.left, e.clientY - r.top); };
   function showGhost(p) {
     const L = p && T.line(tune, p.v), q = p && T.isRest(T.at(L, p)) && T.within(L, p.n) ? page.column(L, p) : null;
@@ -871,12 +926,17 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }, { passive: false });
   area.addEventListener('contextmenu', (e) => { if (press?.touch || tapped) e.preventDefault(); });
 
-  /* ---- Chords and words, typed over the music (box.js) ---- */
+  /* ---- What's typed over the music (box.js) ---- */
 
   const box = boxes({ tune, area, page: () => page, change, say, follow: () => follow() });
-  const openChord = () => { const q = sel ? span()[0] : target() || c; box.chord({ m: q.m, t: T.starts(own().measures[q.m])[q.i] }); };
-  function openText({ v: w, m, t, verse }) {
-    if (verse === undefined) { box.chord({ m, t }); return; }
+  /* The note he's on, or the first he selected, as a time in its measure. */
+  const when = () => { const q = sel ? span()[0] : target() || c; return { m: q.m, t: T.starts(own().measures[q.m])[q.i] }; };
+  const openChord = () => box.chord(when());
+  const overAt = () => ({ ...when(), v: T.headOf(tune, v) });
+  const openOver = () => box.text(overAt());
+  /* One that's there already. */
+  function openText({ is, v: w, m, t, verse }) {
+    if (is !== 'word') { box[is]({ m, t, v: w }); return; }
     turn(w);
     refresh();
     box.words(v, { m, i: T.starts(own().measures[m]).indexOf(t) }, verse);
@@ -924,7 +984,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
-        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, P: toggle, U: () => voice(false), L: () => voice(true),
+        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, M: () => sectionB.click(), W: openOver, P: toggle, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
@@ -936,7 +996,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   document.addEventListener('keydown', keys);
   // After a click on a button or a menu, Space and Enter write music again rather than pressing it twice.
   root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
-  const shutMenus = menus(root, [menu, transposeM, staffM, soundM], [soundM]);
+  const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM], [soundM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; paint(); } });
 

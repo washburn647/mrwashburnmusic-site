@@ -68,6 +68,7 @@ is kept on the device; nothing else is kept or sent (only the site's counts, `as
    second endings.
    **From Notation Station** brings a tune written there, and fills in what isn't here yet: the
    title, key, parts, chords and form (`studio/oldtime/tune.js`), to check. Start a new tune with it.
+   A part starts at each repeat and at each section marked there, and takes a section's letter.
 6. **Try** opens the page with the draft, and **Publish to site** puts it on the site
    (`PUT /studio/api/live/oldtime`, checked by `cleanOldTime`). **Hidden** keeps a published tune
    off the list.

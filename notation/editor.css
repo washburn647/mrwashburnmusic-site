@@ -38,6 +38,7 @@
 .ns-callout button { height: 42px; padding: 0 14px; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; white-space: nowrap; }
 .ns-box { position: absolute; z-index: 3; margin: 10px 0 0 10px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); cursor: default; }
 .ns-box input { width: 66px; font: 600 17px "Fredoka", system-ui, sans-serif; border: 0; border-radius: 9px; padding: 5px 8px; color: var(--ink); background: #fff; outline: none; }
+.ns-box input.long { width: 190px; }
 .ns-box.bad input { background: #F8D9D2; }
 .ns-box button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
@@ -54,6 +55,8 @@
 .ns-tools .ns-play { min-width: 56px; }
 .ns-tools.small { column-gap: 10px; }
 .ns-tools.small button { min-width: 37px; padding: 0 3px; }
+.ns-tools.small button:is([data-id="section"], [data-id="text"]) { font-size: 16px; padding: 0 9px; }
+.ns-tools button:is([data-id="dc"], [data-id="ds"], [data-id="fine"], [data-id="to"]) { grid-auto-flow: column; font: italic 700 18px "Times New Roman", Times, serif; padding: 0 7px; }
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-menu summary::-webkit-details-marker { display: none; }
@@ -72,9 +75,12 @@
 .ns-mix { display: grid; grid-template-columns: 170px 120px; gap: 8px 12px; align-items: center; }
 .ns-mix.many { grid-template-columns: auto 170px 120px; }
 .ns-mix span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-mix select { min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
+.ns-mix select, .ns-here select, .ns-here input { box-sizing: border-box; min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
 .ns-menu > div .ns-mix input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; accent-color: var(--ink); }
 .ns-mix .ns-swing { grid-column: 1 / -1; }
+/* Another key, time or tempo from a measure on. */
+.ns-menu > .ns-here { gap: 6px; width: max-content; padding: 10px; }
+.ns-here .ns-tempo input { flex: 1; }
 .ns-how { display: flex; flex-wrap: wrap; gap: 6px; }
 .ns-how span { flex: 1 0 100%; display: flex; gap: 6px; }
 .ns-menu > div .ns-how button { flex: 1; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
@@ -134,7 +140,7 @@
 .ns-print { position: absolute; left: -9999px; top: 0; }
 @media print {
   @page { margin: 0; }
-  body:has(> .ns-print) { margin: 0; padding: 0; }
+  :root:has(> body > .ns-print), body:has(> .ns-print) { margin: 0; padding: 0; background: #fff; }
   body:has(> .ns-print) > :not(.ns-print) { display: none; }
   .ns-print { position: static; width: auto !important; }
   .ns-print div { break-after: page; }

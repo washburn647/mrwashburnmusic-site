@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../notation/tune.js';
+import * as F from '../notation/form.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
@@ -64,7 +65,7 @@ test('repeats and endings play in order; a split measure’s repeat stays with i
   T.setEnding(t, 3, 2);
   assert.equal(t.measures[2].re, true);
   t.measures[4].rs = t.measures[5].re = true;
-  assert.deepEqual(T.order(t), [0, 1, 2, 0, 1, 3, 4, 5, 4, 5]);
+  assert.deepEqual(F.order(t), [0, 1, 2, 0, 1, 3, 4, 5, 4, 5]);
   T.setEnding(t, 2, 1);
   assert.ok(!t.measures[2].re && !t.measures[2].end);
   const s = T.newTune({ time: [2, 4], measures: 2, key: 0 });
@@ -73,7 +74,7 @@ test('repeats and endings play in order; a split measure’s repeat stays with i
   T.setChord(s, { m: 0, t: 48 }, 'g');
   assert.equal(T.split(s, { m: 0, i: 1 }), true);
   assert.deepEqual(music(s), ['C5:48', 'D5:24 E5:24', 'r:96']);
-  assert.deepEqual(T.order(s), [0, 0, 1, 2]);
+  assert.deepEqual(F.order(s), [0, 0, 1, 2]);
   assert.deepEqual(s.measures[1].chords, [{ t: 0, name: 'G' }]);
   assert.match(toXML(s), /<measure number="X1" implicit="yes">/);
   T.split(s, { m: 1, i: 0 });
@@ -133,7 +134,9 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
         () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
         () => T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
-        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v)][R(33)]();
+        () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
+        () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
+        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v)][R(40)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -153,6 +156,10 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
       assert.deepEqual(all, tidy);
       assert.ok(all.measures.every((M) => (M.lines?.length || 0) === (all.lines?.length || 0)));
+      // Words are on a staff there is, in the time there is; and only a change is said to be one.
+      all.measures.forEach((M, q) => (M.texts || []).forEach((x) => assert.ok(x.t < T.cap(all, q) && T.headOf(all, x.v || 0) === (x.v || 0) && (x.v || 0) < T.count(all), JSON.stringify(x))));
+      T.settle(tidy);
+      assert.deepEqual(all, tidy);
       toXML(all);
       perform(all);
     }
@@ -479,8 +486,9 @@ test('a file from elsewhere opens as a copy, and says what it left out', async (
 ${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><scoop/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
   await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
   await p.waitForSelector('.ns[data-drawn]');
-  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes and written directions');
+  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes');
   const t = await kept(p);
+  assert.deepEqual(t.measures[0].texts, [{ t: 0, text: 'Slow' }]);
   assert.deepEqual([t.title, t.key, t.tempo, ...music(t), ...music(T.line(t, 1))], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24', 'C4:144']);
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });

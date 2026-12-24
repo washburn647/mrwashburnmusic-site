@@ -1,5 +1,6 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift } from './tune.js';
+import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
+import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { MOST } from './staves.js';
 import { LEVEL, soundFrom } from './sounds.js';
@@ -36,19 +37,30 @@ function chordFrom(x, lost) {
   return name;
 }
 
-/* A part as it's in the file: { bars: [{ len, size, implicit, chords, rs, re, end }], key, mode, time,
-   lines: Map(staff, voice → { staff, voice, bars: [notes] }), clefs (by staff), moved (what's added to
-   its pitches to sound), loud, wedges, slurs }. A note: { t, len, p, tie, d, dots, tup, … }. */
+/* How fast a direction, or the whole file, says it goes, in quarter notes a minute, or 0. */
+function quarters(x) {
+  const sound = Number(x.querySelector('sound[tempo]')?.getAttribute('tempo')), met = x.querySelector('metronome'), unit = VALUES.find((d) => VALUE_NAMES[d] === text(met, 'beat-unit'));
+  return sound > 0 ? sound : num(met, 'per-minute') > 0 && unit ? num(met, 'per-minute') * unit * (met.querySelector('beat-unit-dot') ? 1.5 : 1) / Q : 0;
+}
+/* D.C., D.S., Fine or To Coda, if that's what a direction is: by how it's played, or what it says. */
+const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 'fine'], ['tocoda', 'to']].find(([k]) => sound?.hasAttribute(k))?.[1] || jumpFrom(said);
+
+/* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
+   tempo, implicit, chords, texts, sec, sign, jump, dbl, rs, re, end }], lines: Map(staff, voice →
+   { staff, voice, bars: [notes] }), clefs (by staff), moved (what's added to its pitches to sound),
+   loud, wedges, slurs }. A note: { t, len, p, tie, d, dots, tup, … }. */
 function readPart(part, lost) {
-  const out = { bars: [], lines: new Map(), clefs: new Map(), staves: 1, key: 0, mode: 'major', time: null, moved: null, loud: [], wedges: [], slurs: [] };
+  const out = { bars: [], lines: new Map(), clefs: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [] };
   const lineOf = (staff, voice) => {
     const id = `${staff} ${voice}`;
     if (!out.lines.has(id)) out.lines.set(id, { staff, voice: parseInt(voice, 10) || 0, bars: [], open: new Map(), graces: [] });
     return out.lines.get(id);
   };
-  let div = 1, keyed = false, size = 192, ending = 0, began = 0, on = null;     // on: the line the last note went to
+  let div = 1, time = [4, 4], ending = 0, began = 0, on = null, next = {};     // on: the line the last note went to; next: what's said for the measure to come
   [...part.querySelectorAll(':scope > measure')].forEach((el, m) => {
-    const bar = { chords: [], number: el.getAttribute('number') || m + 1, implicit: el.getAttribute('implicit') === 'yes' };
+    const bar = { chords: [], texts: [], number: el.getAttribute('number') || m + 1, implicit: el.getAttribute('implicit') === 'yes', ...next };
+    if (bar.time) time = bar.time;
+    next = {};
     let t = 0, start = 0, furthest = 0, closing = false;
     const offset = (x) => { const o = kid(x, 'offset'); return t + (o ? Number(o.textContent) / div * Q : 0); };
     for (const x of el.children) {
@@ -56,16 +68,8 @@ function readPart(part, lost) {
         if (x.querySelector('divisions')) div = num(x, 'divisions') || 1;
         if (x.querySelector('staves')) out.staves = num(x, 'staves') || 1;
         const k = kid(x, 'key'), b = kid(x, 'time'), move = kid(x, 'transpose');
-        if (k && text(k, 'fifths')) {
-          const f = num(k, 'fifths');
-          if (keyed && f !== out.key) lost.add('changes of key signature');
-          if (!keyed) { out.key = Math.max(-7, Math.min(7, f)); out.mode = Object.hasOwn(MODES, text(k, 'mode')) ? text(k, 'mode') : 'major'; keyed = true; }
-        }
-        if (b && num(b, 'beats') && num(b, 'beat-type')) {
-          const time = [num(b, 'beats'), num(b, 'beat-type')];
-          size = time[0] * 192 / time[1];
-          out.time ||= time;
-        }
+        if (k && text(k, 'fifths')) (t ? next : bar).key = { key: Math.max(-7, Math.min(7, num(k, 'fifths'))), mode: Object.hasOwn(MODES, text(k, 'mode')) ? text(k, 'mode') : '' };
+        if (b && num(b, 'beats') && num(b, 'beat-type')) { const is = [num(b, 'beats'), num(b, 'beat-type')]; if (t) next.time = is; else time = is; }
         for (const c of x.querySelectorAll('clef')) {
           const staff = c.getAttribute('number') || '1', known = out.clefs.get(staff);
           const is = Object.keys(CLEFS).find((y) => CLEFS[y].sign === text(c, 'sign') && CLEFS[y].line === (num(c, 'line') || CLEFS[y].line) && (CLEFS[y].octave || 0) === num(c, 'clef-octave-change'));
@@ -78,6 +82,7 @@ function readPart(part, lost) {
       else if (x.nodeName === 'forward') t += num(x, 'duration') / div * Q;
       else if (x.nodeName === 'barline') {
         const e = kid(x, 'ending'), r = kid(x, 'repeat');
+        if (text(x, 'bar-style') === 'light-light' && x.getAttribute('location') !== 'left') bar.dbl = true;
         if (r?.getAttribute('direction') === 'forward') bar.rs = true;
         if (r?.getAttribute('direction') === 'backward') { bar.re = true; if (Number(r.getAttribute('times')) > 2) lost.add('repeats played more than twice'); }
         if (e?.getAttribute('type') === 'start') {
@@ -89,6 +94,12 @@ function readPart(part, lost) {
         if (name) bar.chords.push({ t: Math.round(offset(x)), name });
       } else if (x.nodeName === 'direction') {
         const when = began + offset(x), on = { staff: text(x, 'staff') || '1', voice: text(x, 'voice') };
+        // Words come in pieces when some are in another font.
+        const said = [...x.children].map((d) => [...d.querySelectorAll('words')].map((w) => w.textContent).join('')).join(' ').replace(/\s+/g, ' ').trim(), jump = jumpIn(kid(x, 'sound'), said), sign = x.querySelector('segno, coda')?.nodeName;
+        if (jump) bar.jump = jump; else if (sign) Object.assign(bar, { sign, meant: !!kid(x, 'sound')?.hasAttribute(sign) });
+        if (text(x, 'rehearsal')) bar.sec = text(x, 'rehearsal').slice(0, 30);
+        if (said && !jump && !(sign && /^(segno|coda)$/i.test(said))) bar.texts.push({ t: Math.round(offset(x)), text: said.slice(0, 80).trim(), staff: on.staff });
+        if (quarters(x) && x.querySelector('metronome')?.getAttribute('print-object') !== 'no') (t ? next : bar).tempo = quarters(x);
         const how = DYNAMICS.find((d) => x.querySelector(`dynamics > ${d}`));
         if (how) out.loud.push({ t: when, how, ...on });
         for (const w of x.querySelectorAll('wedge')) {
@@ -96,7 +107,8 @@ function readPart(part, lost) {
           const open = out.wedges.findLast((y) => y.to === undefined && y.id === id);
           if (kind === 'stop') { if (open) open.to = when; } else if (kind !== 'continue') out.wedges.push({ t: when, way: kind === 'crescendo' ? '<' : '>', id, ...on });
         }
-      } else if (x.nodeName === 'note') {
+      } else if (x.nodeName === 'sound') bar.jump ||= jumpIn(x, '');
+      else if (x.nodeName === 'note') {
         const len = num(x, 'duration') / div * Q, chord = !!kid(x, 'chord'), pitch = kid(x, 'pitch'), q = pitch && pitchOf(pitch);
         // Notes for another player, drums, and what the file hides from the page aren't written.
         const cue = kid(x, 'cue'), drum = kid(x, 'unpitched');
@@ -131,9 +143,11 @@ function readPart(part, lost) {
     }
     if (ending) bar.end = ending;
     if (closing) ending = 0;
-    out.bars.push(Object.assign(bar, { size, len: Math.round(furthest) }));
+    const size = time[0] * 192 / time[1];
+    out.bars.push(Object.assign(bar, { time, size, len: Math.round(furthest) }));
     began += Math.round(furthest) || size;
   });
+  out.bars[0].key ||= { key: 0, mode: '' };
   return out;
 }
 
@@ -205,13 +219,11 @@ function about(el) {
 /** { tune, lost } from a MusicXML document. lost: what the file has that a tune can't keep, in
     words. Throws, in words, when it can't be a tune at all. */
 export function fromXML(doc) {
-  const lost = new Set(), has = (sel) => doc.querySelector(`score-partwise > part ${sel}`);
+  const lost = new Set();
   const parts = [...doc.querySelectorAll('score-partwise > part')];
   if (!parts.length || !parts[0].querySelector('measure')) throw new Error('There’s no music in that file');
   if ([...doc.querySelectorAll('articulations > *, ornaments > *, technical > *')].some((x) => !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark')) lost.add('some marks on notes');
   if ([...doc.querySelectorAll('dynamics > *')].some((x) => !DYNAMICS.includes(x.nodeName))) lost.add('some dynamics');
-  if (has(':is(segno, coda, sound[dacapo], sound[dalsegno])')) lost.add('D.C., D.S. and coda marks');
-  if (has(':is(direction words, rehearsal)')) lost.add('written directions');
   let read = parts.map((part) => Object.assign(readPart(part, lost), about([...doc.querySelectorAll('score-part')].find((x) => x.id === part.id))));
   if (read.some((x) => x.drums)) {
     read = read.filter((x) => !x.drums);
@@ -230,8 +242,11 @@ export function fromXML(doc) {
     if (semis % 12 || !(all('treble') || all('treble8'))) lost.add('the instrument’s transposition');
     if (semis % 12 && same) continue;
     if (all('treble')) clefs.forEach((c, k) => clefs.set(k, 'treble8')); else { steps -= 7 * octave; semis -= 12 * octave; }
-    part.key += ((semis * 7) % 12 + 18) % 12 - 6;
-    if (Math.abs(part.key) > 7) part.key -= 12 * Math.sign(part.key);
+    for (const { key } of part.bars) {
+      if (!key) continue;
+      key.key += ((semis * 7) % 12 + 18) % 12 - 6;
+      if (Math.abs(key.key) > 7) key.key -= 12 * Math.sign(key.key);
+    }
     const to = (q) => shift(q, steps, semis);
     for (const L of lines.values()) for (const e of L.bars.flat()) { e.p = e.p.map(to); if (e.grace) e.grace = e.grace.map(to); }
   }
@@ -249,24 +264,55 @@ export function fromXML(doc) {
   }));
   if (staves.length > MOST) { lost.add('the staves after the eighth'); staves.length = MOST; }
 
-  const [first] = read, credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
+  const [first] = read, [start] = first.bars, credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
   const tune = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'),
-    composer: text(doc, 'identification > creator[type="composer"]'), key: first.key, mode: first.mode, time: first.time || [4, 4], tempo: 100, pickup: 0, measures: [] };
+    composer: text(doc, 'identification > creator[type="composer"]'), key: start.key.key, mode: start.key.mode || 'major', time: start.time, tempo: 100, pickup: 0, measures: [] };
   const what = staves.flatMap(({ clef, name, brace, sound = 'piano', level = LEVEL, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}),
     ...(sound === 'piano' ? {} : { sound }), ...(level === LEVEL ? {} : { level }) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
   const [on, ...lines] = what, sources = staves.flatMap(({ voices }) => (voices.length ? voices : [null]));
   Object.assign(tune, on, lines.length ? { lines } : {});
 
+  /* A tempo as it's counted in a measure. */
+  const counted = (q, m) => Math.max(20, Math.min(300, Math.round(q * Q / beatOf(tune, m))));
+  /* What the first part that has something to say of a measure says. */
+  const says = (what, m) => read.map(({ bars }) => bars[m]?.[what]).find(Boolean);
+  /* Is a measure's time signature only its own? It is when the one there was before (was) comes back
+     after it, or after a few like it. */
+  const passing = (m, was) => {
+    let k = m;
+    while (first.bars[k] && String(first.bars[k].time) !== String(was)) { if (k > m && String(first.bars[k].time) === String(first.bars[k - 1].time)) return false; k++; }
+    return !!first.bars[k] && k - m < 4;
+  };
+  const fast = says('tempo', 0) || quarters(doc), heads = [];
+  if (fast) tune.tempo = counted(fast, 0);
+  staves.reduce((v, { voices }, k) => { heads[k] = v; return v + Math.max(1, voices.length); }, 0);
   first.bars.forEach((bar, m) => {
     const M = { ev: [], chords: [], ...(bar.rs ? { rs: true } : {}), ...(bar.re ? { re: true } : {}), ...(bar.end ? { end: bar.end } : {}) };
-    const len = Math.max(...read.map((x) => x.bars[m]?.len || 0)) || bar.size;
+    tune.measures.push(M);
+    const len = Math.max(...read.map((x) => x.bars[m]?.len || 0)) || bar.size, was = timeAt(tune, m), { key } = bar, tempo = says('tempo', m);
+    const own = m > 0 && String(bar.time) !== String(was) && passing(m, was) && bar.size !== full(tune, m) && String(bar.time) === String(ownTime(tune, m, bar.size));
+    if (m && String(bar.time) !== String(was) && !own) M.time = bar.time;
+    if (m && key && (key.key !== keyAt(tune, m) || (key.mode && key.mode !== modeAt(tune, m)))) Object.assign(M, { key: key.key, mode: key.mode || 'major' });
+    if (m && tempo && counted(tempo, m) * beatOf(tune, m) !== pace(tune, m)) M.tempo = counted(tempo, m);
     if (!m && len < full(tune)) { tune.pickup = len; M.len = len; } else {
       if (bar.implicit && m && len < bar.size) M.cont = true;
-      if (len !== full(tune)) M.len = len;
+      if (len !== full(tune, m)) M.len = len;
     }
+    for (const k of ['sec', 'sign', 'jump', 'dbl']) if (says(k, m)) M[k] = says(k, m);
+    // One as long as the pickup would leave it has a signature only by changing, and changing back.
+    if (own && !crooked({ ...tune, measures: [...tune.measures, first.bars[m + 1]] }, m)) { M.time = bar.time; if (len === full(tune, m)) delete M.len; }
+    if (M.re || m === first.bars.length - 1) delete M.dbl;
     for (const { bars } of read) for (const c of bars[m]?.chords || []) if (!M.chords.some((x) => x.t === c.t)) M.chords.push(c);
     M.chords.sort((a, b) => a.t - b.t);
-    tune.measures.push(M);
+    const texts = [];
+    staves.forEach(({ part, staff }, k) => {
+      for (const x of part.bars[m]?.texts || []) {
+        if (x.staff !== staff) continue;
+        const t = x.t < cap(tune, m) ? Math.max(0, x.t) : Math.max(0, cap(tune, m) - beatOf(tune, m)), v = heads[k], there = texts.find((y) => y.t === t && (y.v || 0) === v);
+        if (there) there.text = `${there.text} ${x.text}`.slice(0, 80).trim(); else texts.push({ t, text: x.text, ...(v ? { v } : {}) });
+      }
+    });
+    putTexts(M, texts);
     const [ev, ...more] = sources.map((L) => fill(L?.bars[m] || [], cap(tune, m), bar.number));
     M.ev = ev;
     if (more.length) M.lines = more;
@@ -280,10 +326,9 @@ export function fromXML(doc) {
     for (let k = 0; k < Math.max(1, voices.length); k++) markUp(each[v++], part, (x) => x.staff === staff && second.has(parseInt(x.voice, 10)) === (k === 1), lost);
   }
 
-  const sound = Number(doc.querySelector('sound[tempo]')?.getAttribute('tempo')), met = doc.querySelector('metronome');
-  const unit = VALUES.find((d) => VALUE_NAMES[d] === text(met, 'beat-unit'));
-  const quarters = sound > 0 ? sound : num(met, 'per-minute') && unit ? num(met, 'per-minute') * unit * (met.querySelector('beat-unit-dot') ? 1.5 : 1) / Q : 0;
-  if (quarters) tune.tempo = Math.max(20, Math.min(300, Math.round(quarters * Q / beatOf(tune))));
+  // Of two codas with nothing that says to go to one, the first is where to go from.
+  const codas = [...tune.measures.keys()].filter((m) => tune.measures[m].sign === 'coda'), M = tune.measures[codas[0]];
+  if (codas.length > 1 && !says('meant', codas[0]) && !tune.measures.some((x) => x.jump === 'to')) { delete M.sign; M.jump ||= 'to'; }
   const swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
   if (long > 0.52 && text(swing, 'swing-type') !== '16th') tune.swing = long > 0.63 ? 2 : 1;
   // Who plays the chords, which only our own files say.

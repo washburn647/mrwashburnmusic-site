@@ -1,13 +1,15 @@
-/* Typing over the music: a chord above a beat, or the words under the notes. There's one box at a
-   time. It goes along from place to place, keeping what's typed, and stays with the music as that's
-   drawn again. */
+/* Typing over the music: a chord above a beat, the words under the notes, text over a staff, or what
+   a section is called. There's one box at a time. It goes along from place to place, keeping what's
+   typed, and stays with the music as that's drawn again. */
 import * as T from './tune.js';
 import * as K from './marks.js';
+import * as F from './form.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's. Returns { chord(at), words(v, at, verse), lay, el }, v being the line of the
-    tune the words are in. */
+    follow: the editor's. Returns { chord(at), text(at), section(at), words(v, at, verse), lay, el }, at
+    being { m, t }, a time in a measure (and for text its staff's first line, v), and for words a
+    place in the tune's line v. */
 export function boxes({ tune, area, page, change, say, follow }) {
   let open = null;
   // A button in the box leaves the typing where it is.
@@ -78,6 +80,29 @@ export function boxes({ tune, area, page, change, say, follow }) {
     build: (b) => [b.input, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
   };
 
+  /* ---- Text over a staff, and a section's name ---- */
+
+  const text = {
+    name: 'Text', attrs: { maxLength: 80, class: 'long' },
+    get: (at) => F.textAt(tune, at),
+    // Fine, or D.C. al Fine, is the sign for it, so it's played.
+    put(at, said) {
+      const jump = F.jumpFrom(said), sign = F.signFrom(said), M = tune.measures[at.m];
+      if (jump && M.jump !== jump) F.putJump(tune, at.m, jump);
+      if (sign) M.sign = sign;
+      F.setText(tune, at, jump || sign ? '' : said);
+    },
+    where(at) { const p = page(), s = p.staff(T.line(tune, at.v), at.m); return [p.xAt(at.m, at.t) - 1.6 * s.sp, p.textY('text', at.m, at.t, at.v) ?? s.y - 5.4 * s.sp]; },
+    keys: () => ({}), build: (b) => [b.input],
+  };
+  const section = {
+    name: 'Section', attrs: { maxLength: 30, class: 'long' },
+    get: (at) => tune.measures[at.m].sec || '',
+    put: (at, said) => F.nameSection(tune, at.m, said),
+    where(at) { const p = page(), b = p.boxes[at.m]; return [b.x, p.textY('section', at.m) ?? b.on[0].y - 7 * b.sp]; },
+    keys: () => ({}), build: (b) => [b.input],
+  };
+
   /* ---- Words ----
      A syllable, as it's typed: "Su-" when its word goes on over the next note, "la_" when it's held. */
 
@@ -134,7 +159,7 @@ export function boxes({ tune, area, page, change, say, follow }) {
   };
 
   return {
-    chord: (at) => start(chord, at),
+    chord: (at) => start(chord, at), text: (at) => start(text, at), section: (at) => start(section, at),
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
     lay: () => open?.lay(), get el() { return open?.el; },
   };

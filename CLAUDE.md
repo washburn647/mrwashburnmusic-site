@@ -294,7 +294,7 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
 
 - The editor (`notation/`) knows nothing of the studio: it never imports from `/studio/` (which is
   behind sign-in). The studio's page adds Kyle's list of tunes.
-- Anything a tune can hold goes in `tune.js` (or `marks.js`), the writer (`xml.js`), the reader
+- Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`), the writer (`xml.js`), the reader
   (`read.js`), a link (`link.js`), playback (`perform.js`) and the tests together, so nothing is
   lost on the way through.
 - A visitor's tunes stay on their device, and a shared tune is all in its link, after the `#`: never

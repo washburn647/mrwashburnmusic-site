@@ -2,7 +2,8 @@
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
-second endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
+and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -15,6 +16,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
   dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
   barred again or played over.
+- `form.js`: the shape of a tune: where its sections start, the signs and words that send players
+  back and on, double bars, words over a staff, and the order its measures are played in.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -24,7 +27,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   written higher or lower than they sound, which come in as they sound.
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
   word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
-  lines stay put while he types, and cuts a line in half when that's too much to fit.
+  lines stay put while he types, and cuts a line in half when that's too much to fit. A section, or a
+  coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
+  tempos (`setSigns`, `untangle`).
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
@@ -92,6 +97,26 @@ pressed together, there or on a MIDI keyboard, are a double stop.
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
 
+## The shape of a tune
+
+The Form row has these. What starts a measure goes on the one the next note is in; what ends one, on
+the one just written; with something picked, both are for that.
+
+- **Section** (M) starts one, with the next letter; the letters after it move along, and close up
+  when one is taken off. A click on a letter calls it something else ("Chorus"). In the Old Time Corner
+  a section is a part.
+- **Text** (W) is over the note he's on: "rit.", "Gently". Typing "Fine", "D.C. al Fine" or "Coda" there
+  puts on the sign for it, so it's played.
+- **𝄋, 𝄌, D.C., D.S., Fine, To 𝄌** and a double bar. A D.C. says "al Fine" or "al Coda" by itself, once
+  there's one to go to. It's played as musicians do: back once, with the repeats left out (the second
+  ending, if there are two), to the Fine, or from To Coda to the coda.
+- **From here** has the key, time signature and tempo from that measure to the next change. Another
+  time signature bars the notes again up to there. The row over the music has what the tune starts in.
+
+Sections, text and changes go along when measures are added and taken out, and are kept in the file
+and the link. A file that has another time signature for a measure or three has crooked measures, not
+changes.
+
 ## Sound
 
 The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
@@ -145,5 +170,5 @@ there's something in it; after that, on their tunes.
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-public`,
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-public`,
 `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

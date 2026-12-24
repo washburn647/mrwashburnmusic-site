@@ -1,6 +1,6 @@
 /* A tune's staves, and the second voice there can be on one. tune.js says how a tune keeps them: as
    more lines of music, after the first. Pure, like tune.js. */
-import { count, evOf, headOf, silent, cap } from './tune.js';
+import { count, evOf, headOf, silent, cap, putTexts } from './tune.js';
 import { LEVEL, soundCalled } from './sounds.js';
 
 /** The most staves there can be. */
@@ -34,13 +34,19 @@ export function setSound(tune, v, { sound, level }) {
 }
 
 const rest = (tune, m) => ({ len: cap(tune, m), d: 0, dots: 0, p: [], full: true });
+/* The words over the staves go with them: to(v) is where line v is now, or -1 when it's gone. */
+function textsTo(tune, to) {
+  for (const M of tune.measures) if (M.texts) putTexts(M, M.texts.map(({ v = 0, ...x }) => ({ ...x, v: to(v) })).filter((x) => x.v >= 0).map(({ v, ...x }) => ({ ...x, ...(v ? { v } : {}) })));
+}
 /* A new line, empty, to be line v. */
 function add(tune, v, what) {
+  textsTo(tune, (w) => (w >= v ? w + 1 : w));
   (tune.lines ||= []).splice(v - 1, 0, what);
   tune.measures.forEach((M, m) => { (M.lines ||= []).splice(v - 1, 0, [rest(tune, m)]); });
   return v;
 }
 function drop(tune, v) {
+  textsTo(tune, (w) => (w === v ? -1 : w > v ? w - 1 : w));
   tune.lines.splice(v - 1, 1);
   tune.measures.forEach((M) => M.lines.splice(v - 1, 1));
   if (tune.lines.length) return;
@@ -68,6 +74,8 @@ export function removeStaff(tune, v) {
   // The next one is the first now.
   for (const key of ['clef', 'name', 'sound', 'level']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
+  // What's over it goes, and what's over the next one is over it.
+  textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
   drop(tune, 1);
   return true;
 }

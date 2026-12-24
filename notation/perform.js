@@ -1,6 +1,7 @@
 /* What a tune sounds like: when each note starts, how long and how loud it is, with the repeats
    taken and the marks played, every line of music and the chords together. Pure, like tune.js. */
-import { Q, order, lastUsed, midi, isRest, keyAlter, before, starts, evOf, count, phase, beatOf, compound, group } from './tune.js';
+import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, evOf, count, phase, beatOf, compound, group } from './tune.js';
+import { order } from './form.js';
 import { strums } from './backing.js';
 
 const LOUD = { pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6 };
@@ -35,9 +36,9 @@ function balance(tune) {
   return out;
 }
 
-/* An ornament's quick notes on a pitch, in ticks: [{ midi, dur }], the last held for the rest of it. */
-function ornament(tune, x, mark, dur) {
-  const by = (k) => midi(k ? { n: x.n + k, a: keyAlter(tune.key, x.n + k) } : x);
+/* An ornament's quick notes on a pitch in a key, in ticks: [{ midi, dur }], the last held for the rest of it. */
+function ornament(key, x, mark, dur) {
+  const by = (k) => midi(k ? { n: x.n + k, a: keyAlter(key, x.n + k) } : x);
   const q = Math.min(6, dur / 6);
   if (mark === 'mordent') return [[0, q], [-1, q], [0, dur - 2 * q]].map(([k, d]) => ({ midi: by(k), dur: d }));
   if (mark === 'turn') return [[1, q], [0, q], [-1, q], [0, dur - 3 * q]].map(([k, d]) => ({ midi: by(k), dur: d }));
@@ -47,12 +48,12 @@ function ornament(tune, x, mark, dur) {
 
 /** How much of a beat its first eighth takes, by the tune's swing: straight, a little, or a lot. */
 export const SWING = [1 / 2, 3 / 5, 2 / 3];
-/* Where a measure's times fall as it's played: ticks → ticks, from 0 at its start. Eighths swing,
-   if the tune does, but not in a triplet (from a to b), and its fermatas are held, for everyone.
-   list: each line's events. */
+/* Where a measure's times fall as it's played: ticks → ticks at the tune's first tempo, from 0 at its
+   start. Eighths swing, if the tune does, but not in a triplet (from a to b), and its fermatas are
+   held, for everyone. list: each line's events. */
 const HELD = 0.75;
 function timing(tune, m, list) {
-  const ph = phase(tune, m), first = compound(tune) || tune.time[1] > 4 ? 1 / 2 : SWING[tune.swing || 0], held = [];
+  const ph = phase(tune, m), first = timeAt(tune, m)[1] > 4 ? 1 / 2 : SWING[tune.swing || 0], rate = pace(tune) / pace(tune, m), held = [];
   const swung = (t) => { const beat = Math.floor(t / Q), f = t / Q - beat; return Q * (beat + (f < 0.5 ? 2 * f * first : 2 * f * (1 - first) + 2 * first - 1)); };
   for (const ev of list) {
     let t = 0;
@@ -63,16 +64,16 @@ function timing(tune, m, list) {
     let more = 0, to = 0;
     for (const [x, y] of held) { more += Math.max(0, Math.min(t, y) - Math.max(x, to)); to = Math.max(to, y); }
     const from = swung(ph + a);
-    return from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph) + HELD * more;
+    return rate * (from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph) + HELD * more);
   };
 }
 
-/** What a metronome clicks: the beat, or in 5/8 and the like each eighth. */
-export const pulse = (tune) => (tune.time[1] > 4 && !compound(tune) ? Q / 2 : beatOf(tune));
+/** What a metronome clicks in a measure: the beat, or in 5/8 and the like each eighth. */
+export const pulse = (tune, m) => (timeAt(tune, m)[1] > 4 && !compound(tune, m) ? Q / 2 : beatOf(tune, m));
 
 /** What to play: { notes: [{ t, dur, gate, vol, midi, m, i, v }], steps: [{ t, m, at (ticks into the
-    measure) }], beats: [{ t, strong }], length }, in quarter notes from the start of measure `from`,
-    to the last one that has any music; or just the stretch only: [a, b] of one line (tune is that
+    measure) }], beats: [{ t, strong }], length }, in quarter notes (as long as the tune's first tempo
+    has them) from the start of measure `from`, to the last one that has any music; or just the stretch only: [a, b] of one line (tune is that
     line then), once. Tied notes are one; gate is how much of its length a note sounds for, and vol
     how loud it is (1 as usual). The chords' notes have late, how many seconds after t they are,
     instead of a line. */
@@ -113,7 +114,7 @@ export function performance(tune, from = 0, only = null) {
           let h = tied.get(midi(x));
           if (h) { h.dur += long / Q; h.gate = gate; } else if (turn && k === e.p.length - 1) {
             let on = at + lead;
-            for (const y of ornament(whole, x, turn, long - lead)) { h = sound(on, y.dur, 1, vol, y.midi, i); on += y.dur; }
+            for (const y of ornament(keyAt(whole, m), x, turn, long - lead)) { h = sound(on, y.dur, 1, vol, y.midi, i); on += y.dur; }
           } else h = sound(at + lead, long - lead, gate, vol, midi(x), i);
           if (e.tie) now.set(midi(x), h);
         });
@@ -125,7 +126,7 @@ export function performance(tune, from = 0, only = null) {
       const sung = nth === list.length - 1 ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
       for (const { t: at, len, midi: key, vol, late } of strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
     }
-    const beat = pulse(whole), ph = phase(whole, m);
+    const beat = pulse(whole, m), ph = phase(whole, m);
     for (let k = Math.ceil((ph + a) / beat) * beat; k < ph + b; k += beat) beats.push({ t: (t + when(k - ph) - when(a)) / Q, strong: k === 0 });
     t += when(b) - when(a);
   }

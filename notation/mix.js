@@ -2,7 +2,7 @@
    whether its eighths swing; and how it's played back: how fast, on a loop, with clicks. The editor
    keeps the first with the tune. In a shared one (view.js) it's all only for as long as they listen. */
 import { h } from './parts.js';
-import { compound } from './tune.js';
+import { timeAt } from './tune.js';
 import { staves, setSound } from './staves.js';
 import { SOUNDS, LEVEL } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
@@ -32,7 +32,7 @@ export function mixer(tune, change) {
     }).filter(Boolean),
     ...(chords ? row('Chords', 'Chords', [...Object.entries(PLAYERS).map(([k, p]) => option(k, p.name, playerOf(tune))), option('none', 'Nobody', playerOf(tune))], tune.chordsLevel ?? LEVEL,
       (to) => { if (to === 'guitar') delete tune.chordsBy; else tune.chordsBy = to; }, (to) => { if (to === LEVEL) delete tune.chordsLevel; else tune.chordsLevel = to; }) : []),
-    ...(compound(tune) || tune.time[1] > 4 ? [] : [h('select', { class: 'ns-swing', 'aria-label': 'Swing', onchange: (e) => { const to = Number(e.target.value); change(() => { if (to) tune.swing = to; else delete tune.swing; }); e.target.blur(); } },
+    ...(tune.measures.every((M, m) => timeAt(tune, m)[1] > 4) ? [] : [h('select', { class: 'ns-swing', 'aria-label': 'Swing', onchange: (e) => { const to = Number(e.target.value); change(() => { if (to) tune.swing = to; else delete tune.swing; }); e.target.blur(); } },
       ['Even eighths', 'A little swing', 'Swing'].map((name, k) => option(String(k), name, String(tune.swing || 0))))]));
   }
   fill();

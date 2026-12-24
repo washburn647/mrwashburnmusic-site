@@ -1,5 +1,6 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, KINDS, CLEFS, full, cap, phase, starts, isRest, lastUsed, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, line, restsFor } from './tune.js';
+import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor } from './tune.js';
+import { jumpText } from './form.js';
 import { MARKS } from './marks.js';
 import { staves, nothing } from './staves.js';
 import { SOUNDS, LEVEL, soundCalled } from './sounds.js';
@@ -11,13 +12,13 @@ const ACC = { '-2': 'flat-flat', '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'dou
 
 /* The beams of a measure's notes: for each event, one of begin/continue/end/hook for each beam. */
 function beams(tune, m) {
-  const M = tune.measures[m], s = starts(M), ph = phase(tune, m);
+  const M = tune.measures[m], s = starts(M), ph = phase(tune, m), [count, unit] = timeAt(tune, m);
   const short = (e) => !isRest(e) && e.d < Q;
   const eighths = (win) => M.ev.every((e, i) => Math.floor((s[i] + ph) / 96) !== win || (e.d === 24 && !e.dots && !e.tup && !isRest(e)));
   const home = M.ev.map((e, i) => {
     const t = s[i] + ph;
-    if (compound(tune) || tune.time[1] === 8) return Math.floor(t / 72);
-    if (tune.time[0] % 2 === 0 && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
+    if (unit === 8) return Math.floor(t / 72);
+    if (count % 2 === 0 && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
     return Math.floor(t / Q);
   });
   const out = M.ev.map(() => []);
@@ -69,7 +70,7 @@ const heldFrom = (before) => new Set(before?.tie ? before.p.map(midi) : []);
 /* The accidentals a staff shows in a measure, by pitch: what differs from the key, or from the last
    there was on its line, in either voice. */
 function accidentals(tune, measures, m) {
-  const reads = new Map(), out = new Map(), list = [];
+  const reads = new Map(), out = new Map(), list = [], key = keyAt(tune, m);
   for (const [k, { [m]: M, [m - 1]: P }] of measures.entries()) {
     const s = starts(M);
     M.ev.forEach((e, i) => list.push({ t: s[i], k, e, held: heldFrom(M.ev[i - 1] || P?.ev.at(-1)) }));
@@ -77,7 +78,7 @@ function accidentals(tune, measures, m) {
   for (const { e, held } of list.sort((x, y) => x.t - y.t || x.k - y.k)) {
     for (const q of [...(e.grace || []), ...e.p]) {
       if (e.p.includes(q) && held.has(midi(q))) continue;
-      const was = reads.get(q.n) ?? keyAlter(tune.key, q.n);
+      const was = reads.get(q.n) ?? keyAlter(key, q.n);
       reads.set(q.n, q.a);
       if (was !== q.a) out.set(q, `<accidental>${ACC[q.a]}</accidental>`);
     }
@@ -85,16 +86,22 @@ function accidentals(tune, measures, m) {
   return out;
 }
 
+/* Words, a sign and the like, over the music or under it. sound: what it does to how it's played. */
+const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', sound = '' } = {}) =>
+  `<direction placement="${where}"><direction-type>${inside}</direction-type>${offset ? `<offset>${offset}</offset>` : ''}${voice && `<voice>${voice}</voice>`}${on}${sound && `<sound ${sound}/>`}</direction>`;
+
 /* Writes a line's notes, a measure after another. voice: its number; staff: which of its part's (0
    when that has only one); alone: it's all the part has; k: which of the part's lines it is; chords:
-   with the chord symbols. Returns (m, { acc, stem, last }) → XML. */
-function writer(tune, { voice, staff, alone, k, chords }) {
+   with the chord symbols; over: with the words over its staff, by that staff's first line. Returns
+   (m, { acc, stem, last }) → XML. */
+function writer(tune, { voice, staff, alone, k, chords, over }) {
   const joined = [], on = staff ? `<staff>${staff}</staff>` : '';
   let before = null, slurs = 0;                // before: the event before this one, in any measure
   return (m, { acc, stem = '', last }) => {
     const M = tune.measures[m], s = starts(M), bm = beams(tune, m);
     const note = (what, type, more = '') => `<note>${what}<voice>${voice}</voice>${type}${stem && `<stem>${stem}</stem>`}${on}${more}</note>`;
-    const direction = (inside) => `<direction placement="below"><direction-type>${inside}</direction-type>${alone ? '' : `<voice>${voice}</voice>${on}`}</direction>`;
+    const direction = (inside) => directing(inside, { where: 'below', ...(alone ? {} : { voice, on }) });
+    const texts = (M.texts || []).filter((x) => (x.v || 0) === over);
     const graceXML = (list = []) => list.map((q, j) => {
       const one = list.length < 2, beam = one ? '' : [1, 2].map((l) => `<beam number="${l}">${j ? (j < list.length - 1 ? 'continue' : 'end') : 'begin'}</beam>`).join('');
       return note(`<grace${one ? ' slash="yes"' : ''}/>${pitchXML(q)}`, `<type>${one ? 'eighth' : '16th'}</type>${acc.get(q) || ''}`, beam);
@@ -104,6 +111,7 @@ function writer(tune, { voice, staff, alone, k, chords }) {
       const held = heldFrom(before), reached = before?.slur, hair = before?.hair;
       const following = M.ev[i + 1] || (last ? null : tune.measures[m + 1]?.ev[0]);
       before = e;
+      for (const { t, text } of texts) if (t >= s[i] && t < s[i] + e.len) x += directing(`<words>${esc(text)}</words>`, { offset: t - s[i], on });
       if (chords) for (const c of M.chords) if (c.t >= s[i] && c.t < s[i] + e.len) x += harmony(c, c.t - s[i]);
       if (e.dyn) x += direction(`<dynamics><${e.dyn}/></dynamics>`);
       if (e.hair && e.hair !== hair) x += direction(`<wedge type="${e.hair === '<' ? 'crescendo' : 'diminuendo'}" number="${k + 1}"/>`);
@@ -113,7 +121,7 @@ function writer(tune, { voice, staff, alone, k, chords }) {
       if (isRest(e)) {
         const say = (kind, len, more) => `<note><rest${kind}/><duration>${len}</duration><voice>${voice}</voice>${more}${on}${mark && `<notations>${mark}</notations>`}</note>`;
         // In a pickup, or half of a measure, a rest for all of it is as long as it's written.
-        if (e.full && M.len && !crooked(tune, m)) for (const r of restsFor(tune, phase(tune, m), e.len)) x += say('', r.len, typed(r));
+        if (e.full && M.len && !crooked(tune, m)) for (const r of restsFor(tune, m, phase(tune, m), e.len)) x += say('', r.len, typed(r));
         else x += say(e.full ? ' measure="yes"' : '', e.len, type + tup);
         x += lull;
         return;
@@ -144,36 +152,44 @@ function played({ sound, level, name: called }, p) {
     + `<midi-instrument id="${id}"><midi-channel>${p < 9 ? p + 1 : p + 2}</midi-channel><midi-program>${program}</midi-program><volume>${level}</volume></midi-instrument>`;
 }
 
-/* What every part's measures have alike: { open (its tag), time (when it's shown), left and right
-   (its barlines) }. */
+const keyXML = (tune, m) => `<key><fifths>${keyAt(tune, m)}</fifths><mode>${modeAt(tune, m)}</mode></key>`;
+/* What every part's measures have alike: { open (its tag), key and time (when they're shown), left
+   and right (its barlines) }. */
 function frame(tune, last, lines) {
-  let number = 0, shown = full(tune);
+  let number = 0, shown = null;
   return tune.measures.slice(0, last + 1).map((M, m) => {
     const part = (m === 0 && !!tune.pickup) || !!M.cont;
     if (!part) number++;
     const open = `<measure number="${part ? (m ? `X${number}` : 0) : number}"${part ? ' implicit="yes"' : ''}>${lines?.has(m) ? '<print new-system="yes"/>' : ''}`;
-    const want = crooked(tune, m) ? cap(tune, m) : part || M.len ? shown : full(tune);
-    let time = '';
-    if (!m || want !== shown) {
-      const unit = want === full(tune) ? tune.time[1] : [tune.time[1], 8, 16, 32].find((u) => want % (4 * Q / u) === 0);
-      time = `<time><beats>${want / (4 * Q / unit)}</beats><beat-type>${unit}</beat-type></time>`;
-      shown = want;
-    }
+    // One that's crooked has a signature that says so, and one split in two says what both halves come to.
+    const size = tune.measures[m + 1]?.cont ? cap(tune, m) + cap(tune, m + 1) : crooked(tune, m) ? cap(tune, m) : full(tune, m);
+    const sign = M.cont ? shown : size === full(tune, m) ? timeAt(tune, m) : ownTime(tune, m, size);
+    const time = String(sign) === String(shown) ? '' : `<time><beats>${sign[0]}</beats><beat-type>${sign[1]}</beat-type></time>`;
+    shown = sign;
     const starting = M.end && tune.measures[m - 1]?.end !== M.end, stopping = M.end && (m === last || tune.measures[m + 1].end !== M.end);
     const left = M.rs || starting ? `<barline location="left">${M.rs ? '<bar-style>heavy-light</bar-style>' : ''}${starting ? `<ending number="${M.end}" type="start"/>` : ''}${M.rs ? '<repeat direction="forward"/>' : ''}</barline>` : '';
-    const right = M.re || stopping || m === last
-      ? `<barline location="right">${M.re || m === last ? '<bar-style>light-heavy</bar-style>' : ''}${stopping ? `<ending number="${M.end}" type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? '<repeat direction="backward"/>' : ''}</barline>` : '';
-    return { open, time, left, right };
+    const right = M.re || stopping || M.dbl || m === last
+      ? `<barline location="right">${M.re || m === last ? '<bar-style>light-heavy</bar-style>' : M.dbl ? '<bar-style>light-light</bar-style>' : ''}${stopping ? `<ending number="${M.end}" type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? '<repeat direction="backward"/>' : ''}</barline>` : '';
+    return { open, key: m && M.key !== undefined ? keyXML(tune, m) : '', time, left, right };
   });
 }
+
+/* A tempo mark, by the beat it counts. */
+function tempoXML(tune, m) {
+  const beat = beatOf(tune, m), { d, dots } = valueOf(beat);
+  const swing = !m && tune.swing ? `<swing><first>${tune.swing > 1 ? 2 : 3}</first><second>${tune.swing > 1 ? 1 : 2}</second><swing-type>eighth</swing-type></swing>` : '';
+  return `<direction placement="above"><direction-type><metronome><beat-unit>${VALUE_NAMES[d]}</beat-unit>${dots ? '<beat-unit-dot/>' : ''}<per-minute>${m ? tune.measures[m].tempo : tune.tempo}</per-minute></metronome></direction-type><sound tempo="${pace(tune, m) / Q}">${swing}</sound></direction>`;
+}
+/* What's over the start of a measure, and at its end, for all the staves (form.js). */
+const SENDS = { dc: 'dacapo="yes"', ds: 'dalsegno="segno"', fine: 'fine="yes"', to: 'tocoda="coda"' };
+const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`, { sound: `${sign}="${sign}"` }) : '') + (sec ? directing(`<rehearsal>${esc(sec)}</rehearsal>`) : '') + (!m || tempo ? tempoXML(tune, m) : '');
+const closes = (tune, m, { jump }) => (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
 /** The tune as MusicXML text. lines: also says which measures start a line of music (for the
     editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end,
     which a finished file leaves out. */
 export function toXML(tune, { lines = null, keepBlank = false } = {}) {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines);
-  const beat = beatOf(tune), v0 = valueOf(beat);
-  const tempo = `<direction placement="above"><direction-type><metronome><beat-unit>${VALUE_NAMES[v0.d]}</beat-unit>${v0.dots ? '<beat-unit-dot/>' : ''}<per-minute>${tune.tempo}</per-minute></metronome></direction-type><sound tempo="${tune.tempo * beat / Q}">${tune.swing ? `<swing><first>${tune.swing > 1 ? 2 : 3}</first><second>${tune.swing > 1 ? 1 : 2}</second><swing-type>eighth</swing-type></swing>` : ''}</sound></direction>`;
   // Staves joined with a brace are one part, as a piano's are.
   const parts = [];
   for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
@@ -181,12 +197,13 @@ export function toXML(tune, { lines = null, keepBlank = false } = {}) {
     const many = list.length > 1;
     const each = list.map(({ v, two, clef }, n) => {
       const views = (two ? [v, v + 1] : [v]).map((k) => line(tune, k));
-      return { clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j })) };
+      return { clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v })) };
     });
     let out = '';
-    bars.forEach(({ open, time, left, right }, m) => {
+    bars.forEach(({ open, key, time, left, right }, m) => {
+      const M = tune.measures[m];
       const clefs = each.map(({ clef }, n) => `<clef${many ? ` number="${n + 1}"` : ''}><sign>${clef.sign}</sign><line>${clef.line}</line>${clef.octave ? `<clef-octave-change>${clef.octave}</clef-octave-change>` : ''}</clef>`).join('');
-      const attrs = m ? time : `<divisions>${Q}</divisions><key><fifths>${tune.key}</fifths><mode>${tune.mode}</mode></key>${time}${many ? `<staves>${list.length}</staves>` : ''}${clefs}`;
+      const attrs = m ? key + time : `<divisions>${Q}</divisions>${keyXML(tune, 0)}${time}${many ? `<staves>${list.length}</staves>` : ''}${clefs}`;
       const back = `<backup><duration>${cap(tune, m)}</duration></backup>`;
       const notes = each.flatMap(({ views, write }) => {
         const acc = accidentals(tune, views.map((L) => L.measures), m);
@@ -195,7 +212,7 @@ export function toXML(tune, { lines = null, keepBlank = false } = {}) {
         const said = write.map((w, j) => w(m, { acc, last: m === last, stem: two ? (j ? 'down' : 'up') : '' }));
         return two ? said : said.slice(0, 1);
       });
-      out += `${open}${left}${attrs && `<attributes>${attrs}</attributes>`}${m || p ? '' : tempo}${notes.join(back)}${right}</measure>`;
+      out += `${open}${left}${attrs && `<attributes>${attrs}</attributes>`}${p ? '' : opens(tune, m, M)}${notes.join(back)}${p ? '' : closes(tune, m, M)}${right}</measure>`;
     });
     return out;
   });

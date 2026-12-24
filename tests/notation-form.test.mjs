@@ -1,0 +1,362 @@
+/* The shape of a tune in Notation Station (form.js): sections, words over a staff, the signs and
+   words that send players back and on, double bars, and another key, time signature or tempo along
+   the way; how it's played, what a file and a link keep of it, and the tools for it on the page. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from '../notation/tune.js';
+import * as F from '../notation/form.js';
+import * as S from '../notation/staves.js';
+import * as K from '../notation/marks.js';
+import { performance as perform } from '../notation/perform.js';
+import { toXML } from '../notation/xml.js';
+import { pack, unpack } from '../notation/link.js';
+import { music, chords, fill, station, type, kept, settled } from './notation-page.mjs';
+
+/* A tune with these on its measures, a comma between two: '|:' and ':|', '1' or '2' for an ending,
+   a sign or a jump. */
+function marked(text) {
+  const bars = text.split(','), tune = T.newTune({ measures: bars.length });
+  bars.forEach((b, m) => b.trim().split(' ').filter(Boolean).forEach((x) => Object.assign(tune.measures[m],
+    x === '|:' ? { rs: true } : x === ':|' ? { re: true } : Number(x) ? { end: Number(x) } : F.SIGNS[x] ? { sign: x } : { jump: x })));
+  return tune;
+}
+const ordered = (text) => F.order(marked(text)).join(' ');
+const sections = (tune) => tune.measures.map((M) => M.sec || '-').join(' ');
+const near = (a, b, why) => assert.ok(a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < 0.001), `${why || ''} ${a} is not ${b}`);
+
+test('a D.C. or D.S. goes back once, without the repeats, to the Fine or on to the coda', () => {
+  assert.equal(ordered('|:, :| fine, , dc'), '0 1 0 1 2 3 0 1');
+  assert.equal(ordered(', segno, to, , ds, coda, '), '0 1 2 3 4 1 2 5 6');
+  assert.equal(ordered('|:, 1 :|, 2, dc'), '0 1 0 2 3 0 2 3', 'only the second ending on the way back, and to the end');
+  assert.equal(ordered(', :| dc'), '0 1 0 1 0 1', 'the repeat first');
+  assert.equal(ordered('segno, |:, segno, :| ds, '), '0 1 2 3 1 2 3 2 3 4', 'to the nearest sign before it');
+  assert.equal(ordered(', , ds'), '0 1 2 0 1 2', 'with no sign, to the start');
+  assert.equal(ordered('coda, to, , dc, '), '0 1 2 3 0 1 2 3 4', 'a coda before the To Coda isn’t the one');
+  // It says where to, once there is somewhere.
+  const says = (text, m) => F.jumpText(marked(text), m);
+  assert.deepEqual([says(', dc', 1), says('fine, ds', 1), says('fine, to, dc, coda', 2), says('to, ', 0), says(', ', 0)], ['D.C.', 'D.S. al Fine', 'D.C. al Coda', 'To Coda', '']);
+  // The ones that stop there bring a double bar, unless something's drawn there already, and take it away.
+  const tune = T.newTune({ measures: 4 }), put = (m, jump) => { F.putJump(tune, m, jump); return shape(tune).join(', '); };
+  tune.measures[2].re = true;
+  assert.deepEqual([put(0, 'fine'), put(1, 'to'), put(2, 'ds'), put(3, 'dc')], ['fine ||, -, -, -', 'fine ||, to, -, -', 'fine ||, to, ds, -', 'fine ||, to, ds, dc']);
+  assert.deepEqual([put(0, 'dc'), put(0, 'dc'), put(1, 'to')], ['dc ||, to, ds, dc', '-, to, ds, dc', '-, -, ds, dc']);
+  assert.deepEqual(['D.C. al Fine', 'dc', 'Da Capo', 'D. S. al Coda', 'dal segno', 'Fine', 'to coda', 'Finely', 'DC blues'].map(F.jumpFrom), ['dc', 'dc', 'dc', 'ds', 'ds', 'fine', 'to', undefined, undefined]);
+});
+
+test('sections are lettered as they come, and close up when one goes', () => {
+  const tune = T.newTune({ measures: 6 });
+  F.section(tune, 0); F.section(tune, 4);
+  assert.equal(sections(tune), 'A - - - B -');
+  F.section(tune, 2);
+  assert.equal(sections(tune), 'A - B - C -');
+  F.section(tune, 2);
+  assert.equal(sections(tune), 'A - - - B -');
+  // One with a name keeps it, and isn't counted.
+  F.nameSection(tune, 4, ' Chorus ');
+  F.section(tune, 5);
+  assert.equal(sections(tune), 'A - - - Chorus B');
+  F.nameSection(tune, 5, 'A');
+  F.section(tune, 3);
+  assert.equal(sections(tune), 'A - - B Chorus A', 'back to the A');
+  F.nameSection(tune, 4, '');
+  assert.equal(sections(tune), 'A - - B - A');
+  // A measure that's deleted leaves its section, and what else began there, to the next.
+  Object.assign(tune.measures[3], { sign: 'segno', tempo: 60 });
+  T.deleteMeasure(tune, 3);
+  assert.equal(sections(tune), 'A - - B A');
+  assert.deepEqual([tune.measures[3].sign, tune.measures[3].tempo], ['segno', 60]);
+});
+
+test('another time signature from a measure on bars only what’s before the next change', () => {
+  const tune = T.newTune({ key: 0, measures: 5 });
+  fill(tune, Array(5).fill('C5:48 D5:48 E5:48 F5:48').join(' '));
+  tune.measures.length = 5;
+  T.setTime(tune, [2, 4], 4);
+  assert.deepEqual([T.timeAt(tune, 3), T.timeAt(tune, 4), tune.measures.length], [[4, 4], [2, 4], 6]);
+  Object.assign(tune.measures[3], { sec: 'B', jump: 'fine' });
+  T.setChord(tune, { m: 3, t: 144 }, 'G');
+  F.setText(tune, { m: 3, t: 144, v: 0 }, 'rit.');
+  T.setTime(tune, [3, 4], 2);
+  assert.deepEqual(music(tune), ['C5:48 D5:48 E5:48 F5:48', 'C5:48 D5:48 E5:48 F5:48', 'C5:48 D5:48 E5:48', 'F5:48 C5:48 D5:48', 'E5:48 F5:48 r:48', 'C5:48 D5:48', 'E5:48 F5:48']);
+  assert.equal(chords(tune)[4], '48G');
+  assert.deepEqual([F.textAt(tune, { m: 4, t: 48 }), sections(tune), tune.measures[4].jump], ['rit.', '- - - - B - -', 'fine'], 'what’s on a measure goes with it');
+  assert.deepEqual(tune.measures.map((M) => M.time?.join('/')), [undefined, undefined, '3/4', undefined, undefined, '2/4', undefined]);
+  // What it was before is no change, and nor is the next one once it's the same.
+  T.setTime(tune, [2, 4], 2);
+  assert.deepEqual(tune.measures.map((M) => M.time?.join('/')).filter(Boolean), ['2/4']);
+  T.setTime(tune, [4, 4], 2);
+  assert.ok(tune.measures.every((M) => !M.time));
+  // Notes a barline cut in two are one again when it's gone, unless that's no note there is.
+  const long = T.newTune({ measures: 2 });
+  fill(long, 'D5:96 E5:144 F#5:144');
+  long.measures.length = 2;
+  const was = structuredClone(long);
+  T.setTime(long, [3, 4]);
+  assert.deepEqual(music(long), ['D5:96 E5:48~', 'E5:96 F#5:48~', 'F#5:96 r:48']);
+  T.setTime(long, [4, 4]);
+  assert.deepEqual(long.measures.slice(0, 2), was.measures);
+  // From the start, it's the tune's own, up to the first change; a pickup goes with the measure after it.
+  T.setPickup(tune, 48);
+  T.setTime(tune, [3, 4], 1);
+  assert.deepEqual([tune.time, tune.measures[1].time, T.cap(tune, 0)], [[3, 4], undefined, 48]);
+});
+
+test('another key or tempo from a measure on, and what follows it', () => {
+  const tune = T.newTune({ key: 0, measures: 4, tempo: 120 });
+  fill(tune, Array(4).fill('F5:48 B4:48 F5:96').join(' '));
+  tune.measures.length = 4;
+  T.setKey(tune, 2, 'major', 1);
+  T.setKey(tune, -1, 'major', 3);
+  assert.deepEqual(music(tune), ['F5:48 B4:48 F5:96', 'F#5:48 B4:48 F#5:96', 'F#5:48 B4:48 F#5:96', 'F5:48 Bb4:48 F5:96'], 'the notes read as the key does');
+  assert.equal(T.readsAs(tune, { m: 2, i: 0 }, 38), 1);
+  // Up a tone, each key by as much.
+  assert.equal(T.transpose(tune, 2), true);
+  assert.deepEqual(tune.measures.map((M, m) => T.keyName(T.keyAt(tune, m), T.modeAt(tune, m))), ['D major', 'E major', 'E major', 'G major']);
+  assert.equal(music(tune)[3], 'G5:48 C5:48 G5:96');
+  T.setKey(tune, 2, 'major', 1);
+  assert.equal(tune.measures[1].key, undefined, 'the one before it isn’t a change');
+  // The tempo counts the beat there is: an eighth is as long in 6/8.
+  T.setTime(tune, [6, 8], 2);
+  assert.equal(T.tempoAt(tune, 2), 80);
+  T.setTempo(tune, 60, 3);
+  T.setTempo(tune, 80, 3);
+  assert.equal(tune.measures[3].tempo, undefined);
+});
+
+test('it’s played in that order, each stretch at its own tempo, in its own time and key', () => {
+  const tune = T.newTune({ key: 0, measures: 3, tempo: 120 });
+  fill(tune, 'C5:192 D5:192 E5:192');
+  tune.measures.length = 3;
+  T.setTempo(tune, 60, 1);
+  T.setTime(tune, [3, 4], 2);
+  // Half as fast from the second measure: times are in the first tempo's quarters.
+  let { notes, length, beats } = perform(tune);
+  near(notes.map((x) => x.t), [0, 4, 12]);
+  near([length], [24], 'the last note is two measures of three');
+  near(beats.filter((b) => b.strong).map((b) => b.t), [0, 4, 12, 18]);
+  T.setTempo(tune, 180, 2);
+  near(perform(tune).notes.map((x) => x.t), [0, 4, 12]);
+  near([perform(tune).length], [12 + 6 * 120 / 180]);
+  // Back to the start, it's as fast as it was there; the chords go on in the time there is.
+  tune.measures[3].jump = 'dc'; tune.measures[0].jump = 'fine';
+  T.setChord(tune, { m: 0, t: 0 }, 'C');
+  ({ notes, length, beats } = perform(tune));
+  const c = notes.filter((x) => x.v === 0 && x.m === 0).map((x) => x.t);
+  near(c, [0, 16]);
+  near([length], [20]);
+  assert.deepEqual(notes.filter((x) => x.v === undefined && x.m === 2 && x.late === 0 && x.midi < 55).length, 1, 'one boom to a measure of three');
+  // A trill is on the notes of the key where it is.
+  const trill = T.newTune({ key: 0, measures: 2 });
+  fill(trill, 'E5:192 E5:192');
+  T.setKey(trill, 2, 'major', 1);
+  for (const m of [0, 1]) K.mark(trill, { m, i: 0 }, { m, i: 0 }, 'trill-mark');
+  assert.deepEqual([0, 1].map((m) => perform(trill).notes.find((x) => x.m === m && x.midi !== 76).midi), [77, 78]);
+});
+
+test('words are over the staff they’re put on, and go with their measure', () => {
+  const tune = T.newTune({ measures: 3 });
+  const left = S.addStaff(tune, 0, { clef: 'bass' }), at = (m, t, v = 0) => ({ m, t, v });
+  F.setText(tune, at(1, 96), 'rit.'); F.setText(tune, at(1, 0), 'Swing'); F.setText(tune, at(1, 0, left), 'pizz.');
+  assert.deepEqual(tune.measures[1].texts, [{ t: 0, text: 'Swing' }, { t: 0, text: 'pizz.', v: 1 }, { t: 96, text: 'rit.' }]);
+  assert.deepEqual([F.textAt(tune, at(1, 0)), F.textAt(tune, at(1, 0, left)), F.textAt(tune, at(1, 48))], ['Swing', 'pizz.', '']);
+  const two = S.secondVoice(tune, 0);
+  assert.equal(F.textAt(tune, at(1, 96, two)), 'rit.', 'a second voice is on the same staff');
+  assert.equal(tune.measures[1].texts[1].v, 2);
+  S.letGo(tune, 0);
+  T.addMeasure(tune, 0);
+  T.resize(tune, 2, 96);
+  assert.deepEqual(tune.measures[2].texts.map((x) => x.text), ['Swing', 'pizz.'], 'a shorter measure has no room for the last');
+  T.clear(tune, ...T.measureAt(tune, 2));
+  assert.deepEqual(tune.measures[2].texts.map((x) => x.text), ['pizz.'], 'only his staff’s');
+  S.removeStaff(tune, 1);
+  assert.equal(tune.measures[2].texts, undefined);
+});
+
+/* ---- In files and links ---- */
+
+/* A tune with something of all of it. */
+function shaped() {
+  const tune = T.newTune({ title: 'Shape', key: 1, tempo: 112, measures: 10 });
+  T.setPickup(tune, 48);
+  fill(tune, `B4:48 ${Array(9).fill('G4:48 B4:48 D5:48 G5:48').join(' ')} G5:192`);
+  T.setTime(tune, [3, 4], 6);
+  T.setTime(tune, [6, 8], 9);
+  T.setKey(tune, -3, 'minor', 5);
+  T.setKey(tune, 1, 'major', 8);
+  T.setTempo(tune, 72, 5);
+  T.setTempo(tune, 90, 9);
+  T.resize(tune, 3, 240);
+  assert.ok(T.split(tune, { m: 4, i: 2 }));
+  F.section(tune, 1); F.section(tune, 5); F.nameSection(tune, 9, 'Tag & <out>');
+  F.toggle(tune, 2, 'sign', 'segno'); F.toggle(tune, 9, 'sign', 'coda');
+  F.toggle(tune, 4, 'jump', 'to'); F.toggle(tune, 8, 'jump', 'ds'); F.toggle(tune, 7, 'jump', 'fine');
+  F.toggle(tune, 4, 'dbl'); F.toggle(tune, 8, 'dbl');
+  F.setText(tune, { m: 0, t: 0 }, 'Swing it, “easy”'); F.setText(tune, { m: 1, t: 96 }, 'rit. | ~ [x]'); F.setText(tune, { m: 6, t: 48 }, 'a tempo');
+  const bass = S.addStaff(tune, 0, { clef: 'bass' });
+  fill(T.line(tune, bass), 'G2:192 D3:96', { m: 1, i: 0 });
+  F.setText(tune, { m: 1, t: 0, v: bass }, 'pizz.');
+  tune.measures.length = T.lastUsed(tune) + 1;
+  return tune;
+}
+const at = station();
+const read = (p, xml) => p.evaluate(async (x) => (await import('/notation/read.js')).fromXML(new DOMParser().parseFromString(x, 'application/xml')), xml);
+const part = (...bars) => `<score-partwise><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">${bars.map((b, k) => `<measure number="${k + 1}">${b}</measure>`).join('')}</part></score-partwise>`;
+const words = (text, more = '') => `<direction><direction-type>${text}</direction-type>${more}</direction>`;
+const rest = (beats) => `<note><rest/><duration>${beats}</duration></note>`;
+
+test('a file and a link keep the shape of a tune', async () => {
+  const p = await at.page(), tune = shaped();
+  await p.goto(at.mock.base + '/studio/notation/');
+  assert.deepEqual(await read(p, toXML(tune)), { tune, lost: [] });
+  assert.deepEqual(await unpack(await pack(tune)), tune);
+  // Another program's: words that mean a jump or a sign, a signature for one measure, a change said in the middle.
+  const attributes = (x) => `<attributes>${x}</attributes>`, time = (a, b) => `<time><beats>${a}</beats><beat-type>${b}</beat-type></time>`, key = (k) => `<key><fifths>${k}</fifths></key>`;
+  const got = await read(p, part(
+    attributes(`<divisions>1</divisions>${key(2)}${time(4, 4)}`) + words('<rehearsal>Verse</rehearsal>') + words('<words>Slowly</words><words font-style="italic">, with\n feeling</words>', '<sound tempo="66"/>') + rest(4),
+    words('<segno/>') + attributes(time(2, 4)) + rest(2),
+    attributes(time(4, 4)) + rest(4) + words('<words>To Coda</words>') + attributes(key(-1)),
+    rest(4) + words('<words>D.S. al Coda</words>') + '<barline location="right"><bar-style>light-light</bar-style></barline>',
+    words('<coda/>') + attributes(time(3, 4)) + rest(3), rest(3) + words('<words>Fine</words>')));
+  assert.deepEqual(got.lost, []);
+  assert.deepEqual(got.tune.measures.map(({ ev, chords: c, ...M }) => M), [{ sec: 'Verse', texts: [{ t: 0, text: 'Slowly, with feeling' }] }, { sign: 'segno', len: 96 }, { jump: 'to' }, { key: -1, mode: 'major', jump: 'ds', dbl: true }, { sign: 'coda', time: [3, 4] }, { jump: 'fine' }]);
+  assert.equal(got.tune.tempo, 66);
+  await at.done(p);
+});
+
+/* What shaped() was as a link when a link could first hold all of this. It has to open the same for
+   good, as notation-public.test.mjs's first one does. */
+const SECOND = 'zjVBBbsIwEPyKNYeeBoghDcQqldoP9JBKPURRFFBILEoIJBRKSMVD2s_xksoGVI5dab1e73hm7AYfUJKooRDkSZmCmNuTCgpuzwWxgpKyT5RQ7oiYQGHsjsiA477r8FCPfY9Ts3DGQ8UXEAlUGEriCRHDe-LZVJ94TTJxJx6Wm_oRUURsDM5jY0Q7A2IBhYUuluuz7rDfRgyHbKydQc9Fa3ksXpq9dC5Drzc63_Gd1jDvDLNDhwi2usiErilOx-80qT5Pxx9jR5phqff7Liht73vEWtddcRBfItxFBuXRPDoRdbool9bzO1TYYA2F1b8i7-Sp-dcSCjrT8-Ka8W1zm0URx2jZYAqFSVJVoNWbbfN89hcXzuAtRhu1vw2nqm';
+test('a link with the shape of a tune still opens as it was', async () => {
+  assert.deepEqual(await unpack(SECOND), shaped());
+});
+
+/* ---- On the page ---- */
+
+/* The middle of some text in the drawing. */
+const drawn = async (p, text) => { const b = await p.locator('.ns-paper text', { hasText: new RegExp(`^${text}$`) }).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const shape = (tune) => tune.measures.map(({ sec, sign, jump, dbl, texts }) => [sec, sign, jump, dbl && '||', ...(texts || []).map((x) => `${x.t}"${x.text}"`)].filter(Boolean).join(' ') || '-');
+
+test('from the keyboard: a section where the next note goes, words over the note he’s on, and typing D.C. al Fine is one', async () => {
+  const p = await at.fresh({ viewport: { width: 1280, height: 900 } });
+  await type(p, 'm 5 d e f g m a b c d e');
+  await p.keyboard.press('w');
+  await p.keyboard.type('rit.');
+  await p.keyboard.press('Enter');
+  await type(p, 'ArrowLeft ArrowLeft w');
+  await p.keyboard.type('Fine');
+  await p.keyboard.press('Enter');
+  assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'B fine ||', '0"rit."', '-']);
+  await type(p, 'End w');
+  await p.keyboard.type('d.c. al fine');
+  await p.keyboard.press('Enter');
+  assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'B fine ||', 'dc || 0"rit."', '-']);
+  await settled(p);
+  // Pressed on the page, a section's letter opens to be called something else, and words to be changed.
+  await p.mouse.click(...await drawn(p, 'B'));
+  assert.equal(await p.inputValue('.ns-box [aria-label="Section"]'), 'B');
+  await p.keyboard.type('Chorus');
+  await p.keyboard.press('Enter');
+  await settled(p);
+  await p.mouse.click(...await drawn(p, 'rit\\.'));
+  assert.equal(await p.inputValue('.ns-box [aria-label="Text"]'), 'rit.');
+  await p.keyboard.press('Backspace');
+  await p.keyboard.press('Enter');
+  assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'Chorus fine ||', 'dc ||', '-']);
+  await type(p, 'Control+z Control+z');
+  assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'B fine ||', 'dc || 0"rit."', '-']);
+  await at.done(p);
+});
+
+test('on an iPad: the Form row and Marks take turns; signs, a double bar, and another key, time and tempo from where he is', async () => {
+  const p = await at.fresh({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  const press = async (...ids) => { for (const id of ids) await p.tap(`[data-id="${id}"]`); }, out = (name) => p.locator(`.ns-tools[aria-label="${name}"]`).isVisible();
+  const pressed = async () => p.locator('.ns-tools[aria-label="Form"] [aria-pressed="true"]').evaluateAll((l) => l.map((b) => b.dataset.id).join(' '));
+  await p.tap('button:text-is("Marks")');
+  await p.tap('button:text-is("Form")');
+  assert.deepEqual([await out('Marks'), await out('Form')], [false, true]);
+  // In one line, on the page.
+  assert.ok(await p.locator('.ns-tools[aria-label="Form"]').evaluate((r) => r.offsetHeight < 60 && r.scrollWidth <= r.clientWidth));
+  await press('len-192');
+  for (const k of ['D5', 'E5', 'F5', 'G5']) await p.tap(`.ns-piano [aria-label="${k}"]`);
+  // What ends a measure goes on the one he just wrote, and what starts one where the next note goes.
+  await press('dc', 'section', 'coda');
+  assert.equal(await pressed(), 'section coda dc dbl');
+  await press('left', 'left', 'to', 'segno', 'segno');
+  assert.equal(await pressed(), 'to');
+  assert.deepEqual(shape(await kept(p)).slice(0, 6), ['-', '-', 'to', 'dc ||', 'A coda', '-']);
+  await press('right', 'ds');
+  assert.equal(shape(await kept(p))[3], 'ds ||', 'one or the other');
+  // From here on.
+  const now = () => p.locator('.ns-here select, .ns-here input').evaluateAll((l) => l.map((x) => x.value));
+  const menu = () => p.tap('summary:text-is("From here")');
+  await menu();
+  assert.deepEqual(await now(), ['2 major', '4/4', '100']);
+  await p.selectOption('[aria-label="Key from here"]', '-1 major');
+  await p.selectOption('[aria-label="Time signature from here"]', '3/4');
+  await p.fill('[aria-label="Tempo from here"]', '66');
+  await p.press('[aria-label="Tempo from here"]', 'Enter');
+  let tune = await kept(p);
+  assert.deepEqual(tune.measures.map(({ key, mode, time, tempo }) => ({ key, mode, time, tempo })).filter((x) => x.time), [{ key: -1, mode: 'major', time: [3, 4], tempo: 66 }]);
+  assert.deepEqual([tune.time, music(tune).slice(2, 5)], [[4, 4], ['F5:192', 'G5:144~', 'G5:48 r:48 r:48']]);
+  // Its row over the music still says how the tune starts, and it says how it goes wherever he is.
+  assert.deepEqual(await Promise.all(['Key', 'Time signature', 'Tempo'].map((x) => p.inputValue(`[aria-label="${x}"]`))), ['2 major', '4/4', '100']);
+  assert.deepEqual(await now(), ['-1 major', '3/4', '66']);
+  await press('left');
+  assert.deepEqual(await now(), ['2 major', '4/4', '100']);
+  await press('right', 'right');
+  assert.deepEqual(await now(), ['-1 major', '3/4', '66']);
+  // No tempo, or the key it was, is no change any more; the piano spells as the key there does.
+  await press('left');
+  await menu();
+  await p.fill('[aria-label="Tempo from here"]', '');
+  await p.press('[aria-label="Tempo from here"]', 'Enter');
+  await p.selectOption('[aria-label="Time signature from here"]', '4/4');
+  assert.deepEqual(await now(), ['-1 major', '4/4', '100']);
+  await p.tap('.ns-piano [aria-label="A4 sharp"]');
+  tune = await kept(p);
+  assert.equal(music(tune)[3], 'Bb4:192');
+  assert.deepEqual(tune.measures.filter((M) => M.time || M.tempo), []);
+  // A letter on the page opens with a tap.
+  await settled(p);
+  await p.touchscreen.tap(...await drawn(p, 'A'));
+  assert.equal(await p.inputValue('.ns-box [aria-label="Section"]'), 'A');
+  await at.done(p);
+});
+
+test('a section starts a line of music, nothing over it is on top of anything else, and a shared tune plays all of it in order', async () => {
+  const tune = T.newTune({ title: 'Round', time: [2, 4], tempo: 300, measures: 10 });
+  fill(tune, Array(10).fill('D5:48 F#5:48').join(' '));
+  tune.measures.length = 10;
+  F.section(tune, 0); F.section(tune, 6); F.nameSection(tune, 6, 'Tag');
+  F.toggle(tune, 0, 'jump', 'fine'); F.toggle(tune, 9, 'jump', 'dc');
+  F.setText(tune, { m: 1, t: 48 }, 'rit.');
+  // A coda nobody's sent to yet is one all the same.
+  F.toggle(tune, 6, 'sign', 'coda'); T.setTempo(tune, 280, 6); T.setTempo(tune, 300, 8); F.toggle(tune, 8, 'sign', 'segno');
+  const p = await at.page({ viewport: { width: 1280, height: 900 } });
+  await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+  await p.waitForSelector('.ns-view[data-drawn]');
+  // Four to a line, but the tag has its own: it's measures 1 to 4, 5 and 6, and 7 to 10.
+  const lines = await p.evaluate(() => [...document.querySelectorAll('.ns-paper .staffline')].map((l) => l.querySelectorAll('.vf-measure').length));
+  assert.deepEqual(lines, [4, 2, 4]);
+  const text = await p.locator('.ns-paper text').allTextContents();
+  for (const x of ['A', 'Tag', 'Coda', 'Fine', 'D.C. al Fine', 'rit.']) assert.ok(text.includes(x), `${x} in ${text}`);
+  assert.ok(!text.includes('To'));
+  const over = await p.evaluate(() => [...document.querySelectorAll('.vf-stavetempo')].map((tempo) => {
+    const top = tempo.parentNode.querySelector('path').getBoundingClientRect().top;
+    const all = [...tempo.parentNode.children].filter((el) => el.matches('.vf-stavetempo, :not(g)') && !(el.matches('text') && el.previousElementSibling.previousElementSibling.matches('rect'))).map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.bottom < top);
+    return [all.length, all.filter((a, k) => all.some((b, j) => j > k && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length];
+  }));
+  assert.deepEqual(over, [[3, 0], [4, 0], [2, 0]], 'how many things are over a measure with a tempo, and how many are on another');
+  // The band goes along it, and back to the first measure, where it ends.
+  await p.evaluate(() => {
+    window.went = [];
+    const now = document.querySelector('.ns-now');
+    new MutationObserver(() => { const at = `${Math.round(parseFloat(now.style.left))},${Math.round(parseFloat(now.style.top))}`; if (!now.hidden && window.went.at(-1) !== at) window.went.push(at); }).observe(now, { attributes: true });
+  });
+  await p.click('.ns-play');
+  await p.waitForFunction(() => window.went.length && document.querySelector('.ns-play').textContent === 'Play', null, { timeout: 20000 });
+  const went = await p.evaluate(() => window.went);
+  assert.equal(went.length, 22);
+  assert.deepEqual(went.slice(20), went.slice(0, 2));
+  await at.done(p);
+});

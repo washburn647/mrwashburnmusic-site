@@ -1,6 +1,6 @@
 /* Plays a tune on the site's recorded instruments (assets/sounds), and the note just written. */
 import * as snd from '/lesson/sound.js';
-import { midi, beatOf, full, phase, Q } from './tune.js';
+import { midi, pace, full, phase, Q } from './tune.js';
 import { staves, staffOf } from './staves.js';
 import { SOUNDS, LEVEL } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
@@ -57,11 +57,11 @@ export async function play(tune, from, { only, at, done, speed = 1, again = fals
   set(from);
   await load(who);
   const buses = who.map(({ level }) => snd.bus(level / LEVEL));
-  const beat = 60 / (tune.tempo * beatOf(tune) / Q);     // seconds in a quarter note, at full speed
+  const beat = 60 * Q / pace(whole);     // seconds in a quarter note, at full speed
   if (count) {
     // Into a pickup, what's before it in its measure too.
-    const each = pulse(whole), n = (full(whole) + phase(whole, only ? only[0].m : from)) / each;
-    beats.unshift(...Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * each / Q, strong: k % (full(whole) / each) === 0, count })));
+    const m = only ? only[0].m : from, each = pulse(whole, m), n = (full(whole, m) + phase(whole, m)) / each, long = each / Q * pace(whole) / pace(whole, m);
+    beats.unshift(...Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * long, strong: k % (full(whole, m) / each) === 0, count })));
   }
   let t0 = snd.now() + 0.12 - Math.min(0, count ? beats[0].t : 0) * beat / speed, p0 = 0;     // when, by the audio clock, it was at p0 (in quarter notes)
   const when = (p) => t0 + (p - p0) * beat / speed, place = (t) => p0 + (t - t0) * speed / beat;

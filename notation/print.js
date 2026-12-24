@@ -23,7 +23,7 @@ async function fill(O, host, tune, size) {
   r.MinimumDistanceBetweenSystems = 6;
   r.MinSkyBottomDistBetweenSystems = 3.5;
   // The last line is as wide as the rest when it's as long.
-  await drawLines(osmd, tune, PER_LINE, { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
+  await drawLines(O, osmd, tune, PER_LINE, { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
   return host.children.length;
 }
 

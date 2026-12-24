@@ -53,6 +53,16 @@ test('the Old Time Corner’s parts, chords and form are read from a tune', () =
   assert.deepEqual(said(endings), ['A G | G | G / / D7 | G', 'A2 G | G | G / / D7 | C (1-3, 5)', 'B C | C | C | C']);
   assert.equal(partsOf(endings).form.join(' '), 'A A2 B B');
 
+  // A section he marked is a part by that letter, and so is a coda; one with a name gets a letter of its own.
+  const marked = (more) => tune({ measures: 12, time: [4, 4] }, { 0: 'D', 4: 'G', 8: 'A' }, (t) => { for (const [m, x] of Object.entries(more)) Object.assign(t.measures[m], x); });
+  const form = (more) => { const { parts, form: f } = partsOf(marked(more)); return [f.join(' '), ...parts.map((p) => `${p.name} ${p.chords.length}${p.score && ` (${p.score})`}`)]; };
+  assert.deepEqual(form({}), ['A', 'A 12']);
+  assert.deepEqual(form({ 0: { sec: 'A' }, 4: { sec: 'B' }, 8: { sec: 'Tag' } }), ['A B C', 'A 4', 'B 4', 'C 4']);
+  assert.deepEqual(form({ 0: { sec: 'Verse' }, 4: { sec: 'A' }, 8: { sec: 'D' } }), ['B A D', 'B 4', 'A 4', 'D 4']);
+  assert.deepEqual(form({ 0: { sec: 'A' }, 2: { jump: 'to' }, 4: { sec: 'B' }, 7: { jump: 'dc' }, 8: { sign: 'coda' } }), ['A B A2 C', 'A 4', 'B 4', 'A2 3 (1-3)', 'C 4']);
+  // A stretch in another time says so, a measure at a time.
+  assert.deepEqual(said(tune({ measures: 4, time: [4, 4] }, { 0: 'D', 2: 'G' }, (t) => T.setTime(t, [3, 4], 2))).join(), 'A D | D | 3/4 G | 3/4 G | 3/4 G');
+
   // Beats: a waltz's three, a jig's two, 7/8's own; a measure of its own length says so.
   assert.equal(partsOf(tune({ time: [3, 4] })).beats, 3);
   assert.equal(partsOf(tune({ time: [6, 8], measures: 4 }, { 0: 'D', '1.72': 'G' })).beats, 2);

@@ -28,7 +28,9 @@ export async function sheet(host) {
   // note there]], on: each staff's { y (the top line), top (which line that is), sp, rest (an empty measure's rest), line (its
   // line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none) }) } }, as it was last drawn.
   let boxes = [];
-  let texts = [];      // the chords and words, and where: { x, x2, y, y2, m, t (its beat), v (its line), verse (a word's) }
+  // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
+  // sung: v, t and its verse), 'text' (words over a staff: v, t) or 'section' (its letter).
+  let texts = [];
   let took = 0, tight = new Map(), wide = 0;
 
   async function draw(tune) {
@@ -37,7 +39,7 @@ export async function sheet(host) {
     if (width !== wide) { tight = new Map(); wide = width; }
     // A piano's brace is to the left of its staves.
     r.PageLeftMargin = parts.some((s) => s.brace) ? 2.4 : 1;
-    await drawLines(osmd, tune, perLine(width), { zoom: width < 560 ? 0.7 : width < 820 ? 0.85 : 1, tight, keepBlank: true, before: () => { from = performance.now(); } });
+    await drawLines(O, osmd, tune, perLine(width), { zoom: width < 560 ? 0.7 : width < 820 ? 0.85 : 1, tight, keepBlank: true, before: () => { from = performance.now(); } });
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];
@@ -51,13 +53,18 @@ export async function sheet(host) {
           texts.push({ x: (x + BorderLeft) * u, x2: (x + BorderRight) * u, y: (y + BorderTop) * u, y2: (y + BorderBottom) * u, m, ...more });
           return y * u;
         };
+        const over = (tune.measures[m]?.texts || []).filter((x) => (x.v || 0) === parts[k].v);
+        for (const { label, parentMeasure } of over.length ? line.AbstractExpressions : []) {
+          const j = parentMeasure === gm.parentSourceMeasure && label ? over.findIndex((x) => x.text === label.label.text) : -1;
+          if (j >= 0) text(label, { is: 'text', v: parts[k].v, t: over.splice(j, 1)[0].t });
+        }
         let chord = 0;
         for (const e of gm.staffEntries) {
-          for (const { GraphicalLabel } of e.graphicalChordContainers || []) text(GraphicalLabel, { v: 0, t: tune.measures[m]?.chords[chord++]?.t });
+          for (const { GraphicalLabel } of e.graphicalChordContainers || []) text(GraphicalLabel, { is: 'chord', t: tune.measures[m]?.chords[chord++]?.t });
           for (const { GraphicalLabel, LyricsEntry } of e.LyricsEntries) {
             const verse = LyricsEntry.VerseNumber - 1;
             // xml.js gives each staff of a part four voices' numbers.
-            lines.get(line).words[verse] = text(GraphicalLabel, { v: parts[k].v + (LyricsEntry.Parent.ParentVoice.VoiceId - 1) % 4, t: when(e), verse });
+            lines.get(line).words[verse] = text(GraphicalLabel, { is: 'word', v: parts[k].v + (LyricsEntry.Parent.ParentVoice.VoiceId - 1) % 4, t: when(e), verse });
           }
         }
       }
@@ -79,7 +86,20 @@ export async function sheet(host) {
       });
       return { x, x2, begin, sp: u, size: cap(tune, m), cols: [...cols].sort((a, b) => a[0] - b[0]), on };
     });
+    findSections(tune);
     took = performance.now() - from;
+  }
+
+  /* The sections' letters, which only the drawing itself says the place of. */
+  function findSections(tune) {
+    const all = tune.measures.some((M) => M.sec) ? [...host.querySelectorAll('.vf-measure text')] : [], o = host.getBoundingClientRect();
+    tune.measures.forEach(({ sec }, m) => {
+      const b = sec && boxes[m];
+      if (!b) return;
+      const off = (r) => Math.abs(r.left - o.left - b.x) + Math.abs(r.bottom - o.top - b.on[0].y);
+      const [r] = all.filter((el) => el.textContent === sec).map((el) => el.getBoundingClientRect()).sort((p, q) => off(p) - off(q));
+      if (r) texts.push({ x: r.left - o.left, x2: r.right - o.left, y: r.top - o.top, y2: r.bottom - o.top, m, is: 'section' });
+    });
   }
 
   /* Where line's staff is, in a measure. */
@@ -124,8 +144,9 @@ export async function sheet(host) {
     return { v: to.v, m, i: to.i, n: Math.round(s.top - (y - s.y) / (s.sp / 2)) };
   }
 
-  /* The chord or word under a point. */
+  /* What's written under a point; and where something that's written is: the middle of it. */
   const textAt = (x, y) => texts.find((w) => x > w.x - 5 && x < w.x2 + 5 && y > w.y - 3 && y < w.y2 + 3);
+  const textY = (is, m, t, v) => { const w = texts.find((q) => q.is === is && q.m === m && q.t === t && q.v === v); return w && (w.y + w.y2) / 2; };
 
   /* From above a staff to below it, and as far as these pitches go. */
   const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
@@ -176,5 +197,5 @@ export async function sheet(host) {
     return words[verse] ?? (words.length ? words.at(-1) + 2.5 * sp * (verse + 1 - words.length) : low + 2.5 * sp * verse);
   }
 
-  return { draw, hit, textAt, column, moment, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
+  return { draw, hit, textAt, textY, staff, column, moment, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
 }

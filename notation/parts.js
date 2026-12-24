@@ -57,6 +57,7 @@ export const TIE = '<path d="M4 12q12 11 24 0q-12 7-24 0z"/><ellipse cx="4" cy="
 export const TRIPLET = '<path d="M3 13V8h9M20 8h9v5" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="16" y="13" text-anchor="middle" font-size="13" font-weight="600">3</text><ellipse cx="5" cy="29" rx="4" ry="3"/><ellipse cx="16" cy="29" rx="4" ry="3"/><ellipse cx="27" cy="29" rx="4" ry="3"/><path d="M8 17h1.4v12H8zM19 17h1.4v12H19zM30 17h1.4v12H30z"/>';
 export const REST = '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>';
 export const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
+export const DOUBLE = '<path d="M8.5 4h1.8v24H8.5zM13.7 4h1.8v24h-1.8z"/>';
 /* Play the last measure again: the sign for it in a part. */
 export const SAME = '<path d="M22 4h4L10 28H6z"/><circle cx="9" cy="10" r="2.6"/><circle cx="23" cy="22" r="2.6"/>';
 export const SLUR = '<path d="M3 13Q14 0 29 7Q15 4 3 13z"/><ellipse cx="4.5" cy="20" rx="4" ry="3" transform="rotate(-20 4.5 20)"/><ellipse cx="27.5" cy="14" rx="4" ry="3" transform="rotate(-20 27.5 14)"/>';
@@ -68,6 +69,11 @@ export const MARK = {
   'down-bow': '<path d="M8 4h16v16h-2.4V9.5H10.4V20H8z"/>', 'up-bow': line('M10 4l6 16 6-16'),
   'trill-mark': word('tr'), mordent: line('M5 14l4-5 5 6 4-6 5 6 4-5M16 4v17'), turn: line('M6 12c0-6 6-6 10 0s10 6 10 0M6 12a1 1 0 1 0 2 1M26 12a1 1 0 1 0-2-1'),
   fermata: `${line('M5 18a11 11 0 0 1 22 0')}<circle cx="16" cy="16.5" r="2.4"/>`,
+};
+/* The signs a D.S. goes back to, and that one after it goes on to (form.js). */
+export const SIGN = {
+  segno: `${line('M21 7.5c-1.5-4.5-10-4-10 .5 0 4 10 4 10 8.3 0 4.3-8.5 4.7-10 .2M22.5 2.5L9.5 21.5')}<circle cx="9.3" cy="12.8" r="1.7"/><circle cx="22.7" cy="11.2" r="1.7"/>`,
+  coda: '<ellipse cx="16" cy="12" rx="6" ry="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.2 1h1.6v22h-1.6zM6.5 11.2h19v1.6h-19z"/>',
 };
 export const LOUD = Object.fromEntries(['pp', 'p', 'mp', 'mf', 'f', 'ff'].map((d) => [d, word(d)]));
 export const HAIR = { '<': line('M28 5L4 12l24 7'), '>': line('M4 5l24 7-24 7') };
