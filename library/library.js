@@ -5,8 +5,8 @@
    The rights notes for every file are in README.md. What this device has heard and starred stays
    on it (mine.js); nothing is sent. */
 
-import { audioSrc } from './clean.js';
 import { isHeard, isStarred, setHeard, setStar, onOtherTab, enough, listener } from './mine.js';
+import { audioSrc } from './clean.js';
 
 const COLORS = {
   marches: '#E8A87C', stories: '#C3B1E1', animals: '#9DB58C', beat: '#F2C14E',
@@ -161,8 +161,8 @@ function start(t, shelf, list) {
       artwork: [{ src: '/assets/app/icon-512.png', sizes: '512x512', type: 'image/png' }],
     });
   }
-  mark();
   mineMarks();
+  mark();
 }
 
 function step(by) {
