@@ -12,7 +12,7 @@
 .ns-set select:focus-visible, .ns-set input:focus-visible { outline: 2px solid var(--ink); }
 .ns-set select[aria-label="Clef"] { width: 106px; }
 .ns-set select[aria-label="Key"] { width: 142px; }
-.ns-set select[aria-label="Pickup"] { width: 130px; }
+.ns-set select[aria-label="Pickup"] { width: 148px; }
 .ns-set button { min-height: 40px; }
 .ns button[aria-pressed="true"] { background: var(--ink); color: #F6F1E4; }
 .ns-tempo { display: inline-flex; align-items: center; gap: 6px; }
