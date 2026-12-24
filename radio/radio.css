@@ -241,6 +241,7 @@ main { width: min(740px, 100%); }
 .scan[aria-pressed="true"]::before, .scan[aria-pressed="true"]::after { opacity: 1; }
 
 .knob-wrap { display: grid; justify-items: center; gap: 6px; }
+.knob-wrap[hidden] { display: none; }
 .lbl { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--lbl, inherit); opacity: .75; }
 .knob {
   --a: 0deg;
