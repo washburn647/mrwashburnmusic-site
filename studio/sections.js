@@ -65,6 +65,10 @@ export const SECTIONS = [
     tools: [{ id: 'library', name: 'Library recordings', icon: '💿' }],
   },
   {
+    id: 'notation', name: 'Notation Station', tint: '#35618E',
+    tools: [{ id: 'notation', name: 'Notation Station', icon: '🎼' }],
+  },
+  {
     id: 'oldtime', name: 'Old Time Corner', tint: '#8A5A33',
     apps: [{ name: 'Old Time Corner', href: '/oldtime/', icon: '🪕' }],
     tools: [{ id: 'oldtime', name: 'Old time tunes', icon: '🎻' }],

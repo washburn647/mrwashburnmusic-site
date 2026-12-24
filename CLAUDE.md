@@ -271,6 +271,18 @@ form, chords and sheet music following along. Read `oldtime/README.md` first.
 - Nothing about a visitor is kept or sent: what's shown (animals, chords, sheet music) stays on
   the device. Tests: `tests/oldtime.test.mjs`.
 
+## Notation Station (`notation/`, `studio/notation/`)
+
+Kyle's own notation editor: one-staff tunes with chords, repeats and playback, written with the
+computer keyboard, the mouse or an iPad, as MusicXML. Read `notation/README.md` first.
+
+- The editor (`notation/`) knows nothing of the studio, so a public page can use it later: it never
+  imports from `/studio/` (which is behind sign-in). The studio's page adds the list of tunes.
+- Anything a tune can hold goes in `tune.js`, the writer and the reader (`xml.js`) and the tests
+  together, so no file loses anything on the way through.
+- Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
+- Tests: `tests/notation.test.mjs`.
+
 ## Hall of Fame (`hall-of-fame/`, `studio/fame/`)
 
 Kyle's yearly class of inductees, each with a blurb, picture, stats, links and a few bars of their

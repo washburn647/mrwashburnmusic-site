@@ -1,0 +1,357 @@
+/* Notation Station (notation/, studio/notation/): the rules for changing a tune, in Node; then in
+   Chromium with the site's headers, a tune written with the keyboard, mouse, finger and piano, its
+   chords, repeats and endings, kept on the device, downloaded, read back the same, and taken by
+   each studio tool that takes MusicXML. */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { startMock } from './mock-server.mjs';
+
+const T = await import('../notation/tune.js');
+const { toXML } = await import('../notation/xml.js');
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const NAMES = 'CDEFGAB';
+const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '') + (e.tup ? '3' : '');
+const music = (tune) => tune.measures.map((M) => M.ev.map(say).join(' '));
+const n = (name) => ({ n: NAMES.indexOf(name[0]) + 7 * Number(name.at(-1)), a: name[1] === '#' ? 1 : name[1] === 'b' ? -1 : 0 });
+/* Writes notes one after another: 'D5:24 r:48'. */
+function fill(tune, text, pos = { m: 0, i: 0 }) {
+  for (const w of text.split(' ')) {
+    const [name, len] = w.split(':');
+    pos = T.write(tune, pos, { ...T.valueOf(Number(len)), p: name === 'r' ? [] : [n(name)] }).next;
+  }
+  return pos;
+}
+
+test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
+  const t = T.newTune({ measures: 2, key: 0 });
+  assert.deepEqual(music(t), ['r:192', 'r:192']);
+  T.write(t, { m: 0, i: 0 }, { d: 24, p: [n('C5')] });
+  assert.equal(music(t)[0], 'C5:24 r:24 r:48 r:96');
+  fill(t, 'C5:96 D5:48 E5:24');
+  const w = T.write(t, { m: 0, i: 3 }, { d: 96, p: [n('G5')] });
+  assert.deepEqual(music(t), ['C5:96 D5:48 E5:24 G5:24~', 'G5:72 r:24 r:96']);
+  assert.deepEqual(w, { at: { m: 0, i: 3 }, next: { m: 1, i: 1 } });
+  // The two halves of a tied note move together.
+  assert.equal(T.move(t, { m: 1, i: 0 }, 1), true);
+  assert.equal(music(t)[0].split(' ').at(-1), 'A5:24~');
+  // Shorter leaves a rest; longer takes from what follows; past the end there's a new measure.
+  T.setLength(t, { m: 0, i: 0 }, 48);
+  assert.equal(music(t)[0], 'C5:48 r:48 D5:48 E5:24 A5:24~');
+  assert.deepEqual(T.write(t, { m: 1, i: 2 }, { d: 192, p: [n('C5')] }).next, { m: 2, i: 1 });
+  assert.equal(t.measures.length, 3);
+});
+
+test('triplets come and go whole, and don’t cross a barline', () => {
+  const t = T.newTune({ time: [2, 4], measures: 1, key: 0 });
+  fill(t, 'C5:24 D5:24');
+  assert.equal(T.triplet(t, { m: 0, i: 1 }, 24), true);
+  assert.equal(music(t)[0], 'C5:24 D5:163 r:163 r:163 r:24');
+  T.write(t, { m: 0, i: 2 }, { d: 96, p: [n('E5')] });   // a triplet's slot keeps its length
+  assert.equal(music(t)[0], 'C5:24 D5:163 E5:163 r:163 r:24');
+  assert.equal(T.setLength(t, { m: 0, i: 2 }, 48), null);
+  assert.equal(T.triplet(t, { m: 0, i: 4 }, 24), false);
+  assert.equal(T.triplet(t, { m: 0, i: 2 }, 24), true);
+  assert.equal(music(t)[0], 'C5:24 D5:24 E5:24 r:24');
+});
+
+test('a letter reads as the key and the measure have it; accidentals go on and off', () => {
+  const t = T.newTune({ key: 2, measures: 2 });
+  assert.equal(T.readsAs(t, { m: 0, i: 0 }, n('F4').n), 1);
+  fill(t, 'F#4:48 G4:48');
+  T.accidental(t, { m: 0, i: 0 }, 0);
+  assert.equal(T.readsAs(t, { m: 0, i: 1 }, n('F4').n), 0);
+  assert.equal(T.readsAs(t, { m: 1, i: 0 }, n('F4').n), 1);
+  T.accidental(t, { m: 0, i: 1 }, 1);
+  T.accidental(t, { m: 0, i: 1 }, 1);
+  assert.equal(music(t)[0], 'F4:48 G4:48 r:96');
+  assert.deepEqual([T.nearest(0, 34), T.nearest(6, 35), T.nearest(4, 35)], [35, 34, 32]);
+});
+
+test('repeats and endings play in order; a split measure’s repeat stays with its first half', () => {
+  const t = T.newTune({ measures: 6 });
+  t.measures[0].rs = true;
+  T.setEnding(t, 2, 1);
+  T.setEnding(t, 3, 2);
+  assert.equal(t.measures[2].re, true);
+  t.measures[4].rs = t.measures[5].re = true;
+  assert.deepEqual(T.order(t), [0, 1, 2, 0, 1, 3, 4, 5, 4, 5]);
+  T.setEnding(t, 2, 1);
+  assert.ok(!t.measures[2].re && !t.measures[2].end);
+  const s = T.newTune({ time: [2, 4], measures: 2, key: 0 });
+  fill(s, 'C5:48 D5:24 E5:24');
+  s.measures[0].re = true;
+  T.setChord(s, { m: 0, t: 48 }, 'g');
+  assert.equal(T.split(s, { m: 0, i: 1 }), true);
+  assert.deepEqual(music(s), ['C5:48', 'D5:24 E5:24', 'r:96']);
+  assert.deepEqual(T.order(s), [0, 0, 1, 2]);
+  assert.deepEqual(s.measures[1].chords, [{ t: 0, name: 'G' }]);
+  assert.match(toXML(s), /<measure number="X1" implicit="yes">/);
+  T.split(s, { m: 1, i: 0 });
+  assert.deepEqual(music(s), ['C5:48 D5:24 E5:24', 'r:96']);
+});
+
+test('another time signature bars the same notes again', () => {
+  const t = T.newTune({ measures: 1, key: 0 });
+  fill(t, 'C5:48 D5:48 E5:48 F5:48');
+  T.setChord(t, { m: 0, t: 96 }, 'C');
+  T.setTime(t, [2, 4]);
+  assert.deepEqual(music(t).slice(0, 2), ['C5:48 D5:48', 'E5:48 F5:48']);
+  assert.deepEqual(t.measures[1].chords, [{ t: 0, name: 'C' }]);
+  T.setTime(t, [3, 4]);
+  assert.deepEqual(music(t).slice(0, 2), ['C5:48 D5:48 E5:48', 'F5:48 r:48 r:48']);
+  const many = t.measures.length;
+  T.setPickup(t, 48);
+  assert.equal(t.measures[0].len, 48);
+  T.setPickup(t, 0);
+  assert.equal(t.measures.length, many);
+});
+
+test('chords are read as people type them', () => {
+  for (const [typed, name] of [['d', 'D'], ['Bbm7', 'Bbm7'], ['f#min', 'F#m'], ['D/f#', 'D/F#'], ['GM7', 'Gmaj7'], ['E♭', 'Eb']]) assert.equal(T.chordOf(typed)?.name, name);
+  for (const bad of ['H', 'Dx', '7', 'D/']) assert.equal(T.chordOf(bad), null, bad);
+});
+
+test('hundreds of changes at random always leave measures full and triplets whole', () => {
+  let seed = 7;
+  const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
+  for (let r = 0; r < 60; r++) {
+    const t = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 });
+    for (let k = 0; k < 50; k++) {
+      const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
+      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: 28 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
+        () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
+        () => T.setPickup(t, [0, 24, 48][R(3)]), () => T.setTime(t, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(t, m), () => T.deleteMeasure(t, m),
+        () => T.setEnding(t, m, 1 + R(2)), () => T.setChord(t, { m, t: 0 }, 'G')][R(13)]();
+      t.measures.forEach((M, q) => {
+        assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(t, q));
+        let inside = false;
+        for (const e of M.ev) {
+          if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, say(e));
+          assert.equal(!!e.tup && e.tup !== 's', inside);
+          inside = e.tup === 's' || e.tup === 'm';
+        }
+        assert.equal(inside, false);
+      });
+      toXML(t);
+      T.performance(t);
+    }
+  }
+});
+
+/* ---- In the browser ---- */
+
+let browser, mock;
+const errors = [];
+before(async () => { mock = await startMock({ headers: true }); browser = await chromium.launch(); });
+after(async () => { await browser?.close(); await mock?.close(); });
+
+async function page(opts) {
+  const ctx = await browser.newContext(opts);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  return p;
+}
+async function fresh(opts) {
+  const p = await page(opts);
+  await p.goto(mock.base + '/studio/notation/');
+  await p.click('button:text-is("New tune")');
+  await p.waitForSelector('.ns[data-drawn]');
+  return p;
+}
+const type = async (p, text) => { for (const k of text.split(' ')) await p.keyboard.press(k === '_' ? 'Space' : k); };
+/* The tune as it's kept on the device, once saved. */
+const kept = async (p) => {
+  await p.waitForTimeout(600);
+  return p.evaluate(async () => { const s = await import('/notation/store.js'); return (await s.get(location.hash.slice(1))).tune; });
+};
+const settled = async (p) => { for (let was = null; ;) { const now = await p.getAttribute('.ns', 'data-drawn'); if (now === was) return; was = now; await p.waitForTimeout(250); } };
+
+let file = '';    // the tune's MusicXML, for the tools' test
+
+test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repeat, endings; kept, undone, downloaded and read back the same', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  await p.fill('.ns-title', 'Rabbits & <Reels>');
+  await p.keyboard.press('Enter');
+  await p.selectOption('[aria-label="Time signature"]', '2/4');
+  await p.selectOption('[aria-label="Pickup"]', '24');
+  await type(p, '3 a g 4 f a . 3 b 4 a');                     // a length, a dot on the note just written
+  await type(p, '5 d t');                                     // quarter triplet: no room
+  assert.equal(await p.textContent('.ns-status'), 'No room for a triplet in this measure');
+  await type(p, '4 t d e f');
+  await type(p, '5 g , ArrowUp');                             // tied on; the pair moves together
+  await type(p, '5 d # Shift+F');
+  await type(p, '5 d _');
+  assert.deepEqual(music(await kept(p)).slice(0, 5), ['A4:12 G4:12', 'F#4:24 A4:36 B4:12 A4:24', 'D5:48 D5:163 E5:163 F#5:163', 'A5:48~ A5:48', 'D#6+F#6:48 D#6:48']);
+  await p.click('[data-id="end-1"]');                         // where he is: the rest's measure
+  assert.equal((await kept(p)).measures[5].re, true);
+  await type(p, 'Backspace');
+  // Undo goes back a step at a time, and redo forward.
+  const before = await kept(p);
+  await type(p, 'c Control+z');
+  assert.deepEqual(await kept(p), before);
+  await type(p, 'Control+Shift+z');
+  assert.notDeepEqual(await kept(p), before);
+  // Chords: Tab to the next measure, Space to the next beat; one it can't read stays open.
+  await type(p, 'Home k');
+  await p.keyboard.press('Tab');
+  await p.keyboard.type('d'); await p.keyboard.press('Space');
+  await p.keyboard.type('A7/C#'); await p.keyboard.press('Space');
+  await p.keyboard.type('Q'); await p.keyboard.press('Enter');
+  assert.equal(await p.textContent('.ns-status'), 'Q isn’t a chord I know');
+  await p.keyboard.type('G'); await p.keyboard.press('Enter');
+  await p.waitForSelector('.ns-chord', { state: 'detached' });
+  const tune = await kept(p);
+  assert.deepEqual(tune.measures.slice(0, 3).map((M) => M.chords), [[], [{ t: 0, name: 'D' }, { t: 48, name: 'A7/C#' }], [{ t: 0, name: 'G' }]]);
+  // Still there after a reload, and in the list.
+  await p.reload();
+  await p.waitForSelector('.ns[data-drawn]');
+  assert.equal(await p.inputValue('.ns-title'), 'Rabbits & <Reels>');
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:text-is("Download MusicXML")')]);
+  assert.equal(d.suggestedFilename(), 'Rabbits & Reels.musicxml');
+  file = fs.readFileSync(await d.path(), 'utf8');
+  const back = await p.evaluate(async (xml) => (await import('/notation/xml.js')).fromXML(new DOMParser().parseFromString(xml, 'application/xml')), file);
+  assert.deepEqual(back.lost, []);
+  // The empty measures at the end aren't in the file.
+  assert.deepEqual(back.tune, { ...tune, measures: tune.measures.slice(0, back.tune.measures.length) });
+  assert.ok(tune.measures.slice(back.tune.measures.length).every(T.isBlank));
+  await p.click('a:text-is("‹ Tunes")');
+  await p.waitForSelector('.nt-list li');
+  assert.equal(await p.textContent('.nt-list a small'), 'D major, 2/4');
+  await p.click('button:text-is("Delete")');
+  await p.click('button:text-is("Sure?")');
+  await p.waitForSelector('.nt-list li', { state: 'detached' });
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('the mouse: a click on the staff writes, a click on a note picks it, a drag moves it, and typing over it keeps its rhythm', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 } });
+  await type(p, '5 d f 4 a');
+  await settled(p);
+  const band = await p.locator('.ns-band').boundingBox();     // on the A just written, 9 spaces tall from 2.5 above the staff
+  const sp = band.height / 9, top = band.y + 2.5 * sp, y = (name) => top + (38 - n(name).n) * sp / 2;
+  const line = await p.locator('.ns-line').boundingBox();
+  await p.mouse.click(line.x + 1, y('C5'));
+  assert.equal(music(await kept(p))[0], 'D5:48 F#5:48 A5:24 C#5:24 r:48');
+  await settled(p);
+  // Pick the A (left of the C) and drag it down a third.
+  await type(p, 'ArrowLeft ArrowLeft');
+  const a = await p.locator('.ns-band').boundingBox();
+  const x = a.x + a.width / 2;
+  await p.mouse.move(x, y('A5'));
+  await p.mouse.down();
+  await p.mouse.move(x, y('G5'));
+  await p.mouse.move(x, y('F5'));
+  await p.mouse.up();
+  assert.equal(music(await kept(p))[0], 'D5:48 F#5:48 F#5:24 C#5:24 r:48');
+  await type(p, 'Control+z');                                 // one drag, one undo
+  assert.equal(music(await kept(p))[0], 'D5:48 F#5:48 A5:24 C#5:24 r:48');
+  await type(p, 'Home e');
+  assert.equal(music(await kept(p))[0], 'E5:48 F#5:48 A5:24 C#5:24 r:48');
+  await type(p, 'Home 4 g');
+  assert.equal(music(await kept(p))[0].split(' ').slice(0, 2).join(' '), 'G5:24 r:24');
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('on an iPad: the piano is out, taps write and pick, the picked note drags, and the page fits', async () => {
+  const p = await fresh({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  assert.equal(await p.locator('.ns-piano').isVisible(), true);
+  await p.tap('[data-id="len-48"]');
+  await p.tap('.ns-piano [aria-label="D5"]');
+  await p.tap('.ns-piano [aria-label="F4 sharp"]');
+  await p.tap('[data-id="up"]');
+  await settled(p);
+  assert.equal(music(await kept(p))[0], 'D5:48 G4:48 r:96');
+  const band = await p.locator('.ns-band').boundingBox(), line = await p.locator('.ns-line').boundingBox(), sp = band.height / 9;
+  await p.touchscreen.tap(line.x + 1, band.y + 2.5 * sp + 2 * sp);       // the middle line
+  assert.equal(music(await kept(p))[0], 'D5:48 G4:48 B4:48 r:48');
+  await settled(p);
+  await p.touchscreen.tap(band.x + band.width / 2, band.y + 5 * sp);     // the G: picked
+  assert.equal(await p.getAttribute('.ns', 'data-at'), '0,1');
+  // Drag it up a third with a finger.
+  const cdp = await p.context().newCDPSession(p), x = band.x + band.width / 2;
+  const touch = (kind, y) => cdp.send('Input.dispatchTouchEvent', { type: kind, touchPoints: y === undefined ? [] : [{ x, y }] });
+  await touch('touchStart', band.y + 5 * sp);
+  await touch('touchMove', band.y + 4.5 * sp);
+  await touch('touchMove', band.y + 4 * sp);
+  await touch('touchEnd');
+  assert.equal(music(await kept(p))[0], 'D5:48 B4:48 B4:48 r:48');
+  assert.ok(await p.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth));
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('Play goes through the repeat and stops at the end', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 } });
+  await p.fill('[aria-label="Tempo"]', '300');
+  await p.keyboard.press('Enter');
+  await p.selectOption('[aria-label="Time signature"]', '2/4');
+  await type(p, '5 d f');
+  await p.click('[data-id="re"]');
+  const heard = await p.evaluate(async () => {
+    const s = await import('/notation/store.js');
+    await new Promise((ok) => setTimeout(ok, 600));
+    const { tune } = await s.get(location.hash.slice(1));
+    const T2 = await import('/notation/tune.js');
+    return T2.performance(tune).notes.slice(0, 5).map((x) => x.midi);
+  });
+  assert.deepEqual(heard, [74, 78, 74, 78]);
+  await p.keyboard.press('Home');
+  await p.click('.ns-play');
+  await p.waitForSelector('.ns-now:not([hidden])');
+  await p.waitForFunction(() => document.querySelector('.ns-play').textContent === 'Play', null, { timeout: 20000 });
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('a file from elsewhere opens as a copy, and says what it left out', async () => {
+  const p = await page({ viewport: { width: 1280, height: 900 } });
+  await p.goto(mock.base + '/studio/notation/');
+  const note = (s, o, d, more = '') => `<note><pitch><step>${s}</step><octave>${o}</octave></pitch><duration>${d}</duration><voice>1</voice>${more}</note>`;
+  const xml = `<score-partwise version="3.1"><movement-title>From Noteflight</movement-title><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">
+<measure number="1"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Slow</words></direction-type><sound tempo="90"/></direction>
+${note('B', 4, 5)}${note('C', 5, 1, '<lyric><text>la</text></lyric>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
+  await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+  await p.waitForSelector('.ns[data-drawn]');
+  assert.equal(await p.textContent('.status'), 'Opened a copy without lyrics, written directions and the other voices');
+  const t = await kept(p);
+  assert.deepEqual([t.title, t.key, t.tempo, ...music(t)], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24']);
+  await p.click('a:text-is("‹ Tunes")');
+  await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
+  await p.waitForFunction(() => /Couldn’t open b.xml/.test(document.querySelector('.status').textContent));
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('each studio tool that takes MusicXML takes the file as it’s written', async () => {
+  assert.ok(file, 'the file from the keyboard test');
+  const p = await page({ viewport: { width: 1200, height: 1000 } });
+  await p.goto(mock.base + '/studio/notation/');
+  const got = await p.evaluate(async (xml) => {
+    const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');
+    const { melody } = await import('/studio/tunes/melody.js');
+    const { snippet, draw } = await import('/hall-of-fame/music.js');
+    const { sheet, playerNumbers } = await import('/oldtime/sheet.js');
+    const box = document.createElement('div');
+    box.style.width = '800px';
+    document.body.append(box);
+    const few = snippet(xml);
+    await draw(box, few);
+    const old = await sheet(box, slimXML(xml));
+    return { tune: melody(parseXML(xml)), few: [few.title, few.bars], numbers: playerNumbers(parseXML(xml)), measures: old.measures, lesson: pieceInfo(slimXML(xml)), drawn: box.querySelectorAll('svg').length };
+  }, file);
+  assert.deepEqual([got.tune.name, got.tune.bpm], ['Rabbits & <Reels>', 100]);
+  assert.deepEqual(got.tune.notes.slice(0, 6), [[69, 0.25], [67, 0.25], [66, 0.5], [69, 0.75], [71, 0.25], [69, 0.5]]);
+  assert.deepEqual(got.few, ['Rabbits & <Reels>', 4]);
+  assert.deepEqual(got.numbers.slice(0, 3), [0, 1, 2]);     // a pickup isn't a measure
+  assert.equal(got.measures, got.numbers.at(-1));
+  assert.deepEqual([got.lesson.title, got.lesson.parts], ['Rabbits & <Reels>', ['Melody']]);
+  assert.equal(got.drawn, 2);
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
