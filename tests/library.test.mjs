@@ -4,11 +4,11 @@
    - The recordings come by byte range through the Worker (long pieces, iPads).
    - The page: shelves, a shelf chip shows only that shelf, a track plays with its credit,
      and Next goes on through the same shelf. It plays what Kyle published first.
+   - What this device has heard and starred: a dot until enough has really played, stars on the
+     cards and in the player, a shelf of each, all kept on the device.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
-   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish.
-   - What this device has heard and starred: a dot until enough has really played, stars on the
-     cards and in the player, a shelf of each, all kept on the device. */
+   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
