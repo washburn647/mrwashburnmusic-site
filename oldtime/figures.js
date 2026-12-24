@@ -43,7 +43,7 @@ const DULCIMER_ART = (() => {
     + line('M48 150 H158 M48 151 H158 M48 152 H158', 0.5, '#fffaf0');
 })();
 const DULCIMER = {
-  sit: true, ext: [36, 168], top: 40,
+  sit: true, ext: [36, 168], top: 40, way: { l: [-0.4, 1], r: [0.4, 1] },
   ground: DULCIMER_ART,
   l: line('M0 0 L-3 -12', 2.4, '#f7f1e1') + line('M0 0 L-3 -12', 0.8, '#b7ab90'),
   r: shape('M-2 -7 H2 V3 H-2 Z', '#7a4a1e', 1, INK),
