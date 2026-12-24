@@ -18,7 +18,8 @@ is live and the repo stays a full copy:
   - Song Videos → videos/videos.json
   - the Music Library → library/library.json, each recording uploaded from the studio →
     library/audio/<track id>.mp3; a file in library/audio/ it no longer plays is deleted (git
-    keeps it). Add each new recording's row to library/README.md by hand.
+    keeps it), unless it's waiting in library/new.json, which drops what has been
+    published. Add each new recording's row to library/README.md by hand.
   - the museum's words → museum/museum.json, each placard's picture → museum/pics/<id>.jpg
   - Help → help/help.json, each how-to's picture → help/pics/<id>.jpg
   - the games page's options → games/options.json
@@ -136,7 +137,18 @@ def main():
                 f.write(mp3)
             t['file'] = name
             print(f'library: new recording library/audio/{name}')
-        playing = {t['file'] for t in data.get('tracks', [])}
+        # New recordings wait in new.json until they're published; their audio stays till then.
+        new_path = os.path.join(ROOT, 'library', 'new.json')
+        with open(new_path, encoding='utf-8') as f:
+            new = json.load(f)
+        published = {t['id'] for t in data.get('tracks', [])}
+        waiting = [t for t in new['tracks'] if t['id'] not in published]
+        if len(waiting) != len(new['tracks']):
+            with open(new_path, 'w', encoding='utf-8', newline='\n') as f:
+                json.dump({'tracks': waiting}, f, indent=1, ensure_ascii=False)
+                f.write('\n')
+            print('library: library/new.json')
+        playing = {t['file'] for t in data.get('tracks', []) + waiting}
         for name in sorted(os.listdir(audio)):
             if name.endswith('.mp3') and name not in playing:
                 os.remove(os.path.join(audio, name))

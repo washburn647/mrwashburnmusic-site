@@ -4,12 +4,26 @@
    - The recordings come by byte range through the Worker (long pieces, iPads).
    - The page: shelves, a shelf chip shows only that shelf, a track plays with its credit,
      and Next goes on through the same shelf. It plays what Kyle published first.
+   - What this device has heard and starred: a dot until enough has really played, stars on the
+     cards and in the player, a shelf of each, all kept on the device.
    - Publishing (cleanLibrary, the Worker's /api/live/library): only free licenses, every
      track on a shelf, and every uploaded recording there; uploads come by byte range.
-   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish. */
+   - The musicians over the player: a lineup for every recording, read from the credit when it
+     isn't listed; they pop up, move while it plays, rest when it's paused, let taps
+     between them through, and stand still with reduced motion. Animals or stick figures; every
+     stick lands on its drum, every bow slides along itself and no arm is out of reach in either.
+   - A tapped musician tells about the instrument, with a link to its museum exhibit.
+   - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish;
+     recordings waiting in new.json are added from New.
+   - The nightly backup keeps those until they're published. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { register, createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 
@@ -19,6 +33,7 @@ const { cleanLibrary, LICENSE } = await import('../library/clean.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = new URL('../library/', import.meta.url);
+const waiting = JSON.parse(fs.readFileSync(new URL('new.json', ROOT), 'utf8')).tracks;
 const lib = JSON.parse(fs.readFileSync(new URL('library.json', ROOT), 'utf8'));
 // A shelf to try things on: the first with a few tracks, whatever Kyle has published.
 const SHELF = lib.shelves.find((s) => lib.tracks.filter((t) => t.shelves.includes(s.id)).length >= 3);
@@ -27,7 +42,7 @@ test('every track is complete, free to use, and on a shelf', () => {
   const shelves = new Set(lib.shelves.map((s) => s.id));
   const ids = new Set();
   const files = new Set(fs.readdirSync(new URL('audio/', ROOT)));
-  for (const t of lib.tracks) {
+  for (const t of [...lib.tracks, ...waiting]) {
     assert.ok(!ids.has(t.id), `${t.id} twice`);
     ids.add(t.id);
     for (const k of ['title', 'composer', 'by', 'license', 'source']) assert.ok(t[k], `${t.id}: ${k}`);
@@ -40,7 +55,8 @@ test('every track is complete, free to use, and on a shelf', () => {
   }
   for (const s of shelves) assert.ok(lib.tracks.some((t) => t.shelves.includes(s)), `${s} empty`);
   assert.deepEqual(cleanLibrary(lib), lib, 'the repo\'s file passes the Worker\'s check as it is');
-  for (const f of files) assert.ok(lib.tracks.some((t) => t.file === f), `${f} not in library.json`);
+  if (waiting.length) assert.deepEqual(cleanLibrary({ shelves: lib.shelves, tracks: waiting }).tracks, waiting);
+  for (const f of files) assert.ok([...lib.tracks, ...waiting].some((t) => t.file === f), `${f} not in library.json or new.json`);
 });
 
 test('the recordings come by byte range', async () => {
@@ -82,6 +98,218 @@ test('shelves, a credited track, and on through the shelf', async () => {
   assert.equal(await page.textContent('#now-title'), onShelf[1].title);
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('audio').paused);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+/* ---------- The musicians over the player ---------- */
+
+test('every recording has its musicians, and a new one is read from its credit', async () => {
+  const E = await import('../library/ensembles.js');
+  const { PARTS, cast } = await import('../library/players.js');
+  const parts = (l) => [...E.row(l.front), ...E.row(l.back)].map((p) => p.part);
+  for (const l of [...Object.values(E.TRACKS), ...Object.values(E.LINEUPS), ...lib.tracks.map(E.lineupFor)]) {
+    assert.ok(E.row(l.front, false).length, 'someone comes out on a phone');
+    for (const p of parts(l)) assert.ok(PARTS[p], p);
+  }
+  const by = (credit) => parts(E.guess({ by: credit, title: 'X' }));
+  assert.deepEqual(by('Someone, piano'), ['piano']);
+  assert.deepEqual(by('Someone, cello, and Someone Else, piano'), ['cello', 'piano']);
+  assert.deepEqual(by('Someone and Someone Else, fiddles (1922)'), ['fiddle', 'fiddle']);
+  assert.deepEqual(by('Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello']);
+  assert.deepEqual(by('Someone, clarinet, with the Borodin String Quartet'), ['violin', 'violin', 'viola', 'cello', 'clarinet']);
+  assert.ok(by('Berlin Philharmonic').includes('conductor'));
+  assert.ok(by('Someone, piano, with the Berlin Philharmonic').includes('piano'));
+  assert.ok(by('United States Navy Band').includes('tuba'));
+  assert.ok(by('Original Dixieland Jazz Band').includes('banjo'));
+  assert.ok(by('Westminster Choir').every((p) => p === 'singer'));
+  assert.deepEqual(by('Unknown'), ['gramophone', 'listener']);
+  const who = cast(E.row(E.LINEUPS.quartet.front)).map((p) => p.kind);
+  assert.equal(new Set(who).size, 4, 'four different animals');
+});
+
+test('what the musicians move to fits its recording', () => {
+  const dir = new URL('moves/', ROOT);
+  for (const file of fs.readdirSync(dir)) {
+    const m = JSON.parse(fs.readFileSync(new URL(file, dir), 'utf8'));
+    assert.equal(m.how.length, m.hits.length, file);
+    assert.match(m.how, /^[a-o]+$/, file);
+    assert.match(m.level, /^[0-9a-z]+$/, file);
+    const t = lib.tracks.find((x) => `${x.id}.json` === file);
+    if (!t) continue;   // taken out of the library since
+    assert.ok(Math.abs(m.level.length / 10 - t.secs) < 3, `${file}: as long as its recording`);
+    assert.ok(m.hits.reduce((a, b) => a + b, 0) / 100 <= t.secs + 1, file);
+  }
+});
+
+test('the musicians pop up, play, rest when paused, and change with the recording', async () => {
+  const { lineupFor, row } = await import('../library/ensembles.js');
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/library/');
+  await page.waitForSelector('.track');
+  assert.equal(await page.locator('.stage').count(), 0, 'nobody before something plays');
+  await page.click(`.chip[href="#${SHELF.id}"]`);
+  const onShelf = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  const want = (t) => { const l = lineupFor(t); return [...row(l.front, false), ...row(l.back, false)].map((p) => p.part).sort(); };
+  const out = () => page.locator('.cast:not(.off) .musician').evaluateAll((l) => l.map((e) => e.dataset.part).sort());
+  const pose = () => page.locator('.cast:not(.off)').evaluate((e) => [...e.querySelectorAll('.m-all, .m-arm path, [data-bit]')].map((n) => (n.getAttribute('transform') || '') + (n.getAttribute('d') || '')).join());
+
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  assert.deepEqual(await out(), want(onShelf[0]));
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 1.5, null, { timeout: 15000 });
+  const one = await pose();
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 2.2);
+  assert.notEqual(await pose(), one, 'they move with it');
+
+  // They stand on the bar, inside the page, and a tap beside them goes through to the list.
+  const seen = await page.evaluate(() => {
+    const bar = document.getElementById('player').getBoundingClientRect();
+    const stage = document.querySelector('.stage').getBoundingClientRect();
+    const m = document.querySelector('.musician').getBoundingClientRect();
+    return { gap: bar.top - stage.bottom, wide: document.documentElement.scrollWidth, 
+      through: !document.elementFromPoint(3, m.top + 2)?.closest('.stage') };
+  });
+  assert.ok(Math.abs(seen.gap - 6) < 1);
+  assert.equal(seen.wide, 390);
+  assert.ok(seen.through);
+
+  await page.click('#play');
+  await page.waitForTimeout(2200);
+  const resting = await pose();
+  await page.waitForTimeout(400);
+  assert.equal(await pose(), resting, 'still when paused');
+
+  await page.click('#next');
+  await page.waitForFunction(() => document.querySelectorAll('.cast').length === 1 && document.querySelector('.cast:not(.off)'));
+  assert.deepEqual(await out(), want(onShelf[1]));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('with reduced motion the musicians stand still', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });
+  await page.goto(mock.base + '/library/');
+  await page.locator('.track').first().click();
+  await page.waitForSelector('.musician');
+  await page.waitForFunction(() => document.getElementById('audio').currentTime > 0.5, null, { timeout: 10000 });
+  const pose = () => page.locator('.m-all').evaluateAll((l) => l.map((n) => n.getAttribute('transform')).join());
+  const one = await pose();
+  await page.waitForTimeout(700);
+  assert.equal(await pose(), one);
+  assert.equal(await page.locator('.musician').first().evaluate((e) => getComputedStyle(e).animationName), 'none');
+  await page.close();
+});
+
+const at = (o = {}) => ({ time: 3, on: 1, loud: 0.9, beat: 4, n: 6, p: 0, len: 0.6, since: 0, next: 0.6, low: false, hit: 1, ...o });
+
+test('sticks land on their drums and bows slide along themselves, in both views', async () => {
+  const { PARTS } = await import('../library/players.js');
+  const { FIGURES } = await import('../library/figures.js');
+  // Where each stick lands: [hand, stick length, x, y, half width, half height] of what it hits.
+  const LANDS = [
+    ['timpani', PARTS, 'l', 30, 52, 183, 44, 11], ['timpani', PARTS, 'r', 30, 148, 183, 44, 11],
+    ['snare', PARTS, 'l', 28, 100, 182, 42, 12], ['snare', PARTS, 'r', 28, 100, 182, 42, 12],
+    ['xylophone', PARTS, 'l', 30, 63, 185, 35, 14], ['xylophone', PARTS, 'r', 30, 137, 185, 35, 18],
+    ['bassdrum', PARTS, 'r', 30, 96, 200, 46, 46],
+    ['drums', PARTS, 'l', 28, 48, 186, 28, 8], ['drums', PARTS, 'r', 28, 178, 146, 28, 7],
+    ['timpani', FIGURES, 'l', 25.8, 64, 139, 33, 7.6], ['timpani', FIGURES, 'r', 25.8, 136, 139, 33, 7.6],
+    ['snare', FIGURES, 'l', 24, 100, 134, 24, 6.7], ['snare', FIGURES, 'r', 24, 100, 134, 24, 6.7],
+    ['xylophone', FIGURES, 'l', 25.8, 76, 140, 23, 10], ['xylophone', FIGURES, 'r', 25.8, 124, 140, 23, 13],
+    ['bassdrum', FIGURES, 'r', 25.8, 126, 138, 13, 44],
+    ['drums', FIGURES, 'l', 24, 56, 150, 21, 5.9], ['drums', FIGURES, 'r', 24, 162, 113, 22, 5],
+  ];
+  for (const [part, view, hand, len, x, y, w, h] of LANDS) {
+    const [px, py, turn] = view[part].move(at({ n: hand === 'l' ? 7 : 6 }))[hand];
+    const a = (turn * Math.PI) / 180;
+    const off = [px + len * Math.cos(a) - x, py + len * Math.sin(a) - y];
+    // The tip's own size counts: a mallet's head is a few units across.
+    assert.ok((off[0] / (w + 2)) ** 2 + (off[1] / (h + 2)) ** 2 <= 1, `${view === PARTS ? 'animal' : 'figure'} ${part} ${hand}: ${off.map(Math.round)}`);
+  }
+  for (const view of [PARTS, FIGURES]) for (const part of ['violin', 'fiddle', 'viola', 'cello', 'bass']) {
+    const [a, b] = [0, 1].map((p) => view[part].move(at({ p, len: 1.2 })).l);
+    const a1 = (a[2] * Math.PI) / 180;
+    assert.equal(a[2], b[2]);
+    assert.ok(Math.abs((b[0] - a[0]) * Math.sin(a1) - (b[1] - a[1]) * Math.cos(a1)) < 0.5, part);
+    assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 15, `${part} bows`);
+  }
+});
+
+test('stick figures: every part has one, and no arm is out of reach', async () => {
+  const { PARTS } = await import('../library/players.js');
+  const { FIGURES } = await import('../library/figures.js');
+  for (const [part, P] of Object.entries(PARTS)) if (!P.thing) assert.ok(FIGURES[part], part);
+  const page = await browser.newPage();
+  await page.goto(mock.base + '/library/');
+  const bad = await page.evaluate(async (moments) => {
+    const { FIGURES, figure } = await import('/library/figures.js');
+    const out = [];
+    for (const part of Object.keys(FIGURES)) for (const solo of [false, true]) {
+      const x = figure({ part, solo });
+      for (const m of moments) {
+        x.pose(m, null);
+        for (const s of ['l', 'r']) {
+          const n = x.el.querySelector(`.f-arm-${s} .f-limb path`).getAttribute('d').match(/-?[\d.]+/g).map(Number);
+          const long = Math.max(Math.hypot(n[2] - n[0], n[3] - n[1]), Math.hypot(n[4] - n[2], n[5] - n[3]));
+          if (!(long < 37)) out.push(`${part} ${s} ${Math.round(long)}`);
+        }
+      }
+    }
+    return [...new Set(out)];
+  }, [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [0, 0.5, 1].map((p) => at({ n, p, beat: n + p, since: p * 0.6, next: (1 - p) * 0.6, on: n === 7 ? 0 : 1 }))));
+  assert.deepEqual(bad, []);
+  await page.close();
+});
+
+test('animals or stick figures, and a tapped musician tells about the instrument', async () => {
+  const { EXHIBITS } = await import('../museum/data.js');
+  const { PARTS } = await import('../library/players.js');
+  const { about } = await import('../library/about.js');
+  for (const part of Object.keys(PARTS).filter((p) => p !== 'listener')) {
+    const a = about(part);
+    assert.ok(a.name && a.facts.length >= 3, part);
+    if (a.id) assert.ok(EXHIBITS.some((e) => e.id === a.id), part);
+  }
+  assert.deepEqual(Object.keys(PARTS).filter((p) => p !== 'listener' && !about(p).id).sort(), ['conductor', 'gramophone', 'harmonica', 'singer']);
+  assert.equal(about('violin', { violin: { facts: ['Kyle’s own.'] } }).facts[0], 'Kyle’s own.');
+
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/library/');
+  await page.waitForSelector('.track');
+  assert.equal(await page.locator('[data-view=kids]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  const track = lib.tracks.find((t) => t.id === 'haydn-lark-quartet-1') || lib.tracks[0];
+  await page.locator(`.track[data-id="${track.id}"]`).first().click();
+  await page.waitForSelector('.musician .m-all');
+  assert.equal(await page.locator('.figure').count(), 0);
+  await page.click('[data-view=grownups]');
+  await page.waitForSelector('.cast.grownups:not(.off) .figure');
+  await page.waitForFunction(() => document.querySelectorAll('.cast').length === 1);
+
+  const first = page.locator('.musician[role=button]').first();
+  const part = await first.getAttribute('data-part');
+  await page.waitForTimeout(900);
+  await first.locator('.f-tap').click();
+  await page.waitForSelector('dialog.about[open]');
+  assert.equal(await page.locator('.about h2').textContent(), about(part).name);
+  assert.equal(await page.locator('.about-go').getAttribute('href'), `/museum/#${about(part).id}`);
+  assert.ok(await page.evaluate(() => !document.getElementById('audio').paused), 'the music plays on');
+  await page.click('.about-x');
+  assert.equal(await page.locator('dialog.about[open]').count(), 0);
+  await first.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('dialog.about[open]');
+
+  // It's remembered here; the homepage's side is where it starts.
+  await page.reload();
+  assert.equal(await page.locator('[data-view=grownups]').getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('mwm-home-who', 'grownups'); });
+  await page.reload();
+  assert.equal(await page.locator('[data-view=grownups]').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -219,4 +447,138 @@ test('the studio: reorder, a new shelf, take away and put back, upload, publish'
   assert.ok(await publish.isEnabled());
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+test('the studio: recordings waiting in the repo are heard, added and published', async () => {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const one = (id) => ({ ...T({ id, title: `Piece ${id}`, shelves: [SHELF.id] }), file: lib.tracks[0].file });
+  // One of them is published already, so it isn't new.
+  await page.route('**/library/new.json', (r) => r.fulfill({ json: { tracks: [one('n1'), one('n2'), one('n3'), lib.tracks[0]] } }));
+  let sent = null;
+  await page.route('**/studio/api/live/library', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ json: { ok: true } }); });
+  await page.goto(mock.base + '/studio/library/');
+  await page.locator('.seg button', { hasText: 'New' }).click();
+  assert.deepEqual(await page.locator('.gone-title').allInnerTexts(), ['Piece n1', 'Piece n2', 'Piece n3']);
+  assert.doesNotMatch(await page.locator('#app').innerText(), /\bnull\b/);
+  await page.getByRole('button', { name: 'Listen to Piece n1' }).click();
+  await page.getByRole('button', { name: 'Stop Piece n1' }).waitFor();
+  await page.getByRole('button', { name: 'Add, Piece n2' }).click();
+  assert.deepEqual(await page.locator('.gone-title').allInnerTexts(), ['Piece n1', 'Piece n3']);
+  await page.getByRole('button', { name: 'Add all' }).click();
+  assert.equal(await page.locator('.seg button', { hasText: 'New' }).count(), 0);
+  await page.getByRole('button', { name: 'Publish to site' }).click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  assert.deepEqual(sent.tracks.slice(-3).map((t) => t.id), ['n2', 'n1', 'n3']);
+  assert.deepEqual(cleanLibrary(sent), sent);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the nightly backup keeps recordings waiting in new.json, and drops the published ones', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
+  fs.mkdirSync(path.join(dir, 'library/audio'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'tools'));
+  fs.mkdirSync(path.join(dir, 'assets/sounds'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets/sounds/index.json'), '{}');
+  fs.copyFileSync(new URL('../tools/pull_live.py', ROOT), path.join(dir, 'tools/pull_live.py'));
+  for (const f of ['old', 'gone', 'in', 'wait']) fs.writeFileSync(path.join(dir, `library/audio/${f}.mp3`), f);
+  const t = (id) => T({ id, file: `${id}.mp3` });
+  fs.writeFileSync(path.join(dir, 'library/new.json'), JSON.stringify({ tracks: [t('in'), t('wait')] }));
+  const live = http.createServer((q, r) => {
+    if (q.url !== '/api/live/library.json') { r.writeHead(404); r.end(); return; }
+    r.end(JSON.stringify({ shelves: [{ id: 's', name: 'S' }], tracks: [t('old'), t('in')] }));
+  });
+  await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
+  try {
+    await promisify(execFile)('python3', [path.join(dir, 'tools/pull_live.py'), `http://127.0.0.1:${live.address().port}`]);
+    const ids = (f) => JSON.parse(fs.readFileSync(path.join(dir, 'library', f), 'utf8')).tracks.map((x) => x.id);
+    assert.deepEqual(ids('new.json'), ['wait']);
+    assert.deepEqual(ids('library.json'), ['old', 'in']);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'library/audio')).sort(), ['in.mp3', 'old.mp3', 'wait.mp3']);
+  } finally {
+    live.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* ---------- Heard and starred, on this device ---------- */
+
+test('heard means enough of it really played', async () => {
+  const { listener, enough } = await import('../library/mine.js');
+  assert.equal(enough(200), 30);
+  assert.equal(enough(20), 10);
+  let now = 0;
+  const l = listener(() => now);
+  l.restart();
+  now = 5; assert.equal(l.to(5), 5);
+  now = 6; assert.equal(l.to(180), 6, 'a skip ahead counts only the second that passed');
+  now = 7; assert.equal(l.to(10), 6, 'going back takes nothing off');
+  now = 100; l.from(10); now = 101;
+  assert.equal(l.to(11), 7, 'a pause counts for nothing');
+  now = 131; assert.equal(l.to(41), 37, 'a locked screen that reports late still counts');
+  l.restart(); assert.equal(l.to(0), 0);
+});
+
+test('unheard dots and stars, kept on the device', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const page = await ctx.newPage();
+  const errors = [], sent = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.postData() || ''); });
+  // Two short ones, so half of one goes by quickly, and nothing else to hear.
+  const [a, b] = lib.tracks.filter((t) => t.shelves.includes(SHELF.id));
+  const small = { shelves: [SHELF], tracks: [{ ...a, shelves: [SHELF.id], secs: 2 }, { ...b, shelves: [SHELF.id], secs: 600 }] };
+  await page.route('**/api/live/library.json', (r) => r.fulfill({ json: small }));
+  await page.goto(mock.base + '/library/');
+  const card = (t) => page.locator(`.track[data-id="${t.id}"]`);
+  const starOn = (t) => page.locator(`.tracks .star[data-id="${t.id}"]`);
+  const chip = (name) => page.locator('.chip', { hasText: name });
+  await card(a).waitFor();
+  assert.equal(await page.locator('.track.unheard').count(), 2);
+  assert.match(await card(a).getAttribute('aria-label'), /not heard yet/);
+  assert.ok(await chip('Not heard yet').isVisible());
+  assert.ok(await chip('Starred').isHidden(), 'nothing starred yet');
+
+  await chip('Not heard yet').click();
+  await card(a).click();
+  await page.waitForFunction(() => document.querySelectorAll('.track.unheard').length === 1);
+  assert.equal(await page.locator('.track').count(), 2, 'the card stays put once heard');
+  assert.doesNotMatch(await card(a).getAttribute('aria-label'), /not heard/);
+  await page.click('#next');
+  assert.equal(await page.textContent('#now-title'), b.title, 'Next goes on through what was listed');
+
+  // Skipping through isn't hearing it.
+  await page.evaluate(() => { const s = document.getElementById('seek'); s.value = String(s.max * .9); s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')); });
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator('.track.unheard').count(), 1);
+
+  // A star in the player shows on the card, and the other way round.
+  await page.click('#star');
+  assert.equal(await starOn(b).getAttribute('aria-pressed'), 'true');
+  await starOn(b).click();
+  assert.equal(await page.getAttribute('#star', 'aria-pressed'), 'false');
+  await starOn(b).click();
+  await page.reload();
+  await card(b).waitFor();
+  assert.equal(await page.locator('.track.unheard').count(), 1, 'remembered');
+  await page.locator('.chip[data-id=""]').click();
+  await chip('Starred').click();
+  assert.deepEqual(await page.locator('.t-title').allInnerTexts(), [b.title]);
+  await starOn(b).click();
+  assert.equal(await page.locator('.track').count(), 1, 'it can be starred again');
+  await starOn(b).click();
+
+  // Another tab follows along.
+  const other = await ctx.newPage();
+  await other.route('**/api/live/library.json', (r) => r.fulfill({ json: small }));
+  await other.goto(mock.base + '/library/');
+  await other.locator(`.tracks .star[data-id="${a.id}"]`).click();
+  await page.locator('.chip[data-id=""]').click();
+  await page.waitForFunction((id) => document.querySelector(`.tracks .star[data-id="${id}"]`)?.getAttribute('aria-pressed') === 'true', a.id);
+
+  assert.ok(sent.every((s) => !s.includes(a.id) && !s.includes(b.id)), 'never sent');
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

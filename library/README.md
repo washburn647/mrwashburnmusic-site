@@ -7,13 +7,50 @@ public site: **both** the piece and the performance are public domain, CC0, or C
   `license`, `source` (the page it came from, which the credit links to), `era`, `shelves`, `secs`).
 - `audio/`: the files, served by byte range through the Worker (`CLIPS` in `worker/index.js`), so
   long pieces can be skipped through on iPads.
-- The page shows each track's credit while it plays. Nothing is kept or sent.
+- The page shows each track's credit while it plays.
+- A recording this device hasn't heard yet has a red dot on its play button, until 30 seconds of it
+  have played (half, for one under a minute; skipping ahead doesn't count). Every recording can be
+  starred, on its card or in the player. "Starred" and "Not heard yet" lead the shelf buttons while
+  they have something in them. Both lists stay in that browser (`mine.js`: `library.heard` and
+  `library.stars` in localStorage) and are never sent. They go by a track's `id`, so never change
+  the `id` of a published track.
 - Kyle edits the library in the studio (`/studio/library/`): shelves (name, color, order), and
   each track's credit, shelves and place in line; he takes tracks away and puts them back, and
   adds recordings by uploading an MP3. "Publish to site" puts it on the page right away
   (`/api/live/library.json`, checked by `clean.js`; uploads at `/api/live/library/<id>.mp3`), and
   the page reads that ahead of `library.json`. Run `python tools/pull_live.py` before changing
   `library.json` here: it brings the published list and its uploads into the repo.
+
+## New recordings, waiting for Kyle
+
+`new.json` holds recordings added to the repo that aren't published yet (same shape as
+`library.json`'s tracks, their audio in `audio/`). The studio lists them under New, where Kyle
+listens, taps Add and publishes. The public page doesn't show them before that. Once they're
+published, the nightly backup moves them from `new.json` into `library.json`.
+
+## The musicians over the player
+
+While a recording plays, the ones playing it pop up over the bar (`stage.js`): Musician Maker's
+animals with real instruments, a pianist, a string quartet, an orchestra with its conductor. They
+bow, blow and strike on the recording's own notes, rest when it's paused, and duck down when
+another starts. With reduced motion they stand still.
+
+The two buttons at the top pick animals or stick figures. It starts as the side picked on the
+homepage (Kids or Grown-ups) and is kept on the device. Tapping a musician opens a card about the
+instrument, linked to its exhibit in the museum; taps between them go through to the list.
+
+- `ensembles.js`: who plays on each recording (`TRACKS`), from its credit and what the piece is
+  scored for. A recording not listed there is read from its "Played by" in the studio (`guess`):
+  "Someone, cello, and Someone, piano", "Berlin Philharmonic Orchestra", "... String Quartet".
+  One that names nobody it knows gets a gramophone.
+- `players.js`: the animals. Each instrument's drawing, who plays it and how it moves.
+- `figures.js`: the same parts as stick figures. A new part goes in both; `parts.js` is what they share.
+- `about.js`: the card. Its words are the museum's (with Kyle's published changes), except for the
+  few players the museum has no exhibit of.
+- `moves/<track id>.json`: the beats, louds and notes they move to, measured ahead of time by
+  `tools/library_moves.py` (the page never touches the sound, so it still plays with the screen
+  locked). After adding recordings, run it (`pip install librosa`) and commit what it writes;
+  until then they keep a steady beat.
 
 ## Adding a recording
 
@@ -33,9 +70,13 @@ public site: **both** the piece and the performance are public domain, CC0, or C
          -ac 2 -q:a 5 -codec:a libmp3lame audio/<id>.mp3
 
 5. Add it in the studio (+ Recording), fill in its credit, put it on a shelf, and publish. Or
-   add it to `library.json` with its `secs` and one or more shelves.
+   add it to `new.json` with its `secs` and one or more shelves.
+6. Run `python tools/library_moves.py` for the musicians, and give it a lineup in `ensembles.js`
+   if its "Played by" doesn't say enough.
 
 Changes from the sources: format and volume only (CC BY-SA files stay under their license).
+Three Carnival of the Animals movements (`saint-saens-lions-march`, `-fossils`, `-finale`) were cut from the
+[whole recording](https://www.ibiblio.org/pandora/vorbis/2_pianos/pan116e/) with a short fade.
 
 ## The recordings
 
@@ -94,3 +135,21 @@ Changes from the sources: format and volume only (CC BY-SA files stay under thei
 | `oliver-chattanooga-stomp-1923.mp3` | Chattanooga Stomp | King Oliver and Alphonse Picou | King Oliver's Jazz Band, with Louis Armstrong (1923) | public domain | [source](https://archive.org/details/king-olivers-jazz-band-chattanooga-stomp-shimmy-one-step-columbia-13003-d-81300-) |
 | `wolverines-riverboat-shuffle-1924.mp3` | Riverboat Shuffle | Hoagy Carmichael | The Wolverines, with Bix Beiderbecke (1924) | public domain | [source](https://archive.org/details/78_riverbeat-shuffle_wolverine-orchestra-carmichael_gbia0009181a) |
 | `morton-shreveport-stomp-1924.mp3` | Shreveport Stomp | Jelly Roll Morton | Jelly Roll Morton, piano (1924) | public domain | [source](https://archive.org/details/shreveport-stomp-jelly-roll-morton-1924) |
+| `saint-saens-lions-march.mp3` | The Lion, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_01_Introduction_et_marche_royale_du_lion.ogg) |
+| `saint-saens-hens-and-roosters.mp3` | Hens and Roosters, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_02_Poules_et_coqs.ogg) |
+| `saint-saens-kangaroos.mp3` | Kangaroos, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_06_Kangourous.ogg) |
+| `saint-saens-aviary.mp3` | The Aviary, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_10_Voli%C3%A8re.ogg) |
+| `saint-saens-fossils.mp3` | Fossils, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_12_Fossiles.ogg) |
+| `saint-saens-finale.mp3` | Finale, from The Carnival of the Animals | Camille Saint-Saëns | Neal O'Doan, piano, and Nancy O'Doan, piano, with the Seattle Youth Symphony | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Saint-Saens_-_The_Carnival_of_the_Animals_-_14_Final.ogg) |
+| `mendelssohn-scottish-2.mp3` | Scottish Symphony: Scherzo | Felix Mendelssohn | Musopen Symphony Orchestra | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `mendelssohn-italian-1.mp3` | Italian Symphony: I | Felix Mendelssohn | Musopen Symphony Orchestra | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `beethoven-coriolan-overture.mp3` | Coriolan Overture | Ludwig van Beethoven | Musopen Symphony Orchestra | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `dvorak-american-quartet-4.mp3` | American Quartet: Finale | Antonín Dvořák | Musopen String Quartet | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `haydn-lark-quartet-2.mp3` | The Lark Quartet: II | Joseph Haydn | Musopen String Quartet | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `borodin-nocturne.mp3` | String Quartet No. 2: Nocturne | Alexander Borodin | Musopen String Quartet | public domain | [source](https://archive.org/details/MusopenCollectionAsFlac) |
+| `chaminade-concertino.mp3` | Concertino for Flute | Cécile Chaminade | Alex Murray, flute, and Martha Goldstein, piano | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Chaminade_-_Concertino.ogg) |
+| `joplin-maple-leaf-rag-1906.mp3` | Maple Leaf Rag | Scott Joplin | United States Marine Band (1906) | public domain | [source](https://commons.wikimedia.org/wiki/File:1906_-_Scott_Joplin's_Maple_Leaf_Rag_(1899)_played_by_the_United_States_Marine_Band.ogg) |
+| `gershwin-rhapsody-1924.mp3` | Rhapsody in Blue | George Gershwin | Paul Whiteman and His Concert Orchestra, with George Gershwin, piano (1924) | public domain | [source](https://archive.org/details/1st-recording-of-rhapsody-in-blue-paul-whiteman-and-his-concert-orchestra-g) |
+| `fisk-swing-low-1909.mp3` | Swing Low, Sweet Chariot | Traditional | Fisk University Jubilee Singers (1909) | public domain | [source](https://archive.org/details/loc-jukebox-128141-swing-low-sweet-chariot) |
+| `fisk-balm-in-gilead-1909.mp3` | There Is a Balm in Gilead | Traditional | Fisk University Jubilee Singers (1909) | public domain | [source](https://archive.org/details/loc-jukebox-128181-there-is-a-balm-in-gilead) |
+| `tuskegee-go-down-moses-1914.mp3` | Go Down, Moses | Traditional | Tuskegee Institute Singers (1914) | public domain | [source](https://archive.org/details/loc-jukebox-11026-go-down-moses) |
