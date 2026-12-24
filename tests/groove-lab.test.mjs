@@ -210,9 +210,8 @@ async function layer(name) {
 async function roll(i = 0, inst = 'bass') {
   const { lo, hi } = N.rollRange(zones(inst), []);
   const box = async () => page.evaluate((i) => {
-    const c = document.querySelectorAll('.gridwrap.roll canvas')[i];
-    const r = c.getBoundingClientRect();
-    return { left: r.left, top: r.top, w: r.width, h: r.height };
+    const sheet = document.querySelectorAll('.gridwrap.roll .sheet')[i].getBoundingClientRect();
+    return { left: sheet.left, top: sheet.top, w: document.querySelectorAll('.gridwrap.roll canvas')[i].getBoundingClientRect().width, h: sheet.height };
   }, i);
   const rowH = 15;
   const at = async (s, m, { dx = 0.5, dy = 0.5 } = {}) => {
@@ -281,7 +280,7 @@ test('a shaky click on a note removes it; a drag moves it by whole rows and step
   await page.waitForTimeout(60);
   assert.deepEqual((await notesOf()).map((n) => [n.s, n.m]), [[15, 52]]);
   // One undo step for the drag.
-  await page.click('button:has-text("Undo")');
+  await page.click('button[aria-label="Undo"]');
   assert.deepEqual((await notesOf()).map((n) => [n.s, n.m]), [[12, 50]]);
   assert.deepEqual(errors.splice(0), []);
 });
@@ -296,7 +295,7 @@ test('the piano roll stays scrolled where it was through Undo and Restore', asyn
   await page.mouse.click(b.left + 44 + 30 * ((b.w - 44) / 32), b.top + 120 + 100);
   await page.waitForTimeout(100);
   assert.equal(await top(), 120);
-  await page.click('button:has-text("Undo")');
+  await page.click('button[aria-label="Undo"]');
   await page.waitForTimeout(100);
   assert.equal(await top(), 120);
   // Restore puts new copies of the grooves in.
@@ -355,8 +354,8 @@ test('a MIDI keyboard plays the piano roll and step records chords at the cursor
   await fresh();
   await page.click('button:has-text("MIDI")');
   await page.waitForSelector('.midi-name');
-  assert.equal(await page.locator('.midi-name').innerText(), '🎹 Test keys');
-  assert.equal(await page.locator('.card.midi').count(), 1);
+  assert.equal(await page.locator('.midi-name').innerText(), 'Test keys');
+  assert.equal(await page.locator('.split.midi').count(), 1);
   const key = async (notes, gap = 0) => {
     for (const n of notes) { await page.evaluate((n) => window.keyboard.play(n), n); if (gap) await page.waitForTimeout(gap); }
     await page.waitForTimeout(20);
@@ -367,7 +366,7 @@ test('a MIDI keyboard plays the piano roll and step records chords at the cursor
   await key([41]);
   assert.deepEqual(await notesOf(), []);
   await page.click('button:has-text("Rec")');
-  await page.click('.seg button:has-text("8th")');
+  await page.click('.seg button[aria-label="8th"]');
   await key([41]);
   await key([45, 48]);
   await key([12]); // far below the bass: left out, no step taken
@@ -380,7 +379,7 @@ test('a MIDI keyboard plays the piano roll and step records chords at the cursor
   await key([46]);
   assert.deepEqual((await notesOf()).map((n) => [n.s, n.m]), [[0, 41], [2, 45], [2, 48], [6, 46]]);
   // Each chord is one undo step.
-  await page.click('button:has-text("Undo")');
+  await page.click('button[aria-label="Undo"]');
   assert.equal((await notesOf()).length, 3);
   // Key lock leaves out keys outside the key (F major: no B natural).
   await page.check('label:has-text("Key lock") input');
@@ -411,8 +410,8 @@ test('Select: a box or a bar picks notes; copy, paste, arrows and Delete work on
   await page.keyboard.press('ArrowRight');
   assert.deepEqual((await notesOf()).slice(8).map((n) => [n.s, n.m]), [[17, 42], [19, 46], [21, 49], [23, 46]]);
   // Velocity of the picked ones.
-  await page.$eval('.bar.picks input[type=range]', (el) => {
-    el.value = '30';
+  await page.$eval('.brush input[type=range]', (el) => {
+    el.value = '0.3';
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
@@ -428,7 +427,7 @@ test('Select: a box or a bar picks notes; copy, paste, arrows and Delete work on
   await page.mouse.move(b.x, b.y, { steps: 6 });
   await page.mouse.up();
   await page.waitForTimeout(60);
-  await page.click('.bar.picks button:has-text("Delete")');
+  await page.click('.picks button:has-text("Delete")');
   assert.deepEqual((await notesOf()).map((n) => [n.s, n.m]), [[0, 41], [2, 45], [4, 48], [6, 45], [8, 41], [14, 45]]);
   assert.deepEqual(errors.splice(0), []);
 });
@@ -478,11 +477,13 @@ test("each piano roll shows the other layers' notes faintly, unless turned off",
   await layer('Horns');
   // Basic's bass plays F2 (41) on the first step; the horns' roll shows it faintly.
   const { hi } = N.rollRange(zones('horn'), []);
+  await page.evaluate((y) => { document.querySelector('.gridwrap.roll').scrollTop = y; }, (hi - 41) * 15 - 100);
+  await page.waitForTimeout(60);
   const pixel = () => page.evaluate((hi) => {
     const c = document.querySelector('.gridwrap.roll canvas');
-    const dpr = devicePixelRatio;
-    const cw = (c.width / dpr - 44) / 32;
-    return [...c.getContext('2d').getImageData(Math.round((44 + cw * 1.5) * dpr), Math.round(((hi - 41) * 15 + 7) * dpr), 1, 1).data];
+    const y = (hi - 41) * 15 + 7 - document.querySelector('.gridwrap.roll').scrollTop;
+    const cw = (c.width - 44) / 32;
+    return [...c.getContext('2d').getImageData(Math.round(44 + cw * 1.5), y, 1, 1).data];
   }, hi);
   const ghost = await pixel();
   await page.uncheck('label:has-text("Other layers") input');
@@ -510,7 +511,7 @@ test('mute and solo change what plays here, and only here', async () => {
   await page.click('.head .ms button[title="Mute"]');
   // Solo the bass: only it plays, even with Hear on combo 0.
   await layer('Bass');
-  await page.click('.card .ms button[title="Solo"]');
+  await page.click('.roll .ms button[title="Solo"]');
   assert.ok(await heard() > 0);
   await layer('Pulse');
   assert.equal(await page.locator('.head.quiet').count(), 1);
@@ -522,7 +523,7 @@ test('mute and solo change what plays here, and only here', async () => {
 test('the percussion grid still paints hits along a row and takes them off', async () => {
   await layer('Drums');
   await fresh();
-  const box = await page.evaluate(() => { const r = document.querySelector('.split canvas').getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width }; });
+  const box = await page.evaluate(() => { const r = document.querySelector('.gridwrap.hits canvas').getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width }; });
   const cw = (box.w - 44) / 32;
   const y = box.top + 20;
   await page.mouse.move(box.left + 44 + cw * 0.5, y);

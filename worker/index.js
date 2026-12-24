@@ -3,9 +3,9 @@
      files kept on the website (decks, pictures, plans, picture library, slide recordings, timings) in a private R2 bucket. Cloudflare Access guards /api/class (Kyle's login),
      and every request is checked here too, so a missing Access rule never opens it up.
    - /api/s/ and /studio/api/s/: a locked box for each private lesson student (see Box).
-   - /studio/api/lessons/ and /studio/api/cues/: the studio's lesson pages (students, pieces,
-     practice library) and video cue sheets, kept in the same private R2 bucket so every device
-     Kyle signs in on sees them (see recordsApi).
+   - /studio/api/lessons/, /studio/api/cues/ and /studio/api/grooves/: the studio's lesson pages
+     (students, pieces, practice library), video cue sheets and Groove Lab's grooves, kept in the
+     same private R2 bucket so every device Kyle signs in on sees them (see recordsApi).
    - /api/live/ and /studio/api/live/: what Kyle publishes from the studio straight to the
      site (grooves, game options, voice takes, units), read by the games and lessons (see Live).
    - /api/sub/: a substitute's view of the deck Kyle picks for them, opened with a code he
@@ -66,7 +66,7 @@ export default {
       const shut = await prelaunchGate(request, env, url);
       if (shut) return shut;
     }
-    const records = /^\/studio\/api\/(lessons|cues)\/(.*)$/.exec(url.pathname);
+    const records = /^\/studio\/api\/(lessons|cues|grooves)\/(.*)$/.exec(url.pathname);
     if (records) {
       if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !env.CLASS_FILES) return reply({ error: 'not set up' }, 503);
       if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
@@ -469,7 +469,8 @@ async function subApi(request, env, [what, id, extra]) {
 }
 
 /* The studio's records that sync between Kyle's devices (studio/sync.js), one JSON file per
-   record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/.
+   record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/,
+   Groove Lab's grooves under studio/grooves/.
    GET    state                      { <kind>: { id: { u, gone } }, ... }
    GET    <kind>/<id>                one record
    PUT    <kind>/<id>?u=&base=       save it; base is the version the device last saw (409 if it changed)
@@ -477,6 +478,7 @@ async function subApi(request, env, [what, id, extra]) {
 export const RECORDS = {
   lessons: { base: 'lessons/', kinds: ['students', 'pieces', 'library'] },
   cues: { base: 'studio/', kinds: ['cues'] },
+  grooves: { base: 'studio/', kinds: ['grooves'] },
 };
 const MAX_RECORD = 8 * 1024 * 1024;
 

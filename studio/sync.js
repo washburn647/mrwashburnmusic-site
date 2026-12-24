@@ -1,10 +1,11 @@
 /* Keeps this device's studio records in step with Kyle's private copy on the website
    (see recordsApi in worker/index.js), so every device he signs in on has them. Used by
-   lesson pages (lessons/sync.js) and cue sheets. Runs when the page opens, comes back
-   online or into view, and a moment after each change.
+   lesson pages (lessons/sync.js), cue sheets and Groove Lab (groove/book.js). Runs when the
+   page opens, comes back online or into view, and a moment after each change.
 
    - Changed only here: goes up. Changed only there: comes down.
-   - Changed in both places: the newer one wins.
+   - Changed in both places: the newer one wins, unless the tool can put both devices' changes
+     together (its store's merge).
    - Removed here: removed everywhere (unless another device changed it since).
    A record saved before sync existed gets its first version from updated/created,
    so it goes up the first time.
@@ -17,13 +18,14 @@ class SignIn extends Error {}
 class Off extends Error {}
 
 /** api: the records' address under /studio/api/; book: where this device keeps what it last
-    synced; kinds: the IndexedDB stores (db.js) that sync.
+    synced; kinds: the IndexedDB stores (db.js) that sync. A tool that keeps its records some
+    other way gives its own stores ({ kind: { all, putAsIs, deleteAsIs, merge? } }) and calls
+    soon() after a change. merge(mine, theirs, since) keeps and returns the two put together, or
+    nothing if it can't; since is the version both started from.
     onPulled(fn): fn() after records came down from the website. */
-export function createSync(API, BOOK, KINDS) {
-  const stores = Object.fromEntries(KINDS.map((k) => [k, store(k)]));
-
+export function createSync(API, BOOK, KINDS, stores = Object.fromEntries(KINDS.map((k) => [k, store(k)]))) {
   let status = 'off';   // off | syncing | ok | offline | signin | error
-  let running = null, again = false, timer = 0;
+  let running = null, again = false, timer = 0, pulled = false;
   const statusFns = [], pulledFns = [];
   const getStatus = () => status;
   function onStatus(fn) { statusFns.push(fn); }
@@ -57,6 +59,8 @@ export function createSync(API, BOOK, KINDS) {
   }
 
   function syncNow() {
+    clearTimeout(timer);
+    timer = 0;
     if (running) { again = true; return running; }
     running = run().finally(() => {
       running = null;
@@ -68,15 +72,14 @@ export function createSync(API, BOOK, KINDS) {
   async function run() {
     if (!navigator.onLine) { set('offline'); return; }
     set('syncing');
-    let pulled = false;
+    pulled = false;
     try {
       const res = await api('state');
       if (!res.ok) throw new Error(`state ${res.status}`);
       const server = await res.json();
       const b = book();
       for (const kind of KINDS) {
-        if (await syncKind(kind, server[kind] || {}, b)) pulled = true;
-        keep(b);
+        try { await syncKind(kind, server[kind] || {}, b); } finally { keep(b); }
       }
       set('ok');
     } catch (err) {
@@ -92,7 +95,6 @@ export function createSync(API, BOOK, KINDS) {
     const st = stores[kind];
     const seen = b[kind];
     const local = new Map((await st.all()).map((r) => [r.id, r]));
-    let pulled = false;
     for (const id of new Set([...local.keys(), ...Object.keys(server), ...Object.keys(seen)])) {
       let L = local.get(id);
       const S = server[id];
@@ -111,16 +113,16 @@ export function createSync(API, BOOK, KINDS) {
         }
         if (S.u === L.u) { seen[id] = S.u; continue; }
         const mine = L.u !== was, theirs = S.u !== was;
+        if (mine && theirs && st.merge && await merge(kind, L, seen)) continue;
         if (mine && (!theirs || L.u > S.u)) await push(kind, L, S.u, seen);
-        else if (await pull(kind, id, seen)) pulled = true;
+        else await pull(kind, id, seen);
       } else if (S && !S.gone) {
         if (was != null && S.u === was) await remove(kind, id, S.u, seen);   // removed here
-        else if (await pull(kind, id, seen)) pulled = true;
+        else await pull(kind, id, seen);
       } else {
         delete seen[id];
       }
     }
-    return pulled;
   }
 
   async function push(kind, rec, base, seen) {
@@ -132,14 +134,29 @@ export function createSync(API, BOOK, KINDS) {
     else again = true;
   }
 
-  async function pull(kind, id, seen) {
+  async function read(kind, id) {
     const res = await api(`${kind}/${encodeURIComponent(id)}`);
-    if (res.status === 404) return false;
+    if (res.status === 404) return null;
     if (!res.ok) throw new Error(`${kind} ${res.status}`);
     const rec = await res.json();
-    if (!rec || rec.id !== id) return false;
+    return rec?.id === id ? rec : null;
+  }
+
+  async function pull(kind, id, seen) {
+    const rec = await read(kind, id);
+    if (!rec) return;
+    pulled = true;
     await stores[kind].putAsIs(rec);
     seen[id] = rec.u;
+  }
+
+  async function merge(kind, L, seen) {
+    const rec = await read(kind, L.id);
+    const both = rec && await stores[kind].merge(L, rec, seen[L.id]);
+    if (!both) return false;
+    pulled = true;
+    seen[L.id] = rec.u; // theirs is in it
+    await push(kind, both, rec.u, seen);
     return true;
   }
 
@@ -153,7 +170,10 @@ export function createSync(API, BOOK, KINDS) {
   function start() {
     onWrite((name) => { if (KINDS.includes(name)) soon(); });
     window.addEventListener('online', () => soon(100));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(100); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') soon(100);
+      else if (timer) syncNow(); // a change still waiting goes up before the page is put away
+    });
     return syncNow();
   }
 
