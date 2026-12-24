@@ -108,6 +108,8 @@ test('the studio publishes the spots Kyle moved on his radio', async () => {
   await page.waitForSelector('#reset:not([hidden])');
   const [a, b] = lib.picks;
   await page.waitForFunction(() => localStorage.getItem('mwm-radio'));
+  // off the radio first: it saves its dial a moment after a change, over what's written here
+  await page.goto(mock.base + '/404.html');
   await page.evaluate(([a, b]) => {
     const st = JSON.parse(localStorage.getItem('mwm-radio'));
     for (const d of st.stations) { if (d.cat === a) d.freq = 100.1; if (d.cat === b) d.freq = 101.3; }
