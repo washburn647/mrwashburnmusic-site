@@ -3,7 +3,11 @@ import * as snd from '/lesson/sound.js';
 import { performance as perform, midi, beatOf, Q } from './tune.js';
 
 let inst = null;       // the recorded piano once it's in; until then, and without it, sound.js's own tone
-const ready = async () => { inst = await snd.instrument('piano', { lo: 53, hi: 88 }); };
+const ready = async () => {
+  // In silent mode an iPad or iPhone mutes a page's notes, unless the page says it plays music.
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  inst = await snd.instrument('piano', { lo: 53, hi: 88 });
+};
 const strike = (...a) => (inst || snd).note(...a);
 
 let last = [];
