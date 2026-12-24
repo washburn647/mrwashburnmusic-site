@@ -19,6 +19,7 @@
 
 import { readLink, readPic, readSkip } from './links.js';
 import { lockedFor, iconFor } from './progress.js';
+import * as fresh from '/assets/fresh/fresh.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -335,7 +336,7 @@ function hub() {
   main.replaceChildren(
     classBtn,
     el('nav', { class: 'tiles', 'aria-label': 'Categories' }, CATS.map((c) =>
-      el('a', { class: 'tile' + (c.items.length ? '' : ' empty') + (c.items.length && !openItems(c).length ? ' shut' : ''), href: `#/c/${encodeURIComponent(c.id)}`, style: `--c:${c.color};--i:${c.n}`, onpointerdown: () => note(c.n, 0, 0.6) },
+      el('a', { class: 'tile' + (c.items.length ? '' : ' empty') + (c.items.length && !openItems(c).length ? ' shut' : ''), href: `#/c/${encodeURIComponent(c.id)}`, 'data-cat': c.id, style: `--c:${c.color};--i:${c.n}`, onpointerdown: () => note(c.n, 0, 0.6) },
         glyph(c),
         el('span', { class: 'tile-name' }, c.name),
         c.items.length && !openItems(c).length ? el('span', { class: 'tile-lock', 'aria-hidden': 'true' }, svg(LOCK)) : null,
@@ -483,7 +484,28 @@ let pushed = false;     // the video's address was added to this tab's history b
 /* The site's counts (/assets/count.js): a card's video started, or played to the end. */
 const countIt = (kind, key) => document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind, key } }));
 
+/* "New!" and "Updated" (/assets/fresh/fresh.js): on a video's card till it's opened here, and on
+   its category's tile while one inside has one. */
+function freshKind(cat) {
+  const k = openItems(cat).map((it) => fresh.markOf(`video:${it.id}`));
+  return k.includes('new') ? 'new' : k.includes('updated') ? 'updated' : '';
+}
+function freshen() {
+  for (const t of main.querySelectorAll('.tile[data-cat]')) {
+    t.querySelector(':scope > .fresh-mark')?.remove();
+    const cat = catById(t.dataset.cat);
+    const b = cat && fresh.badge(freshKind(cat));
+    if (b) t.append(b);
+  }
+  for (const b of main.querySelectorAll('.card[data-id]:not(.locked)')) fresh.mark(b, `video:${b.dataset.id}`);
+}
+function opened(item) {
+  fresh.opened(`video:${item.id}`);
+  for (const b of main.querySelectorAll('.card[data-id]')) if (b.dataset.id === item.id) b.querySelector(':scope > .fresh-mark')?.remove();
+}
+
 function open(cat, item, inClass, intro = false) {
+  opened(item);
   if (item.play.kind === 'page') {
     remember('sessionStorage', FROM_KEY, location.pathname + location.search + location.hash);
     // Play intro: the player plays its intro this time (controls.js skips it once watched).
@@ -495,6 +517,7 @@ function open(cat, item, inClass, intro = false) {
 }
 
 function show(cat, item, inClass, intro = false) {
+  opened(item);
   const p = item.play;
   watch.style.setProperty('--c', cat.color);
   watchTitle.textContent = item.title;
@@ -573,6 +596,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !watch.h
 /* ---------- Where we are ---------- */
 
 function route() {
+  go();
+  freshen();
+}
+function go() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   hideWatch();
   if (parts[0] === 'class') { klass(parts[1] || null, parts[2] === 'intro'); scrollTo(0, 0); return; }
@@ -595,5 +622,6 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) { main.dataset.at 
 showWho();
 [CATS, PROGRESS] = await Promise.all([content().then(tidy), progress()]);
 route();
+fresh.ready.then(freshen);
 countGrade();   // after the wait above: /assets/count.js comes after this page's own script
 if (!who()) ask();

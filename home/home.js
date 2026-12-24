@@ -14,6 +14,7 @@ import { heard, newlyHeard, act } from './codes.js';
 import { setTour } from './tour.js';
 import * as samples from '/assets/sounds/samples.js';
 import { load as loadDonate, book, monthOf, money } from '/donate/ledger.js';
+import * as fresh from '/assets/fresh/fresh.js';
 
 let C = null;
 let N = { heading: '', posts: [] };
@@ -316,7 +317,7 @@ function grid(list) {
     const name = el('span', { class: 'place-name' }, p.name);
     const href = open || kyle ? p.href || '' : '';
     const main = href ? el('a', { class: 'place-link', href }, name) : name;
-    return el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
+    const li = el('li', { class: `place ${open ? 'open' : 'soon'}`, 'data-place': p.id, style: `--c:${c}` },
       ...(open && p.tag ? [el('span', { class: `place-tag ${p.tag}` }, p.tag === 'beta' ? 'Beta' : 'Alpha')] : []),
       ...(p.icon ? [el('span', { class: 'place-icon', 'aria-hidden': 'true' }, p.icon)] : []),
       main,
@@ -324,6 +325,7 @@ function grid(list) {
       ...(!open ? [el('span', { class: 'place-soon' }, 'Coming soon')] : []),
       ...(p.extraHref && p.extraLabel ? [el('a', { class: 'place-extra', href: p.extraHref }, p.extraLabel)] : []),
       ...(open && p.href === DONATE ? [donateMeter()] : []));
+    return open ? fresh.tag(li, `place:${p.id}`) : li;
   }));
 }
 
@@ -417,3 +419,4 @@ if (C) {
 const asked = location.hash.slice(1);
 show(SIDES.includes(asked) ? asked : asked === 'choose' ? '' : recall('mwm-home-who') || '');
 askKyle();
+fresh.ready.then(() => { for (const li of $('grid').querySelectorAll('.place.open')) fresh.mark(li, `place:${li.dataset.place}`); });
