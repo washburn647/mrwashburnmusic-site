@@ -110,7 +110,7 @@ test('it plays as it’s marked', () => {
   assert.ok(notes[2].vol < notes[3].vol && notes[3].vol < notes[4].vol && notes[4].vol < notes[5].vol && notes[6].vol === notes[4].vol);
   assert.deepEqual(notes.slice(0, 4).map((x) => x.gate), [0.96, 0.5, 1, 0.96]);
   near(notes[7].dur, 1.75);
-  near(length, 12.75);
+  near(length, 8.75);
   // A trill goes to the note above in the key; grace notes come first, out of the note's own time.
   const u = tuneOf('B4:48 r:48 C5:96', { key: 1, measures: 1 });
   K.mark(u, at(0, 0), at(0, 0), 'trill-mark');

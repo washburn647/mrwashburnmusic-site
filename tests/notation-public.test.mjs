@@ -35,7 +35,7 @@ function everything() {
   const under = S.secondVoice(tune, bass);
   fill(T.line(tune, under), 'r:24 r:48 F3:48');
   const fiddle = S.addStaff(tune, bass, { clef: 'alto' });
-  S.nameStaff(tune, fiddle, 'Viola'); S.nameStaff(tune, 0, 'Fiddle');
+  tune.lines[fiddle - 1].name = 'Viola'; tune.name = 'Fiddle';
   fill(T.line(tune, fiddle), 'D4:24');
   tune.measures.length = T.lastUsed(tune) + 1;
   return tune;
@@ -176,7 +176,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
 test('only the first tools are out, till More; and the piano has its letters', async () => {
   const p = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
   const seen = () => p.locator('.ns-tools button:visible, .ns-set :is(button, select, summary):visible').evaluateAll((l) => l.map((b) => b.dataset.id || b.getAttribute('aria-label') || b.textContent));
-  assert.deepEqual(await seen(), ['Key', 'Time signature', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
+  assert.deepEqual(await seen(), ['Key', 'Time signature', 'Sound', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
   assert.match(await p.locator('.ns-piano').innerText(), /^G\s+A\s+B\s+C\s+D/);
   // All on one line, with nothing off the side of the page.
   assert.equal(new Set(await p.locator('.ns-tools button:visible').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)))).size, 1);

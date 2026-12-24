@@ -2,6 +2,8 @@
 import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { MOST } from './staves.js';
+import { LEVEL, soundFrom } from './sounds.js';
+import { PLAYERS } from './backing.js';
 
 const STEPS = 'CDEFGAB';
 const kid = (el, tag) => [...el.children].find((c) => c.nodeName === tag);
@@ -194,6 +196,12 @@ function markUp(L, part, on, lost) {
   tidy(L);
 }
 
+/* What a file says of a part: its name, and what plays it, how loud. Other programs' usual is as good as ours. */
+function about(el) {
+  const name = text(el, 'part-name'), sound = soundFrom(text(el, 'instrument-sound'), num(el, 'midi-program'), `${name} ${text(el, 'instrument-name')}`), loud = text(el, 'midi-instrument > volume');
+  return { name, plays: { sound, level: !loud || Math.abs(loud - LEVEL) < 2 ? LEVEL : Math.max(0, Math.min(100, Math.round(loud))) } };
+}
+
 /** { tune, lost } from a MusicXML document. lost: what the file has that a tune can't keep, in
     words. Throws, in words, when it can't be a tune at all. */
 export function fromXML(doc) {
@@ -204,7 +212,7 @@ export function fromXML(doc) {
   if ([...doc.querySelectorAll('dynamics > *')].some((x) => !DYNAMICS.includes(x.nodeName))) lost.add('some dynamics');
   if (has(':is(segno, coda, sound[dacapo], sound[dalsegno])')) lost.add('D.C., D.S. and coda marks');
   if (has(':is(direction words, rehearsal)')) lost.add('written directions');
-  let read = parts.map((part) => Object.assign(readPart(part, lost), { name: text([...doc.querySelectorAll('score-part')].find((x) => x.id === part.id), 'part-name') }));
+  let read = parts.map((part) => Object.assign(readPart(part, lost), about([...doc.querySelectorAll('score-part')].find((x) => x.id === part.id))));
   if (read.some((x) => x.drums)) {
     read = read.filter((x) => !x.drums);
     if (!read.length) throw new Error('That’s a drum part, and tunes here need pitches');
@@ -237,16 +245,17 @@ export function fromXML(doc) {
       if (notes.length > 1) lost.add('a third voice on a staff');
       return notes[0] || here[0];
     }) };
-    return { part, staff, clef: part.clefs.get(staff) || 'treble', name: k || (read.length < 2 && part.name === 'Melody') ? '' : part.name, brace: k > 0, voices: [main, second].filter(Boolean), second: new Set(others.map((L) => L.voice)) };
+    return { part, staff, clef: part.clefs.get(staff) || 'treble', name: k || (read.length < 2 && part.name === 'Melody') ? '' : part.name, brace: k > 0, ...(k ? {} : part.plays), voices: [main, second].filter(Boolean), second: new Set(others.map((L) => L.voice)) };
   }));
   if (staves.length > MOST) { lost.add('the staves after the eighth'); staves.length = MOST; }
 
   const [first] = read, credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
   const tune = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'),
     composer: text(doc, 'identification > creator[type="composer"]'), key: first.key, mode: first.mode, time: first.time || [4, 4], tempo: 100, pickup: 0, measures: [] };
-  const what = staves.flatMap(({ clef, name, brace, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
-  const [{ clef, name }, ...lines] = what, sources = staves.flatMap(({ voices }) => (voices.length ? voices : [null]));
-  Object.assign(tune, clef ? { clef } : {}, name ? { name } : {}, lines.length ? { lines } : {});
+  const what = staves.flatMap(({ clef, name, brace, sound = 'piano', level = LEVEL, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}),
+    ...(sound === 'piano' ? {} : { sound }), ...(level === LEVEL ? {} : { level }) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
+  const [on, ...lines] = what, sources = staves.flatMap(({ voices }) => (voices.length ? voices : [null]));
+  Object.assign(tune, on, lines.length ? { lines } : {});
 
   first.bars.forEach((bar, m) => {
     const M = { ev: [], chords: [], ...(bar.rs ? { rs: true } : {}), ...(bar.re ? { re: true } : {}), ...(bar.end ? { end: bar.end } : {}) };
@@ -275,5 +284,11 @@ export function fromXML(doc) {
   const unit = VALUES.find((d) => VALUE_NAMES[d] === text(met, 'beat-unit'));
   const quarters = sound > 0 ? sound : num(met, 'per-minute') && unit ? num(met, 'per-minute') * unit * (met.querySelector('beat-unit-dot') ? 1.5 : 1) / Q : 0;
   if (quarters) tune.tempo = Math.max(20, Math.min(300, Math.round(quarters * Q / beatOf(tune))));
+  const swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
+  if (long > 0.52 && text(swing, 'swing-type') !== '16th') tune.swing = long > 0.63 ? 2 : 1;
+  // Who plays the chords, which only our own files say.
+  const [, by, loud] = /^(\w+) (\d+)$/.exec(text(doc, 'miscellaneous-field[name="chords"]')) || [];
+  if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) tune.chordsBy = by;
+  if (loud && Number(loud) !== LEVEL) tune.chordsLevel = Math.min(100, Number(loud));
   return { tune, lost: [...lost] };
 }

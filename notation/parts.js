@@ -22,6 +22,18 @@ export function keepInSight(el, foot) {
   else if (r.top < 10) scrollBy({ top: r.top - 40 });
 }
 
+/** Menus (<details>) that close when something else is pressed, or once something's chosen from them;
+    those in stay have more than one thing to choose. Returns a function that closes them: true when
+    any was open. */
+export function menus(root, list, stay = []) {
+  const shut = (e) => { for (const x of list) if (x.open && (e.type === 'click' ? e.target.tagName === 'BUTTON' && !(stay.includes(x) && x.contains(e.target)) : !x.contains(e.target))) x.open = false; };
+  root.addEventListener('click', shut);
+  root.addEventListener('pointerdown', shut);
+  // Where the tools slide along, a menu that opens over them is told where they are.
+  for (const x of list) x.addEventListener('toggle', () => x.style.setProperty('--up', `${innerHeight - x.getBoundingClientRect().top + 6}px`));
+  return () => { const open = list.filter((x) => x.open); for (const x of open) x.open = false; return open.length > 0; };
+}
+
 /* ---- Pictures for the buttons ---- */
 export function svg(box, body) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

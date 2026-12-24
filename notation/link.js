@@ -5,8 +5,9 @@
    The text is small, so that a link can be sent in a message or be a QR code: what there is, as
    JSON, deflated and base64url encoded, with a check at the end that tells when a link was cut short.
      { v: 1, t: title, c: composer, k: key, m: mode, s: '4/4', q: tempo, p: pickup, b: bars, h: chords,
+       y: who plays the chords, z: how loud, f: swing,
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
-         r: rhythm, p: pitches, w: [each verse's words] }] }
+         i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words] }] }
    b: each measure's own things, between commas: '[' ']' repeats, '1' '2' endings, 'c' the second
    half of a split one, '=96' its length. h: each measure's chords ('D', or '96:G' later in it).
    r: a letter for each event (VALUE; a capital when it's dotted, f a rest for the whole measure),
@@ -18,6 +19,8 @@
 import { VALUES, MODES, CLEFS, cap, count, every, evOf, full, isRest, keyAlter, lastUsed, chordOf, tidy } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { MOST } from './staves.js';
+import { SOUNDS, LEVEL } from './sounds.js';
+import { PLAYERS } from './backing.js';
 import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
 
 const VALUE = 'whqest', HEADS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;/|?$', BENT = { '!': -2, '-': -1, '=': 0, '+': 1, '*': 2 };
@@ -39,14 +42,14 @@ export function toText(tune) {
     const about = v ? tune.lines[v - 1] : tune, ev = measures.flatMap((M) => evOf(M, v)), sung = ev.filter((e) => !isRest(e));
     const verses = Math.max(0, ...sung.map((e) => e.ly?.length || 0));
     return some({
-      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined,
+      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level,
       r: ev.map((e) => `${e.tup === 's' ? '(' : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: ev.map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(head).join('')}}` : ''}${e.p.map(head).join('&')}`)).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
     });
   });
   return JSON.stringify(some({
-    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined,
+    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing,
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.len ? `=${M.len}` : ''}`), ','),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
   }));
@@ -59,6 +62,9 @@ const whole = (x, low, high) => (Number.isInteger(x) && x >= low && x <= high ? 
 const string = (x) => (x === undefined ? '' : typeof x === 'string' ? x : no());
 const words = (x, most) => string(x).replace(/\p{Cc}/gu, ' ').trim().slice(0, most);
 const named = (x, of, other) => (x === undefined ? other : typeof x === 'string' && Object.hasOwn(of, x) ? x : no());
+/* What only changes how it sounds: when a link has something newer than this page, it's as usual. */
+const known = (x, of) => (typeof x === 'string' && Object.hasOwn(of, x) ? x : undefined);
+const loud = (x) => (x === undefined || whole(x, 0, 100) === LEVEL ? undefined : x);
 const pieces = (x, by = ',') => (string(x) ? x.split(by) : []);
 const LETTERS = VALUE + VALUE.toUpperCase();
 const EVENT = new RegExp(`(\\()?([${LETTERS}f])([^${LETTERS}f()]*)(\\))?`, 'y');
@@ -118,11 +124,12 @@ export function fromText(text) {
   if (x.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: [Number(beats), Number(unit)], tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
+  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2) }));
   const bars = pieces(x.b), M = tune.measures;
   x.l.forEach((l, v) => {
     const second = l?.v === 2;
     if (!l || (second && (!v || x.l[v - 1].v === 2))) no();
-    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0 });
+    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g) });
     if (v) (tune.lines ||= []).push(about); else Object.assign(tune, about);
     const line = eventsOf(string(l.r), string(l.p), tune.key);
     if (v) M.forEach((bar, m) => (bar.lines ||= []).push(line.bar(cap(tune, m))));

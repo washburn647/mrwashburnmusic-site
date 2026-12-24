@@ -67,6 +67,19 @@
 .ns-clefs button:last-child { grid-column: 1 / -1; }
 .ns-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 .ns-menu.down .ns-keys button { min-width: 52px; text-align: center; font-weight: 600; }
+/* What it sounds like (mix.js): a line for each staff and the chords, and how it's played back. */
+.ns-menu > .ns-sound { gap: 8px; width: max-content; padding: 12px; }
+.ns-mix { display: grid; grid-template-columns: 170px 120px; gap: 8px 12px; align-items: center; }
+.ns-mix.many { grid-template-columns: auto 170px 120px; }
+.ns-mix span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-mix select { min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
+.ns-menu > div .ns-mix input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; accent-color: var(--ink); }
+.ns-mix .ns-swing { grid-column: 1 / -1; }
+.ns-how { display: flex; flex-wrap: wrap; gap: 6px; }
+.ns-how span { flex: 1 0 100%; display: flex; gap: 6px; }
+.ns-menu > div .ns-how button { flex: 1; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
+.ns-menu > div .ns-how button[aria-pressed="true"] { background: var(--ink); }
+.ns-how .ns-rate { font-variant-numeric: tabular-nums; }
 .ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ns-piano span { position: relative; flex: 1 0 38px; }
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
@@ -94,7 +107,7 @@
 .ns-view .ns-head { margin-bottom: 12px; }
 .ns-view .ns-sheet { cursor: pointer; }
 .ns-view .ns-tools { justify-content: center; }
-.ns-view .ns-tools button { height: 52px; min-width: 52px; }
+.ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; }
 .ns-view .ns-tools .ns-play { min-width: 120px; }
 .ns-view .ns-tools .ns-rate { min-width: 76px; font-variant-numeric: tabular-nums; }
 
@@ -135,14 +148,20 @@
   .ns-tools > span { flex: none; }
   .ns-tools > .ns-go { order: -1; margin: 0; }
   .ns-tools .ns-menu > div { position: fixed; bottom: var(--up); right: 16px; }
+  .ns-set { position: relative; gap: 6px; }
+  .ns-set select[aria-label="Key"] { width: 112px; }
+  .ns-set select[aria-label="Time signature"] { padding: 7px 4px; }
+  .ns-set .ns-tempo input { width: 54px; padding: 7px 8px; }
+  .ns-mix.many { grid-template-columns: auto minmax(0, 1fr) 90px; }
+  .ns-mix span { max-width: 84px; }
+  .ns-set .ns-menu { position: static; }
+  .ns-set .ns-menu.down > div { top: calc(100% + 4px); max-width: 100%; box-sizing: border-box; }
   /* With only the first tools, two lines that fit; the black keys do for sharps and flats. */
   .ns.few .ns-tools { flex: 1 1 100%; padding: 0; justify-content: space-between; overflow: visible; }
   .ns.few .ns-tools > span { flex: 1; justify-content: space-between; }
   .ns.few .ns-tools > .ns-bend { display: none; }
   .ns.few .ns-tools button { min-width: 0; flex: 1; }
   .ns.few .ns-tools .ns-play { min-width: 84px; }
-  .ns-view .ns-tools { margin: 0; padding: 0; justify-content: space-between; overflow: visible; }
-  .ns-view .ns-tools button { min-width: 46px; }
-  .ns-view .ns-tools .ns-play { min-width: 100px; }
-  .ns-view .ns-tools .ns-rate { min-width: 66px; }
+  .ns-view .ns-tools { flex-wrap: wrap; margin: 0; padding: 0; justify-content: space-between; overflow: visible; }
+  .ns-view .ns-tools .ns-play { flex: 1 0 100%; }
 }

@@ -1,23 +1,22 @@
-/* A tune someone shared: its music to read, hear at any speed, and print; and a copy of it to make
-   one's own. A tap on a measure plays from there. */
+/* A tune someone shared: its music to read, hear at any speed with any of it turned down, and print;
+   and a copy of it to make one's own. A tap on a measure plays from there. */
 import { sheet } from './draw.js';
 import * as sound from './play.js';
 import { printTune } from './print.js';
-import { h } from './parts.js';
-
-const SPEEDS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+import { mixer, controls } from './mix.js';
+import { h, menus } from './parts.js';
 
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change.
     Returns { ready, destroy }. */
 export function view(host, tune, { lead = [], edit }) {
-  let page = null, playing = null, starting = false, gone = false, speed = 1, again = false;
+  let page = null, playing = null, starting = false, gone = false;
+  // Theirs to turn up and down; the tune, and a copy to edit, stay as they came.
+  const heard = structuredClone(tune);
 
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
   const playB = button('Play', () => (playing ? halt() : start(0)), { class: 'primary ns-play' });
-  const rate = button('', () => setSpeed(1), { class: 'ns-rate' });
-  const step = (by) => setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + by))]);
-  const slower = button('−', () => step(-1), { 'aria-label': 'Slower' }), faster = button('+', () => step(1), { 'aria-label': 'Faster' });
-  const againB = button('Loop', () => { again = !again; againB.setAttribute('aria-pressed', again); playing?.set({ again }); }, { 'aria-pressed': 'false' });
+  const { how, rate, loop, clicks } = controls((x) => playing?.set(x)), mix = mixer(heard, (fn) => { fn(); playing?.mix(); });
+  const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, clicks)));
   const status = h('p', { class: 'ns-status', role: 'status' });
   const printB = button('Print', async () => {
     printB.disabled = true;
@@ -26,21 +25,13 @@ export function view(host, tune, { lead = [], edit }) {
 
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true });
   const area = h('div', { class: 'ns-sheet' }, now, paper);
-  const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, h('span', {}, slower, rate, faster), againB));
+  const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM));
   const root = h('div', { class: 'ns ns-view' },
     h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
       button('Edit a copy', edit), printB), area, foot);
   host.append(root);
 
-  function setSpeed(x) {
-    speed = x;
-    rate.textContent = `${Math.round(x * 100)}%`;
-    rate.setAttribute('aria-label', `Speed: ${Math.round(x * 100)}%`);
-    slower.disabled = x === SPEEDS[0];
-    faster.disabled = x === SPEEDS.at(-1);
-    playing?.set({ speed });
-  }
-  setSpeed(1);
+  const shutMenus = menus(root, [soundM], [soundM]);
 
   function halt() { playing?.stop(); playing = null; now.hidden = true; playB.textContent = 'Play'; }
   async function start(from) {
@@ -49,7 +40,7 @@ export function view(host, tune, { lead = [], edit }) {
     halt();
     playB.textContent = 'Stop';
     try {
-      playing = await sound.play(tune, from, { at: show, done: halt, speed, again });
+      playing = await sound.play(heard, from, { at: show, done: halt, ...how });
       if (gone) halt();
     } finally { starting = false; }
   }
@@ -68,8 +59,9 @@ export function view(host, tune, { lead = [], edit }) {
     if (p) start(p.m);
   });
   function keys(e) {
-    // A button or link he tabbed to keeps Space.
-    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || !(/^p$/i.test(e.key) || (e.key === ' ' && !e.target.closest?.('button, a')))) return;
+    if (e.key === 'Escape') { if (!shutMenus()) halt(); return; }
+    // A button or link they tabbed to keeps Space.
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select') || document.querySelector('dialog[open]') || !(/^p$/i.test(e.key) || (e.key === ' ' && !e.target.closest?.('button, a, summary')))) return;
     e.preventDefault();
     playB.click();
   }

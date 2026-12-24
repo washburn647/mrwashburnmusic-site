@@ -1,6 +1,7 @@
 /* What a tune sounds like: when each note starts, how long and how loud it is, with the repeats
-   taken and the marks played, every line of music together. Pure, like tune.js. */
-import { Q, order, midi, isRest, keyAlter, before, starts, evOf, count } from './tune.js';
+   taken and the marks played, every line of music and the chords together. Pure, like tune.js. */
+import { Q, order, lastUsed, midi, isRest, keyAlter, before, starts, evOf, count, phase, beatOf, compound, group } from './tune.js';
+import { strums } from './backing.js';
 
 const LOUD = { pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6 };
 const SWELL = 1.4;                          // how much a hairpin changes when no dynamic says
@@ -44,37 +45,49 @@ function ornament(tune, x, mark, dur) {
   return Array.from({ length: n }, (_, k) => ({ midi: by(k % 2), dur: k < n - 1 ? q : dur - (n - 1) * q }));
 }
 
-/* Where a measure's times fall when its fermatas are held, for everyone: ticks → ticks. */
+/** How much of a beat its first eighth takes, by the tune's swing: straight, a little, or a lot. */
+export const SWING = [1 / 2, 3 / 5, 2 / 3];
+/* Where a measure's times fall as it's played: ticks → ticks, from 0 at its start. Eighths swing,
+   if the tune does, but not in a triplet (from a to b), and its fermatas are held, for everyone.
+   list: each line's events. */
 const HELD = 0.75;
-function holding(list) {
-  const held = [];
+function timing(tune, m, list) {
+  const ph = phase(tune, m), first = compound(tune) || tune.time[1] > 4 ? 1 / 2 : SWING[tune.swing || 0], held = [];
+  const swung = (t) => { const beat = Math.floor(t / Q), f = t / Q - beat; return Q * (beat + (f < 0.5 ? 2 * f * first : 2 * f * (1 - first) + 2 * first - 1)); };
   for (const ev of list) {
     let t = 0;
     for (const e of ev) { if (e.marks?.includes('fermata')) held.push([t, t + e.len]); t += e.len; }
   }
   held.sort((x, y) => x[0] - y[0]);
-  return (t) => {
+  return (t, a = t, b = t) => {
     let more = 0, to = 0;
-    for (const [a, b] of held) { more += Math.max(0, Math.min(t, b) - Math.max(a, to)); to = Math.max(to, b); }
-    return t + HELD * more;
+    for (const [x, y] of held) { more += Math.max(0, Math.min(t, y) - Math.max(x, to)); to = Math.max(to, y); }
+    const from = swung(ph + a);
+    return from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph) + HELD * more;
   };
 }
 
+/** What a metronome clicks: the beat, or in 5/8 and the like each eighth. */
+export const pulse = (tune) => (tune.time[1] > 4 && !compound(tune) ? Q / 2 : beatOf(tune));
+
 /** What to play: { notes: [{ t, dur, gate, vol, midi, m, i, v }], steps: [{ t, m, at (ticks into the
-    measure) }], length }, in quarter notes from the start of measure `from`; or just the stretch
-    only: [a, b] of one line (tune is that line then), once. Tied notes are one; gate is how much of
-    its length a note sounds for, and vol how loud it is (1 as usual). */
+    measure) }], beats: [{ t, strong }], length }, in quarter notes from the start of measure `from`,
+    to the last one that has any music; or just the stretch only: [a, b] of one line (tune is that
+    line then), once. Tied notes are one; gate is how much of its length a note sounds for, and vol
+    how loud it is (1 as usual). The chords' notes have late, how many seconds after t they are,
+    instead of a line. */
 export function performance(tune, from = 0, only = null) {
-  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole), loud = balance(whole), notes = [], steps = [];
+  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], beats = [];
   const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [];
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   let t = 0, held = new Map(), was = -1;
-  for (const m of only ? Array.from({ length: only[1].m - only[0].m + 1 }, (_, k) => only[0].m + k) : all.slice(Math.max(0, all.indexOf(from)))) {
+  const list = only ? Array.from({ length: only[1].m - only[0].m + 1 }, (_, k) => only[0].m + k) : all.slice(Math.max(0, all.indexOf(from)));
+  for (const [nth, m] of list.entries()) {
     if (m !== was + 1) held = new Map();       // a tie doesn't follow a repeat back
     was = m;
-    const M = whole.measures[m], when = holding(lines.map((v) => evOf(M, v))), times = new Set();
+    const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v))), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
     // Only what's selected: from where that starts, to where it ends.
-    let a = 0, b = M.ev.reduce((s, e) => s + e.len, 0);
+    let a = 0, b = size;
     if (only) {
       const ev = evOf(M, first), s = starts({ ev });
       if (m === only[0].m) a = s[only[0].i];
@@ -82,13 +95,14 @@ export function performance(tune, from = 0, only = null) {
     }
     for (const v of lines) {
       const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v }) && notes.at(-1);
-      let s = 0;
-      evOf(M, v).forEach((e, i) => {
-        const start = s, tied = held.get(v) || new Map();
-        s += e.len;
+      const ev = evOf(M, v), on = starts({ ev });
+      ev.forEach((e, i) => {
+        const tied = held.get(v) || new Map(), start = on[i];
         if (only && (before({ m, i }, only[0]) || before(only[1], { m, i }))) return;
-        times.add(start);
-        const at = t + when(start) - when(a), long = when(s) - when(start), now = new Map();
+        const [x, y] = group({ ev }, i) || [], even = e.tup ? [on[x], on[y] + ev[y].len] : [];
+        const begin = when(start, ...even), end = when(start + e.len, ...even);
+        if (!times.has(start)) times.set(start, begin);
+        const at = t + begin - when(a), long = end - begin, now = new Map();
         const gate = e.marks?.includes('staccato') ? 0.5 : e.slur ? 1 : 0.96;
         const vol = loud[v](begins[m] + start) * (e.marks || []).reduce((x, k) => x * (STRONG[k] || 1), 1);
         // Grace notes take their time from the note they lead to.
@@ -106,8 +120,14 @@ export function performance(tune, from = 0, only = null) {
         held.set(v, now);
       });
     }
-    for (const at of [...times].sort((x, y) => x - y)) steps.push({ t: (t + when(at) - when(a)) / Q, m, at });
+    for (const [at, played] of [...times].sort((x, y) => x[0] - y[0])) steps.push({ t: (t + played - when(a)) / Q, m, at });
+    if (!only) {
+      const sung = nth === list.length - 1 ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
+      for (const { t: at, len, midi: key, vol, late } of strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
+    }
+    const beat = pulse(whole), ph = phase(whole, m);
+    for (let k = Math.ceil((ph + a) / beat) * beat; k < ph + b; k += beat) beats.push({ t: (t + when(k - ph) - when(a)) / Q, strong: k === 0 });
     t += when(b) - when(a);
   }
-  return { notes: notes.sort((x, y) => x.t - y.t), steps, length: t / Q };
+  return { notes: notes.sort((x, y) => x.t - y.t), steps, beats, length: t / Q };
 }

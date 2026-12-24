@@ -15,7 +15,8 @@ import * as midi from './midi.js';
 import { printTune } from './print.js';
 import { share, saveFile } from './share.js';
 import { boxes } from './box.js';
-import { h, svg, keepInSight, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE } from './parts.js';
+import { mixer, controls } from './mix.js';
+import { h, svg, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE } from './parts.js';
 
 /* What this device remembers for the editor (nothing, in a private window). */
 const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
@@ -65,17 +66,21 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* The measures he means: the first and last he selected, or the one he's in. */
   const bars = () => (sel ? span().map((q) => q.m) : [measure(), measure()]);
 
-  /* ---- Changing the tune ---- */
+  /* A note he wrote or picked, as his staff sounds. */
+  const hear = (p) => sound.hear(p, S.staves(tune)[S.staffOf(tune, v)].sound);
+
+  /* ---- Changing the tune ----
+     join: more of the change before, to undo as one; heard: only how it sounds, so it's drawn as it was. */
 
   const snap = () => JSON.stringify({ tune, v, c, typed, sel });
-  function change(fn, { join = false } = {}) {
+  function change(fn, { join = false, heard = false } = {}) {
     const before = snap(), music = JSON.stringify(tune);
     if (fn() === false) { restore(before); return false; }
     if (music !== JSON.stringify(tune)) {
       if (!join) { past.push(before); if (past.length > 300) past.shift(); }
       future = [];
       changed(tune);
-      redraw();
+      if (!heard) redraw();
     }
     refresh();
     return true;
@@ -120,7 +125,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     });
     acc = null;
     if (len.dots) len = { d: len.d, dots: 0 };
-    if (p.length) sound.hear(p);
+    if (p.length) hear(p);
     refresh();
   }
   const same = (p, q) => p.m === q.m && p.i === q.i;
@@ -132,7 +137,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const x = { n, a: a ?? acc ?? T.readsAs(own(), q, n) };
     gracing = acc = null;
     change(() => K.grace(own(), q, x));
-    sound.hear([x]);
+    hear([x]);
   }
   const letter = (k) => { if (!waiting()) letGo(); pitch(T.nearest(k, near(), own())); };
   /* What's for one note only says so when there are more. */
@@ -144,7 +149,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const at = ev(q).p.at(-1).n;
     const n = at + ((k - at % 7 + 7) % 7 || 7);
     change(() => T.addPitch(own(), q, { n, a: T.readsAs(own(), q, n) }));
-    sound.hear(ev(q).p);
+    hear(ev(q).p);
   }
   function pickLength(d) {
     len = { d, dots: 0 };
@@ -204,18 +209,18 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (sel) {
       const notes = T.places(own(), ...span()).filter((q) => !T.isRest(ev(q)));
       if (!notes.length) return;
-      if (change(() => T.moveAll(own(), ...span(), by))) sound.hear(ev(notes[0]).p); else say('That’s as far as it goes');
+      if (change(() => T.moveAll(own(), ...span(), by))) hear(ev(notes[0]).p); else say('That’s as far as it goes');
       return;
     }
     const q = target();
     if (!q) return;
-    if (change(() => T.move(own(), q, by))) sound.hear(ev(q).p);
+    if (change(() => T.move(own(), q, by))) hear(ev(q).p);
   }
   function accidental(a) {
     if (!one()) return;
     const q = target();
     if (!q || waiting()) { acc = acc === a ? null : a; refresh(); return; }
-    if (change(() => T.accidental(own(), q, a))) sound.hear(ev(q).p);
+    if (change(() => T.accidental(own(), q, a))) hear(ev(q).p);
   }
 
   /* ---- Marks ---- */
@@ -263,7 +268,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!q) return;
     c = q; typed = sel = null; chose = false;
     const e = ev(c);
-    if (e.p.length) { len = { d: e.d, dots: 0 }; if (!playing) sound.hear(e.p); }
+    if (e.p.length) { len = { d: e.d, dots: 0 }; if (!playing) hear(e.p); }
     refresh();
     follow();
   }
@@ -387,7 +392,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         let long = 0;
         for (let q = last; q; q = ev(q).tie ? T.next(own(), q) : null) long += ev(q).len;
         change(() => { const w = T.write(own(), c, { ...(T.valueOf(long) || { d: e.d, dots: e.dots }), p: e.p }); typed = w.at; c = w.next; });
-        sound.hear(e.p);
+        hear(e.p);
         follow();
         return;
       }
@@ -509,7 +514,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!together || !q) { pitch(x.n, x.a); return; }
     if (ev(q).p.some((y) => y.n === x.n)) return;
     change(() => T.addPitch(own(), q, x), { join: true });
-    sound.hear(ev(q).p);
+    hear(ev(q).p);
   }
 
   const pianoB = row('Piano', 'notation-piano', piano, matchMedia('(pointer: coarse)').matches, () => few), marksB = row('Marks', 'notation-marks', markRow);
@@ -571,6 +576,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const toKeys = h('div', { class: 'ns-keys' });
   const transposeM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'Transpose'), h('div', {}, toKeys,
     h('button', { type: 'button', onclick: () => octave(7) }, 'Up an octave'), h('button', { type: 'button', onclick: () => octave(-7) }, 'Down an octave')));
+  const { how, rate, loop, clicks } = controls((x) => playing?.set(x));
+  const mix = mixer(tune, (fn, join) => { change(fn, { join, heard: true }); playing?.mix(); });
+  const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, clicks)));
   // Enter goes back to the music.
   for (const box of [title, composer, tempo, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
   const beat = h('span', { class: 'ns-beat' });
@@ -592,6 +600,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     tempo.value = tune.tempo;
     const b = T.valueOf(T.beatOf(tune));
     beat.replaceChildren(noteIcon(b.d), b.dots ? '.' : '', ' =');
+    mix.fill();
   }
 
   const printB = h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: () => paperCopy() }, 'Print');
@@ -616,7 +625,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
-    h('div', { class: 'ns-set' }, staffM, keyS, transposeM, timeS, pickS, h('label', { class: 'ns-tempo' }, beat, tempo), pianoB, midiB),
+    h('div', { class: 'ns-set' }, staffM, keyS, transposeM, timeS, pickS, h('label', { class: 'ns-tempo' }, beat, tempo), soundM, pianoB, midiB),
     area, foot, help);
   host.append(root);
 
@@ -785,7 +794,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     } else if (waiting()) { press.does = 'done'; if (T.within(own(), p.n)) pitch(p.n); } else if (press.twice) { press.does = 'measures'; twice(p); }
     else if (e.shiftKey) {
       press.does = 'notes';
-      if (target() && same(target(), p)) { const x = target(); change(() => T.addPitch(own(), x, { n: p.n, a: T.readsAs(own(), x, p.n) })); sound.hear(ev(x).p); press.does = 'done'; }
+      if (target() && same(target(), p)) { const x = target(); change(() => T.addPitch(own(), x, { n: p.n, a: T.readsAs(own(), x, p.n) })); hear(ev(x).p); press.does = 'done'; }
       else { press.at = anchor(T.before(p, c) ? -1 : 1); select(press.at, { m: p.m, i: p.i }, true); }
     } else if (q) go(q);
     else if (!T.isRest(ev(p))) { press.q = press.at; go(press.at); }
@@ -820,7 +829,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       if (sel.b.m !== p.m) selectBars(s.at.m, p.m);
     } else if (s.q) {
       const by = inside(p.n) - s.n;
-      if (by && (s.does || dy > dx) && change(() => T.move(own(), s.q, by), { join: !!s.does })) { s.n += by; s.does = 'pitch'; sound.hear(ev(s.q).p); }
+      if (by && (s.does || dy > dx) && change(() => T.move(own(), s.q, by), { join: !!s.does })) { s.n += by; s.does = 'pitch'; hear(ev(s.q).p); }
     } else if (!s.touch) showGhost({ ...s.at, v, n: inside(p.n) });
   });
   area.addEventListener('pointerleave', () => { if (!press) ghost.hidden = true; });
@@ -886,7 +895,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const only = sel && span(), from = !typed && !T.isRest(ev(c)) ? c.m : 0;
     try {
       playB.textContent = 'Stop';
-      playing = await sound.play(only ? own() : tune, from, { only, at: (q) => { if (gone) return; place(now, page?.moment(tune, q), 2.6); follow(now); }, done: halt });
+      playing = await sound.play(only ? own() : tune, from, { only, at: (q) => { if (gone) return; place(now, page?.moment(tune, q), 2.6); follow(now); }, done: halt, ...how });
       if (gone) halt();
     } finally { starting = false; }
   }
@@ -917,7 +926,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, P: toggle, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
-        Escape: () => { if (menus.some((x) => x.open)) menus.forEach((x) => { x.open = false; }); else if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
+        Escape: () => { if (shutMenus()) return; if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
     }
     if (!does) return;
@@ -925,14 +934,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     does();
   }
   document.addEventListener('keydown', keys);
-  // After a click on a tool, Space and Enter write music again rather than pressing it twice.
-  for (const x of [tools, tools2, markRow]) x.addEventListener('pointerup', () => setTimeout(() => { if (x.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); }));
-  // A menu closes once something's chosen from it, or something else is pressed.
-  const menus = [menu, transposeM, staffM];
-  menu.addEventListener('toggle', () => menu.style.setProperty('--up', `${innerHeight - menu.getBoundingClientRect().top + 6}px`));
-  const shut = (e) => { for (const x of menus) if (x.open && (e.type === 'click' ? e.target.tagName === 'BUTTON' : !x.contains(e.target))) x.open = false; };
-  root.addEventListener('click', shut);
-  root.addEventListener('pointerdown', shut);
+  // After a click on a button or a menu, Space and Enter write music again rather than pressing it twice.
+  root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
+  const shutMenus = menus(root, [menu, transposeM, staffM, soundM], [soundM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; paint(); } });
 

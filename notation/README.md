@@ -10,8 +10,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   make up the difference; a note too long for its measure goes on into the next, tied. Each staff, and
   a second voice on one, is a line of music: `line(tune, v)` gives one as if it were a tune by itself,
   and what changes notes takes that. What changes measures takes the tune, and changes every line.
-- `staves.js`: which staff each line is on, its clef and its name; adding and taking out staves and
-  second voices. A second voice with nothing in it is let go when he leaves it.
+- `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
+  staves and second voices. A second voice with nothing in it is let go when he leaves it.
 - `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
   dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
   barred again or played over.
@@ -31,10 +31,13 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
 - `box.js`: the box that chords and words are typed in, over the music.
-- `perform.js`: what a tune sounds like, as it's marked, every staff together: repeats, how loud, slurs
-  and staccato, trills, grace notes. A second voice or a piano's other hand with no dynamics of its own
-  goes by the one above it. `play.js` plays it on the lesson pages' piano (`lesson/sound.js`). It tells an iPad that the page
-  plays music (`navigator.audioSession`), or silent mode would mute it.
+- `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
+  how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
+  no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
+  tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
+- `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
+  out so that none drowns another, and which is nearest to what another program's file asks for.
+  `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
   pages. The print window can save them as a PDF.
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
@@ -89,6 +92,23 @@ pressed together, there or on a MIDI keyboard, are a double stop.
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
 
+## Sound
+
+The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
+guitar, a piano, a ukulele or nobody); swing; and how it's played back: slower or faster, on a loop,
+with clicks, and a measure of them first. The first three are the tune's own, kept in its file (as
+other programs have them, apart from who plays the chords) and its link, and undone like anything
+else. A staff that's named Fiddle sounds like one, unless it has had another sound picked for it.
+
+The chords go boom-chuck, as the time signature does: the bass has the root and the fifth in turn (or
+what's under the slash, then the root), two to the measure in 4/4, and a strum comes after each. They
+start with the first chord, change wherever the next one is written, and ring on the tune's last note.
+
+Swing is for eighths in time signatures of quarters and halves. Triplets stay even.
+
+In a shared tune the menu is the listener's: turning the tune down to play it over the chords
+changes nothing for anybody else, nor in a copy they make.
+
 ## For everyone
 
 `/notation/` is the editor for visitors. The first time it opens on an empty tune, which is kept once
@@ -126,4 +146,4 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-public`,
-`-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+`-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

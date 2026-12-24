@@ -5,13 +5,16 @@
      { title, composer, key (sharps, or minus flats), mode, time: [beats, unit], tempo (beats a
        minute, a beat being beatOf()), pickup (ticks, 0 for none), measures, clef? (one of CLEFS,
        treble when there's none), name? (the staff's), lines? }
+     and what it sounds like: sound? (the staff's: one of SOUNDS, a piano when there's none), level?
+       (how loud it is, out of 100), swing? (1 a little, 2 a lot), and who plays along from the chord
+       symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
    ev is the first line of music. A tune with more staves, or a second voice on one, has more lines
-   (staves.js): its lines says what each is, { clef?, name?, brace? } for a staff (brace: joined to
-   the one above, as a piano's are) or { voice: 2 } for a second voice on the staff before it, and
-   each measure's lines has their events, in the same order. What changes the notes takes one line,
+   (staves.js): its lines says what each is, { clef?, name?, sound?, level?, brace? } for a staff
+   (brace: joined to the one above, as a piano's are, and sharing its sound) or { voice: 2 } for a
+   second voice on the staff before it, and each measure's lines has their events, in the same order. What changes the notes takes one line,
    which line() gives as if it were a tune by itself; what changes measures takes the tune.
    An event, a note or a rest: { len, d, dots, p, tie?, tup?, full? }
      len: ticks (Q a quarter note); d: the note's own value without its dot; p: its pitches (none:

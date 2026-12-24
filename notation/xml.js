@@ -2,6 +2,8 @@
 import { Q, VALUE_NAMES, KINDS, CLEFS, full, cap, phase, starts, isRest, lastUsed, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, line, restsFor } from './tune.js';
 import { MARKS } from './marks.js';
 import { staves, nothing } from './staves.js';
+import { SOUNDS, LEVEL, soundCalled } from './sounds.js';
+import { playerOf } from './backing.js';
 
 const STEPS = 'CDEFGAB';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -134,6 +136,14 @@ function writer(tune, { voice, staff, alone, k, chords }) {
   };
 }
 
+/* What a part sounds like, for other programs (MIDI's tenth channel is only for drums). */
+function played({ sound, level, name: called }, p) {
+  if (sound === 'piano' && level === LEVEL && (soundCalled(called) || sound) === sound) return '';
+  const { name, program, xml } = SOUNDS[sound], id = `P${p + 1}-I1`;
+  return `<score-instrument id="${id}"><instrument-name>${name}</instrument-name><instrument-sound>${xml}</instrument-sound></score-instrument>`
+    + `<midi-instrument id="${id}"><midi-channel>${p < 9 ? p + 1 : p + 2}</midi-channel><midi-program>${program}</midi-program><volume>${level}</volume></midi-instrument>`;
+}
+
 /* What every part's measures have alike: { open (its tag), time (when it's shown), left and right
    (its barlines) }. */
 function frame(tune, last, lines) {
@@ -163,7 +173,7 @@ function frame(tune, last, lines) {
 export function toXML(tune, { lines = null, keepBlank = false } = {}) {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines);
   const beat = beatOf(tune), v0 = valueOf(beat);
-  const tempo = `<direction placement="above"><direction-type><metronome><beat-unit>${VALUE_NAMES[v0.d]}</beat-unit>${v0.dots ? '<beat-unit-dot/>' : ''}<per-minute>${tune.tempo}</per-minute></metronome></direction-type><sound tempo="${tune.tempo * beat / Q}"/></direction>`;
+  const tempo = `<direction placement="above"><direction-type><metronome><beat-unit>${VALUE_NAMES[v0.d]}</beat-unit>${v0.dots ? '<beat-unit-dot/>' : ''}<per-minute>${tune.tempo}</per-minute></metronome></direction-type><sound tempo="${tune.tempo * beat / Q}">${tune.swing ? `<swing><first>${tune.swing > 1 ? 2 : 3}</first><second>${tune.swing > 1 ? 1 : 2}</second><swing-type>eighth</swing-type></swing>` : ''}</sound></direction>`;
   // Staves joined with a brace are one part, as a piano's are.
   const parts = [];
   for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
@@ -189,9 +199,10 @@ export function toXML(tune, { lines = null, keepBlank = false } = {}) {
     });
     return out;
   });
-  const names = parts.map(([s]) => s.name || (parts.flat().length > 1 ? '' : 'Melody')).map((name, p) => `<score-part id="P${p + 1}"><part-name>${esc(name)}</part-name></score-part>`);
+  const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : 'Melody'))}</part-name>${played(s, p)}</score-part>`);
+  const chords = tune.chordsBy || tune.chordsLevel !== undefined ? `<miscellaneous><miscellaneous-field name="chords">${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}</miscellaneous-field></miscellaneous>` : '';
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`
-    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}<encoding><software>Notation Station</software></encoding></identification>`
+    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${chords}</identification>`
     + `<part-list>${names.join('')}</part-list>${music.map((x, p) => `<part id="P${p + 1}">${x}</part>`).join('')}</score-partwise>`;
 }
