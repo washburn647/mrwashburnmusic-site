@@ -1,7 +1,7 @@
 /* The Old Time Corner's tunes, as the studio publishes them (/studio/oldtime/ →
    /api/live/oldtime.json) and the Worker checks them (cleanOldTime). The page and the studio read
    the same shape:
-     { tunes: [{ id, title, key?, bpm, beats, start, bars?, secs, stems, mix?, parts, form, score?, hidden? }] }
+     { tunes: [{ id, title, key?, bpm, beats, start, bars?, secs, stems, mix?, parts, form, score?, from?, hidden? }] }
    - stems: one recording per instrument (INSTRUMENTS), all the same length and starting together.
      A file is one of the repo's (oldtime/audio/<name>.mp3) or one Kyle uploaded from the studio
      (/api/live/oldtime/<id>.mp3).
@@ -16,10 +16,12 @@
      ("1-8", "1-7, 9"), when they aren't simply the next ones.
    - form: the parts in the order they're played (["A", "A", "B", "B", ...]).
    - score: the sheet music (MusicXML), the repo's (oldtime/scores/<name>.musicxml) or uploaded
-     (/api/live/oldtime/<id>.musicxml).
+     (/api/live/oldtime/<id>.musicxml). from: the tune of Kyle's in Notation Station it's from,
+     for the studio (notation/from.js).
    - hidden: published but not shown on the page. */
 
 import { measureOf } from './timing.js';
+import { cleanFrom } from '../notation/from.js';
 
 export const INSTRUMENTS = ['fiddle', 'guitar', 'banjo', 'bass', 'dulcimer'];
 export const NAMES = { fiddle: 'Fiddle', guitar: 'Guitar', banjo: 'Banjo', bass: 'Bass', dulcimer: 'Dulcimer' };
@@ -138,6 +140,8 @@ export function cleanOldTime(data) {
     if (score) {
       if (!(REPO_SCORE.test(score) || (uploadOf(score) && score.endsWith('.musicxml')))) return `bad sheet music: ${title}`;
       o.score = score;
+      const from = cleanFrom(t.from);
+      if (from) o.from = from;
     }
     if (t.hidden === true) o.hidden = true;
     tunes.push(o);

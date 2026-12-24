@@ -138,6 +138,8 @@ test('the studio reads chords and form as Kyle types them', () => {
   assert.deepEqual(X.partOf('3/4 D'), { chords: ['3/4 D'], rows: [1] });
   assert.deepEqual(X.partOf('\n  \n'), { chords: [], rows: [] });
   assert.equal(X.chordsText(['D', 'D', 'G', 'D', 'A'], [2, 3]), 'D | D\nG | D | A');
+  assert.equal(X.chordsText(['D', 'G', 'D A'], [2, 1]), 'D | G\n| D A |', 'one measure, not two');
+  assert.deepEqual(X.partOf('D | G\n| D A |'), { chords: ['D', 'G', 'D A'], rows: [2, 1] });
   assert.equal(X.chordsText(['D', 'G'], [2]), 'D | G');
   for (const typed of ['D | D | G | D\nD | D | 3/4 A | D', 'A | D / / A\nE']) {
     const p = X.partOf(typed);

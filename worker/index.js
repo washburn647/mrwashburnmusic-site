@@ -3,9 +3,10 @@
      files kept on the website (decks, pictures, plans, picture library, slide recordings, timings) in a private R2 bucket. Cloudflare Access guards /api/class (Kyle's login),
      and every request is checked here too, so a missing Access rule never opens it up.
    - /api/s/ and /studio/api/s/: a locked box for each private lesson student (see Box).
-   - /studio/api/lessons/ and /studio/api/cues/: the studio's lesson pages (students, pieces,
-     practice library) and video cue sheets, kept in the same private R2 bucket so every device
-     Kyle signs in on sees them (see recordsApi).
+   - /studio/api/lessons/, /studio/api/cues/ and /studio/api/notation/: the studio's lesson pages
+     (students, pieces, practice library), video cue sheets and Notation Station's tunes (with
+     earlier versions of each), kept in the same private R2 bucket so every device Kyle signs in
+     on sees them (see recordsApi).
    - /api/live/ and /studio/api/live/: what Kyle publishes from the studio straight to the
      site (grooves, game options, voice takes, units), read by the games and lessons (see Live).
    - /api/sub/: a substitute's view of the deck Kyle picks for them, opened with a code he
@@ -66,7 +67,7 @@ export default {
       const shut = await prelaunchGate(request, env, url);
       if (shut) return shut;
     }
-    const records = /^\/studio\/api\/(lessons|cues)\/(.*)$/.exec(url.pathname);
+    const records = /^\/studio\/api\/(lessons|cues|notation)\/(.*)$/.exec(url.pathname);
     if (records) {
       if (!env.ACCESS_TEAM || !env.ACCESS_AUD || !env.CLASS_FILES) return reply({ error: 'not set up' }, 503);
       if (!(await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
@@ -469,20 +470,33 @@ async function subApi(request, env, [what, id, extra]) {
 }
 
 /* The studio's records that sync between Kyle's devices (studio/sync.js), one JSON file per
-   record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/.
+   record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/,
+   Notation Station's tunes under notation/tunes/.
    GET    state                      { <kind>: { id: { u, gone } }, ... }
    GET    <kind>/<id>                one record
    PUT    <kind>/<id>?u=&base=       save it; base is the version the device last saw (409 if it changed)
-   DELETE <kind>/<id>?u=&base=       remove it everywhere (kept as a marker so other devices remove it too) */
+   DELETE <kind>/<id>?u=&base=       remove it everywhere (kept as a marker so other devices remove it too)
+
+   With past, earlier versions are kept too, under <base>past/<kind>/<id>/<u>, the last PAST_MOST:
+   the record as it was left whenever it's changed after a rest of PAST_REST or more, one every
+   PAST_EVERY of steady work, and one written over by changes from another device (keep=1).
+   Removing the record removes them.
+   GET    <kind>/<id>/past           { past: [u, ...] }, newest first
+   GET    <kind>/<id>/<u>            one of them
+   PUT    <kind>/<id>/<u>            keep this one (what a device had when newer changes won) */
 export const RECORDS = {
   lessons: { base: 'lessons/', kinds: ['students', 'pieces', 'library'] },
   cues: { base: 'studio/', kinds: ['cues'] },
+  notation: { base: 'notation/', kinds: ['tunes'], past: true },
 };
 const MAX_RECORD = 8 * 1024 * 1024;
+const PAST_REST = 10 * 60 * 1000;
+const PAST_EVERY = 30 * 60 * 1000;
+const PAST_MOST = 40;
 
-export async function recordsApi(request, bucket, { base, kinds }, [what, id, extra]) {
+export async function recordsApi(request, bucket, { base, kinds, past }, [what, id, version, extra]) {
   const method = request.method;
-  if (extra !== undefined) return reply({ error: 'not found' }, 404);
+  if (extra !== undefined || (version !== undefined && !past)) return reply({ error: 'not found' }, 404);
   if (what === 'state' && !id && method === 'GET') {
     const out = {};
     for (const kind of kinds) {
@@ -497,6 +511,8 @@ export async function recordsApi(request, bucket, { base, kinds }, [what, id, ex
   }
   if (!kinds.includes(what) || !id || !ID.test(id)) return reply({ error: 'not found' }, 404);
   const key = `${base}${what}/${id}`;
+  const earlier = `${base}past/${what}/${id}/`;
+  if (version !== undefined) return pastApi(request, bucket, earlier, id, version);
   if (method === 'GET') {
     const o = await bucket.get(key);
     if (!o || (o.customMetadata || {}).gone === '1') return reply({ error: 'not found' }, 404);
@@ -506,19 +522,58 @@ export async function recordsApi(request, bucket, { base, kinds }, [what, id, ex
   const params = new URL(request.url).searchParams;
   const u = Number(params.get('u'));
   if (!u) return reply({ error: 'u needed' }, 400);
-  const now = await bucket.head(key);
-  const have = now ? Number((now.customMetadata || {}).u) || 0 : 0;
+  const was = (await bucket.head(key))?.customMetadata || {};
+  const have = Number(was.u) || 0;
   if (have && String(have) !== params.get('base')) return reply({ u: have }, 409);
   if (method === 'DELETE') {
     await bucket.put(key, '', { customMetadata: { u: String(u), gone: '1' } });
+    const keys = past ? (await listAll(bucket, earlier)).map((o) => o.key) : [];
+    if (keys.length) await bucket.delete(keys);
     return reply({ u });
   }
   const body = await request.text();
   if (body.length > MAX_RECORD) return reply({ error: 'too big' }, 413);
   const rec = JSON.parse(body);
   if (!rec || rec.id !== id) return reply({ error: 'wrong id' }, 400);
-  await bucket.put(key, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: { u: String(u) } });
+  const meta = { u: String(u) };
+  if (past) {
+    let since = Number(was.since) || u;       // when the last earlier version was kept, or it was new
+    if (have && was.gone !== '1' && (params.get('keep') || u - have >= PAST_REST || u - since >= PAST_EVERY)) {
+      const o = await bucket.get(key);
+      if (o) await keepPast(bucket, earlier, have, await new Response(o.body).text());
+      since = u;
+    }
+    meta.since = String(since);
+  }
+  await bucket.put(key, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: meta });
   return reply({ u });
+}
+
+/* A record's earlier versions (dir), each named by its u. */
+async function pastApi(request, bucket, dir, id, version) {
+  if (version === 'past' && request.method === 'GET') {
+    const past = (await listAll(bucket, dir)).map((o) => Number(o.key.slice(dir.length)));
+    return reply({ past: past.sort((a, b) => b - a) });
+  }
+  if (!/^\d{1,16}$/.test(version)) return reply({ error: 'not found' }, 404);
+  if (request.method === 'GET') {
+    const o = await bucket.get(dir + version);
+    if (!o) return reply({ error: 'not found' }, 404);
+    return new Response(o.body, { headers: headers({ 'Content-Type': 'application/json' }) });
+  }
+  if (request.method !== 'PUT') return reply({ error: 'method not allowed' }, 405);
+  const body = await request.text();
+  if (body.length > MAX_RECORD) return reply({ error: 'too big' }, 413);
+  const rec = JSON.parse(body);
+  if (!rec || rec.id !== id || String(rec.u) !== version) return reply({ error: 'wrong id' }, 400);
+  await keepPast(bucket, dir, version, body);
+  return reply({ u: rec.u });
+}
+
+async function keepPast(bucket, dir, u, body) {
+  await bucket.put(dir + u, body, { httpMetadata: { contentType: 'application/json' } });
+  const keys = (await listAll(bucket, dir)).map((o) => o.key).sort((a, b) => Number(b.slice(dir.length)) - Number(a.slice(dir.length)));
+  if (keys.length > PAST_MOST) await bucket.delete(keys.slice(PAST_MOST));
 }
 
 async function listAll(bucket, prefix, meta = true) {

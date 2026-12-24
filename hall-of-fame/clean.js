@@ -9,13 +9,15 @@
      uploaded from the studio, or on this site) and who it's by (credit, creditHref), the blurb
      (a blank line starts a new paragraph), stats (label and value), links (https) and their
      music: a few tunes, each a few bars of MusicXML (the studio keeps a file's first part's first
-     bars, slimmed: music.js), its title and how many of its bars show.
+     bars, slimmed: music.js), its title and how many of its bars show; and from, when it's from
+     one of Kyle's tunes in Notation Station, for the studio (notation/from.js).
 
    Until its reveal, a class's inductees are Kyle's secret: the Worker sends the public only
    sealed(), which keeps the year, the reveal and how many (sealed: true, count). A sealed class
    passes cleanFame too, since that is what the repo's copy holds before a reveal. */
 import { readPic } from '../videos/links.js';
 import { LIVE_PIC } from '../home/clean.js';
+import { cleanFrom } from '../notation/from.js';
 
 export const MAX_CLASSES = 60;
 export const MAX_INDUCTEES = 10;
@@ -60,7 +62,7 @@ export function slug(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'inductee';
 }
 
-/* A tune: { title, xml, bars? }, or null when its xml isn't a MusicXML score (as the studio
+/* A tune: { title, xml, bars?, from? }, or null when its xml isn't a MusicXML score (as the studio
    slims it: no doctype) or is too long. */
 export function fameTune(t) {
   if (!t || typeof t !== 'object') return null;
@@ -69,6 +71,8 @@ export function fameTune(t) {
   const out = { title: str(t.title, 80), xml };
   const bars = Number(t.bars);
   if (Number.isInteger(bars) && bars >= 1 && bars <= MAX_BARS) out.bars = bars;
+  const from = cleanFrom(t.from);
+  if (from) out.from = from;
   return out;
 }
 

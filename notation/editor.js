@@ -46,8 +46,6 @@ const TRIPLET = '<path d="M3 13V8h9M20 8h9v5" fill="none" stroke="currentColor" 
 const REST = '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>';
 const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
 
-const KEY_NAMES = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
-export const keyName = (key, mode) => `${KEY_NAMES[key + 7 + T.MODES[mode]]} ${mode}`;
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const CTRL = MAC ? '⌘' : 'Ctrl+';
@@ -59,7 +57,8 @@ const HELP = [
   ['← →', 'Move'], ['Backspace', 'Take out the note'], ['K', 'Chord'], ['P', 'Play or stop'], [`${CTRL}Z`, 'Undo'],
 ];
 
-/** The editor on host. changed(tune) after every change. Returns { tune, destroy }. */
+/** The editor on host. changed(tune) after every change. Returns { tune, ready, replace, destroy };
+    replace(other) puts another tune's music in place of this one's, as a change that can be undone. */
 export function editor(host, tune, { changed = () => {} } = {}) {
   let c = { m: 0, i: 0 };       // where the next note goes, or the note he picked
   let typed = null;             // the note just written
@@ -280,7 +279,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   const title = h('input', { class: 'ns-title', 'aria-label': 'Title', placeholder: 'Title', maxLength: 120, onchange: () => change(() => { tune.title = title.value.trim(); }) });
   const keyS = h('select', { 'aria-label': 'Key', onchange: () => { const [k, mode] = keyS.value.split(' '); change(() => { tune.key = Number(k); tune.mode = mode; }); keyS.blur(); } },
     ['major', 'minor', 'mixolydian', 'dorian'].map((mode) => h('optgroup', { label: mode[0].toUpperCase() + mode.slice(1) },
-      [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, keyName(k, mode))))));
+      [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, T.keyName(k, mode))))));
   const timeS = h('select', { 'aria-label': 'Time signature', onchange: () => { change(() => { T.setTime(tune, timeS.value.split('/').map(Number)); c = { m: 0, i: 0 }; typed = null; }); fields(); timeS.blur(); } });
   const pickS = h('select', { 'aria-label': 'Pickup', onchange: () => { change(() => { T.setPickup(tune, Number(pickS.value)); c = { m: 0, i: 0 }; typed = null; }); pickS.blur(); } });
   const tempo = h('input', { type: 'number', min: 20, max: 300, 'aria-label': 'Tempo', onchange: () => {
@@ -290,7 +289,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   const beat = h('span', { class: 'ns-beat' });
   function fields() {
     if (title.value !== tune.title) title.value = tune.title;
-    if (![...keyS.options].some((o) => o.value === `${tune.key} ${tune.mode}`)) keyS.append(h('option', { value: `${tune.key} ${tune.mode}` }, keyName(tune.key, tune.mode)));
+    if (![...keyS.options].some((o) => o.value === `${tune.key} ${tune.mode}`)) keyS.append(h('option', { value: `${tune.key} ${tune.mode}` }, T.keyName(tune.key, tune.mode)));
     keyS.value = `${tune.key} ${tune.mode}`;
     const now = tune.time.join('/');
     timeS.replaceChildren(...[...new Set([...T.TIMES, now])].map((t) => h('option', { value: t }, t)));
@@ -505,7 +504,7 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   /* ---- Keys ---- */
 
   function keys(e) {
-    if (help.open || typing(e.target)) return;
+    if (typing(e.target) || document.querySelector('dialog[open]')) return;
     const k = e.key, cmd = e.ctrlKey || e.metaKey;
     let does = null;
     if (cmd) {
@@ -540,5 +539,14 @@ export function editor(host, tune, { changed = () => {} } = {}) {
   refresh();
   const ready = sheet(paper).then((s) => { if (gone) return; page = s; seen.observe(paper); });
   ready.catch(() => say('The music couldn’t be loaded. Check the connection and open it again.'));
-  return { tune, ready, destroy() { gone = true; halt(); seen.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
+  function replace(other) {
+    halt();
+    change(() => {
+      for (const k of Object.keys(tune)) delete tune[k];
+      Object.assign(tune, structuredClone(other));
+      c = { m: 0, i: 0 }; typed = null;
+    });
+    fields();
+  }
+  return { tune, ready, replace, destroy() { gone = true; halt(); seen.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
 }

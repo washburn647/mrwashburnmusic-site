@@ -22,6 +22,10 @@ export const VALUE_NAMES = { 192: 'whole', 96: 'half', 48: 'quarter', 24: 'eight
 export const MODES = { major: 0, minor: 3, dorian: 2, mixolydian: 1 };   // how many fewer sharps than its major
 export const LOW = 24, HIGH = 49;     // F3 to C7
 const STEP_PC = [0, 2, 4, 5, 7, 9, 11];
+const TONICS = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
+/** A key signature's tonic in a mode ("D"), and with it ("D major"). */
+export const tonic = (key, mode) => TONICS[key + 7 + MODES[mode]];
+export const keyName = (key, mode) => `${tonic(key, mode)} ${mode}`;
 const FIFTHS_ORDER = [3, 0, 4, 1, 5, 2, 6];   // F C G D A E B
 
 export const full = (tune) => tune.time[0] * (4 * Q / tune.time[1]);
@@ -39,6 +43,12 @@ export const keyAlter = (key, n) => {
 const rest = (len) => ({ len, d: 0, dots: 0, p: [], full: true });
 const blank = (len, own) => ({ ev: [rest(len)], chords: [], ...(own ? { len } : {}) });
 export const isBlank = (M) => M.ev.every(isRest) && !M.chords.length;
+/** The last measure with anything in it: a finished tune leaves out the empty ones after it. */
+export function lastUsed(tune) {
+  let m = tune.measures.length - 1;
+  while (m > 0 && isBlank(tune.measures[m]) && !tune.measures[m].re && !tune.measures[m].end) m--;
+  return m;
+}
 
 export function newTune({ title = '', time = [4, 4], key = 2, mode = 'major', tempo = 100, measures = 8 } = {}) {
   const tune = { title, composer: '', key, mode, time, tempo, pickup: 0, measures: [] };

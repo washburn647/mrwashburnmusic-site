@@ -7,8 +7,21 @@
 .nt-list button { box-shadow: none; }
 .status { color: #5B6B5F; min-height: 1.3em; margin: -8px 0 12px; }
 .nt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -12px 0 6px; }
-.nt-top .status { margin: 0; text-align: right; }
+.nt-top .status { margin: 0; flex: 1; text-align: right; }
 .nt-top a { color: #5B6B5F; text-decoration: none; padding: 6px 0; }
 .nt-top a:hover, .nt-top a:focus-visible { color: #2F4A3A; text-decoration: underline; }
 body.editing main, body.editing .studio-nav { max-width: 1240px; }
 body.editing main { padding-bottom: 0; }
+
+/* Earlier versions (versions.js). */
+.nt-past { box-sizing: border-box; width: min(960px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; border: 0; border-radius: 20px; padding: 16px 20px; background: #F6F1E4; color: #2F4A3A; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
+.nt-past[open] { display: flex; flex-direction: column; }
+.nt-past::backdrop { background: rgba(47,74,58,.35); }
+.nt-past .bar { margin-bottom: 12px; }
+.nt-past h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.nt-past .status { margin: 0; }
+.nt-past button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.nt-whens { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 9px; margin: 0 -3px; }
+.nt-whens button { flex: none; }
+.nt-whens button[aria-pressed="true"] { background: #2F4A3A; color: #F6F1E4; }
+.nt-paper { flex: 1; min-height: 0; overflow-y: auto; background: #fff; border-radius: 14px; }

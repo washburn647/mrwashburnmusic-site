@@ -1,5 +1,5 @@
 /* A tune (tune.js) as MusicXML, and MusicXML as a tune. */
-import { Q, VALUES, VALUE_NAMES, KINDS, MODES, full, cap, phase, starts, isRest, isBlank, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, LOW, HIGH } from './tune.js';
+import { Q, VALUES, VALUE_NAMES, KINDS, MODES, full, cap, phase, starts, isRest, lastUsed, compound, beatOf, keyAlter, crooked, chordOf, valueOf, midi, LOW, HIGH } from './tune.js';
 
 const STEPS = 'CDEFGAB';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -46,8 +46,7 @@ function harmony(c, offset) {
     own view, so the lines stay put while he types). keepBlank: with the empty measures at the
     end, which a finished file leaves out. */
 export function toXML(tune, { perLine = 0, keepBlank = false } = {}) {
-  let last = tune.measures.length - 1;
-  if (!keepBlank) while (last > 0 && isBlank(tune.measures[last]) && !tune.measures[last].re && !tune.measures[last].end) last--;
+  const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune);
   const beat = beatOf(tune);
   let number = 0, shown = full(tune), line = 0, out = '';
   let held = new Set();

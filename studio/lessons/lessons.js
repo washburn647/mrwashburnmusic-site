@@ -22,6 +22,8 @@ import { cardLabel, KINDS } from '/lesson/cards.js';
 import { editDeck, deckSummary, newDeck } from './decks.js';
 import * as sync from './sync.js';
 import { syncMark } from '../sync.js';
+import { cleanFrom, sameTune } from '/notation/from.js';
+import { pickTune, origin } from '../notation/from.js';
 
 const students = store('students');
 const pieces = store('pieces');
@@ -143,7 +145,7 @@ async function restoreBackup(file) {
   for (const p of Array.isArray(data.pieces) ? data.pieces : []) {
     if (!p || typeof p.id !== 'string' || typeof p.xml !== 'string' || await pieces.get(p.id)) continue;
     try { pieceInfo(p.xml); } catch { continue; }
-    await pieces.put({ id: p.id, name: str(p.name), title: str(p.title), xml: p.xml, parts: Array.isArray(p.parts) ? p.parts.map(str) : [], measures: Number(p.measures) || 0, created: Number(p.created) || Date.now(), setup: cleanSetup(p.setup) });
+    await pieces.put({ id: p.id, name: str(p.name), title: str(p.title), xml: p.xml, parts: Array.isArray(p.parts) ? p.parts.map(str) : [], measures: Number(p.measures) || 0, created: Number(p.created) || Date.now(), setup: cleanSetup(p.setup), ...(cleanFrom(p.from) ? { from: p.from } : {}) });
   }
   for (const e of Array.isArray(data.library) ? data.library : []) {
     if (!e || typeof e.id !== 'string' || !e.item || await library.get(e.id)) continue;
@@ -171,10 +173,14 @@ async function restoreBackup(file) {
 
 /* ---------- Pieces ---------- */
 
+/* A piece from a MusicXML file. A tune from Notation Station (its file has from) that's here already
+   is brought up to date, keeping its name, sections and fingerings. */
 async function addPieceFile(file) {
   const xml = slimXML(await readPieceFile(file));
   const info = pieceInfo(xml);
-  const p = { id: newId(), name: file.name.replace(/\.(mxl|musicxml|xml)$/i, ''), title: info.title, xml, parts: info.parts, measures: info.measures, created: Date.now() };
+  const was = file.from && (await pieces.all()).find((p) => sameTune(p.from, file.from));
+  const p = { ...(was || { id: newId(), name: file.name.replace(/\.(mxl|musicxml|xml)$/i, ''), title: info.title, created: Date.now() }),
+    xml, parts: info.parts, measures: info.measures, ...(file.from ? { from: file.from } : {}) };
   await pieces.put(p);
   return p;
 }
@@ -223,7 +229,9 @@ function choosePiece() {
     };
     fill();
     dlg.append(
-      h('div', { class: 'bar' }, h('button', { class: 'primary', onclick: () => file.click() }, 'Add MusicXML file'), file, h('span', { class: 'grow' }), h('button', { onclick: () => done(null) }, 'Cancel')),
+      h('div', { class: 'bar' }, h('button', { class: 'primary', onclick: () => file.click() }, 'Add MusicXML file'), file,
+        h('button', { onclick: async () => { const f = await pickTune(); if (f) done(await addPieceFile(f)); } }, 'From Notation Station'),
+        h('span', { class: 'grow' }), h('button', { onclick: () => done(null) }, 'Cancel')),
       h('div', { class: 'bar' }, filter, sortSelect(fill)),
       list,
     );
@@ -280,6 +288,7 @@ async function showLibrary() {
       h('div', { class: 'libitem' },
         h('input', { class: 'item-title', value: pieceName(p), 'aria-label': 'Piece name', onchange: (ev) => { p.title = ev.target.value; pieces.put(p); } }),
         h('small', {}, [pieceSmall(p), `${Math.round(p.xml.length / 1024)} KB`].filter(Boolean).join(' · ')),
+        p.from ? origin(p.from, async (f) => { await addPieceFile(f); showLibrary(); }) : null,
         h('button', { class: 'icon', title: 'Play', onclick: () => {
           const keep = (next) => { p.setup = cleanSetup(next); pieces.put(p); };
           openPlayer(document.body, { xml: p.xml, title: pieceName(p), setup: cleanSetup(p.setup), onSave: keep, onClose: keep });
@@ -297,7 +306,9 @@ async function showLibrary() {
         e.item.deck && h('button', { class: 'icon', title: 'Edit deck', onclick: async () => { const d = await editDeck(e.item.deck, e.item.title); if (d) { e.item.deck = d; await library.put(e); showLibrary(); } } }, '🃏'),
         confirmButton('×', 'Remove?', async () => { await library.delete(e.id); showLibrary(); }))))),
     h('h2', {}, 'Pieces'),
-    h('div', { class: 'bar' }, h('button', { onclick: () => file.click() }, 'Add MusicXML files'), file, h('span', { class: 'grow' }), pieceSearch, sortSelect(fillPieces)),
+    h('div', { class: 'bar' }, h('button', { onclick: () => file.click() }, 'Add MusicXML files'), file,
+      h('button', { onclick: async () => { const f = await pickTune(); if (f) { await addPieceFile(f); showLibrary(); } } }, 'From Notation Station'),
+      h('span', { class: 'grow' }), pieceSearch, sortSelect(fillPieces)),
     pieceList,
   );
   fillPieces();

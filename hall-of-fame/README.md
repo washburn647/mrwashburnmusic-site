@@ -13,7 +13,7 @@ linked from the homepage's Hall of Fame place.
   staff is `MELODY` in `fame.js`.
 - **Their music** (`music.js`): up to three tunes, a few bars each, under the picture, with the
   tunes' titles to pick one; none for someone who isn't a musician. Kyle adds a MusicXML file
-  (`.musicxml`, `.xml` or `.mxl`) in the studio, which keeps its first part's first 8 bars,
+  (`.musicxml`, `.xml` or `.mxl`), or a tune from Notation Station, in the studio, which keeps its first part's first 8 bars,
   slimmed (no titles, credits or layout), and how many of them show (4 to start). The page draws
   them with OpenSheetMusicDisplay (`lesson/vendor`, loaded only then), the bars shared evenly
   between the lines when they don't fit on one.
