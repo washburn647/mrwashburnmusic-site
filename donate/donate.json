@@ -1,5 +1,5 @@
 {
- "link": "",
+ "link": "https://ko-fi.com/mrwashburn",
  "about": {
   "fund": "Pays for the site every month. The more it builds up, the more the site can do.",
   "charity": "Given to a local cause at the end of each season."
@@ -30,15 +30,15 @@
    "month": "2026-12",
    "costs": [
     {
-     "name": "Claude",
+     "name": "Computer Goblin Salary",
      "amount": 20
     },
     {
-     "name": "Cloudflare",
+     "name": "Website Hosting",
      "amount": 5
     },
     {
-     "name": "Domain name",
+     "name": "mrwashburn.com Domain",
      "amount": 0.87
     }
    ],
