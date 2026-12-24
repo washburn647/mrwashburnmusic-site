@@ -511,7 +511,18 @@ test('the grown-ups\' tour: only on that side, only when asked, each stop with i
   await p.waitForSelector('.place');
   await p.waitForSelector('#tour:not([hidden])');
   assert.equal(await p.locator('.tour-card').isVisible(), false, 'it never opens by itself');
+  // It asks first: the video tour is a link to /tour/; × and Esc put it away.
   await p.click('#tour');
+  assert.equal(await p.locator('a.tour-choice').getAttribute('href'), '/tour/');
+  assert.deepEqual(await p.locator('.tour-choice').allInnerTexts(), ['▶\nVideo tour', '➜\nGuided tour']);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.tour-pick').isVisible(), false);
+  await p.click('#tour');
+  await p.click('.tour-pick .tour-close');
+  assert.equal(await p.locator('.tour-pick').isVisible(), false);
+  await p.click('#tour');
+  await p.click('button.tour-choice');
+  assert.equal(await p.locator('.tour-pick').isVisible(), false);
   const seen = [];
   for (;;) {
     const pic = p.locator('.tour-pic');
@@ -527,6 +538,7 @@ test('the grown-ups\' tour: only on that side, only when asked, each stop with i
   assert.equal(await p.evaluate(() => document.activeElement.id), 'tour');
   // Esc ends it too; arrows walk it.
   await p.click('#tour');
+  await p.click('button.tour-choice');
   await p.keyboard.press('ArrowRight');
   assert.equal(await p.textContent('.tour-count'), `2 of ${REPO.tour.length}`);
   await p.keyboard.press('Escape');
@@ -544,6 +556,7 @@ test('the tour: a stop whose thing is not on the page is passed by; a homepage f
   home.tour = [{ id: 'a', title: 'One', text: 'Hi' }, { id: 'b', title: 'Museum', text: '', at: 'place:museum' }, { id: 'c', title: 'Two', text: '', at: 'sound' }];
   let { p, ctx, errors } = await open('/#grownups', { home });
   await p.click('#tour');
+  await p.click('button.tour-choice');
   assert.equal(await p.textContent('.tour-count'), '1 of 2');
   await p.click('.tour-next');
   assert.equal(await p.textContent('.tour-title'), 'Two');
@@ -553,6 +566,7 @@ test('the tour: a stop whose thing is not on the page is passed by; a homepage f
   delete old.tour;
   ({ p, ctx, errors } = await open('/#grownups', { home: old }));
   await p.click('#tour');
+  await p.click('button.tour-choice');
   assert.equal(await p.textContent('.tour-title'), REPO.tour[0].title);
   assert.deepEqual(errors, []);
   await ctx.close();

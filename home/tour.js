@@ -1,5 +1,6 @@
 /* The grown-ups' tour of the homepage: a Tour button by Sound on, on the grown-ups side only.
-   It never opens by itself. Its stops are in home.json's tour (Kyle edits them in the studio's
+   It never opens by itself. It asks first: Video tour (the site tour's videos, /tour/) or
+   Guided tour (this). Its stops are in home.json's tour (Kyle edits them in the studio's
    Homepage tool, Tour tab; clean.js says what they may hold). Each stop lights up one thing on
    the page with a short card, or sits in the middle, and may show a picture; a stop whose thing
    isn't on the page is passed by. Esc, ×, or a click outside the card ends it.
@@ -14,13 +15,12 @@ let all = [];       // the stops, as home.json has them
 let stops = [];     // those this page can show now
 let at = -1;
 let parts = null;   // { shade, ring, card, title, pic, text, count, back, next }
+let pick = null;    // the Video tour / Guided tour card
 
 /* The stops to give, from home.json (home.js calls this once it has loaded). */
 export function setTour(list) {
   all = Array.isArray(list) ? list : [];
-  button.hidden = !all.length;
 }
-button.hidden = true;
 
 function el(tag, cls, ...kids) {
   const n = document.createElement(tag);
@@ -61,6 +61,40 @@ function build() {
   next.addEventListener('click', () => (at === stops.length - 1 ? end() : go(at + 1)));
   document.body.append(shade, ring, card);
   return { shade, ring, card, title, pic, text, count, back, next };
+}
+
+/* Video tour or Guided tour. */
+function ask() {
+  if (!pick) {
+    const video = el('a', 'tour-choice', el('span', 'tour-choice-icon', '▶'), 'Video tour');
+    video.href = '/tour/';
+    const guided = el('button', 'tour-choice', el('span', 'tour-choice-icon', '➜'), 'Guided tour');
+    guided.type = 'button';
+    guided.addEventListener('click', () => { unask(); start(); });
+    const close = el('button', 'tour-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => { unask(); button.focus(); });
+    const shade = el('div', 'tour-shade tour-pick-shade');
+    shade.addEventListener('click', () => { unask(); button.focus(); });
+    const card = el('div', 'tour-pick', close, el('div', 'tour-choices', video, guided));
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', 'Tour');
+    document.body.append(shade, card);
+    pick = { shade, card, video };
+  }
+  document.body.classList.add('picking');
+  addEventListener('keydown', pickKey);
+  pick.video.focus();
+}
+
+function unask() {
+  document.body.classList.remove('picking');
+  removeEventListener('keydown', pickKey);
+}
+
+function pickKey(e) {
+  if (e.key === 'Escape') { unask(); button.focus(); }
 }
 
 function start() {
@@ -129,4 +163,4 @@ function place() {
   card.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, top))}px`;
 }
 
-button.addEventListener('click', start);
+button.addEventListener('click', () => (all.length ? ask() : (location.href = '/tour/')));
