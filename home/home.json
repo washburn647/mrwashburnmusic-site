@@ -513,6 +513,26 @@
   {
    "file": "video-charlie.jpg",
    "y": 20
+  },
+  {
+   "file": "video-green-hills-dome.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-green-hills-mountains.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-no-more-pie.jpg",
+   "y": 25
+  },
+  {
+   "file": "video-green-hills-sunrise.jpg",
+   "y": 10
+  },
+  {
+   "file": "video-spectrogram.jpg",
+   "y": 25
   }
  ],
  "shuffle": true,

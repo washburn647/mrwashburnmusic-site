@@ -441,9 +441,9 @@ function photosTab() {
         h('div', { class: 'row' },
           p ? arrows(shown, i, file) : null,
           p ? h('button', { onclick: () => { shown.splice(i, 1); changed(); } }, added ? 'Remove' : 'Hide')
-            : h('button', { disabled: shown.length >= 12, onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
+            : h('button', { disabled: shown.length >= 16, onclick: () => { shown.push({ file, y: 20 }); changed(); } }, 'Show')));
     })),
-    h('button', { class: 'add', disabled: shown.length >= 12, onclick: () => upload.click() }, '+ Add a photo'),
+    h('button', { class: 'add', disabled: shown.length >= 16, onclick: () => upload.click() }, '+ Add a photo'),
     upload
   ];
 }
