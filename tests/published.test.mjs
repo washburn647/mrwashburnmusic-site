@@ -13,11 +13,13 @@ import { cleanVideos } from '../videos/links.js';
 import { clean as cleanDonate } from '../donate/ledger.js';
 import { complete } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
+import { cleanCourses } from '../courses/clean.js';
 import { cleanOldTime, fileSrc } from '../oldtime/clean.js';
 
 const ROOT = new URL('../', import.meta.url);
 const repo = (file) => JSON.parse(fs.readFileSync(new URL(file, ROOT), 'utf8'));
 const CHECKS = {
+  'courses/courses.json': cleanCourses,
   'donate/donate.json': cleanDonate,
   'games/name-that-tune/tunes.json': cleanTunes,
   'games/options.json': complete,

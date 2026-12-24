@@ -22,6 +22,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
    test. published.test.mjs checks the real ones, and that this list has them all. */
 export const FIXED = {
   'assets/patterns/units.json': 'units.json',
+  'courses/courses.json': 'courses.json',
   'donate/donate.json': 'donate.json',
   'games/name-that-tune/tunes.json': 'tunes.json',
   'games/options.json': 'options.json',
@@ -89,6 +90,7 @@ export function startMock({ headers = false } = {}) {
         if (u.pathname === '/api/live/fresh.json') return j(state.fresh || { stamps: {} });
         if (u.pathname === '/api/live/museum.json') return j(fixed('museum/museum.json'));
         if (u.pathname === '/api/live/library.json') return j(fs.readFileSync(path.join(ROOT, 'library', 'library.json'), 'utf8'));
+        if (u.pathname === '/api/live/courses.json') return j(fixed('courses/courses.json'));
         if (u.pathname === '/api/live/oldtime.json') return j(fixed('oldtime/oldtime.json'));
         // The radio's link finder (radioFind in worker/index.js): a made-up station site.
         if (u.pathname === '/api/radio/find') {

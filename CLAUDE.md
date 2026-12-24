@@ -26,10 +26,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help, the Donation Station, the Old Time Corner and the Hall of Fame have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions, the Donation Station's months, the old time tunes and the Hall of Fame's classes go straight to the live
+News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help, the Donation Station, the Old Time Corner, the Courses and the Hall of Fame have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions, the Donation Station's months, the old time tunes, the courses and the Hall of Fame's classes go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json`, `oldtime/oldtime.json` (and its audio and sheet music), `hall-of-fame/fame.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json`, `oldtime/oldtime.json` (and its audio and sheet music), `courses/courses.json`, `hall-of-fame/fame.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls. `.github/workflows/pull-live.yml` also does this each night, committing to `main` when something changed.
 
 **Tests never read those files as they are.** The mock server gives the browser fixed copies from
@@ -270,6 +270,20 @@ form, chords and sheet music following along. Read `oldtime/README.md` first.
   publishes them; uploads are kept in the LIVE namespace's object (`otfile`).
 - Nothing about a visitor is kept or sent: what's shown (animals, chords, sheet music) stays on
   the device. Tests: `tests/oldtime.test.mjs`.
+
+## Courses (`courses/`, `studio/courses/`)
+
+Kyle's online lessons, starting with guitar: each course is a map of lessons that branches and
+comes back together, and a lesson is a run of steps (videos, words, questions, places to find on
+the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` first.
+
+- Kyle makes the maps his own at `/studio/courses/` and publishes them (`/api/live/courses.json`,
+  checked by `courses/clean.js`). Never reword or rearrange `courses.json` for him.
+- Nothing is locked: the map only points out what's next. Stars stay on the device; nothing about
+  a student is kept or sent.
+- Mic steps don't listen yet. They will use the site's tuner and metronome, built separately:
+  don't write another tuner, metronome or listener here.
+- Tests: `tests/courses.test.mjs`.
 
 ## Notation Station (`notation/`, `studio/notation/`)
 

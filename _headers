@@ -33,6 +33,9 @@
 /musician-maker/*
   X-Robots-Tag: noindex, nofollow
 
+/courses/*
+  X-Robots-Tag: noindex, nofollow
+
 /videos/*
   X-Robots-Tag: noindex, nofollow
 

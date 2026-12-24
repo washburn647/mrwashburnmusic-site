@@ -1,0 +1,27 @@
+/* The map of a course (map.js), on the course page and in the studio. */
+.map { overflow-x: auto; }
+.map-in { position: relative; min-width: calc(var(--cols) * 54px); }
+.map-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.map-lines path { fill: none; stroke: #B5AE9C; stroke-width: 2; }
+.map-lines marker path { fill: #B5AE9C; stroke: none; }
+.tile {
+  --c: #5E7D4F;
+  position: absolute;
+  left: calc(var(--x) / var(--cols) * 100% + 4px);
+  width: calc(var(--w) / var(--cols) * 100% - 8px);
+  height: 56px;
+  box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 4px 8px;
+  border: 2.5px solid var(--c);
+  border-radius: 16px;
+  background: #fff;
+  color: #2F4A3A;
+  text-align: center; text-decoration: none;
+  font-size: 15px; line-height: 1.12; font-weight: 500;
+}
+.tile .words { min-width: 0; overflow-wrap: break-word; }
+.tile.song { background: color-mix(in srgb, var(--c) 24%, #fff); font-weight: 600; }
+.tile.label { height: 40px; margin-top: 8px; border: 0; border-radius: 20px; background: var(--c); color: #fff; font-weight: 600; font-size: 16px; }
+.tile.soon { border-style: dashed; background: transparent; color: #6E7A70; }
+@media (max-width: 480px) { .tile { font-size: 13.5px; padding: 4px 5px; } .tile.label { font-size: 15px; } }
