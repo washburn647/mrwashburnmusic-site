@@ -13,7 +13,7 @@ export async function sheet(host) {
   const O = await loadOSMD();
   const osmd = new O.OpenSheetMusicDisplay(host, {
     autoResize: false, backend: 'svg', drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawCredits: false,
-    drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true,
+    drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
   });
   const r = osmd.EngravingRules;
   r.PageLeftMargin = r.PageRightMargin = 1;
@@ -76,15 +76,39 @@ export async function sheet(host) {
     return { m: best, i: xs.indexOf(Math.min(...xs)), n: Math.round(TOP - (y - b.y) / (b.sp / 2)) };
   }
 
+  const yOf = (b, n) => b.y + (TOP - n) * b.sp / 2;
+  /* From above the staff to below it, and as far as these pitches go. */
+  const tall = (b, p) => [Math.min(b.y - 2.5 * b.sp, ...p.map((x) => yOf(b, x.n) - 1.4 * b.sp)), Math.max(b.y + 6.5 * b.sp, ...p.map((x) => yOf(b, x.n) + 1.4 * b.sp))];
+
   /* A place on the page: x, the middle of what's there, and into, where a note written there goes
      (an empty measure's rest is in the middle of it, but its first note is at the beginning). */
   function column(tune, { m, i }) {
     const b = boxes[m], M = tune.measures[m];
     if (!b || !M?.ev[i]) return null;
-    const into = xAt(m, starts(M)[i]);
-    return { x: M.ev[i].full ? b.rest : into, into, y: b.y, sp: b.sp, box: b };
+    const into = xAt(m, starts(M)[i]), [top, bottom] = tall(b, M.ev[i].p);
+    return { x: M.ev[i].full ? b.rest : into, into, top, bottom, sp: b.sp, box: b };
   }
-  const yOf = (b, n) => b.y + (TOP - n) * b.sp / 2;
 
-  return { draw, hit, column, xAt, yOf, get took() { return took; }, get boxes() { return boxes; } };
+  /* A stretch of the tune on the page: a box round it on each line of music, { x, x2, top, bottom }. */
+  function around(tune, a, b) {
+    const out = [];
+    const left = (m, i) => {
+      const box = boxes[m], s = starts(tune.measures[m]);
+      if (!i) return m && boxes[m - 1]?.y === box.y ? box.x : Math.max(box.x, box.begin - 1.8 * box.sp);
+      const x = xAt(m, s[i]);
+      return Math.max(x - 1.8 * box.sp, (x + xAt(m, s[i - 1])) / 2);
+    };
+    for (let m = a.m; m <= b.m; m++) {
+      const box = boxes[m], M = tune.measures[m];
+      if (!box || !M) continue;
+      const from = m === a.m ? a.i : 0, to = m === b.m ? b.i : M.ev.length - 1;
+      const [top, bottom] = tall(box, M.ev.slice(from, to + 1).flatMap((e) => e.p));
+      const x = left(m, from), x2 = to + 1 < M.ev.length ? left(m, to + 1) : box.x2, last = out.at(-1);
+      if (last?.y === box.y) Object.assign(last, { x2, top: Math.min(last.top, top), bottom: Math.max(last.bottom, bottom) });
+      else out.push({ x, x2, top, bottom, y: box.y, sp: box.sp });
+    }
+    return out;
+  }
+
+  return { draw, hit, column, around, xAt, yOf, get took() { return took; }, get boxes() { return boxes; } };
 }

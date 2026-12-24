@@ -66,6 +66,8 @@ is kept on the device; nothing else is kept or sent (only the site's counts, `as
 5. Sheet music, if there is some: a MusicXML file (or .mxl). Each part's measures are the ones
    after the part before; give a part its own (`1-7, 9`) when they aren't, as with first and
    second endings.
+   **From Notation Station** brings a tune written there, and fills in what isn't here yet: the
+   title, key, parts, chords and form (`studio/oldtime/tune.js`), to check. Start a new tune with it.
 6. **Try** opens the page with the draft, and **Publish to site** puts it on the site
    (`PUT /studio/api/live/oldtime`, checked by `cleanOldTime`). **Hidden** keeps a published tune
    off the list.

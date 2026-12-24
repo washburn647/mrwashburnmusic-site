@@ -124,7 +124,7 @@ first time, the best kept on the device. No leaderboard.
   what the studio publishes (the Worker uses it too).
 - `/studio/tunes/` (Name That Tune, in the studio's Games section): Add from MusicXML (`.musicxml`,
   `.xml` or `.mxl`; `melody.js` takes the first part's top line, and its first two bars as the
-  opening), then its name, a picture, how much of it opens and how fast, ▶ to hear the opening,
+  opening) or from Notation Station, then its name, a picture, how much of it opens and how fast, ▶ to hear the opening,
   and Copy Cat's songs on or off. A draft stays on that device until "Publish to site" puts it on
   `/api/live/tunes.json`; `tunes.json` is the repo's copy (`tools/pull_live.py`). Try opens the
   game with the draft, even while it's coming soon. Only songs that are traditional or out of

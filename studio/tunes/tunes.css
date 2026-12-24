@@ -3,7 +3,7 @@
 .status.draft { color: #A8743A; }
 a.button { display: inline-block; text-decoration: none; color: inherit; border-radius: 12px; padding: 8px 14px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
-.tn-add { margin-bottom: 16px; }
+.tn-add { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .tn-list { display: grid; gap: 10px; max-width: 760px; }
 .card { background: #fff; border-radius: 18px; padding: 10px 14px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .tn-head { display: flex; align-items: center; gap: 10px; }

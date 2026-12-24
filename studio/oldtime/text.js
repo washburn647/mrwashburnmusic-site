@@ -64,12 +64,14 @@ function measuresIn(text, prev) {
 /* Just the chords (partOf). */
 export const chordsOf = (text) => partOf(text).chords;
 
-/* The other way: a line for each row ("D | D | G | D A"). */
+/* The other way: a line for each row ("D | D | G | D A"). A measure of two chords on a line of its
+   own has its barlines ("| D A |"), or it would read as two. */
 export function chordsText(chords, rows) {
   const lines = [];
   let i = 0;
   for (const n of rows?.length > 1 ? rows : [chords.length]) {
-    lines.push(chords.slice(i, i + n).join(' | '));
+    const line = chords.slice(i, i + n).join(' | ');
+    lines.push(n === 1 && measuresIn(line).length > 1 ? `| ${line} |` : line);
     i += n;
   }
   return lines.join('\n');
