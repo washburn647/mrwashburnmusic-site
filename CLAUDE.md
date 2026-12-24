@@ -26,10 +26,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help and the Donation Station have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions and the Donation Station's months go straight to the live
+News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help, the Donation Station and the Hall of Fame have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions, the Donation Station's months and the Hall of Fame's classes go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json`, `hall-of-fame/fame.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls. `.github/workflows/pull-live.yml` also does this each night, committing to `main` when something changed.
 
 **Tests never read those files as they are.** The mock server gives the browser fixed copies from
@@ -258,6 +258,18 @@ homepage shows this month at a glance). Read `donate/README.md` first.
   and goals in the studio; the share-out rules are `book()` in `donate/ledger.js` (the operating
   fund until this month and next are covered, then 45/45/10).
 - Never store or show who gave: only each month's total. Tests: `tests/donate.test.mjs`.
+
+## Hall of Fame (`hall-of-fame/`, `studio/fame/`)
+
+Kyle's yearly class of inductees, each with a blurb, picture, stats, links and a few bars of their
+music (MusicXML); before a class's
+reveal the page counts down over rests on a staff (the inductees are its notes). Read `hall-of-fame/README.md` first.
+
+- **The picks are secret until the reveal.** The Worker sends the public a class only once its
+  time has come (`sealed` in `hall-of-fame/clean.js`). Never put an unrevealed class's inductees
+  (names, blurbs, pictures) in the repo, a commit, a PR or any public file: Kyle publishes them
+  from the studio (a thread hands them over as a file for its Open file, in project files).
+- Pictures need a credit (most come from Wikimedia Commons). Tests: `tests/fame.test.mjs`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)
 
