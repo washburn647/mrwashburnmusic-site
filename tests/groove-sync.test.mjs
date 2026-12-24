@@ -53,14 +53,16 @@ after(async () => {
 });
 
 /* A device: its own profile, with /studio/api/grooves/ answered by the Worker's code. had: the
-   grooves it has from before sync existed. offline(on): the site can't be reached. */
+   grooves it has from before sync existed. offline(on): the site can't be reached.
+   beforePut(fn): fn() before its Basic next gets there. */
 async function device(bucket, { had = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
-  let down = false;
+  let down = false, first = null;
   await ctx.route('**/studio/api/grooves/**', async (route) => {
     if (down) { await route.abort(); return; }
     const q = route.request();
     const path = new URL(q.url()).pathname.slice('/studio/api/grooves/'.length);
+    if (first && q.method() === 'PUT' && path === 'grooves/basic') { const fn = first; first = null; await fn(); }
     const res = await W.recordsApi(new Request(q.url(), { method: q.method(), body: q.postData() || undefined }),
       bucket, W.RECORDS.grooves, path.split('/').map(decodeURIComponent));
     await route.fulfill({ status: res.status, headers: { 'Content-Type': 'application/json' }, body: await res.text() });
@@ -69,6 +71,7 @@ async function device(bucket, { had = null } = {}) {
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.offline = (on) => { down = on; };
+  page.beforePut = (fn) => { first = fn; };
   const open = async () => { await page.goto(mock.base + '/studio/groove/'); await page.waitForSelector('canvas.grid'); };
   if (had) {
     await page.goto(mock.base + '/studio/groove/groove.css');
@@ -150,21 +153,49 @@ test('the same groove changed on both: the notes of both stay, on both', async (
   await ipad.keyboard.press('Enter');
   await synced(ipad);
   await pc.waitForFunction(() => document.querySelector('.syncmark')?.title === 'Offline');
-  // Back, it gets the iPad's change, and undoes only its own.
+  // Back, it gets the iPad's change, and another that goes up while the two are put together.
   pc.offline(false);
+  pc.beforePut(async () => {
+    await layer(ipad, 'Bass');
+    await note(ipad, 31, 6);
+    await ipad.evaluate(() => window.dispatchEvent(new Event('online')));
+    await synced(ipad);
+  });
   await pc.evaluate(() => window.dispatchEvent(new Event('online')));
   await pc.waitForFunction(() => document.querySelector('select.pick option').textContent === 'Basic two');
+  await pc.waitForFunction((n) => JSON.parse(localStorage.getItem('mwm-groove-lab-1')).grooves[0].versions['2/4'].layers.bass[0].notes.length === n, was.length + 3);
   await synced(pc);
   const now = await bass(pc);
-  assert.equal(now.length, was.length + 2);
-  assert.deepEqual(now.slice(-2).map((n) => n.s), [30, 31]);
+  assert.deepEqual(now.slice(-3).map((n) => n.s), [30, 31, 31]);
   assert.equal((await grooves(pc))[0].key, 7);
   // The Worker keeps it as each device had it, too.
-  assert.equal([...bucket.m.keys()].filter((k) => k.startsWith('studio/past/grooves/basic/')).length, 2);
+  const past = [...bucket.m].filter(([k]) => k.startsWith('studio/past/grooves/basic/'))
+    .map(([, o]) => JSON.parse(o.body).groove.versions['2/4'].layers.bass[0].notes.slice(was.length).map((n) => n.s).join());
+  assert.ok(past.includes('30') && past.includes('31,31'), JSON.stringify(past));
   await ipad.open();
   await ipad.waitForFunction(() => document.querySelector('details[data-pop=groove] summary').textContent.startsWith('G major'));
   await synced(ipad);
   assert.deepEqual(await grooves(ipad), await grooves(pc));
+  assert.deepEqual(errors, []);
+});
+
+test('a name being typed as another device’s change to the groove comes in is kept, with the change', async () => {
+  const bucket = memBucket();
+  const pc = await device(bucket);
+  await synced(pc);
+  const ipad = await device(bucket);
+  await synced(ipad);
+  await layer(ipad, 'Bass');
+  await note(ipad, 31, 1);
+  await synced(ipad);
+  const was = (await bass(pc)).length;
+  await pc.click('details[data-pop=groove] summary');
+  await pc.fill('.panel input.name', 'Typed');
+  await pc.evaluate(() => window.dispatchEvent(new Event('online')));
+  await pc.waitForFunction((n) => JSON.parse(localStorage.getItem('mwm-groove-lab-1')).grooves[0].versions['2/4'].layers.bass[0].notes.length === n, was + 1);
+  await synced(pc);
+  assert.equal((await names(pc))[0], 'Typed');
+  assert.equal(JSON.parse(bucket.m.get('studio/grooves/basic').body).groove.name, 'Typed');
   assert.deepEqual(errors, []);
 });
 

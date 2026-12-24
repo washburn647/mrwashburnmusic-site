@@ -152,6 +152,22 @@ test('a palm resting beside the Pencil writes nothing', async () => {
   assert.deepEqual(errors, []);
 });
 
+test('a finger or a Pencil on a grid as the page is built again leaves the next finger writing', async () => {
+  await fresh('Bass');
+  // Here, nothing hears that they lifted.
+  for (const [pointerType, s] of [['touch', 4], ['pen', 9]]) {
+    const r = await roll();
+    await page.$eval('.gridwrap.roll canvas', (c, [type, x, y]) => c.dispatchEvent(new PointerEvent('pointerdown',
+      { pointerId: 77, pointerType: type, clientX: x, clientY: y, buttons: 1, bubbles: true })), [pointerType, ...at(r, 20, 3)]);
+    await layer('Drums');
+    await layer('Bass');
+    await wait(550);
+    await fingers([at(r, s, 5)], [at(r, s, 5)], { steps: 1 });
+  }
+  assert.deepEqual((await notes()).map((n) => n.s), [4, 9]);
+  assert.deepEqual(errors, []);
+});
+
 test('it fits an iPad both ways up: controls a finger can press, each row of them one line, and the notes near the top', async () => {
   await page.selectOption('select.pick', { label: 'Rusty\'s Groove' });
   await layer('Band');

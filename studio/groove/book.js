@@ -27,7 +27,7 @@ let future = [];
 let changedElsewhere = () => {};
 let wrote = () => {}; // tells sync there's something new, once it's running
 
-const pack = () => new Map(grooves.map((G) => [G.id, JSON.stringify(G)]));
+const pack = (list = grooves) => new Map(list.map((G) => [G.id, JSON.stringify(G)]));
 
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ grooves, settings, stamps, bases })); } catch { /* not kept */ }
@@ -51,12 +51,14 @@ export async function open(elsewhere) {
 window.addEventListener('storage', (e) => {
   if (e.key !== KEY || !e.newValue) return;
   const was = JSON.parse(e.newValue);
-  grooves = checkGrooves(was.grooves);
+  const list = checkGrooves(was.grooves);
   stamps = was.stamps || null;
   bases = was.bases || {};
-  const now = pack();
+  const now = pack(list);
   const { ids, moved } = changes(now);
+  // Only its settings: the grooves here stay the ones the page holds.
   if (!ids.length && !moved) return;
+  grooves = list;
   kept = now;
   past = [];
   future = [];
@@ -142,11 +144,11 @@ const sameOrder = () => { kept = new Map(grooves.map((G) => [G.id, kept.get(G.id
 
 /* A groove another device changed (json, u) or removed (null) takes this device's place. Its undo
    steps go: they would undo the other device's change. If the page shows it, the page is built
-   again now: what he does next is to this one. */
-function take(id, json, u) {
+   again now: what he does next is to this one. base: what of it is on the site, if there's more here. */
+function take(id, json, u, base) {
   put(id, json);
   if (json) { kept.set(id, json); stamps[id] = u; } else { kept.delete(id); delete stamps[id]; }
-  delete bases[id];
+  if (base) bases[id] = base; else delete bases[id];
   sameOrder();
   const other = (step) => !step.was.list.some(([x]) => x === id);
   past = past.filter(other);
@@ -192,7 +194,7 @@ const shelf = {
     const mine = JSON.parse(here);
     const [groove] = checkGrooves([join(JSON.parse(base.json), ...(stamps[id] > rec.u ? [theirs, mine] : [mine, theirs]))]);
     const u = Math.max(Date.now(), stamps[id] + 1, rec.u + 1);
-    take(id, JSON.stringify(groove), u);
+    take(id, JSON.stringify(groove), u, { u: rec.u, json: JSON.stringify(theirs) });
     return { id, u, groove };
   },
 };

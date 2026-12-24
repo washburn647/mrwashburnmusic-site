@@ -192,6 +192,24 @@ test('Undo goes to where the change was made: a groove deleted, a note in anothe
   assert.deepEqual(errors, []);
 });
 
+test('open in two tabs: a setting changed in one leaves the notes written in the other, which shows in both', async () => {
+  await layer('Drums');
+  const other = await page.context().newPage();
+  await other.goto(mock.base + '/studio/groove/');
+  await other.waitForSelector('canvas.grid');
+  await other.click('.tempo button:has-text("126")');
+  await wait(200);
+  const drums = async () => (await saved()).grooves[0].versions['2/4'].layers.drums[0].notes.length;
+  const had = await drums();
+  const box = await page.locator('.gridwrap.hits canvas').boundingBox();
+  await page.mouse.click(box.x + box.width - 6, box.y + 10);
+  assert.equal(await drums(), had + 1);
+  const count = (p) => p.locator('.layer-tab:has-text("Drums") small').innerText();
+  await other.waitForFunction((text) => [...document.querySelectorAll('.layer-tab small')].some((el) => el.innerText === text), await count(page));
+  await other.close();
+  assert.deepEqual(errors, []);
+});
+
 test('no 6/8 version yet: the page keeps its controls, and other grooves open in the meter they have', async () => {
   await page.click('button.play');
   await wait(300);

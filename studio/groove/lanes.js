@@ -44,16 +44,23 @@ export function lane({ id, kind, rows, rowH, draw: paintIt, down, keys = null, h
   canvas.addEventListener('pointerdown', (e) => press(e, it, down, keys));
   if (hover) canvas.addEventListener('pointermove', (e) => { if (!e.buttons && e.pointerType !== 'touch') hover(e, it); });
   canvas.addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a finger held down
+  // Or an iPad's Scribble can take a Pencil's quick strokes for handwriting, and they go missing.
+  canvas.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   el.addEventListener('scroll', () => { page.scrolled(it); later(); });
   el.addEventListener('wheel', (e) => wheel(e, it), { passive: false });
   items.push(it);
   return it;
 }
 
-/* The lanes are going: their canvases give their memory back at once (Safari would keep it). */
+/* The lanes are going, and with them the presses on them: if only the old canvas hears a finger
+   lift, the next one still writes. The canvases give their memory back at once (Safari would
+   keep it). */
 export function clear() {
   cancel();
   halt();
+  touches.clear();
+  pinch = null;
+  if (pen === Infinity) pen = performance.now();
   for (const it of items) { it.canvas.width = 0; it.canvas.height = 0; }
   items.length = 0;
 }

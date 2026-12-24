@@ -447,7 +447,7 @@ function update() {
 }
 function refresh() {
   update();
-  lanes.draw();
+  if (now()) lanes.draw();
 }
 
 /* Builds the page. It stays scrolled where it was, with the same panel open and the same button
@@ -599,10 +599,18 @@ function remove(G) {
   changed();
 }
 
+/* The groove something typed is for, as it is now: another device's changes to it can come in
+   meanwhile (or it's gone, and so is what was typed). */
+const current = (id) => grooves.find((x) => x.id === id) || {};
+function rename(id, name) {
+  if (name.trim()) current(id).name = name.trim();
+  changed();
+}
+
 /* The groove's name, key, length and swing, and what to do with the whole of it. */
 function groovePanel(G, g) {
   return [
-    h('label', {}, 'Name', h('input', { class: 'name', value: G.name, onchange: (e) => { G.name = e.target.value.trim() || G.name; changed(); } })),
+    h('label', {}, 'Name', h('input', { class: 'name', value: G.name, onchange: (e) => rename(G.id, e.target.value) })),
     h('label', {}, 'Key', h('select', { dataset: { k: 'key' }, onchange: (e) => { G.key = Number(e.target.value); changed(); } },
       KEYS.map((k, i) => h('option', { value: i, selected: i === G.key }, `${k} major`)))),
     h('div', { class: 'row' }, 'Length', seg('beats', { 8: '8 beats', 16: '16 beats' }, () => g.beats, (v) => setLength(g, Number(v)))),
@@ -769,8 +777,8 @@ function layerPanel(G, g) {
   const l = settings.layer;
   const info = snd.layerInfo(G, l);
   const set = (key, value) => {
-    G.layerInfo ||= {};
-    G.layerInfo[l] = { ...(G.layerInfo[l] || {}), [key]: value };
+    const to = current(G.id);
+    (to.layerInfo ||= {})[l] = { ...(to.layerInfo[l] || {}), [key]: value };
     changed();
   };
   return [
@@ -1435,7 +1443,7 @@ function gamePage() {
         b.replaceChildren(icon(on ? 'stop' : 'play'));
       }),
       h('span', { class: 'gg-name' },
-        h('input', { class: 'name', value: G.name, 'aria-label': 'Name', onchange: (e) => { G.name = e.target.value.trim() || G.name; changed(); } }),
+        h('input', { class: 'name', value: G.name, 'aria-label': 'Name', onchange: (e) => rename(G.id, e.target.value) }),
         h('small', {}, `${Object.keys(G.versions).join(' · ')}  ${['bass', 'drums', 'horns', 'band'].map((l) => snd.layerInfo(G, l).icon).join('')}`)),
       h('span', { class: `gg-state ${state}` }, words),
       g === free || G.id === 'basic' ? h('span', { class: 'gg-price free' }, 'Free')
@@ -1443,7 +1451,8 @@ function gamePage() {
           h('input', { type: 'number', min: 0, max: 999, step: 1, value: G.price ?? '', placeholder: String(shopPrice), 'aria-label': `${G.name} price`,
             onchange: (e) => {
               const n = Math.round(Number(e.target.value));
-              if (e.target.value === '' || !Number.isFinite(n)) delete G.price; else G.price = Math.max(0, Math.min(999, n));
+              const to = current(G.id);
+              if (e.target.value === '' || !Number.isFinite(n)) delete to.price; else to.price = Math.max(0, Math.min(999, n));
               changed();
             } })),
       h('label', { class: 'gg-shop', title: 'Off: out of the record shop and the music. Anyone who bought it keeps it.' },
