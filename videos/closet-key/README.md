@@ -44,6 +44,7 @@ made-up banjo and tune from `sound.js`: the tests use that.)
 
 They load one at a time, the soonest needed first, and only while the clip that's on has 8 seconds
 in hand (`feed` in `player.js`): all of them at once (70 MB) stopped the intro on ordinary internet.
+A loop's two videos count as one clip: the next waits for both.
 In Safari, so on every iPad, they still all load with the page: there a video makes sound only
 once it has had the tap on Play itself.
 

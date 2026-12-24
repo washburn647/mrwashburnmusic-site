@@ -104,7 +104,7 @@
         if (me.loaded()) return;
         v.src = spec.file;
         // a loop's other video waits until this one is under way, to share its download
-        if (w) v.addEventListener('loadeddata', () => { w.src = spec.file; }, { once: true });
+        if (w) v.addEventListener('loadeddata', () => { if (!w.src) w.src = spec.file; }, { once: true });
       },
       start(at = 0) {
         me.stop();
@@ -195,8 +195,14 @@
   function feed() {
     const on = cur?.video();
     if (on && !on.paused && inHand(on) < IN_HAND) return;
-    const v = loading !== cur && loading?.vids[0];
-    if (v && !v.error && v.networkState !== v.NETWORK_IDLE) return; // the browser still wants more of it
+    const c = loading !== cur && loading;
+    if (c) {
+      // the browser still wants more of it: of either of a loop's videos
+      if (c.vids.some((v) => v.src && !v.error && v.networkState !== v.NETWORK_IDLE)) return;
+      // a loop's other video, if the first is done and it hasn't started yet
+      const [v, w] = c.vids;
+      if (w && !w.src && !v.error) { w.src = c.spec.file; return; }
+    }
     while (line.length && line[0].loaded()) line.shift();
     loading = line.shift() || null;
     loading?.load();
