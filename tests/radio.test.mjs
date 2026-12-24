@@ -108,6 +108,8 @@ test('the studio publishes the spots Kyle moved on his radio', async () => {
   await page.waitForSelector('#reset:not([hidden])');
   const [a, b] = lib.picks;
   await page.waitForFunction(() => localStorage.getItem('mwm-radio'));
+  // The radio saves as it closes, over anything changed here: move them once it has.
+  await page.goto(mock.base + '/studio/radio/');
   await page.evaluate(([a, b]) => {
     const st = JSON.parse(localStorage.getItem('mwm-radio'));
     for (const d of st.stations) { if (d.cat === a) d.freq = 100.1; if (d.cat === b) d.freq = 101.3; }
@@ -115,7 +117,7 @@ test('the studio publishes the spots Kyle moved on his radio', async () => {
   }, [a, b]);
   let sent = null;
   await page.route('**/studio/api/live/radio', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
-  await page.goto(mock.base + '/studio/radio/');
+  await page.reload();
   const use = page.getByRole('button', { name: 'Use my radio’s spots' });
   await use.click();
   await use.waitFor({ state: 'detached' });
