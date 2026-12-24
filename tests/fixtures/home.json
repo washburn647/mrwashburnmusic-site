@@ -61,6 +61,14 @@
    "href": "/museum/"
   },
   {
+   "id": "tools",
+   "name": "Music Tools",
+   "icon": "🎚️",
+   "about": "Tuner, metronome, chords and more.",
+   "href": "/music-tools/",
+   "tag": "alpha"
+  },
+  {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",
@@ -149,6 +157,7 @@
    "maker",
    "videos",
    "games",
+   "tools",
    "museum",
    "oldtime",
    "family",

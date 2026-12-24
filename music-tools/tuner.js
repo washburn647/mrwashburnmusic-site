@@ -125,11 +125,7 @@ export function mount(box) {
     an.getFloatTimeDomainData(buf);
     const p = rms(buf) > 0.004 ? pitchOf(buf, an.context.sampleRate) : null;
     if (p && p.clarity > 0.8) {
-      const m = midiOfHz(p.hz, a4);
-      // an octave slip next to what's been heard: fold it back
-      let mm = m;
-      if (heard) for (const o of [-12, 12, -24, 24]) if (Math.abs(m + o - heard.midi) < 0.6 && Math.abs(m - heard.midi) > 6) mm = m + o;
-      recent.push(mm);
+      recent.push(midiOfHz(p.hz, a4));
       if (recent.length > 5) recent.shift();
       const sorted = [...recent].sort((x, y) => x - y);
       const med = sorted[sorted.length >> 1];
