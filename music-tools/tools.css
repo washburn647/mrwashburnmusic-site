@@ -322,7 +322,7 @@ input[type="range"] { accent-color: var(--c); }
 .cf-key:focus-visible path { stroke: var(--gold); stroke-width: 4; }
 .cf-sig { fill: var(--muted); font-size: 11px; pointer-events: none; }
 .cf-middle text { fill: var(--forest); font-weight: 600; }
-.cf-staff { width: min(260px, 70vw); }
+.cf-staff { width: min(440px, 94vw); }
 .cf-staff svg { display: block; width: 100%; height: auto; }
 .cf-chords { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .cf-chord { display: grid; justify-items: center; min-width: 64px; padding: 6px 10px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #2F4A3A22; font-weight: 600; font-size: 19px; }
@@ -344,3 +344,13 @@ input[type="range"] { accent-color: var(--c); }
   .pa-page { box-shadow: none; width: 100vw; height: 100vh; aspect-ratio: auto; break-after: page; page-break-after: always; }
   .pa-page:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* ---------- Spectrogram ---------- */
+
+.tool-spectrogram { max-width: 960px; }
+.sp-stage { position: relative; width: 100%; height: min(60vh, 460px); border-radius: 20px; overflow: hidden; background: #0e1228; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.sp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-marks span { position: absolute; left: 8px; transform: translateY(-50%); color: #fff9; font-size: 12px; pointer-events: none; }
+.sp-marks span::after { content: ""; position: absolute; left: 26px; top: 50%; width: 100vw; border-top: 1px dashed #ffffff26; }
+.cf-chord[aria-pressed="true"] { background: var(--c); color: #fff; }
+.cf-chord[aria-pressed="true"] small { color: #fffc; }

@@ -130,8 +130,8 @@ test('the metronome’s rhythms fit in a beat, and tapping finds the tempo', () 
   assert.equal(R.tempoWord(100), 'Andante');
 });
 
-test('the tuner never records, keeps or sends what it hears; the slow-downer never sends its file', () => {
-  const tuner = code('music-tools/tuner.js') + code('music-tools/pitch.js');
+test('the tuner and spectrogram never record, keep or send what they hear; the slow-downer never sends its file', () => {
+  const tuner = code('music-tools/tuner.js') + code('music-tools/pitch.js') + code('music-tools/spectrogram.js');
   for (const bad of ['MediaRecorder', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'localStorage', 'indexedDB', 'createObjectURL']) assert.ok(!tuner.includes(bad), bad);
   assert.ok(!/connect\([^)]*destination/.test(tuner), 'the microphone never goes to the speakers');
   const slow = code('music-tools/slow.js') + code('music-tools/slow-worklet.js');
@@ -201,8 +201,7 @@ test('the tiles open each tool, and back', async () => {
   try {
     const ids = await page.$$eval('.tile', (a) => a.map((x) => x.dataset.tool));
     assert.deepEqual(ids, ['tuner', 'metronome', 'drone', 'pipe', 'chords', 'slow', 'transpose', 'fifths', 'paper', 'spectrogram']);
-    assert.equal(await page.getAttribute('.tile[data-tool="spectrogram"]', 'href'), '/videos/spectrogram/');
-    for (const id of ids.slice(0, -1)) {
+    for (const id of ids) {
       await page.click(`.tile[data-tool="${id}"]`);
       await page.waitForSelector(`.tool-${id} > *`);
       assert.ok(await page.title().then((t) => t.endsWith('· Mr. Washburn Music')));
@@ -334,12 +333,26 @@ test('the transposer moves chords to a new key and finds capo spots', async () =
 test('the circle of fifths picks a key, shows its signature and its chords', async () => {
   const { page, errors, close } = await open('#fifths');
   try {
+    // C has no sharps or flats, but its scale and chord are there
+    await page.waitForFunction(() => document.querySelectorAll('.cf-staff .vf-stavenote').length === 9);
     await page.dispatchEvent('.cf-key[aria-label="D major"]', 'pointerdown');
-    await page.waitForSelector('.cf-staff svg');
+    await page.waitForFunction(() => document.querySelectorAll('.cf-staff .vf-stavenote').length === 9 && document.querySelector('.cf-staff .vf-keysignature'));
     assert.deepEqual(await page.$$eval('.cf-chord', (b) => b.map((x) => x.firstChild.textContent)), ['D', 'Em', 'F♯m', 'G', 'A', 'Bm', 'C♯°']);
     await page.dispatchEvent('.cf-key[aria-label="C minor"]', 'pointerdown');
     await page.waitForFunction(() => document.querySelector('.cf-chord').firstChild.textContent === 'Cm');
     assert.equal(await page.$eval('.cf-chord:nth-child(3)', (b) => b.firstChild.textContent), 'E♭');
+    assert.equal(await page.$eval('.cf-staff', (s) => s.dataset.accidentals), '0', 'the scale needs none beyond the signature');
+    // every key's scale and tonic chord are written by its signature alone
+    for (const label of await page.$$eval('.cf-key', (k) => k.map((x) => x.getAttribute('aria-label')))) {
+      await page.dispatchEvent(`.cf-key[aria-label="${label}"]`, 'pointerdown');
+      await page.waitForFunction((l) => document.querySelector('.cf-middle text').textContent.startsWith(l[0]) && document.querySelector('.cf-staff').dataset.accidentals != null, label);
+      await page.waitForTimeout(30);
+      assert.equal(await page.$eval('.cf-staff', (s) => s.dataset.accidentals), '0', label);
+    }
+    await page.dispatchEvent('.cf-key[aria-label="C minor"]', 'pointerdown');
+    // the minor key's V chord needs its raised leading tone (B natural) written in
+    await page.click('.cf-chord:nth-child(6)');
+    await page.waitForFunction(() => document.querySelector('.cf-staff').dataset.accidentals === '1');
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -369,6 +382,35 @@ test('the drone and pitch pipe play without trouble', async () => {
     await page.goto(mock.base + '/music-tools/#pipe');
     await page.dispatchEvent('.pp-hole[data-pc="7"]', 'pointerdown');
     await page.waitForTimeout(200);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('the spectrogram draws what is played on it and what the microphone hears, and closes the microphone', async () => {
+  const { page, errors, close } = await open('#spectrogram');
+  try {
+    const bright = () => page.$eval('.sp-canvas', (c) => {
+      const d = c.getContext('2d').getImageData(c.width - 40, 0, 30, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 150) n++;
+      return n;
+    });
+    await page.waitForTimeout(300);
+    assert.equal(await bright(), 0);
+    const b = await page.locator('.sp-stage').boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 3, { steps: 10 });
+    await page.waitForTimeout(500);
+    assert.ok(await bright() > 0, 'the drawn tone shows');
+    await page.mouse.up();
+    await page.waitForTimeout(1500);
+    await page.click('.tool-spectrogram .big-btn');
+    await page.waitForTimeout(600);
+    assert.ok(await bright() > 0, 'the 440 Hz tone heard shows');
+    await page.click('.title');
+    await page.waitForSelector('.tiles');
+    assert.ok(await page.evaluate(() => window.__tracks.length === 1 && window.__tracks[0].readyState === 'ended'));
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
