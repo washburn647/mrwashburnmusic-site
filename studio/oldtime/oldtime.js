@@ -1,0 +1,657 @@
+/* The Old Time Corner in the studio (see /oldtime/ and oldtime/README.md).
+   - Tunes: add, rename, move, hide (published but not shown), delete.
+   - Recordings: one MP3 for each instrument, all from the same session (they start together
+     and run the same length). Upload sends it right away (/studio/api/live/oldtime/<id>.mp3);
+     it plays on the site once the tunes are published with it. Each one's slider is where its
+     slider starts on the site.
+   - Parts: a name (A, B, C, A2...) and its chords, a measure each, with | between measures
+     ("D | D | G | D A"; one chord a measure can go with just spaces). Form: the parts in the
+     order they're played ("AABB ×3").
+   - Timing: the tempo, the beats in a measure and the first downbeat (Now: the time playing),
+     or Tap the measures: it plays from the start, and Kyle taps each downbeat. Click plays the
+     beats over the recordings, and the chords light up as they go, to check them by.
+   - Sheet music: a MusicXML file (or .mxl), uploaded right away like the recordings. A part's
+     Measures say which measures of it are that part's, when they aren't simply the next ones
+     (first and second endings: a part for each, A and A2).
+   - Kept on this device as a draft; "Publish to site" puts it on the site right away
+     (/api/live/oldtime.json, checked by cleanOldTime in oldtime/clean.js); Try opens the page
+     with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes. */
+
+import { h, confirmButton } from '../dom.js';
+import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, fileSrc } from '../../oldtime/clean.js';
+import { measures, barTimes, where, scoreMap, beatTimes, rangeText } from '../../oldtime/timing.js';
+import { Mixer } from '../../oldtime/player.js';
+import { chart } from '../../oldtime/chart.js';
+import { readPieceFile, slimXML } from '/lesson/score.js';
+import { chordsOf, chordsText, formIn, formText } from './text.js';
+
+const app = document.getElementById('app');
+const DRAFT_KEY = 'studio-oldtime-draft';
+const PICK_KEY = 'studio-oldtime-tune';
+const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'hidden'];
+
+let site = null;      // what is on the site now
+let draft = null;     // what is being edited
+let pick = load(PICK_KEY) || '';
+let status = '';
+let fresh = null;     // aria-label to focus after the next render
+const mixer = new Mixer();
+let loaded = null;    // the recordings the player has (their files, as JSON)
+let ready = false;
+let lens = {};        // each recording's length, once loaded
+let board = null;     // the preview's form and chords (chart.js)
+let plan = null;      // the preview's measure and beat times
+let tapping = null;   // the downbeats tapped so far, while tapping
+let clickOn = false;
+let dragging = false;
+let typing = null;    // a field being typed in (or a slider held), not changed yet
+let later = false;    // a redraw put off till then
+
+/* A redraw while Kyle types would lose what he typed: it waits for the field's change. */
+app.addEventListener('input', (e) => { if (e.target.matches('input:not([type=file])')) typing = e.target; });
+app.addEventListener('change', () => { typing = null; }, true);
+app.addEventListener('focusout', (e) => {
+  if (e.target !== typing) return;
+  typing = null;
+  if (later) setTimeout(render);
+});
+
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const round = (n, k = 100) => Math.round(n * k) / k;
+const time = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+/* A tune as the site has it: its keys in order, nothing empty. */
+function packTune(t) {
+  const o = {};
+  for (const k of KEYS) {
+    let v = t[k];
+    if (v === undefined || v === null || v === '' || v === false) continue;
+    if (k === 'stems') v = Object.fromEntries(INSTRUMENTS.filter((i) => t.stems[i]).map((i) => [i, t.stems[i]]));
+    if (k === 'mix') {
+      v = Object.fromEntries(INSTRUMENTS.filter((i) => t.stems[i] && v[i] != null && v[i] !== DEFAULT_LEVEL).map((i) => [i, v[i]]));
+      if (!Object.keys(v).length) continue;
+    }
+    if (k === 'bars' && !(Array.isArray(v) && v.length >= 2)) continue;
+    if (k === 'parts') v = v.map((p) => (p.score ? { name: p.name, chords: p.chords, score: p.score } : { name: p.name, chords: p.chords }));
+    if (k === 'title' || k === 'key') v = v.trim();
+    if (v === '') continue;
+    o[k] = v;
+  }
+  return o;
+}
+const packed = (d) => ({ tunes: d.tunes.map(packTune) });
+const same = (a, b) => JSON.stringify(packed(a)) === JSON.stringify(packed(b));
+const keep = () => save(DRAFT_KEY, same(draft, site) ? null : JSON.stringify(draft));
+const current = () => draft?.tunes.find((t) => t.id === pick) || null;
+
+/* ---------- What a tune still needs ---------- */
+
+function problems(t) {
+  const out = [];
+  if (!t.title.trim()) out.push('Needs a title');
+  if (!INSTRUMENTS.some((i) => t.stems[i])) out.push('Needs a recording');
+  const names = new Set();
+  let badName = false;
+  for (const p of t.parts) {
+    if (!PART.test(p.name) || names.has(p.name)) badName = true;
+    names.add(p.name);
+  }
+  if (!t.parts.length) out.push('Needs a part');
+  if (badName) out.push('Each part needs its own name (A, B, C, A2…)');
+  if (t.parts.some((p) => !p.chords.length)) out.push('Each part needs its chords');
+  if (!t.form.length) out.push('Needs its form');
+  else {
+    const missing = [...new Set(t.form.filter((n) => !names.has(n)))];
+    if (missing.length) out.push(`The form has ${missing.join(', ')}, and there's no part ${missing.length > 1 ? 'by those names' : 'by that name'}`);
+  }
+  if (!(t.bpm >= 30 && t.bpm <= 320)) out.push('Needs a tempo (30 to 320)');
+  if (t.secs && t.start > t.secs) out.push('The first downbeat is after the end');
+  if (!out.length) {
+    const r = cleanOldTime({ tunes: [packTune(t)] });
+    if (typeof r === 'string') out.push(r);
+  }
+  return out;
+}
+
+/* ---------- Loading and publishing ---------- */
+
+async function getJson(u) {
+  try {
+    const r = await fetch(u, { cache: 'no-store' });
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  return null;
+}
+
+function unpacked(d) {
+  return {
+    tunes: (d?.tunes || []).map((t) => ({
+      ...clone(t), key: t.key || '', stems: { ...t.stems }, mix: { ...(t.mix || {}) },
+      parts: t.parts.map((p) => ({ name: p.name, chords: [...p.chords], score: p.score || '' })),
+    })),
+  };
+}
+
+async function start() {
+  const live = await getJson('/api/live/oldtime.json');
+  site = unpacked(live || (await getJson('/oldtime/oldtime.json')) || { tunes: [] });
+  let mine = null;
+  try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
+  draft = mine && Array.isArray(mine.tunes) ? mine : clone(site);
+  if (!current()) pick = draft.tunes[0]?.id || '';
+  render();
+}
+
+async function publish() {
+  const body = packed(draft);
+  status = 'Publishing…';
+  render();
+  try {
+    const r = await fetch('/studio/api/live/oldtime', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) {
+      let why = '';
+      try { why = (await r.json()).error || ''; } catch (e) {}
+      throw new Error(r.status === 401 ? 'Sign in again' : r.status === 409 ? 'A recording or sheet music isn’t uploaded. Upload it again.' : `Could not publish (${why || r.status})`);
+    }
+    site = unpacked(body);
+    draft = clone(site);
+    keep();
+    status = 'Published';
+  } catch (e) {
+    status = e.message;
+  }
+  render();
+}
+
+function download() {
+  const blob = new Blob([JSON.stringify(packed(draft), null, 1) + '\n'], { type: 'application/json' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: 'oldtime.json' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* Try: the page with this draft, in a new tab. */
+function tryIt() {
+  try { localStorage.setItem(TRY, JSON.stringify(packed(draft))); } catch (e) { /* it shows the site's */ }
+}
+
+function changed() { keep(); status = ''; render(); }
+
+/* An upload: the file it will be on the site, or an error. */
+async function upload(body, ext, type) {
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const r = await fetch(`/studio/api/live/oldtime/${id}.${ext}`, { method: 'PUT', headers: { 'Content-Type': type }, body });
+  if (!r.ok) {
+    let why = '';
+    try { why = (await r.json()).error || ''; } catch (e) {}
+    throw new Error(r.status === 401 ? 'Sign in again' : `Could not upload (${why || r.status})`);
+  }
+  return `/api/live/oldtime/${id}.${ext}`;
+}
+
+/* ---------- Tunes ---------- */
+
+function slug(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56) || 'tune';
+}
+
+function freeId(title, t) {
+  const taken = new Set([...draft.tunes, ...site.tunes].filter((x) => x !== t).map((x) => x.id));
+  let id = slug(title), n = 2;
+  while (taken.has(id)) id = `${slug(title)}-${n++}`;
+  return id;
+}
+
+function addTune() {
+  const t = {
+    id: '', title: '', key: '', bpm: 100, beats: 2, start: 0, secs: 0, stems: {}, mix: {},
+    parts: [{ name: 'A', chords: [], score: '' }, { name: 'B', chords: [], score: '' }],
+    form: ['A', 'A', 'B', 'B', 'A', 'A', 'B', 'B', 'A', 'A', 'B', 'B'],
+  };
+  t.id = freeId('new-tune', t);
+  draft.tunes.push(t);
+  pick = t.id;
+  save(PICK_KEY, pick);
+  fresh = 'Title';
+  changed();
+}
+
+/* A tune that isn't on the site yet takes its link from its title. */
+function retitle(t, title) {
+  t.title = title;
+  if (!site.tunes.some((x) => x.id === t.id) && title.trim()) {
+    t.id = freeId(title, t);
+    pick = t.id;
+    save(PICK_KEY, pick);
+  }
+  changed();
+}
+
+function moveTune(t, by) {
+  const i = draft.tunes.indexOf(t), j = i + by;
+  if (j < 0 || j >= draft.tunes.length) return;
+  [draft.tunes[i], draft.tunes[j]] = [draft.tunes[j], draft.tunes[i]];
+  fresh = by < 0 ? 'Move tune left' : 'Move tune right';
+  changed();
+}
+
+function deleteTune(t) {
+  draft.tunes = draft.tunes.filter((x) => x !== t);
+  pick = draft.tunes[0]?.id || '';
+  save(PICK_KEY, pick);
+  changed();
+}
+
+function choose(id) {
+  pick = id;
+  save(PICK_KEY, id);
+  tapping = null;
+  render();
+}
+
+/* ---------- Recordings ---------- */
+
+function secsOf(file) {
+  return new Promise((resolve) => {
+    const a = new Audio();
+    const url = URL.createObjectURL(file);
+    const done = (v) => { URL.revokeObjectURL(url); resolve(v); };
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? round(a.duration) : 0);
+    a.onerror = () => done(0);
+    a.src = url;
+  });
+}
+
+async function addStem(t, inst, file) {
+  if (!file) return;
+  if (!/\.mp3$/i.test(file.name) && file.type !== 'audio/mpeg') { status = 'Choose an MP3'; render(); return; }
+  if (file.size > 30 * 1024 * 1024) { status = 'That file is over 30 MB'; render(); return; }
+  status = `Uploading the ${NAMES[inst].toLowerCase()}…`;
+  render();
+  try {
+    const secs = await secsOf(file);
+    t.stems[inst] = await upload(file, 'mp3', 'audio/mpeg');
+    if (secs) t.secs = Math.max(secs, ...INSTRUMENTS.filter((i) => i !== inst && t.stems[i] && lens[i]).map((i) => round(lens[i])));
+    keep();
+    status = '';
+  } catch (e) {
+    status = e.message;
+  }
+  render();
+}
+
+function removeStem(t, inst) {
+  delete t.stems[inst];
+  if (t.mix) delete t.mix[inst];
+  changed();
+}
+
+function setMix(t, inst, v) {
+  t.mix = { ...(t.mix || {}), [inst]: round(v) };
+  changed();
+}
+
+/* ---------- Parts ---------- */
+
+function addPart(t) {
+  const used = new Set(t.parts.map((p) => p.name));
+  const name = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((n) => !used.has(n)) || 'Z';
+  t.parts.push({ name, chords: [], score: '' });
+  fresh = `Chords, part ${name}`;
+  changed();
+}
+
+function renamePart(t, p, raw) {
+  const name = raw.trim().toUpperCase();
+  if (PART.test(name) && !t.parts.some((x) => x !== p && x.name === name)) t.form = t.form.map((n) => (n === p.name ? name : n));
+  p.name = name;
+  changed();
+}
+
+function removePart(t, p) {
+  t.parts = t.parts.filter((x) => x !== p);
+  t.form = t.form.filter((n) => n !== p.name);
+  changed();
+}
+
+/* The sheet music measures a part has when its own box is empty. */
+function scoreDefault(t, p) {
+  const map = scoreMap({ ...t, parts: t.parts.map((x) => (x === p ? { ...x, score: '' } : x)) });
+  return rangeText(map[p.name] || []);
+}
+
+/* ---------- Sheet music ---------- */
+
+async function addScore(t, file) {
+  if (!file) return;
+  status = 'Uploading the sheet music…';
+  render();
+  try {
+    let text;
+    try { text = slimXML(await readPieceFile(file)); } catch (e) { throw new Error('That isn’t a MusicXML file'); }
+    if (text.length > 4 * 1024 * 1024) throw new Error('That file is over 4 MB');
+    t.score = await upload(new Blob([text], { type: 'application/vnd.recordare.musicxml+xml' }), 'musicxml', 'application/vnd.recordare.musicxml+xml');
+    keep();
+    status = '';
+  } catch (e) {
+    status = e.message;
+  }
+  render();
+}
+
+function removeScore(t) {
+  t.score = '';
+  for (const p of t.parts) p.score = '';
+  changed();
+}
+
+/* ---------- The preview: playing, the click, tapping ---------- */
+
+async function prepare(t) {
+  const files = t ? Object.fromEntries(INSTRUMENTS.filter((i) => t.stems[i]).map((i) => [i, fileSrc(t.stems[i])])) : {};
+  const key = JSON.stringify(files);
+  if (key === loaded) return;
+  loaded = key;
+  stopClicks();
+  mixer.stop();
+  mixer.pos = 0;
+  ready = false;
+  lens = {};
+  if (!Object.keys(files).length) return;
+  const got = await mixer.load(files);
+  if (key !== loaded || !got) return;
+  ready = got.length > 0;
+  lens = Object.fromEntries(got.map((i) => [i, mixer.bufs[i].duration]));
+  const tune = current();
+  if (tune && ready && Math.abs(mixer.duration - tune.secs) > 0.05) {
+    tune.secs = round(mixer.duration);
+    keep();
+  }
+  render();
+}
+
+function levelsOf(t) {
+  for (const i of INSTRUMENTS) mixer.level(i, t.mix?.[i] ?? DEFAULT_LEVEL);
+}
+
+function play() {
+  const t = current();
+  if (!ready || !t) return;
+  levelsOf(t);
+  mixer.play();
+  clickFrom();
+  render();
+  follow();
+}
+
+function pause() {
+  mixer.pause();
+  stopClicks();
+  render();
+}
+
+function go(s) {
+  mixer.seek(s);
+  stopClicks();
+  clickFrom();
+  follow(true);
+}
+
+mixer.onended = () => {
+  stopClicks();
+  if (tapping) doneTapping();
+  else render();
+};
+
+let frame = 0;
+let litAt = -2;
+function follow(jump = false) {
+  cancelAnimationFrame(frame);
+  const now = mixer.time();
+  const seek = document.getElementById('p-seek');
+  if (seek && !dragging) seek.value = String(now);
+  const at = document.getElementById('p-at');
+  if (at) at.textContent = time(now);
+  if (board && plan) {
+    const m = where(plan.times, now).m;
+    if (m !== litAt || jump) { litAt = m; board.light(m); }
+  }
+  clicks();
+  if (mixer.playing) frame = requestAnimationFrame(() => follow());
+}
+
+/* The click: a blip on each beat, the downbeats higher, a moment ahead on the audio clock. */
+let nextBeat = 0;
+let blips = [];
+function clickFrom() {
+  if (!plan || !mixer.ctx) return;
+  const t = mixer.ctx.currentTime - mixer.startedAt;
+  nextBeat = plan.beats.findIndex((b) => b.t >= t);
+  if (nextBeat < 0) nextBeat = plan.beats.length;
+}
+function clicks() {
+  if (!clickOn || !mixer.playing || !plan) return;
+  const ctx = mixer.ctx;
+  const now = ctx.currentTime - mixer.startedAt;
+  blips = blips.filter((b) => b.end > ctx.currentTime);
+  while (nextBeat < plan.beats.length && plan.beats[nextBeat].t < now + 0.25) {
+    const b = plan.beats[nextBeat++];
+    if (b.t < now) continue;
+    const at = mixer.startedAt + b.t;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = b.down ? 1760 : 1175;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(b.down ? 0.5 : 0.3, at + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+    o.connect(g).connect(ctx.destination);
+    o.start(at);
+    o.stop(at + 0.07);
+    blips.push({ o, end: at + 0.07 });
+  }
+}
+function stopClicks() {
+  for (const b of blips) { try { b.o.stop(); } catch (e) {} }
+  blips = [];
+}
+
+/* Tap the measures: from the start, a tap on each downbeat. */
+function startTapping() {
+  tapping = [];
+  mixer.seek(0);
+  play();
+  fresh = 'Tap';
+  render();
+}
+
+function tap(e) {
+  if (!tapping || !mixer.playing) return;
+  e?.preventDefault();
+  tapping.push(mixer.time());
+  const n = document.getElementById('tap-n');
+  if (n) n.textContent = String(tapping.length);
+}
+
+function doneTapping() {
+  const t = current();
+  const list = (tapping || []).filter((x, i, a) => i === 0 || x - a[i - 1] > 0.15);
+  tapping = null;
+  mixer.pause();
+  stopClicks();
+  if (t && list.length >= 2) {
+    t.bars = list.map((x) => round(x, 1000));
+    t.start = round(t.bars[0], 1000);
+    const steps = list.slice(1).map((x, i) => x - list[i]).sort((a, b) => a - b);
+    t.bpm = Math.min(320, Math.max(30, round((60 * t.beats) / steps[steps.length >> 1], 10)));
+    fresh = 'Tap the measures';
+    changed();
+  } else render();
+}
+
+/* ---------- Drawing ---------- */
+
+const field = (label, input, ...more) => h('label', { class: 'field' }, h('span', {}, label), input, ...more);
+
+function head(t) {
+  const i = draft.tunes.indexOf(t);
+  return h('div', { class: 'tune-head' },
+    h('input', { class: 'title', value: t.title, placeholder: 'Title', 'aria-label': 'Title', onchange: (e) => retitle(t, e.target.value) }),
+    h('input', { class: 'key-in', value: t.key || '', placeholder: 'Key', 'aria-label': 'Key', maxLength: 12, onchange: (e) => { t.key = e.target.value; changed(); } }),
+    h('button', { class: 'pill' + (t.hidden ? ' on' : ''), 'aria-pressed': String(!!t.hidden), 'aria-label': 'Hidden', onclick: () => { t.hidden = !t.hidden; fresh = 'Hidden'; changed(); } }, 'Hidden'),
+    h('button', { class: 'icon', 'aria-label': 'Move tune left', title: 'Move tune left', disabled: i === 0, onclick: () => moveTune(t, -1) }, '←'),
+    h('button', { class: 'icon', 'aria-label': 'Move tune right', title: 'Move tune right', disabled: i === draft.tunes.length - 1, onclick: () => moveTune(t, 1) }, '→'),
+    confirmButton('Delete tune', 'Delete it?', () => deleteTune(t)));
+}
+
+function recordings(t) {
+  const longest = Math.max(0, ...Object.values(lens));
+  return h('section', { class: 'box stems', 'aria-label': 'Recordings' }, INSTRUMENTS.map((inst) => {
+    const f = t.stems[inst];
+    const v = t.mix?.[inst] ?? DEFAULT_LEVEL;
+    const fileIn = h('input', { type: 'file', accept: '.mp3,audio/mpeg', hidden: true, onchange: (e) => { addStem(t, inst, e.target.files[0]); e.target.value = ''; } });
+    const slider = f ? h('input', {
+      type: 'range', min: '0', max: '1', step: '0.01', value: String(v), 'aria-label': `${NAMES[inst]} starts at`,
+      oninput: (e) => { mixer.level(inst, Number(e.target.value)); e.target.style.setProperty('--v', e.target.value); },
+      onchange: (e) => setMix(t, inst, Number(e.target.value)),
+    }) : h('span', { class: 'none' });
+    if (f) slider.style.setProperty('--v', String(v));
+    const off = lens[inst] && longest - lens[inst] > 0.5;
+    return h('div', { class: 'stem', dataset: { inst } },
+      h('span', { class: 'name' }, NAMES[inst]),
+      slider,
+      h('span', { class: 'len' + (off ? ' off' : ''), title: off ? 'Shorter than the others' : null }, f && lens[inst] ? time(lens[inst]) : ''),
+      h('span', { class: 'acts' },
+        h('button', { 'aria-label': `${f ? 'Replace' : 'Upload'} the ${NAMES[inst].toLowerCase()}`, onclick: () => fileIn.click() }, f ? 'Replace' : 'Upload'),
+        fileIn,
+        f ? confirmButton('Remove', 'Remove it?', () => removeStem(t, inst)) : null));
+  }));
+}
+
+function partsBox(t) {
+  return h('section', { class: 'box parts-box', 'aria-label': 'Parts and form' },
+    h('ul', { class: 'part-rows' }, t.parts.map((p, k) => h('li', { class: 'p-row' },
+      h('input', { class: 'p-in', value: p.name, maxLength: 2, 'aria-label': `Name, part ${k + 1}`, onchange: (e) => renamePart(t, p, e.target.value) }),
+      h('input', { class: 'chords-in', value: chordsText(p.chords), placeholder: 'D | D | G | D | D | D | A | D', spellcheck: false, autocapitalize: 'characters', 'aria-label': `Chords, part ${p.name}`,
+        onchange: (e) => { p.chords = chordsOf(e.target.value); changed(); } }),
+      h('span', { class: 'n', title: 'Measures' }, String(p.chords.length)),
+      t.score ? h('input', { class: 'range-in', value: p.score || '', placeholder: scoreDefault(t, p), spellcheck: false, 'aria-label': `Sheet music measures, part ${p.name}`, title: 'Its measures in the sheet music',
+        onchange: (e) => { p.score = e.target.value.replace(/[^\d,\s-]/g, '').trim(); changed(); } }) : null,
+      h('button', { class: 'icon', 'aria-label': `Remove part ${p.name}`, title: 'Remove part', onclick: () => removePart(t, p) }, '×')))),
+    h('div', { class: 'line' },
+      h('button', { onclick: () => addPart(t) }, '+ Part'),
+      field('Form', h('input', { class: 'form-in', value: formText(t.form), spellcheck: false, autocapitalize: 'characters', 'aria-label': 'Form', placeholder: 'AABB ×3',
+        onchange: (e) => { t.form = formIn(e.target.value); changed(); } }))));
+}
+
+function timingBox(t) {
+  const tapped = Array.isArray(t.bars) && t.bars.length >= 2;
+  return h('section', { class: 'box timing', 'aria-label': 'Timing' },
+    h('div', { class: 'line' },
+      field('Beats per minute', h('input', { type: 'number', min: '30', max: '320', step: '0.1', value: String(t.bpm), disabled: tapped, 'aria-label': 'Beats per minute',
+        onchange: (e) => { t.bpm = round(Number(e.target.value) || 0, 100); changed(); } })),
+      field('Beats per measure', h('select', { 'aria-label': 'Beats per measure', onchange: (e) => { t.beats = Number(e.target.value); changed(); } },
+        BEATS.map((b) => h('option', { value: String(b), selected: b === t.beats }, String(b))))),
+      field('First downbeat', h('input', { type: 'number', min: '0', step: '0.01', value: String(t.start), disabled: tapped, 'aria-label': 'First downbeat',
+        onchange: (e) => { t.start = Math.max(0, round(Number(e.target.value) || 0, 1000)); changed(); } }),
+      h('button', { disabled: tapped || !ready, onclick: () => { t.start = round(mixer.time(), 1000); fresh = 'Now'; changed(); }, 'aria-label': 'Now' }, 'Now'))),
+    tapping
+      ? h('div', { class: 'line tapping' },
+        h('button', { class: 'tap', 'aria-label': 'Tap', onpointerdown: tap, onkeydown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) tap(e); } }, 'Tap'),
+        h('span', { class: 'tap-n', id: 'tap-n' }, String(tapping.length)),
+        h('button', { class: 'primary', onclick: doneTapping }, 'Done'),
+        h('button', { onclick: () => { tapping = null; pause(); } }, 'Cancel'))
+      : h('div', { class: 'line' },
+        h('button', { disabled: !ready, onclick: startTapping, 'aria-label': 'Tap the measures' }, 'Tap the measures'),
+        tapped ? h('span', { class: 'muted' }, `${t.bars.length} tapped`) : null,
+        tapped ? h('button', { onclick: () => { delete t.bars; changed(); } }, 'Clear') : null));
+}
+
+function previewBox(t) {
+  const formEl = h('div', { class: 'form' });
+  const chartEl = h('div', { class: 'chart' });
+  board = null;
+  plan = null;
+  if (t.parts.length && t.form.length && t.bpm >= 30 && t.parts.every((p) => p.chords.length)) {
+    const n = measures(t).length;
+    const times = barTimes(t, n);
+    plan = { times, beats: beatTimes(times, t.beats) };
+    board = chart(formEl, chartEl, t, (m) => go(times[m] ?? 0));
+    litAt = -2;
+    if (mixer.ctx) clickFrom();
+  }
+  return h('section', { class: 'box preview', 'aria-label': 'Chords' }, formEl, chartEl);
+}
+
+function sheetBox(t) {
+  const fileIn = h('input', { type: 'file', accept: '.musicxml,.xml,.mxl', hidden: true, onchange: (e) => { addScore(t, e.target.files[0]); e.target.value = ''; } });
+  return h('section', { class: 'box line sheet-box', 'aria-label': 'Sheet music' },
+    h('span', { class: 'name' }, 'Sheet music'),
+    t.score ? h('a', { href: fileSrc(t.score), target: '_blank', rel: 'noopener', class: 'muted' }, 'MusicXML') : null,
+    h('span', { class: 'grow' }),
+    h('button', { 'aria-label': t.score ? 'Replace the sheet music' : 'Upload sheet music', onclick: () => fileIn.click() }, t.score ? 'Replace' : 'Upload'),
+    fileIn,
+    t.score ? confirmButton('Remove', 'Remove it?', () => removeScore(t)) : null);
+}
+
+function deck(t) {
+  const dur = mixer.duration || t.secs || 0;
+  return h('div', { class: 'deck' },
+    h('button', { class: 'go' + (mixer.playing ? ' on' : ''), id: 'p-play', disabled: !ready, 'aria-label': mixer.playing ? 'Pause' : 'Play', onclick: () => (mixer.playing ? pause() : play()) }, mixer.playing ? '❚❚' : '▶'),
+    h('span', { class: 'at', id: 'p-at' }, time(mixer.time())),
+    h('input', { id: 'p-seek', type: 'range', min: '0', max: String(dur), step: '0.01', value: String(mixer.time()), disabled: !ready, 'aria-label': 'Seek',
+      oninput: (e) => { dragging = true; document.getElementById('p-at').textContent = time(e.target.value); },
+      onchange: (e) => { dragging = false; go(Number(e.target.value)); } }),
+    h('span', { class: 'at' }, time(dur)),
+    h('button', { class: 'pill' + (clickOn ? ' on' : ''), 'aria-pressed': String(clickOn), 'aria-label': 'Click', onclick: () => { clickOn = !clickOn; if (clickOn) clickFrom(); else stopClicks(); fresh = 'Click'; render(); } }, 'Click'));
+}
+
+function render() {
+  if (typing?.isConnected && document.activeElement === typing) { later = true; return; }
+  later = false;
+  const focus = fresh || (document.activeElement && document.activeElement.getAttribute('aria-label'));
+  fresh = null;
+  const top = [h('div', { class: 'bar' }, h('h1', {}, 'Old Time Corner'),
+    h('span', { class: 'grow' }), h('a', { class: 'back', href: '/oldtime/', target: '_blank', rel: 'noopener' }, 'Open the Old Time Corner ↗'))];
+  if (!draft) { app.replaceChildren(...top, h('p', { class: 'status' }, 'Loading…')); return; }
+
+  const t = current();
+  const pending = !same(draft, site);
+  const bad = draft.tunes.filter((x) => problems(x).length).length;
+  const tabs = h('div', { class: 'seg tabs' },
+    draft.tunes.map((x) => h('button', { class: (x === t ? 'on' : '') + (x.hidden ? ' hid' : ''), onclick: () => choose(x.id) }, x.title.trim() || 'New tune')),
+    h('button', { class: 'add', 'aria-label': 'New tune', title: 'New tune', onclick: addTune }, '+'));
+
+  app.replaceChildren(...top,
+    h('div', { class: 'bar' },
+      h('button', { class: 'primary', disabled: !pending || bad > 0, onclick: publish }, 'Publish to site'),
+      pending ? h('button', { onclick: () => { draft = clone(site); if (!current()) pick = draft.tunes[0]?.id || ''; changed(); } }, 'Discard changes') : null,
+      h('a', { class: 'button', href: `/oldtime/?try${t ? `#${t.id}` : ''}`, target: '_blank', rel: 'noopener', onclick: tryIt }, 'Try'),
+      h('button', { onclick: download }, 'Download')),
+    h('p', { class: 'status' + (pending ? ' draft' : '') + (bad ? ' bad' : '') },
+      status || (bad ? `${bad} ${bad === 1 ? 'tune needs' : 'tunes need'} fixing` : pending ? 'Not published yet' : '')),
+    tabs,
+    t ? h('div', { class: 'tune' },
+      head(t),
+      problems(t).length ? h('ul', { class: 'why' }, problems(t).map((p) => h('li', {}, p))) : null,
+      recordings(t),
+      partsBox(t),
+      timingBox(t),
+      previewBox(t),
+      sheetBox(t),
+      deck(t)) : null);
+
+  if (board && plan) board.light(where(plan.times, mixer.time()).m);
+  if (focus) {
+    const el = [...app.querySelectorAll('[aria-label]')].find((x) => x.getAttribute('aria-label') === focus);
+    if (el && !el.disabled) el.focus();
+  }
+  prepare(t);
+}
+
+render();
+start();

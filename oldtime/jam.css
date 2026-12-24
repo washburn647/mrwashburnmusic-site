@@ -1,0 +1,35 @@
+/* The jam's players playing (jam.js, art.js), on top of the avatars' own moves
+   (musician-maker/avatar.css). .l and .r are as you look at it: the animal's right paw is .l. */
+
+.jam .avatar { --b2: calc(var(--av-beat) / 2); --b4: calc(var(--av-beat) * 4); }
+
+/* Fiddle: a bow stroke down and back each beat, the bow kept at its angle; fingers on the neck. */
+.avatar[data-mood="play"][data-hold="ot-fiddle"] .av-hand.l { animation: ot-bow-a var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-fiddle"] .av-hand.l .av-fore { animation: ot-bow-f var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-fiddle"] .av-hand.l .av-grip { animation: ot-bow-g var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-fiddle"] .av-hand.r .av-fore { animation: av-press var(--b2) ease-in-out infinite; }
+@keyframes ot-bow-a { 0%, 100% { transform: rotate(-9.2deg); } 50% { transform: rotate(6.7deg); } }
+@keyframes ot-bow-f { 0%, 100% { transform: rotate(-2.8deg); } 50% { transform: rotate(8.8deg); } }
+@keyframes ot-bow-g { 0%, 100% { transform: rotate(12deg); } 50% { transform: rotate(-15.5deg); } }
+
+/* Guitar: strummed down and up each beat, the chord hand moving every bar. */
+.avatar[data-mood="play"][data-hold="ot-guitar"] .av-hand.l { animation: av-strum-a var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-guitar"] .av-hand.l .av-fore { animation: av-strum-f var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-guitar"] .av-hand.l .av-grip { animation: av-strum-g var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-guitar"] .av-hand.r .av-fore { animation: av-chord var(--b4) ease-in-out infinite; }
+
+/* Banjo: frailed, the paw coming down on the head on each beat. */
+.avatar[data-mood="play"][data-hold="ot-banjo"] .av-hand.l .av-fore { animation: ot-frail var(--av-beat) cubic-bezier(.5, 0, .3, 1) infinite; }
+.avatar[data-mood="play"][data-hold="ot-banjo"] .av-hand.r .av-fore { animation: av-press var(--b2) ease-in-out infinite; }
+@keyframes ot-frail { 0%, 100% { transform: rotate(-12deg); } 30% { transform: rotate(6deg); } 55% { transform: rotate(-2deg); } }
+
+/* Bass: plucked on each beat. Its neck hand stays on the neck while the head nods. */
+.avatar[data-mood="play"][data-hold="ot-bass"] .av-hand.l .av-fore { animation: av-pluck var(--av-beat) ease-in-out infinite; }
+.avatar[data-hold="ot-bass"] .av-hand.l { --sh: -1; }
+.avatar[data-hold="ot-bass"] .av-top { animation: none !important; }
+
+/* Dulcimer: the quill strums each beat, the noter slides along. */
+.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.l .av-fore { animation: ot-quill var(--av-beat) ease-in-out infinite; }
+.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.r { animation: ot-noter var(--b4) ease-in-out infinite; }
+@keyframes ot-quill { 0%, 100% { transform: rotate(-10deg); } 45% { transform: rotate(10deg); } }
+@keyframes ot-noter { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 50% { transform: rotate(-9deg); } 75% { transform: rotate(-3deg); } }

@@ -1,0 +1,67 @@
+/* A tune's form and chords (chart.js), on the page and in the studio's preview. */
+
+/* The form: each pass, lit while it plays. */
+.form { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pass {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--line, rgba(90, 58, 34, .16));
+  font-weight: 600;
+  font-size: 18px;
+  transition: background .2s, color .2s, transform .2s;
+}
+.pass.done { color: var(--muted, #7A6552); background: #F2E9D6; box-shadow: none; }
+.pass.on { background: var(--gold, #E9B44C); box-shadow: 0 3px 0 rgba(90, 58, 34, .3); transform: translateY(-2px); }
+
+/* The chords: a row for each part, a box for each measure. */
+.chart { display: grid; gap: 10px; }
+.part { display: grid; grid-template-columns: 44px 1fr; align-items: start; gap: 10px; }
+.p-name {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 2.5px var(--wood, #5A3A22);
+  font-weight: 600;
+  font-size: 20px;
+  transition: background .2s, color .2s;
+}
+.part.on .p-name { background: var(--wood, #5A3A22); color: var(--cream, #F6F1E4); }
+.measures {
+  display: grid;
+  grid-template-columns: repeat(var(--cols-narrow, 4), 1fr);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(90, 58, 34, .12), inset 0 0 0 2px var(--line, rgba(90, 58, 34, .16));
+}
+.measure {
+  display: flex;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 6px 4px;
+  box-shadow: -2px 0 0 var(--line, rgba(90, 58, 34, .16)), 0 -2px 0 var(--line, rgba(90, 58, 34, .16));
+  font-weight: 600;
+  font-size: clamp(20px, 3vw, 26px);
+  transition: background .15s;
+}
+.measure.split { font-size: clamp(17px, 2.4vw, 22px); }
+.measure:hover { background: #FBF5E8; }
+.measure.on { background: var(--gold, #E9B44C); }
+@media (min-width: 760px) {
+  .measures { grid-template-columns: repeat(var(--cols, 8), 1fr); }
+}

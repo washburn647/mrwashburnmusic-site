@@ -3,8 +3,8 @@
   python tools/pull_live.py [https://mrwashburnmusic.com]
 
 Groove Lab's, the game workshop's, the shop editor's, the voice recorder's, the radio editor's,
-the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options', the Name That Tune tool's, the Help tool's and the Donation Station's "Publish to site" put grooves, the workshop's options,
-the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options, Name That Tune's songs, Help and the Donation Station on the live site
+the homepage editor's, the news posts tool's, the Song Videos editor's, the Music Library tool's, the Museum tool's, Game options', the Name That Tune tool's, the Help tool's, the Donation Station's and the Old Time Corner's "Publish to site" put grooves, the workshop's options,
+the avatar shop, voice takes, units, radio stations, the homepage, its news, Song Videos, the museum's words, the games page's options, Name That Tune's songs, Help, the Donation Station and the old time tunes on the live site
 (/api/live/, see worker/index.js), and the site plays those ahead of the repo's files. This brings the repo up to date with them, so a later change starts from what
 is live and the repo stays a full copy:
   - grooves → musician-maker/grooves.json (checked by tools/add_grooves.py)
@@ -24,6 +24,10 @@ is live and the repo stays a full copy:
   - the games page's options → games/options.json
   - Name That Tune's songs → games/name-that-tune/tunes.json
   - the Donation Station's months → donate/donate.json
+  - the Old Time Corner → oldtime/oldtime.json, each recording uploaded from the studio →
+    oldtime/audio/<tune>-<instrument>-<upload>.mp3 and its sheet music →
+    oldtime/scores/<tune>-<upload>.musicxml (<upload>: the start of the upload's id, so a file
+    is fetched once); a file in those folders no tune uses is deleted (git keeps it).
 Anything not published is left as it is.
 """
 
@@ -43,6 +47,7 @@ VOICES = ['kyle']
 FILE = re.compile(r'^/api/live/voice/([a-z0-9]+)/([0-9a-f-]{8,40})\.mp3$')
 PIC = re.compile(r'^/api/live/pic/([0-9a-f]{16,32})\.jpg$')
 LIB_AUDIO = re.compile(r'^/api/live/library/([0-9a-f]{16,32})\.mp3$')
+OT_FILE = re.compile(r'^/api/live/oldtime/([0-9a-f]{16,32})\.(mp3|musicxml)$')
 
 
 def get(base, path):
@@ -145,6 +150,47 @@ def main():
         print('library: library/library.json')
     else:
         print('library: none published')
+
+    oldtime = get(base, '/api/live/oldtime.json')
+    if oldtime:
+        data = json.loads(oldtime)
+        folders = {'mp3': os.path.join(ROOT, 'oldtime', 'audio'), 'musicxml': os.path.join(ROOT, 'oldtime', 'scores')}
+        used = set()
+
+        def pull(file, stem):
+            m = OT_FILE.match(file)
+            if not m:
+                used.add(file)
+                return file
+            name = f'{stem}-{m.group(1)[:8]}.{m.group(2)}'
+            path = os.path.join(folders[m.group(2)], name)
+            if not os.path.exists(path):
+                body = get(base, file)
+                if body is None:
+                    raise SystemExit(f'Missing {file}')
+                os.makedirs(folders[m.group(2)], exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(body)
+                print(f'oldtime: new file {os.path.relpath(path, ROOT)}')
+            used.add(name)
+            return name
+
+        for t in data.get('tunes', []):
+            for inst, file in list(t.get('stems', {}).items()):
+                t['stems'][inst] = pull(file, f'{t["id"]}-{inst}')
+            if t.get('score'):
+                t['score'] = pull(t['score'], t['id'])
+        for ext, folder in folders.items():
+            for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                if name.endswith('.' + ext) and name not in used:
+                    os.remove(os.path.join(folder, name))
+                    print(f'oldtime: removed {os.path.relpath(os.path.join(folder, name), ROOT)}')
+        with open(os.path.join(ROOT, 'oldtime', 'oldtime.json'), 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+            f.write('\n')
+        print('oldtime: oldtime/oldtime.json')
+    else:
+        print('oldtime: none published')
 
     home = get(base, '/api/live/home.json')
     if home:

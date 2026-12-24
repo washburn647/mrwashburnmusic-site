@@ -26,10 +26,10 @@ fail with "limit of 100 Durable Object namespaces", run that workflow by hand to
 ## Publishing from the studio
 
 Groove Lab, the game workshop, the avatar shop editor, the Recorder, the radio stations page, the homepage editor,
-News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help and the Donation Station have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions and the Donation Station's months go straight to the live
+News posts, the Song Videos editor, the Music Library tool, the Museum tool, Game options, Name That Tune, Help, the Donation Station and the Old Time Corner have "Publish to site": Kyle's grooves, game options, shop, voice takes, units, radio stations, homepage, news posts, Song Videos, the Music Library, museum words, the games page's options, Name That Tune's songs, Help's how-tos and questions, the Donation Station's months and the old time tunes go straight to the live
 site (`/api/live/`, a Durable Object in `worker/index.js`), and the site reads them ahead of the
 repo's files. So the repo's `musician-maker/grooves.json`, `games.json`, `shop.json`,
-`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json` and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
+`assets/patterns/units.json`, `radio/stations.json`, `home/home.json`, `home/news.json`, `videos/videos.json`, `library/library.json` (and its audio), `museum/museum.json`, `games/options.json`, `games/name-that-tune/tunes.json`, `help/help.json`, `donate/donate.json`, `oldtime/oldtime.json` (and its audio and sheet music) and voice takes can be behind: run `python tools/pull_live.py` first when a change touches them, and commit what it
 pulls. `.github/workflows/pull-live.yml` also does this each night, committing to `main` when something changed.
 
 **Tests never read those files as they are.** The mock server gives the browser fixed copies from
@@ -258,6 +258,17 @@ homepage shows this month at a glance). Read `donate/README.md` first.
   and goals in the studio; the share-out rules are `book()` in `donate/ledger.js` (the operating
   fund until this month and next are covered, then 45/45/10).
 - Never store or show who gave: only each month's total. Tests: `tests/donate.test.mjs`.
+
+## Old Time Corner (`oldtime/`, `studio/oldtime/`)
+
+Kyle's old-time tunes to play along with: his recording of each instrument (fiddle, guitar, banjo,
+bass, dulcimer) with its own volume slider, a jam of Musician Maker animals (each as big as its
+slider), and the form, chords and sheet music following along. Read `oldtime/README.md` first.
+
+- Kyle adds tunes at `/studio/oldtime/` (recordings, parts and chords, form, timing, MusicXML) and
+  publishes them; uploads are kept in the LIVE namespace's object (`otfile`).
+- Nothing about a visitor is kept or sent: what's shown (animals, chords, sheet music) stays on
+  the device. Tests: `tests/oldtime.test.mjs`.
 
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)
 

@@ -29,6 +29,7 @@ export const FIXED = {
   'home/home.json': 'home.json',
   'home/news.json': 'news.json',
   'museum/museum.json': 'museum.json',
+  'oldtime/oldtime.json': 'oldtime.json',
   'musician-maker/games.json': 'games.json',
   'musician-maker/grooves.json': 'grooves.json',
   'musician-maker/shop.json': 'shop.json',
@@ -85,6 +86,7 @@ export function startMock({ headers = false } = {}) {
         // museum.json, answered without the 404 the browser would log as an error.
         if (u.pathname === '/api/live/museum.json') return j(fixed('museum/museum.json'));
         if (u.pathname === '/api/live/library.json') return j(fs.readFileSync(path.join(ROOT, 'library', 'library.json'), 'utf8'));
+        if (u.pathname === '/api/live/oldtime.json') return j(fixed('oldtime/oldtime.json'));
         // The radio's link finder (radioFind in worker/index.js): a made-up station site.
         if (u.pathname === '/api/radio/find') {
           const l = u.searchParams.get('u') || '';
