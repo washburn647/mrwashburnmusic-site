@@ -177,12 +177,6 @@
      "pic": "/videos/china-doll/pics/cover.jpg"
     },
     {
-     "id": "green-hills",
-     "title": "These Green Hills",
-     "link": "/videos/green-hills/",
-     "pic": "/videos/green-hills/pics/cover.jpg"
-    },
-    {
      "id": "old-woman",
      "title": "There Was an Old Woman Who Swallowed a Fly",
      "link": "/videos/old-woman/clips/old-woman.mp4",
@@ -197,6 +191,13 @@
      "pic": "/videos/spaghetti/pics/cover.jpg",
      "hidden": true,
      "skip": 28
+    },
+    {
+     "id": "green-hills",
+     "title": "These Green Hills",
+     "link": "/videos/green-hills/",
+     "pic": "/videos/green-hills/pics/cover.jpg",
+     "open": true
     }
    ]
   }
