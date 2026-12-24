@@ -28,8 +28,10 @@
 .avatar[data-hold="ot-bass"] .av-hand.l { --sh: -1; }
 .avatar[data-hold="ot-bass"] .av-top { animation: none !important; }
 
-/* Dulcimer: the quill strums each beat, the noter slides along. */
-.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.l .av-fore { animation: ot-quill var(--av-beat) ease-in-out infinite; }
-.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.r { animation: ot-noter var(--b4) ease-in-out infinite; }
-@keyframes ot-quill { 0%, 100% { transform: rotate(-10deg); } 45% { transform: rotate(10deg); } }
-@keyframes ot-noter { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 50% { transform: rotate(-9deg); } 75% { transform: rotate(-3deg); } }
+/* Hammered dulcimer: the hammers come down in turn, the left on the beat, the right between. */
+.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.l .av-fore { animation: ot-hammer-l var(--b2) cubic-bezier(.5, 0, .3, 1) infinite; }
+.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.r .av-fore { animation: ot-hammer-r var(--b2) cubic-bezier(.5, 0, .3, 1) calc(var(--b2) / -2) infinite; }
+.avatar[data-mood="play"][data-hold="ot-dulcimer"] .av-hand.l { animation: ot-reach var(--b4) ease-in-out infinite; }
+@keyframes ot-hammer-l { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(-22deg); } }
+@keyframes ot-hammer-r { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(22deg); } }
+@keyframes ot-reach { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-5deg); } }

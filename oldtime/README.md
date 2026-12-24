@@ -1,7 +1,7 @@
 # Old Time Corner (`/oldtime/`)
 
 Kyle's old-time tunes to play along with. Each tune is his own recording of each instrument
-(fiddle, guitar, banjo, bass, dulcimer), played together, each with its own volume slider, at any
+(fiddle, guitar, banjo, bass, hammered dulcimer), played together, each with its own volume slider, at any
 speed from half to 120% (slower to learn it; its pitch stays). Above them is the jam: a player for
 each instrument round a rug, as big as its slider, playing while its recording has sound in it
 (at 0 it dozes; tapping it hushes it, and again brings it back). The two buttons on the stage
@@ -22,10 +22,10 @@ is kept on the device; nothing else is kept or sent (only the site's counts, `as
   on with the screen locked): as they are at full speed; slower or faster, in short overlapping
   pieces (WSOLA) taken from the same places in every recording, so the pitch stays and they stay
   together. A browser without AudioWorklet plays them as recorded, and shows no speed.
-- `jam.js`, `jam.css`, `art.js`: the jam: Musician Maker's animals (`musician-maker/avatar.js`,
+- `jam.js`, `jam.css`, `art.js`: the jam: Musician Maker's animals (the bunny plays the hammered dulcimer) (`musician-maker/avatar.js`,
   its `held` option) with `art.js`'s instruments, and how each one plays.
 - `figures.js`: the jam's stick figures: the library's (`library/figures.js`) fiddle, guitar and
-  banjo, a plucked bass, and a dulcimer across a lap. They move to the tune's beats (timing.js),
+  banjo, a plucked bass, and a hammered dulcimer on its stand. They move to the tune's beats (timing.js),
   so they keep time at any speed.
 - `timing.js`: how a measure is written (`measureOf`), where each measure falls in the recording
   (from the tempo and first downbeat, or the measures Kyle tapped, each measure as many beats as

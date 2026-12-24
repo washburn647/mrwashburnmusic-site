@@ -76,23 +76,23 @@ const BASS = '<path d="M0 82 V104" stroke="#8d929c" stroke-width="3.4" stroke-li
   + '<path d="M-5.5 54 H5.5 L4 80 H-4 Z" fill="#241811"/>'
   + lines(['M-3.6 -150 V56', 'M-1.2 -150 V56', 'M1.2 -150 V56', 'M3.6 -150 V56'], '#e9dcc0', 0.9);
 
-/* ---------- mountain dulcimer: on the lap, long way across, the pegs to the right ---------- */
-const DULCIMER_BODY = 'M-74 0 C-74 -16 -64 -22 -48 -22 C-30 -22 -20 -13 -6 -13 C8 -13 14 -18 26 -18 C42 -18 54 -10 54 0 C54 10 42 18 26 18 C14 18 8 13 -6 13 C-20 13 -30 22 -48 22 C-64 22 -74 16 -74 0 Z';
-const heartHole = (x, y) => `<path transform="translate(${x} ${y}) scale(.55)" d="M0 6 C-12 -3 -7 -12 0 -6 C7 -12 12 -3 0 6 Z" fill="#3a2214"/>`;
-const DULCIMER = '<g transform="scale(1 .62)">'
-  + '<path d="M54 -5 H74 Q84 -6 84 0 Q84 6 74 5 H54 Z" fill="#a8682e" stroke="#5e3416" stroke-width="2"/>'
-  + '<circle cx="84" cy="0" r="5" fill="#a8682e" stroke="#5e3416" stroke-width="2"/>'
-  + [60, 66, 72].map((x) => `<ellipse cx="${x}" cy="-10" rx="2.6" ry="3.6" fill="#3a2214"/><ellipse cx="${x}" cy="10" rx="2.6" ry="3.6" fill="#3a2214"/>`).join('')
-  + `<path d="${DULCIMER_BODY}" fill="#dca35e" stroke="#6e3e16" stroke-width="2.6" stroke-linejoin="round"/>`
-  + heartHole(-46, -12) + heartHole(-46, 12) + heartHole(24, -10) + heartHole(24, 10)
-  + '<rect x="-70" y="-4.4" width="130" height="8.8" rx="2" fill="#8a5426" stroke="#5e3416" stroke-width="1"/>'
-  + lines([48, 38, 29, 21, 14, 8, 2, -3.6, -9, -14, -18.6, -23, -27].map((x) => `M${x} -4.4 V4.4`), '#e8dcc0', 1)
-  + lines(['M-68 -2 H80', 'M-68 0 H80', 'M-68 2 H80'], '#fffaf0', 0.6)
-  + '<rect x="-66" y="-5" width="3" height="10" fill="#f3e6c4"/>'
-  + '<path d="M-60 -16 Q-70 -6 -66 8" stroke="#fff" stroke-width="2.6" fill="none" opacity=".35" stroke-linecap="round"/>'
-  + '</g>';
-const NOTER = '<rect x="-2" y="-14" width="4" height="16" rx="1.6" fill="#7a4a1e" stroke="#4a2c1a" stroke-width=".8"/>';
-const QUILL = '<path d="M0 2 Q-3 -10 1 -24 Q5 -12 2 2 Z" fill="#f7f1e1" stroke="#b7ab90" stroke-width=".8"/><path d="M1 1 L1.4 -20" stroke="#b7ab90" stroke-width=".7"/>';
+/* ---------- hammered dulcimer: a trapezoid in front, its long side nearest, strings across ---------- */
+const HAMMERED = (() => {
+  const edge = (y) => { const t = (y - 168) / 37; return [56 - 26 * t, 144 + 26 * t]; };   // the soundboard's sides at height y
+  const strings = [];
+  for (let y = 172; y <= 203; y += 3.1) { const [a, b] = edge(y); strings.push(`M${(a + 3).toFixed(1)} ${y.toFixed(1)} H${(b - 3).toFixed(1)}`); }
+  return '<path d="M50 164 H150 L180 209 H20 Z" fill="#8a4f24" stroke="#4e2a10" stroke-width="2.6" stroke-linejoin="round"/>'
+    + '<path d="M56 168 H144 L170 205 H30 Z" fill="#e2b574"/>'
+    + '<circle cx="78" cy="185" r="6" fill="none" stroke="#7a4a1e" stroke-width="1.6"/><circle cx="78" cy="185" r="3" fill="#5e3416"/>'
+    + '<circle cx="124" cy="193" r="5" fill="none" stroke="#7a4a1e" stroke-width="1.6"/><circle cx="124" cy="193" r="2.4" fill="#5e3416"/>'
+    + lines(strings, '#fffaf0', 0.7)
+    + lines(['M70 168 L60 205', 'M118 168 L126 205'], '#5e3416', 2.2)
+    + lines(['M70 168 L60 205', 'M118 168 L126 205'], '#f3e6c4', 1)
+    + '<path d="M48 166 H152" stroke="#fff" stroke-width="2" opacity=".35" stroke-linecap="round"/>';
+})();
+/* A hammer, held at 0,0, its head down at 0,22. */
+const HAMMER = '<path d="M0 -3 L0 20" stroke="#4a2c1a" stroke-width="3.4" stroke-linecap="round"/><path d="M0 -3 L0 20" stroke="#c9945a" stroke-width="1.8" stroke-linecap="round"/>'
+  + '<rect x="-4" y="19" width="8" height="5" rx="2" fill="#f3e6c4" stroke="#4a2c1a" stroke-width="1"/>';
 const PICK = '<path d="M-1 -3 Q5 -6 8 -2 Q6 3 0 6 Q-3 1 -1 -3 Z" fill="#e05a5a" stroke="#9e2f2b" stroke-width=".8"/>';
 
 /* Where each instrument sits on the body, and each arm on it. */
@@ -118,8 +118,8 @@ export const HELD = {
     r: { s: [136, 158], e: [158, 130], p: [148, 96], k: -100, layer: 'top', still: true },
   },
   dulcimer: {
-    play: 'strum', front: at(100, 194, -5, DULCIMER, 0.92),
-    l: { s: [64, 158], e: [44, 180], p: [62, 194], held: at(62, 194, 10, QUILL), k: 60 },
-    r: { s: [136, 158], e: [160, 180], p: [146, 191], held: at(146, 191, -30, NOTER), k: 120 },
+    play: 'hammer', front: HAMMERED,
+    l: { s: [64, 158], e: [50, 178], p: [80, 174], held: at(80, 174, -18, HAMMER), k: 0 },
+    r: { s: [136, 158], e: [150, 178], p: [120, 174], held: at(120, 174, 18, HAMMER), k: 180 },
   },
 };
