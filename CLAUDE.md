@@ -322,6 +322,20 @@ fifths, printable paper and a spectrogram, on one page with a tile each. Read `m
   code). A Slow-Downer file never leaves the device.
 - A new tool is a module and a line in `TOOLS` in `music-tools/tools.js`.
 
+## Groove Lab (`studio/groove/`)
+
+Where Kyle makes Musician Maker's backing grooves, on his PC and his iPad. What it does is in the
+main `README.md`.
+
+- `groove.js` is the page, `lanes.js` the grids and the mouse, fingers and Pencil on them,
+  `player.js` the sound, `book.js` the grooves, their undo steps and their sync.
+- A grid's canvas is never bigger than the screen: an iPad draws nothing on a huge one.
+- Two devices can change the same groove: `join` in `book.js` keeps both changes. The groove open
+  can be replaced at any moment, so what's typed looks it up again (`current`).
+- A download that fails, or is cut off as Kyle leaves the page, is never taken for an empty answer:
+  a blank groove kept in place of his grooves would go to his other devices.
+- Tests: `tests/groove-*.test.mjs`.
+
 ## Page feedback (`assets/feedback.js`, `studio/feedback/`)
 
 A small button in a corner of the public pages; Kyle reads what comes in at `/studio/feedback/`,
