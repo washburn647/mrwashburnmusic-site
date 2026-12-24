@@ -53,8 +53,11 @@ picture on this site for its card (without one the card shows the category's ico
 where its song starts (Song starts, like `0:21`): while it plays before then, a ⏩ button over it
 jumps there. A YouTube video reloads at that point, since nothing from YouTube's own scripts is
 loaded here. The intro plays the first time on a device; after that the video
-starts at the song, and its card has a Play intro button. Which videos a device has seen stays in
-that browser (`videos.seen` in localStorage) and is never sent anywhere. Publish to
+starts at the song, and its card has a Play intro button. Players work the same way: once a
+device has played one past its intro, `controls.js` taps its Skip intro the moment it shows, and
+the card's Play intro opens it with `?intro` to play the intro again. A card this device hasn't
+watched has a yellow dot where Play intro would be. Which videos a device has seen stays in
+that browser (`videos.seen` in localStorage: ids, and a player's path) and is never sent anywhere. Publish to
 site puts it live at once (`/api/live/videos.json`); the page reads that ahead of `videos.json`
 here. `tools/pull_live.py` copies it back. A new player added to the repo's `videos.json` but not on the
 live list yet goes into the studio's draft once, in its category, so Kyle only has to Publish. `links.js` decides what a link is and checks the whole
