@@ -25,6 +25,7 @@ export const FIXED = {
   'donate/donate.json': 'donate.json',
   'games/name-that-tune/tunes.json': 'tunes.json',
   'games/options.json': 'options.json',
+  'hall-of-fame/fame.json': 'fame.json',
   'help/help.json': 'help.json',
   'home/home.json': 'home.json',
   'home/news.json': 'news.json',

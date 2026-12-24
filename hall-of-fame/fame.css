@@ -1,0 +1,160 @@
+@font-face {
+  font-family: "Fredoka";
+  src: url("/assets/fonts/fredoka-latin.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+:root {
+  --hall: #1F3329;
+  --hall-2: #2F4A3A;
+  --cream: #F6F1E4;
+  --gold: #F2C14E;
+  --gold-2: #C9962E;
+  --wheat: #D9B26F;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(70% 45% at 50% 0%, #34543F 0%, transparent 75%),
+    linear-gradient(180deg, var(--hall-2) 0%, var(--hall) 60%);
+  color: var(--cream);
+  font-family: "Fredoka", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 14px 64px 10px 16px;
+}
+.brand img { display: block; width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--gold); background: var(--cream); transition: transform .2s; }
+.brand:hover img { transform: rotate(-10deg) scale(1.06); }
+.title { font-weight: 600; font-size: clamp(22px, 3vw, 28px); color: var(--gold); }
+
+main { max-width: 1080px; margin: 0 auto; padding: 8px 16px 72px; }
+
+/* ---------- A class ---------- */
+
+.class { text-align: center; padding: 28px 0 12px; }
+.class + .class { border-top: 2px solid rgba(242, 193, 78, .18); margin-top: 28px; }
+.class h1, .class h2 {
+  margin: 0 0 18px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--gold);
+}
+.class h1 { font-size: clamp(34px, 6vw, 56px); text-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+.class h2 { font-size: clamp(24px, 4vw, 34px); }
+
+.countdown { display: flex; justify-content: center; gap: clamp(8px, 2vw, 18px); margin: 0 auto 30px; }
+.unit {
+  min-width: clamp(70px, 16vw, 120px);
+  padding: 12px 8px 10px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, .22);
+  box-shadow: inset 0 0 0 2px rgba(242, 193, 78, .45);
+}
+.unit b { display: block; font-size: clamp(34px, 8vw, 64px); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--cream); }
+.unit span { display: block; margin-top: 6px; font-size: clamp(12px, 2vw, 15px); text-transform: uppercase; letter-spacing: .12em; color: var(--wheat); }
+
+.plaques {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 18px;
+}
+.plaque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 18px 12px 16px;
+  border-radius: 22px 22px 14px 14px;
+  background: linear-gradient(180deg, #FFF8E6 0%, #F3E5C2 100%);
+  color: var(--hall);
+  box-shadow: 0 0 0 4px var(--gold-2), 0 0 0 7px rgba(242, 193, 78, .35), 0 10px 22px rgba(0, 0, 0, .3);
+  transition: transform .15s;
+}
+a.plaque:hover, a.plaque:focus-visible { transform: translateY(-4px); }
+.portrait {
+  width: 120px;
+  height: 150px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--hall-2);
+  box-shadow: 0 0 0 4px var(--gold), 0 0 0 7px var(--gold-2);
+  margin: 6px 0 12px;
+  display: grid;
+  place-items: center;
+}
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.initial { font-size: 56px; font-weight: 600; color: var(--gold); }
+.plaque .name { font-size: 20px; font-weight: 600; line-height: 1.15; }
+.plaque .role { font-size: 15px; color: #6B5B32; }
+.plaque .years { font-size: 14px; color: #8A7A55; font-variant-numeric: tabular-nums; }
+
+.plaques.sealed .plaque {
+  min-height: 250px;
+  justify-content: center;
+  background: linear-gradient(180deg, #3A5A45 0%, #2A4334 100%);
+  box-shadow: 0 0 0 4px var(--gold-2), 0 0 0 7px rgba(242, 193, 78, .25), 0 10px 22px rgba(0, 0, 0, .3);
+}
+.plaques.sealed .portrait { background: rgba(0, 0, 0, .25); }
+.plaques.sealed .initial { animation: glow 2.4s ease-in-out infinite; }
+.plaques.sealed li:nth-child(2) .initial { animation-delay: .3s; }
+.plaques.sealed li:nth-child(3) .initial { animation-delay: .6s; }
+.plaques.sealed li:nth-child(4) .initial { animation-delay: .9s; }
+.plaques.sealed li:nth-child(5) .initial { animation-delay: 1.2s; }
+@keyframes glow { 50% { opacity: .45; } }
+
+/* ---------- One inductee ---------- */
+
+.inductee { max-width: 820px; margin: 0 auto; padding-top: 10px; }
+.back { display: inline-block; margin-bottom: 16px; color: var(--wheat); font-size: 17px; }
+.back:hover { color: var(--gold); }
+.inductee header { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-bottom: 22px; }
+.portrait.big { width: 190px; height: 240px; margin: 8px; }
+.inductee h1 { margin: 0; font-size: clamp(32px, 5.5vw, 50px); font-weight: 600; line-height: 1.05; color: var(--gold); }
+.inductee header p { margin: 6px 0 0; font-size: 20px; }
+.inductee .years { color: var(--wheat); font-variant-numeric: tabular-nums; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 24px; }
+.stats div { padding: 12px 14px; border-radius: 16px; background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 2px rgba(242, 193, 78, .35); }
+.stats dt { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--wheat); }
+.stats dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; }
+
+.blurb p { margin: 0 0 1em; font-size: 19px; line-height: 1.6; white-space: pre-line; }
+
+.links { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.links a { display: inline-block; padding: 9px 16px; border-radius: 999px; background: var(--gold); color: var(--hall); font-weight: 500; }
+.links a:hover, .links a:focus-visible { background: var(--cream); }
+.credit { margin: 28px 0 0; font-size: 13px; color: rgba(246, 241, 228, .6); }
+.credit a { text-decoration: underline; }
+
+@media (max-width: 560px) {
+  .plaques { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .portrait { width: 96px; height: 120px; }
+  .plaque .name { font-size: 17px; }
+  .plaques.sealed .plaque { min-height: 190px; }
+  .inductee header { gap: 14px; }
+  .portrait.big { width: 140px; height: 176px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaques.sealed .initial { animation: none; }
+  a.plaque { transition: none; }
+}
