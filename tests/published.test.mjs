@@ -51,6 +51,7 @@ test('every file the backup writes has a fixed copy for the tests', () => {
   const listed = new Set(fs.readFileSync(new URL('tools/pull_live.py', ROOT), 'utf8').split('"""')[1].match(/[\w-]+(?:\/[\w-]+)+\.json/g));
   // The library's tests work with whatever tracks are there, since its recordings come and go with it.
   listed.delete('library/library.json');
+  listed.delete('library/new.json');
   assert.ok(listed.size > 5);
   assert.deepEqual([...listed].sort(), Object.keys(FIXED).sort());
   for (const file of Object.keys(FIXED)) assert.ok(fixed(file), file);

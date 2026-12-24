@@ -553,6 +553,13 @@ export function avatarSvg(look = DEFAULT_LOOK, { view = '0 0 200 220', bg = true
   </svg>`;
 }
 
+/* An animal's limb colors and kind of arm, for drawing arms of one's own (library/players.js). */
+export function limbOf(kind, color = 'natural') {
+  const K = KINDS[kind] || KINDS.cat;
+  const [fur, belly, dark] = paletteOf({ kind, color });
+  return { limb: K.limbs === 'dark' ? dark : fur, dark, belly, arm: K.arm || 'paw' };
+}
+
 /* One item on its own, for the closet's tiles: a hat, glasses, held thing, neck or shoes by
    itself (its viewBox fitted by fitItems once it is on the page), a background by itself, and
    the animal, color, pattern and face as the avatar with nothing on. */
