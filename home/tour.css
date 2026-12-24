@@ -2,7 +2,24 @@
 
 body:not([data-who="grownups"]) #tour { display: none; }
 
-.tour-shade, .tour-ring, .tour-card { display: none; }
+.tour-shade, .tour-ring, .tour-card, .tour-pick { display: none; }
+body.picking .tour-pick-shade { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(20, 32, 25, 0.55); }
+body.picking .tour-pick { display: block; position: fixed; z-index: 52; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.tour-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tour-choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  min-height: 150px; padding: 18px 12px;
+  border: 3px solid var(--forest); border-radius: 18px;
+  background: #fff; color: var(--forest);
+  font: inherit; font-size: 19px; font-weight: 600; text-decoration: none; text-align: center;
+  box-shadow: 0 5px 0 var(--wheat);
+  transition: transform 0.15s;
+}
+.tour-choice:hover { transform: translateY(-3px); }
+.tour-choice-icon {
+  display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%;
+  background: var(--forest); color: var(--cream); font-size: 24px; line-height: 1;
+}
 body.touring .tour-shade { display: block; position: fixed; inset: 0; z-index: 50; }
 body.touring .tour-ring:not([hidden]) {
   display: block;
@@ -17,7 +34,7 @@ body.touring .tour-ring:not([hidden]) {
 body.touring .tour-card.alone { top: 50%; left: 50%; transform: translate(-50%, -50%); }
 body.touring:has(.tour-ring[hidden]) .tour-shade { background: rgba(20, 32, 25, 0.55); }
 
-body.touring .tour-card {
+body.touring .tour-card, body.picking .tour-pick {
   display: block;
   position: fixed;
   z-index: 52;
@@ -62,3 +79,4 @@ body.touring .tour-card {
 @media (prefers-reduced-motion: reduce) {
   body.touring .tour-ring:not([hidden]) { transition: none; }
 }
+body.picking .tour-pick { padding-top: 52px; }
