@@ -31,6 +31,7 @@ const PARTS = [
   ['/museum/', '/museum/manifest.webmanifest', null],
   ['/oldtime/', '/oldtime/manifest.webmanifest', null],
   ['/courses/', '/courses/manifest.webmanifest', null],
+  ['/notation/', '/notation/manifest.webmanifest', null],
   ['/musician-maker/', '/musician-maker/manifest.webmanifest', '/'],
   ['/lesson/', '/lesson/manifest.webmanifest', '/']
 ];

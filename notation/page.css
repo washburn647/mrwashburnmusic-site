@@ -1,0 +1,62 @@
+/* Notation Station's public page (page.js): its list of tunes, and what buttons and boxes look like
+   in the editor and a shared tune (editor.css). */
+@font-face { font-family: "Fredoka"; src: url("/assets/fonts/fredoka-latin.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: #F6F1E4; color: #2F4A3A; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; border-radius: 12px; padding: 8px 14px; background: #fff; cursor: pointer; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+button:hover, button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+button.primary { background: #2F4A3A; color: #F6F1E4; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible { outline: 3px solid #F2C14E; outline-offset: 2px; }
+
+.top { display: flex; align-items: center; gap: 12px; max-width: 960px; margin: 0 auto; padding: 14px 64px 10px 16px; }
+.top h1 { margin: 0; font-weight: 600; font-size: clamp(22px, 3vw, 28px); }
+.brand { flex: none; }
+.brand img { display: block; width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 2.5px #2F4A3A; transition: transform .2s; }
+.brand:hover img { transform: rotate(-10deg) scale(1.06); }
+main { max-width: 960px; margin: 0 auto; padding: 4px 16px 48px; }
+.news { margin: 0 0 10px; color: #5B6B5F; }
+.news:empty { display: none; }
+.news button { margin-left: 8px; padding: 5px 12px; color: #2F4A3A; }
+
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.tiles li { position: relative; display: grid; }
+.tile { display: flex; flex-direction: column; justify-content: end; gap: 2px; min-width: 0; min-height: 150px; padding: 14px 16px; border-radius: 22px; background: #fff; box-shadow: 0 6px 0 rgba(53,97,142,.45), inset 0 0 0 2.5px rgba(53,97,142,.28); transition: transform .15s, box-shadow .15s; }
+.tile:hover { transform: translateY(-3px); }
+.tile:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(53,97,142,.45), inset 0 0 0 2.5px rgba(53,97,142,.28); }
+.tile strong { font-size: 19px; font-weight: 600; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tile small { color: #5B6B5F; font-size: 15px; padding-right: 34px; }
+.tile .mini { flex: 1; display: grid; align-items: center; }
+.mini svg { display: block; width: 100%; height: auto; }
+.tile.new { align-items: center; justify-content: center; background: #2F4A3A; color: #F6F1E4; box-shadow: 0 6px 0 rgba(47,74,58,.45); }
+.tile.new:active { box-shadow: 0 2px 0 rgba(47,74,58,.45); }
+.tile.new span { font-size: 46px; line-height: 1; }
+.tiles .x { position: absolute; bottom: 5px; right: 6px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; box-shadow: none; color: #8A968C; font-size: 22px; line-height: 1; }
+.tiles .x:hover, .tiles .x:focus-visible { color: #A33B2B; background: #F6F1E4; }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 26px; }
+.under p { margin: 0; color: #5B6B5F; }
+
+/* With a tune open, its own top line takes the place of the page's. */
+.open .top { display: none; }
+.open main { max-width: 1240px; padding: 10px 16px 0; }
+.open .ns { min-height: calc(100vh - 12px); min-height: calc(100dvh - 12px); }
+.open .ns-head { padding-right: 52px; }
+.open .brand img { width: 40px; height: 40px; }
+.mine { padding: 9px 12px; border-radius: 12px; white-space: nowrap; }
+.mine:hover { background: #EFE8D6; }
+/* The keys are for a computer's keyboard. */
+@media (pointer: coarse) { .open .ns-keysb { display: none; } }
+/* On a phone the title has a line to itself, under the buttons. */
+@media (max-width: 560px) {
+  .open .ns-head { gap: 6px; }
+  .open .mine { margin-right: auto; padding: 9px 6px; }
+  .open .ns-title { order: 1; flex: 1 1 55%; margin-left: 0; }
+  .open .ns-composer { order: 1; margin-right: -52px; }
+  .open .ns-view h1 { order: 1; flex: 1 1 100%; }
+  .open .ns-view .ns-by { order: 1; }
+  .open .ns-view .brand { margin-right: auto; }
+  .open .ns-set { margin: 4px 0 8px; }
+}

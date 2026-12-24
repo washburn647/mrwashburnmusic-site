@@ -61,6 +61,14 @@
    "tag": "alpha"
   },
   {
+   "id": "notation",
+   "name": "Notation Station",
+   "icon": "📝",
+   "about": "Write music, hear it, print it and share it.",
+   "href": "/notation/",
+   "tag": "alpha"
+  },
+  {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",

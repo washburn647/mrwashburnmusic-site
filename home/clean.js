@@ -217,7 +217,7 @@ function cleanCode(c) {
 /* Places added to the site after a homepage could have been published without them. Where the
    published homepage (c) has none of these, the repo's (repo) stands in, on the same sides, at
    the same spot. Taking one off a side's list keeps it off; deleting it brings it back. */
-export const NEW_PLACES = ['help', 'donate', 'tools'];
+export const NEW_PLACES = ['help', 'donate', 'tools', 'notation'];
 export function addNewPlaces(c, repo) {
   if (!c || !repo) return c;
   for (const id of NEW_PLACES) {

@@ -13,7 +13,7 @@ const RANGES = [['7', '7 days'], ['30', '30 days'], ['365', 'Year']];
 const PAGES = {
   '/': 'Homepage', '/help/': 'Help', '/donate/': 'Donation Station', '/hall-of-fame/': 'Hall of Fame', '/games/': 'Games', '/library/': 'Music Library',
   '/museum/': 'Instrument Museum', '/musician-maker/': 'Musician Maker', '/radio/': 'Radio', '/radio/kids/': 'Kids radio',
-  '/tour/': 'Tour', '/videos/': 'Song Videos',
+  '/notation/': 'Notation Station', '/tour/': 'Tour', '/videos/': 'Song Videos',
 };
 const DEVICES = [['phone', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer']];
 const GRADE_NAMES = { PK: 'Pre-K', K: 'K', 1: '1st', 2: '2nd', 3: '3rd', guest: 'Not a student' };

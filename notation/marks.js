@@ -1,0 +1,100 @@
+/* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
+   slurs, how loud, the words, and grace notes. Pure, like tune.js, which tidies up after a change. */
+import { at, next, prev, places, before, isRest, tidy } from './tune.js';
+
+/** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
+    in. A note has one from each group. */
+export const MARKS = {
+  staccato: { name: 'Staccato', in: 'articulations', group: 'short' }, tenuto: { name: 'Tenuto', in: 'articulations', group: 'short' },
+  accent: { name: 'Accent', in: 'articulations', group: 'strong' }, 'strong-accent': { name: 'Strong accent', in: 'articulations', group: 'strong' },
+  'down-bow': { name: 'Down bow', in: 'technical', group: 'bow' }, 'up-bow': { name: 'Up bow', in: 'technical', group: 'bow' },
+  'trill-mark': { name: 'Trill', in: 'ornaments', group: 'turn' }, mordent: { name: 'Mordent', in: 'ornaments', group: 'turn' }, turn: { name: 'Turn', in: 'ornaments', group: 'turn' },
+  fermata: { name: 'Fermata', group: 'fermata' },
+};
+export const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+
+/* Is a note played here? Not a rest, or one that's only held on from the note before. */
+const struck = (tune, q) => { const p = prev(tune, q); return !isRest(at(tune, q)) && !(p && at(tune, p).tie); };
+/* The notes from a to b; one that's only held on has nothing to mark unless there's no other. */
+function notes(tune, a, b) {
+  const list = places(tune, a, b).filter((q) => !isRest(at(tune, q))), played = list.filter((q) => struck(tune, q));
+  return (played.length ? played : list).map((q) => at(tune, q));
+}
+const set = (e, key, value) => { if (value === undefined || (Array.isArray(value) && !value.some(Boolean))) delete e[key]; else e[key] = value; };
+
+/** Puts a mark on every note from a to b, or takes it off when they all have it. False when there
+    are no notes. */
+export function mark(tune, a, b, name) {
+  const list = notes(tune, a, b), off = list.every((e) => e.marks?.includes(name));
+  for (const e of list) set(e, 'marks', Object.keys(MARKS).filter((x) => (x === name ? !off : e.marks?.includes(x) && MARKS[x].group !== MARKS[name].group)));
+  return list.length > 0;
+}
+
+/** Slurs the notes from a to b, or takes the slur off when they're all in one. on: as more of a
+    slur that reaches a already, not another one. False when there aren't two notes. */
+export function slur(tune, a, b, on = false) {
+  while (before(a, b) && isRest(at(tune, a))) a = next(tune, a);
+  while (before(a, b) && isRest(at(tune, b))) b = prev(tune, b);
+  if (places(tune, a, b).filter((q) => !isRest(at(tune, q)) && (q === a || struck(tune, q))).length < 2) return false;
+  while (at(tune, b).tie) b = next(tune, b);
+  const list = places(tune, a, b).map((q) => at(tune, q)), last = list.pop(), from = prev(tune, a);
+  const off = list.every((e, k) => e.slur && (!k || e.slur === true)), apart = !on && last.slur && !list.at(-1).slur;
+  list.forEach((e, k) => { if (off) delete e.slur; else e.slur = !k && !on && from && at(tune, from).slur ? 's' : true; });
+  if (!off && apart) last.slur = 's';
+  tidy(tune);
+  return true;
+}
+
+/** How loud from a note on; the same again takes it off. */
+export function dynamic(tune, pos, how) {
+  const e = at(tune, pos);
+  set(e, 'dyn', e.dyn === how ? undefined : how);
+}
+/** Louder ('<') or softer ('>') over everything from a to b; the same again takes it off. */
+export function hairpin(tune, a, b, way) {
+  const list = places(tune, a, b).map((q) => at(tune, q)), off = list.every((e) => e.hair === way);
+  for (const e of list) set(e, 'hair', off ? undefined : way);
+}
+
+/** A grace note before a note, after any it has; no pitch takes them all off. */
+export function grace(tune, pos, x) {
+  const e = at(tune, pos);
+  set(e, 'grace', x ? [...(e.grace || []), { n: x.n, a: x.a }] : undefined);
+}
+
+/* ---- Words ---- */
+
+/** The next note that's sung (by 1, or -1 for the one before): not a rest, or one only held on. */
+export function sung(tune, pos, by = 1) {
+  const step = by > 0 ? next : prev;
+  for (let q = step(tune, pos); q; q = step(tune, q)) if (struck(tune, q)) return q;
+  return null;
+}
+/** Where a word goes, from a place: the note there, or the nearest one that's sung. */
+export const singing = (tune, pos) => (struck(tune, pos) ? pos : (isRest(at(tune, pos)) && sung(tune, pos)) || sung(tune, pos, -1));
+/** The syllable on a note in a verse (from 0): its words, with what joins it to the next. */
+export const wordAt = (tune, pos, verse) => at(tune, pos).ly?.[verse] || null;
+/** Puts one there, or takes it off (''). to: '-' when the word goes on, '_' when it's held. */
+export function word(tune, pos, verse, text, to) {
+  const e = at(tune, pos), list = [...(e.ly || [])], t = text.trim();
+  while (list.length < verse) list.push(null);
+  list[verse] = t ? { t, ...(to ? { to } : {}) } : null;
+  while (list.length && !list.at(-1)) list.pop();
+  set(e, 'ly', list);
+}
+/** Several words at once, a syllable to a note from pos on ("Oh Su-san-na"). Returns the note after
+    them, or null at the tune's end. */
+export function words(tune, pos, verse, text) {
+  for (const w of text.trim().split(/\s+/)) {
+    const parts = w.split('-').filter(Boolean);
+    for (const [k, t] of parts.entries()) {
+      if (!pos) return null;
+      const held = t.endsWith('_');
+      word(tune, pos, verse, t.replace(/_+$/, ''), k < parts.length - 1 ? '-' : held ? '_' : undefined);
+      pos = sung(tune, pos);
+    }
+  }
+  return pos;
+}
+/** How many verses there are. */
+export const verses = (tune) => Math.max(0, ...tune.measures.flatMap((M) => M.ev.map((e) => e.ly?.length || 0)));

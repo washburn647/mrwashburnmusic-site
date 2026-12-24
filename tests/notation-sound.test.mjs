@@ -1,0 +1,280 @@
+/* What a tune sounds like in Notation Station: each staff's instrument and how loud it is
+   (sounds.js), someone playing along from the chord symbols (backing.js), eighths that swing
+   (perform.js), and the menu they're chosen from (mix.js). */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from '../notation/tune.js';
+import * as S from '../notation/staves.js';
+import * as K from '../notation/marks.js';
+import { SOUNDS, soundFrom } from '../notation/sounds.js';
+import { PLAYERS, strums } from '../notation/backing.js';
+import { performance as perform } from '../notation/perform.js';
+import { toXML } from '../notation/xml.js';
+import { pack, unpack } from '../notation/link.js';
+import { fill, station, kept, type } from './notation-page.mjs';
+
+const LETTERS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const say = (m) => LETTERS[m % 12] + (Math.floor(m / 12) - 1);
+/* A measure's chords as they're played: '0 D3 | 48 A3 D4 F#4 A4'. */
+const played = (tune, m, end) => {
+  const at = new Map();
+  for (const x of strums(tune, m, end)) at.set(x.t, [...(at.get(x.t) || []), say(x.midi)]);
+  return [...at].map(([t, list]) => `${t} ${list.join(' ')}`).join(' | ');
+};
+/* A tune with these chords: 'D, G 96:A7' (a measure's between commas). */
+function chorded(text, more = {}) {
+  const bars = text.split(','), tune = T.newTune({ measures: bars.length, ...more });
+  bars.forEach((b, m) => b.trim().split(' ').filter(Boolean).forEach((c) => { const [, t = 0, name] = /^(?:(\d+):)?(.+)$/.exec(c); assert.ok(T.setChord(tune, { m, t: Number(t) }, name)); }));
+  return tune;
+}
+const near = (a, b) => assert.ok(a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < 0.001), `${a} is not ${b}`);
+
+test('chord symbols play boom-chuck, as the time signature goes', () => {
+  assert.equal(played(chorded('D'), 0), '0 D3 | 48 A3 D4 F#4 A4 | 96 A2 | 144 A3 D4 F#4 A4', 'the root and the fifth in turn');
+  assert.equal(played(chorded('G', { time: [2, 4] }), 0), '0 G2 | 24 G3 B3 D4 G4 | 48 D3 | 72 G3 B3 D4 G4', 'twice as fast');
+  assert.equal(played(chorded('E', { time: [2, 2] }), 0), '0 E2 | 48 Ab3 B3 E4 Ab4 | 96 B2 | 144 Ab3 B3 E4 Ab4');
+  const jig = chorded('Em', { time: [6, 8] });
+  assert.equal(played(jig, 0), '0 E2 | 48 G3 B3 E4 G4 | 72 B2 | 120 G3 B3 E4 G4');
+  assert.equal(played(chorded('A', { time: [7, 8] }), 0).split(' | ').map((x) => x.split(' ').slice(0, x.split(' ').length > 2 ? 1 : 2).join(' ')).join(' '), '0 A2 24 48 E2 72 96 A2 120 144');
+  const waltz = chorded('C, , F, F', { time: [3, 4] });
+  assert.deepEqual([0, 1, 2, 3].map((m) => played(waltz, m).split(' | ')[0]), ['0 C3', '0 G2', '0 F2', '0 F2'], 'from measure to measure, till there’s another chord');
+  assert.match(played(waltz, 1), /48 .* \| 96 /);
+  // Of its own length, or half of one split in two, a measure has as much of it as there's room for.
+  const crooked = chorded('D, D, D');
+  T.resize(crooked, 0, 144); T.resize(crooked, 1, 240);
+  assert.deepEqual([0, 1].map((m) => played(crooked, m).split(' | ').map((x) => x.split(' ')[0]).join(' ')), ['0 48 96', '0 48 96 144 192']);
+  const split = chorded('D');
+  fill(split, 'D5:48 D5:48 D5:48 D5:48');
+  assert.ok(T.split(split, { m: 0, i: 1 }));
+  assert.deepEqual([0, 1].map((m) => played(split, m)), ['0 D3', '0 A3 D4 F#4 A4 | 48 A2 | 96 A3 D4 F#4 A4'], 'on from the first half');
+});
+
+test('a chord changes where it’s written, and what’s under a slash is in the bass', () => {
+  assert.equal(played(chorded('C 72:G'), 0), '0 C3 | 48 G3 C4 E4 G4 | 72 G2 G3 B3 D4 G4 | 96 D3 | 144 G3 B3 D4 G4', 'between beats, all at once');
+  assert.equal(played(chorded('C 48:G'), 0), '0 C3 | 48 G2 G3 B3 D4 G4 | 96 D3 | 144 G3 B3 D4 G4', 'on a chuck too');
+  assert.equal(played(chorded('D/F#'), 0), '0 F#2 | 48 A3 D4 F#4 A4 | 96 D3 | 144 A3 D4 F#4 A4');
+  assert.equal(played(chorded('Bdim'), 0).split(' | ')[2], '96 F2', 'its own fifth');
+  for (const [, [way]] of T.KINDS) for (const root of ['C', 'F#', 'Bb']) {
+    const list = strums(chorded(root + way), 0);
+    assert.ok(list.filter((x) => x.t === 48).length >= 4 && list.every((x) => x.midi >= 40 && x.midi <= 84 && x.len > 0), root + way);
+  }
+});
+
+test('nobody plays before the first chord, in a pickup without one, or when it says nobody does', () => {
+  const tune = chorded(', D, G');
+  T.setPickup(tune, 48);
+  assert.deepEqual([0, 1, 2].map((m) => strums(tune, m).length > 0), [false, false, true]);
+  T.setChord(tune, { m: 0, t: 0 }, 'A7');
+  assert.ok(strums(tune, 0).length && strums(tune, 1).length, 'the pickup’s chord goes on');
+  tune.chordsBy = 'none';
+  assert.deepEqual(strums(tune, 1), []);
+  tune.chordsBy = 'ukulele';
+  assert.equal(played(tune, 1).split(' | ')[0], '0 C#4 E4 G4 A4', 'a ukulele only strums');
+});
+
+test('they play with the tune, through its repeats, and ring on its last note', () => {
+  const tune = chorded('D, G');
+  fill(tune, 'D5:48 E5:48 F#5:96 G5:96 D5:96');
+  tune.measures[1].re = true;
+  const { notes, length } = perform(tune), chords = notes.filter((x) => x.v === undefined);
+  assert.equal(length, 16);
+  assert.deepEqual([...new Set(chords.map((x) => x.t))], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  const end = chords.filter((x) => x.t === 14);
+  assert.deepEqual([say(end[0].midi), end.length, end.every((x) => x.dur === 2)], ['G2', 5, true], 'the root, and the whole chord, to the end');
+  assert.ok(chords.every((x) => x.vol < 0.6), 'under the tune');
+  // What's selected is played by itself, and from a measure on they start with the chord there.
+  assert.ok(perform(tune, 0, [{ m: 0, i: 0 }, { m: 0, i: 2 }]).notes.every((x) => x.v === 0));
+  assert.equal(say(perform(tune, 1).notes.find((x) => x.v === undefined).midi), 'G2');
+});
+
+test('eighths swing when the tune does: a triplet and longer notes stay as they are', () => {
+  const tune = T.newTune({ measures: 2 });
+  fill(tune, 'D5:24 E5:24 F#5:48 G5:24 A5:24 r:24 B5:24');
+  T.triplet(tune, { m: 1, i: 0 }, 24);
+  fill(tune, 'D5:24 E5:24 F#5:24 A5:72 G5:24', { m: 1, i: 0 });
+  const starts = () => perform(tune).notes.map((x) => x.t);
+  near(starts(), [0, 0.5, 1, 2, 2.5, 3.5, 4, 4 + 1 / 3, 4 + 2 / 3, 5, 6.5]);
+  tune.swing = 2;
+  near(starts(), [0, 2 / 3, 1, 2, 2 + 2 / 3, 3 + 2 / 3, 4, 4 + 1 / 3, 4 + 2 / 3, 5, 6 + 2 / 3]);
+  const { notes, length, steps } = perform(tune);
+  near([notes[0].dur, notes[1].dur, notes[9].dur, length], [2 / 3, 1 / 3, 1 + 2 / 3, 8]);
+  assert.ok(notes.every((x) => steps.some((s) => Math.abs(s.t - x.t) < 0.001)), 'the band is where the notes are');
+  tune.swing = 1;
+  near(starts().slice(0, 2), [0, 0.6]);
+  // A fermata in a triplet holds only its own note.
+  K.mark(tune, { m: 1, i: 2 }, { m: 1, i: 2 }, 'fermata');
+  near(perform(tune).notes.slice(6, 9).map((x) => x.dur), [1 / 3, 1 / 3, 1 / 3 * 1.75]);
+  // A pickup's eighth is the short one; and in 6/8 they're even.
+  const other = T.newTune({ measures: 1 });
+  T.setPickup(other, 24);
+  fill(other, 'A4:24 D5:192');
+  other.swing = 2;
+  near(perform(other).notes.map((x) => x.t), [0, 1 / 3]);
+  T.setTime(other, [6, 8]);
+  near(perform(other).notes.map((x) => x.t).slice(0, 2), [0, 0.5]);
+});
+
+test('a metronome clicks the beats, the first of a measure stronger, and a pickup’s where it is', () => {
+  const beats = (more, change = () => {}) => { const t = T.newTune({ measures: 1, ...more }); change(t); return perform(t).beats.map((b) => b.t + (b.strong ? '!' : '')).join(' '); };
+  assert.equal(beats({}), '0! 1 2 3');
+  assert.equal(beats({ time: [6, 8] }), '0! 1.5');
+  assert.equal(beats({ time: [2, 2] }), '0! 2');
+  assert.equal(beats({ time: [5, 8] }), '0! 0.5 1 1.5 2');
+  assert.equal(beats({}, (t) => { T.setPickup(t, 72); T.setChord(t, { m: 1, t: 0 }, 'D'); }), '0.5 1.5! 2.5 3.5 4.5');
+});
+
+test('every sound is one the site has, and other programs’ instruments find the nearest', () => {
+  const index = JSON.parse(fs.readFileSync(new URL('../assets/sounds/index.json', import.meta.url))).instruments;
+  for (const k of [...Object.keys(SOUNDS), ...Object.values(PLAYERS).map((p) => p.sound)]) assert.ok(index[k]?.zones && SOUNDS[k], k);
+  for (const [k, { xml, program }] of Object.entries(SOUNDS)) assert.equal(soundFrom(xml, program, ''), k, k);
+  for (let program = 1; program <= 128; program++) assert.ok(SOUNDS[soundFrom('', program, '')], String(program));
+  for (const [program, sound] of [[1, 'piano'], [26, 'guitar'], [41, 'violin'], [74, 'flute'], [75, 'flute'], [57, 'trumpet'], [66, 'tenor-sax'], [106, 'banjo'], [111, 'violin']]) assert.equal(soundFrom('', program, 'Whatever'), sound, String(program));
+  for (const [name, sound] of [['Fiddle 2', 'violin'], ['Violoncello', 'cello'], ['Bass', 'bass-pizz'], ['Bassoon', 'bassoon'], ['Recorder', 'flute'], ['Voice', 'piano'], ['', 'piano']]) assert.equal(soundFrom('', 0, name), sound, name);
+});
+
+test('staves share a sound when they’re joined, and keep theirs when one is taken out', () => {
+  const tune = T.newTune();
+  const left = S.addStaff(tune, 0, { clef: 'bass', brace: true });
+  S.setSound(tune, left, { sound: 'organ', level: 40 });
+  assert.deepEqual([tune.sound, tune.level, ...S.staves(tune).map((s) => s.sound + s.level)], ['organ', 40, 'organ40', 'organ40']);
+  const under = S.addStaff(tune, left);
+  S.setSound(tune, under, { sound: 'flute' });
+  assert.deepEqual(S.staves(tune).map((s) => s.sound), ['organ', 'organ', 'flute']);
+  S.removeStaff(tune, 0);
+  assert.deepEqual(S.staves(tune).map((s) => [s.sound, s.level]), [['organ', 40], ['flute', 80]], 'the left hand by itself');
+  S.removeStaff(tune, 0);
+  assert.deepEqual([tune.sound, tune.level], ['flute', undefined]);
+  S.setSound(tune, 0, { sound: 'piano' });
+  assert.ok(!('sound' in tune), 'as usual, a tune doesn’t say');
+  // Called Fiddle, one sounds like it, till it's given a sound of its own.
+  S.nameStaff(tune, 0, 'Fiddle 1');
+  assert.equal(tune.sound, 'violin');
+  S.nameStaff(tune, 0, 'Banjo'); S.nameStaff(tune, 0, 'Melody');
+  assert.equal(tune.sound, 'banjo', 'a name that says nothing of it leaves it');
+  S.setSound(tune, 0, { sound: 'harp' });
+  S.nameStaff(tune, 0, 'Flute');
+  assert.equal(tune.sound, 'harp');
+});
+
+/* ---- In files and links ---- */
+
+const at = station();
+const read = (p, xml) => p.evaluate(async (x) => (await import('/notation/read.js')).fromXML(new DOMParser().parseFromString(x, 'application/xml')), xml);
+function band() {
+  const tune = chorded('D, G');
+  fill(tune, 'D5:192 G5:192');
+  tune.measures.pop();
+  S.setSound(tune, 0, { sound: 'violin', level: 100 });
+  const uke = S.addStaff(tune, 0);
+  S.setSound(tune, uke, { sound: 'ukulele' });
+  S.setSound(tune, S.addStaff(tune, uke, { clef: 'bass' }), { level: 0 });
+  return Object.assign(tune, { chordsBy: 'piano', chordsLevel: 35, swing: 1 });
+}
+
+test('a file and a link keep what a tune sounds like', async () => {
+  const p = await at.page(), tune = band();
+  await p.goto(at.mock.base + '/studio/notation/');
+  assert.deepEqual(await read(p, toXML(tune)), { tune, lost: [] });
+  assert.deepEqual(await unpack(await pack(tune)), tune);
+  Object.assign(tune, { chordsBy: 'none', swing: 2 });
+  delete tune.chordsLevel;
+  assert.deepEqual((await read(p, toXML(tune))).tune, tune);
+  assert.deepEqual(await unpack(await pack(tune)), tune);
+  // A tune that says nothing of it has nothing about it in its file, unless its name would.
+  assert.doesNotMatch(toXML(T.newTune()), /instrument|miscellaneous|swing/);
+  const piano = Object.assign(T.newTune({ measures: 1 }), { name: 'Fiddle' });
+  assert.deepEqual((await read(p, toXML(piano))).tune, piano);
+  // Another program's: MIDI's number for one, only a name for the next, and MusicXML's for the last.
+  const part = (k) => `<part id="P${k}"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>${k === 1 ? '<direction><direction-type><words>Swing</words></direction-type><sound><swing><first>67</first><second>33</second></swing></sound></direction>' : ''}<note><rest measure="yes"/><duration>4</duration></note></measure></part>`;
+  const got = await read(p, `<score-partwise><part-list>
+    <score-part id="P1"><part-name>Solo</part-name><score-instrument id="P1-I1"><instrument-name>Violin</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>41</midi-program><volume>78.7402</volume></midi-instrument></score-part>
+    <score-part id="P2"><part-name>Banjo</part-name></score-part>
+    <score-part id="P3"><part-name>U.</part-name><score-instrument id="P3-I1"><instrument-name>U.</instrument-name><instrument-sound>pluck.ukulele</instrument-sound></score-instrument><midi-instrument id="P3-I1"><volume>50.4</volume></midi-instrument></score-part>
+    </part-list>${[1, 2, 3].map(part).join('')}</score-partwise>`);
+  assert.deepEqual(S.staves(got.tune).map((s) => [s.name, s.sound, s.level]), [['Solo', 'violin', 80], ['Banjo', 'banjo', 80], ['U.', 'ukulele', 50]]);
+  assert.equal(got.tune.swing, 2);
+  await at.done(p);
+});
+
+/* ---- On the page ---- */
+
+test('the Sound menu: who plays, how loud, and swing, each kept with the tune and undone in one', async () => {
+  const p = await at.fresh(), sent = [];
+  p.on('request', (r) => sent.push(new URL(r.url()).pathname));
+  await type(p, 'D E F G');
+  await p.click('summary:text-is("Sound")');
+  assert.deepEqual(await p.locator('.ns-mix select').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['Tune: sound', 'Swing'], 'one staff, no chords');
+  await p.selectOption('[aria-label="Tune: sound"]', 'violin');
+  await p.locator('[aria-label="Tune: volume"]').evaluate((e) => { for (const v of [60, 45, 30]) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.selectOption('[aria-label="Swing"]', '2');
+  let tune = await kept(p);
+  assert.deepEqual([tune.sound, tune.level, tune.swing], ['violin', 30, 2]);
+  await p.keyboard.press('Control+z');
+  await p.keyboard.press('Control+z');
+  tune = await kept(p);
+  assert.deepEqual([tune.sound, tune.level, tune.swing], ['violin', undefined, undefined], 'the slider goes back in one');
+  assert.equal(await p.inputValue('[aria-label="Tune: volume"]'), '80');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.ns-sound').isVisible(), false);
+  // Space writes a rest again, rather than opening the menu.
+  await type(p, '_');
+  assert.equal(await p.locator('.ns-sound').isVisible(), false);
+  // A note sounds on the fiddle as it's written, and so does the tune.
+  await type(p, 'A');
+  await p.waitForFunction(() => performance.getEntriesByType('resource').some((r) => /sounds\/violin\/\d+\.mp3/.test(r.name)));
+  // Chords bring their player.
+  await p.keyboard.press('k');
+  await p.keyboard.type('G');
+  await p.keyboard.press('Enter');
+  await p.click('summary:text-is("Sound")');
+  await p.selectOption('[aria-label="Chords: sound"]', 'ukulele');
+  assert.equal((await kept(p)).chordsBy, 'ukulele');
+  await p.click('button:text-is("Play")');
+  await p.waitForSelector('.ns-now:visible');
+  assert.ok(sent.some((x) => /sounds\/ukulele\//.test(x)));
+  // Turned to somebody else while it plays, it plays on.
+  await p.click('summary:text-is("Sound")');
+  await p.selectOption('[aria-label="Chords: sound"]', 'none');
+  await p.waitForTimeout(300);
+  assert.ok(await p.locator('button:text-is("Stop")').isVisible());
+  await p.click('button:text-is("Stop")');
+  await at.done(p);
+});
+
+test('Count in gives a measure of clicks before the music', async () => {
+  const p = await at.fresh();
+  await type(p, 'D');
+  await p.fill('[aria-label="Tempo"]', '240');
+  await p.press('[aria-label="Tempo"]', 'Enter');
+  const wait = () => p.evaluate(async () => {
+    const now = document.querySelector('.ns-now'), t = performance.now();
+    document.querySelector('.ns-play').click();
+    while (now.hidden) await new Promise((ok) => setTimeout(ok, 20));
+    document.querySelector('.ns-play').click();
+    return performance.now() - t;
+  });
+  await wait();
+  const plain = await wait();
+  await p.click('summary:text-is("Sound")');
+  await p.click('button:text-is("Count in")');
+  const counted = await wait();
+  assert.ok(counted - plain > 800 && counted - plain < 1300, `${plain} then ${counted}`);
+  await at.done(p);
+});
+
+test('in a shared tune the sounds are theirs to change, and a copy has the tune’s own', async () => {
+  const p = await at.page();
+  await p.goto(`${at.mock.base}/notation/#t=${await pack(band())}`);
+  await p.waitForSelector('.ns-view[data-drawn]');
+  await p.click('summary:text-is("Sound")');
+  assert.deepEqual(await p.locator('.ns-mix select').evaluateAll((l) => l.map((x) => x.value)), ['violin', 'ukulele', 'piano', 'piano', '1']);
+  await p.selectOption('[aria-label="Staff 1: sound"]', 'flute');
+  await p.selectOption('[aria-label="Chords: sound"]', 'none');
+  await p.keyboard.press('Escape');
+  await p.click('button:text-is("Edit a copy")');
+  await p.waitForSelector('.ns-title');
+  const [{ tune }] = await p.evaluate(async () => (await import('/notation/store.js')).store('mwm-tunes').all());
+  assert.deepEqual([tune.sound, tune.chordsBy], ['violin', 'piano']);
+  await at.done(p);
+});

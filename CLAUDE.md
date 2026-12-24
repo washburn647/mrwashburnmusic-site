@@ -287,13 +287,18 @@ the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` fi
 
 ## Notation Station (`notation/`, `studio/notation/`)
 
-Kyle's own notation editor: one-staff tunes with chords, repeats and playback, written with the
-computer keyboard, the mouse or an iPad, as MusicXML. Read `notation/README.md` first.
+Kyle's own notation editor: tunes on one staff or several, with chords, words, bowings and other
+marks, repeats and playback, written with the computer keyboard, the mouse or an iPad, as MusicXML.
+In the studio, and for everyone at `/notation/`, with fewer tools out to begin with. Read
+`notation/README.md` first.
 
-- The editor (`notation/`) knows nothing of the studio, so a public page can use it later: it never
-  imports from `/studio/` (which is behind sign-in). The studio's page adds the list of tunes.
-- Anything a tune can hold goes in `tune.js`, the writer and the reader (`xml.js`) and the tests
-  together, so no file loses anything on the way through.
+- The editor (`notation/`) knows nothing of the studio: it never imports from `/studio/` (which is
+  behind sign-in). The studio's page adds Kyle's list of tunes.
+- Anything a tune can hold goes in `tune.js` (or `marks.js`), the writer (`xml.js`), the reader
+  (`read.js`), a link (`link.js`), playback (`perform.js`) and the tests together, so nothing is
+  lost on the way through.
+- A visitor's tunes stay on their device, and a shared tune is all in its link, after the `#`: never
+  send one to the site. What a link's text means can be added to, never changed, so old links open.
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).

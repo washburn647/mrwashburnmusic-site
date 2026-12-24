@@ -66,6 +66,7 @@ export const SECTIONS = [
   },
   {
     id: 'notation', name: 'Notation Station', tint: '#35618E',
+    apps: [{ name: 'Notation Station', href: '/notation/', icon: '🎼' }],
     tools: [{ id: 'notation', name: 'Notation Station', icon: '🎼' }],
   },
   {
@@ -109,7 +110,7 @@ export const SECTIONS = [
 
 /* Page feedback comes from these parts of the site (feedbackPage in worker/index.js): a
    section's id, or 'other'. */
-export const FEEDBACK_PARTS = ['homepage', 'musician-maker', 'song-videos', 'radio', 'museum', 'oldtime', 'courses', 'songburner', 'teaching', 'site-games', 'other'];
+export const FEEDBACK_PARTS = ['homepage', 'musician-maker', 'song-videos', 'radio', 'museum', 'oldtime', 'courses', 'notation', 'songburner', 'teaching', 'site-games', 'other'];
 export const partName = (id) => SECTIONS.find((s) => s.id === id)?.name || 'Other pages';
 
 export const toolHref = (t) => `/studio/${t.id}/`;

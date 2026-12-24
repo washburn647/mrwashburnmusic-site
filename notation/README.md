@@ -1,28 +1,52 @@
-# Notation Station (`/studio/notation/`)
+# Notation Station (`/notation/`, `/studio/notation/`)
 
-Kyle's notation editor: tunes on one treble staff, with chord symbols, repeats, first and second
-endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
-The studio's page comes first; the editor is kept apart from it, for a public page later.
+Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
+needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
+second endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
   measure's events always fill it, so writing a note takes the place of what was there and rests
-  make up the difference; a note too long for its measure goes on into the next, tied.
-- `xml.js`: a tune as MusicXML (`toXML`), and a MusicXML file as a tune (`fromXML`, with what it
-  couldn't keep, in words). Pickups and the second half of a split measure are `implicit`, as
-  the Old Time Corner counts them; a measure of its own length gets a time signature.
-- `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), four measures a line (fewer on
-  a narrow screen) so the lines stay put while he types, and finds the event under a finger.
+  make up the difference; a note too long for its measure goes on into the next, tied. Each staff, and
+  a second voice on one, is a line of music: `line(tune, v)` gives one as if it were a tune by itself,
+  and what changes notes takes that. What changes measures takes the tune, and changes every line.
+- `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
+  staves and second voices. A second voice with nothing in it is let go when he leaves it.
+- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
+  dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
+  barred again or played over.
+- `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
+  `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
+  Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
+  the tune, for the tools that want only that, so the chords are over it.
+- `read.js`: a MusicXML file as a tune (`fromXML`), with what it couldn't keep, in words. It takes
+  what other programs write: several parts, two voices on a staff, clefs that change, and instruments
+  written higher or lower than they sound, which come in as they sound.
+- `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
+  word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
+  lines stay put while he types, and cuts a line in half when that's too much to fit.
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
-  the pictures on the buttons.
-- `play.js`: playback, on the lesson pages' piano (`lesson/sound.js`). It tells an iPad that the page
-  plays music (`navigator.audioSession`), or silent mode would mute it.
+  the pictures on the buttons. He's always on one line of music; in a second voice the band and the
+  line are green.
+- `box.js`: the box that chords and words are typed in, over the music.
+- `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
+  how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
+  no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
+  tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
+- `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
+  out so that none drowns another, and which is nearest to what another program's file asks for.
+  `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
   pages. The print window can save them as a PDF.
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
   not Safari, so not an iPad). The button isn't there where it can't.
-- `store.js`: the tunes on this device (IndexedDB `mwm-notation`).
+- `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
+  visitor's).
+- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link, its QR code
+  and the MusicXML file. `view.js` is a tune someone shared: to read, play at any speed and print.
+- `page.js`, `page.css`, `mini.js`, `open.js`: the public page, its tiles, and opening a file.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -34,7 +58,25 @@ longer, `.` dots it, `,` ties it on, K puts a chord over it (Space the next beat
 measure) and Space is a rest. T is a triplet, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
 Ctrl or ⌘ an octave), P plays from the start, or from the measure of the note picked.
 
-Typing over notes keeps their rhythm, unless he picks another length first.
+Typing over notes keeps their rhythm, unless he picks another length first, and what they carry
+(a slur, a bowing, a word).
+
+S slurs the note just written to the one before (again after the next note, and it grows), the one
+picked to the next, or all that's selected; when that's slurred already, it takes it off, as every
+mark does. V and N are up and down bow, H a fermata, `<` and `>` hairpins, Shift with S, N, V, O and
+T staccato, tenuto, accent, strong accent and trill (as in MuseScore); the Marks row has them all,
+and the dynamics. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
+before the note he's on; `/` twice takes its grace notes off.
+
+Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
+goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
+syllable to a note (`Oh Su-san-na`). A click or a tap on a word or a chord opens it.
+
+L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
+Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
+and picks a note of either voice. The Staff menu has these, and the staff's name and clef, another
+staff under it, a left hand (a bass staff joined to it) and taking it out. Copying, transposing by an
+octave and playing what's selected are for the line he's on; Transpose to a key is for all of them.
 
 Shift with ← → selects by the note, with Ctrl or ⌘ too by the measure; Ctrl or ⌘ with C, X, V and A
 copy, cut, paste and select everything, from one tune to another as well. R writes the measure just
@@ -49,6 +91,42 @@ pressed together, there or on a MIDI keyboard, are a double stop.
 
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
+
+## Sound
+
+The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
+guitar, a piano, a ukulele or nobody); swing; and how it's played back: slower or faster, on a loop,
+with clicks, and a measure of them first. The first three are the tune's own, kept in its file (as
+other programs have them, apart from who plays the chords) and its link, and undone like anything
+else. A staff that's named Fiddle sounds like one, unless it has had another sound picked for it.
+
+The chords go boom-chuck, as the time signature does: the bass has the root and the fifth in turn (or
+what's under the slash, then the root), two to the measure in 4/4, and a strum comes after each. They
+start with the first chord, change wherever the next one is written, and ring on the tune's last note.
+
+Swing is for eighths in time signatures of quarters and halves. Triplets stay even.
+
+In a shared tune the menu is the listener's: turning the tune down to play it over the chords
+changes nothing for anybody else, nor in a copy they make.
+
+## For everyone
+
+`/notation/` is the editor for visitors. The first time it opens on an empty tune, which is kept once
+there's something in it; after that, on their tunes.
+
+- **Fewer tools** (`simple` in `editor.js`): the lengths, a dot, a rest, sharps and flats, moving a
+  note, key, time and tempo, with the piano always out and its keys named. More brings out the rest
+  and is remembered on that device. Every key on the keyboard works either way.
+- **Nothing is sent.** A visitor's tunes stay in their browser (Safari clears a site it hasn't been
+  to for a week, unless it's been added as an app), and a shared tune is all in its link, after the
+  `#`, which a browser never sends to a site. Whoever has the link can read it, play it, print it
+  and make a copy of their own; the tune it came from doesn't change, and a link doesn't change when
+  the tune does.
+- **A link opens for as long as someone has it.** `link.js` says what its text means. That can be
+  added to, never changed: `tests/notation-public.test.mjs` has one from when links began, which
+  has to open the same for good. Whatever a link says is checked before it's a tune.
+- A tune's link is 150 to 1,000 characters. Under 1,200 it gets a QR code (longer, and a phone
+  can't read it off a screen).
 
 ## In the studio
 
@@ -67,9 +145,5 @@ chord to another key, the near way unless that goes off a fiddle, or by an octav
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-## Next
-
-Lyrics, slurs, dynamics, other clefs, and more than one staff or voice.
-
-Tests: `tests/notation.test.mjs`, `tests/notation-select.test.mjs`, `tests/notation-sync.test.mjs` and
-`tests/notation-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-public`,
+`-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

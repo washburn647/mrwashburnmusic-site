@@ -7,9 +7,8 @@ import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
 import { newTune, keyName } from '/notation/tune.js';
-import { fromXML } from '/notation/xml.js';
+import { readTune, KINDS } from '/notation/open.js';
 import * as tunes from '/notation/store.js';
-import { readPieceFile, parseXML } from '/lesson/score.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
 
@@ -27,14 +26,11 @@ async function start(tune) {
 async function addFile(file) {
   if (!file) return;
   try {
-    let doc;
-    try { doc = parseXML(await readPieceFile(file)); } catch { throw new Error('It isn’t a MusicXML score'); }
-    const { tune, lost } = fromXML(doc);
-    tune.title ||= file.name.replace(/\.(musicxml|xml|mxl)$/i, '');
-    news = lost.length ? `Opened a copy without ${lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ` : ''}${lost.at(-1)}` : '';
-    await start(tune);
+    const got = await readTune(file);
+    ({ news } = got);
+    await start(got.tune);
   } catch (e) {
-    news = `Couldn’t open ${file.name}. ${e.message}.`;
+    news = e.message;
     route();
   }
 }
@@ -42,7 +38,7 @@ async function addFile(file) {
 function list(all) {
   document.body.classList.remove('editing');
   document.title = 'Notation Station · Studio';
-  const file = h('input', { type: 'file', accept: '.musicxml,.xml,.mxl', hidden: true, onchange: (e) => { addFile(e.target.files[0]); e.target.value = ''; } });
+  const file = h('input', { type: 'file', accept: KINDS, hidden: true, onchange: (e) => { addFile(e.target.files[0]); e.target.value = ''; } });
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML'), file,

@@ -125,13 +125,14 @@ export function fanfare() {
   [72, 76, 79, 84].forEach((m, i) => note(m, t + i * 0.1, i === 3 ? 0.8 : 0.15, { vol: 0.13 }));
 }
 
-/* Recorded instruments, loaded once and shared. Resolve to null if they can't load. */
+/* Recorded instruments, each range of one loaded once and shared. Resolve to null if they can't load. */
 const loaded = {};
 export function instrument(name, range) {
-  if (!(name in loaded)) {
+  const id = JSON.stringify([name, range]);
+  if (!(id in loaded)) {
     ac();
     samples.setup(ctx, out);
-    loaded[name] = samples.instrument(name, range).catch(() => null);
+    loaded[id] = samples.instrument(name, range).catch(() => null);
   }
-  return loaded[name];
+  return loaded[id];
 }

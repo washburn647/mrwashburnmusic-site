@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../notation/tune.js';
+import { performance as perform } from '../notation/perform.js';
 import { music, chords, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
@@ -112,9 +113,9 @@ test('only what’s selected is played, once, and a tie at its end stops there',
   const t = T.newTune({ time: [2, 4], measures: 2, key: 0 });
   fill(t, 'C5:48 D5:96 E5:48');
   t.measures[1].re = true;
-  const p = T.performance(t, 0, [at(0, 1), at(0, 1)]);
+  const p = perform(t, 0, [at(0, 1), at(0, 1)]);
   assert.deepEqual([p.notes.map((x) => [x.t, x.dur, x.midi]), p.length], [[[0, 1, 74]], 1]);
-  assert.equal(T.performance(t, 0, [at(0, 0), at(1, 1)]).length, 4);
+  assert.equal(perform(t, 0, [at(0, 0), at(1, 1)]).length, 4);
 });
 
 test('a new measure goes after a pickup, and never between the halves of a split one', () => {
