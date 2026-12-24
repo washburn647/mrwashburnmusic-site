@@ -1,7 +1,7 @@
 /* Hall of Fame (hall-of-fame/, studio/fame/): what its content may hold (clean.js, which the
    Worker checks every publish with), the Worker never sending a class's inductees before its
    reveal (sealed), a sealed copy never wiping them, and in Chromium with the site's headers:
-   the countdown and covered plaques, a class opening when its time comes, an inductee's page,
+   the countdown in measures over rests, a class's notes landing when its time comes, an inductee's page,
    and the studio's tool writing, previewing and publishing. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,23 +146,30 @@ async function open(path, { fame, studio, repo = false, storage = null, width = 
   return { p, ctx, errors };
 }
 
-test('the Hall of Fame: a countdown over covered plaques, last year open, an inductee and back', async () => {
+test('the Hall of Fame: a countdown over rests, last year\'s notes, an inductee and back', async () => {
   const { p, ctx, errors } = await open('/hall-of-fame/');
   await p.waitForSelector('.countdown');
   assert.deepEqual(await p.locator('.class h1, .class h2').allInnerTexts(), ['Class of 2099', 'Class of 2026']);
-  assert.equal(await p.locator('.newest .plaques.sealed li').count(), 5);
-  assert.deepEqual(await p.locator('.countdown .unit span').allInnerTexts(), ['DAYS', 'HOURS', 'MINUTES', 'SECONDS']);
-  assert.ok(Number(await p.locator('.unit b').first().innerText()) > 20000);
-  assert.deepEqual(await p.locator('a.plaque .name').allInnerTexts(), ['Fiddler Test', 'Composer Test']);
+  assert.equal(await p.locator('.newest .score.sealed .rest').count(), 5);
+  assert.equal(await p.locator('.newest a.head').count(), 0);
+  assert.deepEqual(await p.locator('.countdown .label').allTextContents(), ['days', 'hours', 'minutes', 'seconds']);
+  assert.ok(Number(await p.locator('.unit .num').first().innerText()) > 20000);
+  assert.deepEqual(await p.locator('#class-2026 a.head .sr').allTextContents(), ['Fiddler Test', 'Composer Test']);
+  assert.deepEqual(await p.locator('#class-2026 .lyric').allTextContents(), ['Fiddler Test', 'Composer Test']);
 
-  await p.click('a.plaque:has-text("Fiddler Test")');
+  await p.click('a.head:has-text("Fiddler Test")');
   await p.waitForSelector('.inductee');
   assert.equal(await p.locator('.inductee h1').innerText(), 'Fiddler Test');
+  // The class's notes again, this one marked; the next opens the next.
+  assert.equal(await p.locator('.line a').count(), 2);
+  assert.equal(await p.getAttribute('.line a >> nth=0', 'aria-current'), 'page');
   assert.equal(await p.locator('.blurb p').count(), 2);
   assert.deepEqual(await p.locator('.stats dd').allInnerTexts(), ['300', 'Vermont']);
   assert.equal(await p.getAttribute('.links a', 'href'), 'https://en.wikipedia.org/wiki/Fiddle');
   assert.equal(await p.getAttribute('.links a', 'rel'), 'noopener noreferrer');
   assert.match(await p.title(), /^Fiddler Test · Hall of Fame/);
+  await p.click('.line a >> nth=1');
+  await p.waitForSelector('.inductee h1:text-is("Composer Test")');
   // A sealed class's inductee can't be opened by its address.
   await p.goto(mock.base + '/hall-of-fame/#2099/secret-one');
   await p.waitForSelector('.countdown');
@@ -184,20 +191,23 @@ test('at zero the class opens: the page asks again and shows who', async () => {
   };
   const { p, ctx, errors } = await open('/hall-of-fame/', { fame: now });
   await p.waitForSelector('.countdown');
-  assert.equal(await p.locator('.plaques.sealed li').count(), 5);
-  await p.waitForSelector('a.plaque:has-text("J. S. Bach")', { timeout: 10000 });
+  assert.equal(await p.locator('.score.sealed .rest').count(), 5);
+  await p.waitForSelector('a.head:has-text("J. S. Bach")', { timeout: 10000 });
   assert.equal(await p.locator('.countdown').count(), 0);
+  assert.equal(await p.locator('#class-2027.landing').count(), 1);
   assert.ok(calls >= 2);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('on a phone: two plaques a row, nothing wider than the screen', async () => {
+test('on a phone: three notes a staff, nothing wider than the screen', async () => {
   const { p, ctx, errors } = await open('/hall-of-fame/', { width: 390, height: 800 });
   await p.waitForSelector('.countdown');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  const [a, b] = await p.locator('.newest .plaques li').evaluateAll((l) => l.slice(0, 2).map((x) => x.getBoundingClientRect().top));
-  assert.equal(a, b);
+  assert.deepEqual(await p.locator('.newest .system').evaluateAll((l) => l.map((x) => x.querySelectorAll('.note').length)), [3, 2]);
+  await p.goto(mock.base + '/hall-of-fame/#2026/fiddler');
+  await p.waitForSelector('.inductee');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -244,8 +254,8 @@ test('the studio’s Hall of Fame: fill a class, open a file, preview, publish',
 
   const view = await ctx.newPage();
   await view.goto(mock.base + '/hall-of-fame/?preview');
-  await view.waitForSelector('a.plaque');
-  assert.deepEqual(await view.locator('a.plaque .name').allInnerTexts(), ['Clara Schumann', 'Woody Guthrie']);
+  await view.waitForSelector('a.head');
+  assert.deepEqual(await view.locator('a.head .sr').allTextContents(), ['Clara Schumann', 'Woody Guthrie']);
   await view.close();
 
   await p.click('button.primary');

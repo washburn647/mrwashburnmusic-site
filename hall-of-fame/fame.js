@@ -1,28 +1,37 @@
-/* The Hall of Fame (/hall-of-fame/): each year's class of inductees, newest first. Until a
-   class's reveal its plaques are covered and a countdown runs to it; at zero the page asks
-   again, and the Worker sends the inductees once their time has come (sealed in clean.js), so
-   who they are isn't in the page or its data before then. A plaque opens its inductee
-   (#<year>/<id>); the browser's back comes back. The content is what Kyle published from the
-   studio (/studio/fame/, /api/live/fame.json), or fame.json. ?preview shows the studio's
-   unpublished draft, every class open, in this browser only. Nothing here is kept or sent. */
+/* The Hall of Fame (/hall-of-fame/), as a page of music: each year's class on a staff, newest
+   first. Until a class's reveal its inductees are rests and the countdown runs in four measures;
+   at zero the page asks again, and the Worker sends the inductees once their time has come
+   (sealed in clean.js), so who they are isn't in the page or its data before then. Then each
+   inductee is a note, the portrait its notehead and the name the words under it. A note opens
+   its inductee (#<year>/<id>), whose page has the class's notes again to step between them; the
+   browser's back comes back. The content is what Kyle published from the studio (/studio/fame/,
+   /api/live/fame.json), or fame.json. ?preview shows the studio's unpublished draft, every class
+   open, in this browser only. Nothing here is kept or sent. The clef, rest, fermata and
+   noteheads are Bravura's (games/memory/symbols.js). */
 import { cleanFame, fromEditor, isOpen } from './clean.js';
+import { G } from '../games/memory/symbols.js';
 
 const main = document.getElementById('main');
 const PREVIEW = new URLSearchParams(location.search).has('preview');
+const NARROW = matchMedia('(max-width: 640px)');
 let C = { classes: [] };
 let timer = 0;
+let landing = 0;      // a class that opened while the page was up: its notes drop in
 
+const SVG = 'http://www.w3.org/2000/svg';
 function el(tag, props = {}, ...kids) {
-  const n = document.createElement(tag);
+  const n = tag.startsWith('svg:') ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (v == null) continue;
-    if (k === 'class') n.className = v;
+    if (k === 'class') n.setAttribute('class', v);
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, v);
   }
   n.append(...kids.flat().filter((k) => k != null));
   return n;
 }
+const glyph = (name, box, cls) => el('svg:svg', { class: cls, viewBox: box, 'aria-hidden': 'true' }, el('svg:path', { d: G[name] }));
+const CLEF = () => glyph('gClef', '0 -1625 980 2615', 'clef-glyph');
 
 async function load() {
   if (PREVIEW) {
@@ -47,15 +56,15 @@ const open = (c) => (PREVIEW && !c.sealed) || isOpen(c);
 /* Words: a blank line starts a paragraph. */
 const words = (text) => (text || '').trim().split(/\n\s*\n/).filter((b) => b.trim()).map((b) => el('p', {}, b.trim()));
 
-/* ---------- The countdown ---------- */
+/* ---------- The countdown: four measures ---------- */
 
 const UNITS = [['days', 86400], ['hours', 3600], ['minutes', 60], ['seconds', 1]];
 
 function countdown(c) {
   const at = Date.parse(c.reveal);
   const cells = UNITS.map(([name]) => {
-    const n = el('b', {}, '0');
-    return { n, box: el('div', { class: 'unit' }, n, el('span', {}, name)) };
+    const n = el('b', { class: 'num' });
+    return { n, box: el('div', { class: 'unit' }, n, el('span', { class: 'label' }, name)) };
   });
   const box = el('div', { class: 'countdown', role: 'timer', 'aria-label': `Revealed ${new Date(at).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}` },
     cells.map((x) => x.box));
@@ -66,7 +75,7 @@ function countdown(c) {
       left -= v * s;
       cells[i].n.textContent = i ? String(v).padStart(2, '0') : String(v);
     });
-    if (at <= Date.now()) { clearInterval(timer); timer = 0; reveal(); }
+    if (at <= Date.now()) { clearInterval(timer); timer = 0; reveal(c.year); }
   };
   clearInterval(timer);
   timer = setInterval(tick, 250);
@@ -75,45 +84,72 @@ function countdown(c) {
 }
 
 /* At zero: ask again until the Worker sends the class (a few tries, a clock can be a little off). */
-async function reveal(tries = 0) {
+async function reveal(year, tries = 0) {
   const d = await load();
   if (d) C = d;
-  const c = C.classes.find((x) => x.sealed && x.reveal && Date.parse(x.reveal) <= Date.now());
-  if (c && tries < 20) { setTimeout(() => reveal(tries + 1), 3000); return; }
-  route();
+  const c = C.classes.find((x) => x.year === year);
+  if (c && !open(c) && tries < 20) { setTimeout(() => reveal(year, tries + 1), 3000); return; }
+  landing = c && open(c) ? year : 0;
+  if (!/\//.test(location.hash)) route();
 }
 
-/* ---------- Classes and plaques ---------- */
+/* ---------- The staff ---------- */
 
-function portrait(p, cls = 'portrait') {
-  return el('div', { class: cls }, p.pic ? el('img', { src: p.pic, alt: '', loading: 'lazy' }) : el('span', { class: 'initial', 'aria-hidden': 'true' }, p.name[0]));
+/* Where each note sits: steps up (+) or down (-) from the middle line. */
+const MELODY = [-2, 1, 3, -1, 2, 0, 4, -3, 1, -1];
+
+function portrait(p) {
+  return p.pic ? el('img', { src: p.pic, alt: '', loading: 'lazy' }) : el('span', { class: 'initial', 'aria-hidden': 'true' }, p.name[0]);
 }
 
-function plaque(c, p) {
-  return el('li', {}, el('a', { class: 'plaque', href: `#${c.year}/${p.id}` },
-    portrait(p),
-    el('span', { class: 'name' }, p.name),
-    p.role ? el('span', { class: 'role' }, p.role) : null,
-    p.years ? el('span', { class: 'years' }, p.years) : null));
+function note(c, p, pos) {
+  return el('li', { class: `note ${pos >= 0 ? 'down' : 'up'}`, style: `--pos:${pos}` },
+    el('a', { class: 'head', href: `#${c.year}/${p.id}` },
+      el('span', { class: 'portrait' }, portrait(p)),
+      el('span', { class: 'stem', 'aria-hidden': 'true' }),
+      el('span', { class: 'sr' }, p.name)),
+    el('span', { class: 'words', 'aria-hidden': 'true' }, el('span', { class: 'lyric' }, p.name), p.role ? el('span', { class: 'role' }, p.role) : null));
 }
 
-function covered(n) {
-  return el('li', { 'aria-hidden': 'true' }, el('div', { class: 'plaque covered' }, el('div', { class: 'portrait' }, el('span', { class: 'initial' }, '?'))));
+const rest = () => el('li', { class: 'note rest', 'aria-hidden': 'true' },
+  glyph('restQuarter', '-40 -580 470 1160', 'rest-glyph'), el('span', { class: 'words' }, el('span', { class: 'lyric' }, '?')));
+
+/* The class on its staff: a system of up to five notes, three on a phone. */
+function staff(c, shown, count) {
+  const items = shown ? c.inductees : [...Array(count || 5)].map(() => null);
+  const per = NARROW.matches ? 3 : 5;
+  const systems = [];
+  for (let i = 0; i < items.length; i += per) systems.push(items.slice(i, i + per));
+  return el('div', { class: `score${shown ? '' : ' sealed'}` }, systems.map((sys, k) => el('ul', { class: 'system', style: `--n:${sys.length}` },
+    el('li', { class: 'clef', 'aria-hidden': 'true' }, CLEF()),
+    sys.map((p, j) => (p ? note(c, p, MELODY[(k * per + j) % MELODY.length]) : rest())),
+    el('li', { class: `bar${k === systems.length - 1 ? ' final' : ''}`, 'aria-hidden': 'true' }))));
 }
 
 function classBlock(c, first) {
   const shown = open(c);
   const count = c.sealed ? c.count : c.inductees.length;
   const waiting = !shown && c.reveal && Date.parse(c.reveal) > Date.now();
-  return el('section', { class: `class${first ? ' newest' : ''}`, id: `class-${c.year}` },
+  return el('section', { class: `class${first ? ' newest' : ''}${shown && landing === c.year ? ' landing' : ''}`, id: `class-${c.year}` },
+    first ? glyph('fermataAbove', '0 -480 880 490', 'fermata') : null,
     el(first ? 'h1' : 'h2', {}, `Class of ${c.year}`),
     waiting ? countdown(c) : null,
-    el('ul', { class: `plaques${shown ? '' : ' sealed'}` }, shown ? c.inductees.map((p) => plaque(c, p)) : [...Array(count || 5).keys()].map(covered)));
+    staff(c, shown, count));
 }
 
 function hall() {
   document.title = 'Hall of Fame · Mr. Washburn Music';
   main.replaceChildren(...C.classes.map((c, i) => classBlock(c, i === 0)));
+  landing = 0;
+}
+
+/* ---------- One inductee: the first page of the score ---------- */
+
+/* A short staff with the class's notes on it, this one in gold; each opens its inductee. */
+function line(c, p) {
+  return el('nav', { class: 'line', 'aria-label': `Class of ${c.year}` }, CLEF(),
+    el('ol', {}, c.inductees.map((x, i) => el('li', { class: MELODY[i % MELODY.length] >= 0 ? 'down' : 'up', style: `--pos:${MELODY[i % MELODY.length]}` },
+      el('a', { href: `#${c.year}/${x.id}`, 'aria-label': x.name, 'aria-current': x === p ? 'page' : null }, glyph('noteheadBlack', '0 -180 425 360'))))));
 }
 
 function inductee(c, p) {
@@ -122,16 +158,17 @@ function inductee(c, p) {
   document.title = `${p.name} · Hall of Fame · Mr. Washburn Music`;
   main.replaceChildren(el('article', { class: 'inductee' },
     el('a', { class: 'back', href: `#class-${c.year}` }, `‹ Class of ${c.year}`),
-    el('header', {},
-      portrait(p, 'portrait big'),
-      el('div', {},
+    el('div', { class: 'sheet' },
+      el('header', {},
+        el('div', { class: 'portrait big' }, portrait(p)),
         el('h1', {}, p.name),
         p.role ? el('p', { class: 'role' }, p.role) : null,
-        p.years ? el('p', { class: 'years' }, p.years) : null)),
-    p.stats ? el('dl', { class: 'stats' }, p.stats.map((s) => el('div', {}, el('dt', {}, s.label), el('dd', {}, s.value)))) : null,
-    el('div', { class: 'blurb' }, words(p.blurb)),
-    p.links ? el('ul', { class: 'links' }, p.links.map((l) => el('li', {}, el('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer' }, l.label)))) : null,
-    p.credit ? el('p', { class: 'credit' }, p.creditHref ? el('a', { href: p.creditHref, target: '_blank', rel: 'noopener noreferrer' }, p.credit) : p.credit) : null));
+        p.years ? el('p', { class: 'years' }, p.years) : null),
+      line(c, p),
+      p.stats ? el('dl', { class: 'stats' }, p.stats.map((s) => el('div', {}, el('dt', {}, s.label), el('dd', {}, s.value)))) : null,
+      el('div', { class: 'blurb' }, words(p.blurb)),
+      p.links ? el('ul', { class: 'links' }, p.links.map((l) => el('li', {}, el('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer' }, l.label)))) : null,
+      p.credit ? el('p', { class: 'credit' }, p.creditHref ? el('a', { href: p.creditHref, target: '_blank', rel: 'noopener noreferrer' }, p.credit) : p.credit) : null)));
 }
 
 function route() {
@@ -148,4 +185,6 @@ function route() {
 
 C = (await load()) || C;
 addEventListener('hashchange', route);
+// A phone's systems hold fewer notes.
+NARROW.addEventListener('change', () => { if (!/\//.test(location.hash)) hall(); });
 route();

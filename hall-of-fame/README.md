@@ -3,10 +3,14 @@
 Mr. Washburn's yearly class of inductees (composers, people and more), on its own page and
 linked from the homepage's Hall of Fame place.
 
-- **The page** (`index.html`, `fame.js`, `fame.css`): the newest class first. Before its reveal,
-  five covered plaques and a countdown; at zero the page asks the site again and the plaques
-  open. Each plaque opens its inductee (`#<year>/<id>`): picture, name, what they are, years,
-  stats, the blurb, links and the picture's credit.
+- **The page** (`index.html`, `fame.js`, `fame.css`), a page of music: the newest class first,
+  each on a staff (five notes a line, three on a phone). Before its reveal, the notes are rests
+  and the countdown runs in four measures; at zero the page asks the site again and the notes
+  drop onto the staff, each inductee's portrait its notehead and their name the words under it.
+  A note opens its inductee (`#<year>/<id>`), on a page of the score: picture, name, what they
+  are, years, a short staff of the class's notes (theirs in gold) to step between them, stats,
+  the blurb, links and the picture's credit. The clef, rest, fermata and noteheads are Bravura's
+  (`games/memory/symbols.js`). Where each note sits on the staff is `MELODY` in `fame.js`.
 - **The studio tool** (`/studio/fame/`): each class's year and reveal time, and its inductees.
   Pictures are uploaded from the device (drawn afresh, no camera data). **Open file** fills a
   class from a `.json` file, `{ "year": 2027, "inductees": [ … ] }`, whose inductees may carry
