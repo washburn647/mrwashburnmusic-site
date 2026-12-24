@@ -2,11 +2,14 @@
    and the Worker checks it (cleanLibrary). Shelves in their order, then tracks in their order;
    a shelf shows its tracks in the tracks' order, and an empty one isn't shown.
    A track's file is one of the repo's (library/audio/<name>.mp3) or one Kyle uploaded from the
-   studio (/api/live/library/<id>.mp3). Only free licenses: public domain, CC0, CC BY, CC BY-SA. */
+   studio (/api/live/library/<id>.mp3). Only free licenses: public domain, CC0, CC BY, CC BY-SA.
+   passed: the ids of recordings waiting in new.json that Kyle doesn't want; the nightly backup
+   (tools/pull_live.py) takes them out of the repo. */
 
 export const SHELF = /^[a-z0-9-]{1,40}$/;
 export const TRACK = /^[a-z0-9-]{1,80}$/;
 export const UPLOAD = /^[0-9a-f]{16,32}$/;
+const MAX_PASSED = 1000;
 export const LICENSE = /^(public domain|CC0|CC BY(-SA)? \d(\.\d)?)$/;
 const REPO_FILE = /^[\w-]+\.mp3$/;
 const LIVE_FILE = /^\/api\/live\/library\/([0-9a-f]{16,32})\.mp3$/;
@@ -73,5 +76,7 @@ export function cleanLibrary(data) {
     o.secs = secs;
     tracks.push(o);
   }
-  return { shelves, tracks };
+  const passed = [...new Set(Array.isArray(data.passed) ? data.passed : [])]
+    .filter((id) => typeof id === 'string' && TRACK.test(id) && !ids.has(id)).slice(0, MAX_PASSED);
+  return passed.length ? { shelves, tracks, passed } : { shelves, tracks };
 }

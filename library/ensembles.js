@@ -84,9 +84,6 @@ export const TRACKS = {
   'chaminade-concertino': { front: ['flute!', 'piano'] },
   // Paul Whiteman's big jazz orchestra, with Gershwin at the piano.
   'gershwin-rhapsody-1924': { front: ['piano!', 'violin', 'violin+', 'sax', 'sax+', 'banjo'], back: ['clarinet', 'horn+', 'trumpet', 'trombone', 'tuba', 'drums'], wear: 'jazz' },
-  'fisk-swing-low-1909': LINEUPS.choir,
-  'fisk-balm-in-gilead-1909': LINEUPS.choir,
-  'tuskegee-go-down-moses-1914': LINEUPS.choir,
   'saint-saens-swan-kindler-1916': { front: ['cello', 'piano'] },
   'dvorak-songs-my-mother-kreisler-1916': { front: ['violin', 'piano'] },
   'arkansaw-traveler-gilliland-robertson-1922': { front: ['fiddle', 'fiddle'] },

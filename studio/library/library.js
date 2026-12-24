@@ -4,7 +4,9 @@
    - Removed: what the repo's library.json or the site has that the draft doesn't; Put back
      returns it.
    - New: recordings waiting in the repo (library/new.json) that the site doesn't have yet;
-     listen, then Add (or Add all) puts them in the draft, to publish.
+     listen, then Add (or Add all) puts them in the draft, to publish. Remove passes on one:
+     its id goes in the draft's passed, it moves to Removed (Put back undoes it), and once
+     published the nightly backup takes it out of the repo.
    - + Recording uploads an MP3 right away (/studio/api/live/library/<id>.mp3); it plays on the
      site once the library is published with it. Make it the README's way first (loudness, VBR).
    - Kept on this device as a draft; "Publish to site" puts it on the library right away
@@ -47,11 +49,12 @@ function unpacked(c) {
   return {
     shelves: (c.shelves || []).map((s) => ({ id: s.id, name: s.name || '', color: s.color || COLORS[s.id] || '' })),
     tracks: (c.tracks || []).map((t) => ({ ...t, shelves: [...(t.shelves || [])] })),
+    passed: [...(c.passed || [])],
   };
 }
 /* The file as the page reads it. */
 function packed(d) {
-  return {
+  const out = {
     shelves: d.shelves.map((s) => {
       const o = { id: s.id, name: s.name.trim() };
       if (s.color && s.color !== COLORS[s.id]) o.color = s.color;
@@ -66,6 +69,10 @@ function packed(d) {
       return o;
     }),
   };
+  // One the backup has taken out of new.json needn't be named any more.
+  const passed = waiting.map((t) => t.id).filter((id) => (d.passed || []).includes(id) && !d.tracks.some((t) => t.id === id));
+  if (passed.length) out.passed = passed;
+  return out;
 }
 const keep = () => save(DRAFT_KEY, same(packed(draft), packed(site)) ? null : JSON.stringify(draft));
 
@@ -125,7 +132,8 @@ async function publish() {
 }
 
 function download() {
-  const blob = new Blob([JSON.stringify(packed(draft), null, 1) + '\n'], { type: 'application/json' });
+  const { shelves, tracks } = packed(draft);
+  const blob = new Blob([JSON.stringify({ shelves, tracks }, null, 1) + '\n'], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'library.json' });
   document.body.append(a);
   a.click();
@@ -182,18 +190,33 @@ function removeTrack(t) {
   changed();
 }
 
-/* Tracks the repo or the site has that the draft doesn't. */
+/* Tracks the repo or the site has that the draft doesn't, and new ones passed on. */
 function removed() {
   const have = new Set(draft.tracks.map((t) => t.id));
   const out = new Map();
-  for (const t of [...site.tracks, ...unpacked(repo).tracks]) if (!have.has(t.id) && !out.has(t.id)) out.set(t.id, t);
+  for (const t of [...site.tracks, ...unpacked(repo).tracks, ...waiting.filter(isPassed)]) if (!have.has(t.id) && !out.has(t.id)) out.set(t.id, t);
   return [...out.values()];
 }
+
+const isPassed = (t) => (draft.passed || []).includes(t.id);
 
 /* Recordings waiting to be added. Once published, taking one away puts it under Removed. */
 function unheard() {
   const have = new Set([...draft.tracks, ...site.tracks, ...repo.tracks].map((t) => t.id));
-  return waiting.filter((t) => !have.has(t.id));
+  return waiting.filter((t) => !have.has(t.id) && !isPassed(t));
+}
+
+function pass(t) {
+  if (playing === t.id) { player.pause(); playing = null; }
+  draft.passed = [...(draft.passed || []), t.id];
+  changed();
+}
+
+/* Put back from Removed: a new one that was passed on goes back to New. */
+function restore(t) {
+  if (!isPassed(t)) { putBack(t); return; }
+  draft.passed = draft.passed.filter((id) => id !== t.id);
+  changed();
 }
 
 function putBack(t) {
@@ -305,11 +328,12 @@ function trackRow(t, list) {
       confirmButton('Remove', 'Remove it?', () => removeTrack(t))));
 }
 
-function removedRow(t, add) {
+function removedRow(t, add, onadd, onremove) {
   return h('li', { class: 'track gone' },
     h('button', { class: 'play' + (playing === t.id ? ' on' : ''), 'aria-label': `${playing === t.id ? 'Stop' : 'Listen to'} ${t.title}`, onclick: () => listen(t) }, playing === t.id ? '■' : '▶'),
     h('div', { class: 'fields' }, h('p', { class: 'gone-title' }, t.title), h('p', { class: 'gone-by' }, `${t.composer} · ${t.by}`)),
-    h('div', { class: 'end' }, h('span', { class: 'len' }, time(t.secs)), h('button', { 'aria-label': `${add}, ${t.title}`, onclick: () => putBack(t) }, add)));
+    h('div', { class: 'end' }, h('span', { class: 'len' }, time(t.secs)), h('button', { 'aria-label': `${add}, ${t.title}`, onclick: () => onadd(t) }, add),
+      onremove ? confirmButton('Remove', 'Remove it?', () => onremove(t)) : null));
 }
 
 function shelfBar(s) {
@@ -364,9 +388,9 @@ function render() {
     shelf ? shelfBar(shelf) : null,
     tab === NEW ? h('div', { class: 'bar' }, h('button', { onclick: () => addAll(news) }, 'Add all')) : null,
     tab === NEW
-      ? h('ul', { class: 'tracks' }, news.map((t) => removedRow(t, 'Add')))
+      ? h('ul', { class: 'tracks' }, news.map((t) => removedRow(t, 'Add', putBack, pass)))
     : tab === REMOVED
-      ? h('ul', { class: 'tracks' }, gone.map((t) => removedRow(t, 'Put back')))
+      ? h('ul', { class: 'tracks' }, gone.map((t) => removedRow(t, 'Put back', restore)))
       : h('ul', { class: 'tracks' }, list.map((t) => trackRow(t, list)))].filter(Boolean));
 
   if (focus) {

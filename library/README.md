@@ -25,8 +25,11 @@ public site: **both** the piece and the performance are public domain, CC0, or C
 
 `new.json` holds recordings added to the repo that aren't published yet (same shape as
 `library.json`'s tracks, their audio in `audio/`). The studio lists them under New, where Kyle
-listens, taps Add and publishes. The public page doesn't show them before that. Once they're
-published, the nightly backup moves them from `new.json` into `library.json`.
+listens, taps Add or Remove, and publishes. The public page doesn't show them before that. Once
+he's published, the nightly backup moves the ones he added from `new.json` into `library.json`, and
+deletes the ones he removed, with their audio and `moves/` (git keeps them). Until then a removed one
+is under Removed, where Put back returns it to New. Its row below and its line in `ensembles.js`, if
+it has one, go by hand.
 
 ## The musicians over the player
 
@@ -152,6 +155,3 @@ Three Carnival of the Animals movements (`saint-saens-lions-march`, `-fossils`, 
 | `chaminade-concertino.mp3` | Concertino for Flute | Cécile Chaminade | Alex Murray, flute, and Martha Goldstein, piano | CC BY-SA 2.0 | [source](https://commons.wikimedia.org/wiki/File:Chaminade_-_Concertino.ogg) |
 | `joplin-maple-leaf-rag-1906.mp3` | Maple Leaf Rag | Scott Joplin | United States Marine Band (1906) | public domain | [source](https://commons.wikimedia.org/wiki/File:1906_-_Scott_Joplin's_Maple_Leaf_Rag_(1899)_played_by_the_United_States_Marine_Band.ogg) |
 | `gershwin-rhapsody-1924.mp3` | Rhapsody in Blue | George Gershwin | Paul Whiteman and His Concert Orchestra, with George Gershwin, piano (1924) | public domain | [source](https://archive.org/details/1st-recording-of-rhapsody-in-blue-paul-whiteman-and-his-concert-orchestra-g) |
-| `fisk-swing-low-1909.mp3` | Swing Low, Sweet Chariot | Traditional | Fisk University Jubilee Singers (1909) | public domain | [source](https://archive.org/details/loc-jukebox-128141-swing-low-sweet-chariot) |
-| `fisk-balm-in-gilead-1909.mp3` | There Is a Balm in Gilead | Traditional | Fisk University Jubilee Singers (1909) | public domain | [source](https://archive.org/details/loc-jukebox-128181-there-is-a-balm-in-gilead) |
-| `tuskegee-go-down-moses-1914.mp3` | Go Down, Moses | Traditional | Tuskegee Institute Singers (1914) | public domain | [source](https://archive.org/details/loc-jukebox-11026-go-down-moses) |

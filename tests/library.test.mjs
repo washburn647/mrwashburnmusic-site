@@ -476,19 +476,59 @@ test('the studio: recordings waiting in the repo are heard, added and published'
   await page.close();
 });
 
-test('the nightly backup keeps recordings waiting in new.json, and drops the published ones', async () => {
+test('the studio: a new recording is removed, put back, and removed for good once published', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const one = (id) => ({ ...T({ id, title: `Piece ${id}`, shelves: [SHELF.id] }), file: lib.tracks[0].file });
+  await page.route('**/library/new.json', (r) => r.fulfill({ json: { tracks: [one('n1'), one('n2')] } }));
+  let sent = null;
+  await page.route('**/studio/api/live/library', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ json: { ok: true } }); });
+  await page.goto(mock.base + '/studio/library/');
+  const tabOf = (name) => page.locator('.seg button', { hasText: name });
+  const titles = () => page.locator('.gone-title').allInnerTexts();
+  const remove = async (title) => {
+    const row = page.locator('.track.gone', { hasText: title });
+    await row.getByRole('button', { name: 'Remove', exact: true }).click();
+    await row.getByRole('button', { name: 'Remove it?' }).click();
+  };
+  await tabOf('New').click();
+  await remove('Piece n1');
+  assert.deepEqual(await titles(), ['Piece n2']);
+  await tabOf('Removed').click();
+  await page.getByRole('button', { name: 'Put back, Piece n1' }).click();
+  await tabOf('New').click();
+  assert.deepEqual(await titles(), ['Piece n1', 'Piece n2']);
+  await remove('Piece n1');
+  await page.getByRole('button', { name: 'Publish to site' }).click();
+  await page.waitForFunction(() => document.querySelector('.status').textContent === 'Published');
+  assert.deepEqual(sent.passed, ['n1']);
+  assert.ok(!sent.tracks.some((t) => t.id === 'n1'));
+  assert.deepEqual(cleanLibrary(sent), sent);
+  // It stays removed when the page opens again.
+  await page.route('**/api/live/library.json', (r) => r.fulfill({ json: sent }));
+  await page.reload();
+  await tabOf('New').click();
+  assert.deepEqual(await titles(), ['Piece n2']);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the nightly backup keeps recordings waiting in new.json, and drops the published and removed ones', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
   fs.mkdirSync(path.join(dir, 'library/audio'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'tools'));
   fs.mkdirSync(path.join(dir, 'assets/sounds'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'assets/sounds/index.json'), '{}');
   fs.copyFileSync(new URL('../tools/pull_live.py', ROOT), path.join(dir, 'tools/pull_live.py'));
-  for (const f of ['old', 'gone', 'in', 'wait']) fs.writeFileSync(path.join(dir, `library/audio/${f}.mp3`), f);
+  fs.mkdirSync(path.join(dir, 'library/moves'));
+  for (const f of ['no', 'wait']) fs.writeFileSync(path.join(dir, `library/moves/${f}.json`), '{}');
+  for (const f of ['old', 'gone', 'in', 'wait', 'no']) fs.writeFileSync(path.join(dir, `library/audio/${f}.mp3`), f);
   const t = (id) => T({ id, file: `${id}.mp3` });
-  fs.writeFileSync(path.join(dir, 'library/new.json'), JSON.stringify({ tracks: [t('in'), t('wait')] }));
+  fs.writeFileSync(path.join(dir, 'library/new.json'), JSON.stringify({ tracks: [t('in'), t('wait'), t('no')] }));
   const live = http.createServer((q, r) => {
     if (q.url !== '/api/live/library.json') { r.writeHead(404); r.end(); return; }
-    r.end(JSON.stringify({ shelves: [{ id: 's', name: 'S' }], tracks: [t('old'), t('in')] }));
+    r.end(JSON.stringify({ shelves: [{ id: 's', name: 'S' }], tracks: [t('old'), t('in')], passed: ['no'] }));
   });
   await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
   try {
@@ -496,6 +536,8 @@ test('the nightly backup keeps recordings waiting in new.json, and drops the pub
     const ids = (f) => JSON.parse(fs.readFileSync(path.join(dir, 'library', f), 'utf8')).tracks.map((x) => x.id);
     assert.deepEqual(ids('new.json'), ['wait']);
     assert.deepEqual(ids('library.json'), ['old', 'in']);
+    assert.ok(!('passed' in JSON.parse(fs.readFileSync(path.join(dir, 'library/library.json'), 'utf8'))));
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'library/moves')), ['wait.json']);
     assert.deepEqual(fs.readdirSync(path.join(dir, 'library/audio')).sort(), ['in.mp3', 'old.mp3', 'wait.mp3']);
   } finally {
     live.close();
