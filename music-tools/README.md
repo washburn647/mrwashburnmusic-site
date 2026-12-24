@@ -5,8 +5,7 @@ own view of one page (`#tuner`, `#metronome`...), loaded only when opened.
 
 - `tools.js`: the tiles and the switching between tools. A new tool is a module with
   `mount(box)` (returning what to do when it closes) and a line in `TOOLS`; a tile with `href`
-  links elsewhere on the site (the Spectrogram). Groove Lab isn't here: it's in the studio, which
-  is private.
+  links elsewhere on the site. Groove Lab isn't here: it's in the studio, which is private.
 - `tuner.js`: the microphone's note and how far off, in cents, with strings for guitar, bass,
   ukulele, banjo, violin, viola and cello (tap one to hear it), A from 415 to 466 Hz, and B♭, E♭
   and F instruments. The pitch is found by `pitch.js` (YIN, 38 Hz to 2 kHz).
@@ -22,12 +21,15 @@ own view of one page (`#tuner`, `#metronome`...), loaded only when opened.
   `stretch.js`, in `slow-worklet.js`), and a stretch of it looped by dragging across the wave.
 - `transpose.js`: chords (a list, a chart, or `[C]`hords in lyrics) to another key, and capo spots
   with the guitar shapes to play; the ★ marks keys with easy open shapes.
-- `fifths.js`: the circle; a key plays, shows its signature (VexFlow) and its chords to hear.
+- `fifths.js`: the circle; a key plays, and shows its signature, its scale and a chord on a grand
+  staff (VexFlow), with its chords to hear (each one shown on the staff too).
+- `spectrogram.js`: sound as a scrolling picture (low notes at the bottom, a line at each C):
+  Listen shows the microphone, and drawing on it plays a tone that follows the finger.
 - `paper.js`: staff, grand staff, tab, staff and tab, or chord boxes, Letter or A4, to print.
 
 `theory.js` has the note names, chords and keys they share.
 
-**Privacy.** The tuner measures the microphone in memory only (nothing recorded, kept or sent) and
+**Privacy.** The tuner and spectrogram measure the microphone in memory only (nothing recorded, kept or sent) and
 closes it when stopped, left or hidden. A file opened in the Slow-Downer stays on the device.
 Settings (tempo, A, instrument...) stay in this browser's localStorage.
 
