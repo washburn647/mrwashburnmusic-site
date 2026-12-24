@@ -33,7 +33,7 @@ function skipShown(on) { ffBtn.hidden = !on; endBtn.hidden = false; }
 const watchTitle = $('watch-title');
 const CLASS_KEY = 'videos.class';
 const FROM_KEY = 'videos.from';      // back.js reads this: the page to come back to
-const SEEN_KEY = 'videos.seen';      // videos whose intro this device has had: later they start at the song
+const SEEN_KEY = 'videos.seen';      // videos this device has watched (ids; a player page by its path, from controls.js): later they start at the song
 const WHO_KEY = 'videos.who';        // 'guest', or a student's grade: 'PK', 'K', '1'
 const GRADES = [['PK', 'Pre-K'], ['K', 'K'], ['1', '1st']];
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26];
@@ -219,13 +219,26 @@ const head = (cat, extra = '') => el('i', { class: 'head ' + extra, style: `--c:
 const glyph = (cat) => el('span', { class: 'glyph', 'aria-hidden': 'true' }, cat.icon);
 
 function seenList() { try { const a = JSON.parse(recall('localStorage', SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
-const seen = (item) => seenList().includes(item.id);
+const page = (item) => item.play.kind === 'page';
+const seenIn = (list, item) => list.includes(item.id) || (page(item) && list.includes(item.play.href.split(/[?#]/)[0]));
+const seen = (item) => seenIn(seenList(), item);
 function markSeen(item) {
   const a = seenList();
   if (!a.includes(item.id)) remember('localStorage', SEEN_KEY, JSON.stringify([...a, item.id].slice(-300)));
 }
+const hasIntro = (item) => page(item) || item.skip > (item.play.start || 0);
+const itemById = (id) => CATS.flatMap((c) => c.items).find((it) => it.id === id);
+/* Watched cards offer Play intro; the rest are marked unwatched. */
 function showIntros() {
-  for (const b of document.querySelectorAll('.intro')) b.hidden = !seenList().includes(b.dataset.id);
+  const list = seenList();
+  for (const b of document.querySelectorAll('.card:not(.locked)')) {
+    const it = itemById(b.dataset.id);
+    if (!it) continue;
+    const was = seenIn(list, it);
+    b.classList.toggle('unwatched', !was);
+    const intro = b.parentElement.matches('.card-box') && b.parentElement.querySelector('.intro');
+    if (intro) intro.hidden = !was;
+  }
 }
 
 function picture(cat, item, notes) {
@@ -245,13 +258,15 @@ function foot(cat, item) {
 function card(cat, item, onPick, onIntro) {
   if (locked(cat, item)) return lockedCard(cat, item);
   const pic = picture(cat, item, true);
-  const button = el('button', { class: 'card', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
+  const was = seen(item);
+  const button = el('button', { class: 'card' + (was ? '' : ' unwatched'), type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, onclick: () => onPick(item) },
     pic,
-    el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(item.play.kind === 'page' ? STAR : PLAY)),
+    el('span', { class: 'badge', 'aria-hidden': 'true' }, svg(page(item) ? STAR : PLAY)),
     foot(cat, item));
-  if (!item.skip || item.play.kind === 'page') return button;
+  button.querySelector('.card-foot').prepend(el('span', { class: 'dot', 'aria-hidden': 'true' }));
+  if (!hasIntro(item)) return button;
   return el('div', { class: 'card-box' }, button,
-    el('button', { class: 'intro', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, hidden: !seen(item), onclick: () => onIntro(item) },
+    el('button', { class: 'intro', type: 'button', style: `--c:${cat.color}`, 'data-id': item.id, hidden: !was, onclick: () => onIntro(item) },
       svg(PLAY), 'Play intro'));
 }
 
@@ -407,11 +422,11 @@ function klass(watching, intro) {
   const cat = cats[s.step];
   document.title = `${cat.name} · Music Class`;
   const pop = s.pop;
-  const pick = (it) => {
+  const pick = (it, intro = false) => {
     if (it.play.kind === 'page') { s.out = it.id; saveClass(s); }
-    open(cat, it, true);
+    open(cat, it, true, intro);
   };
-  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, pick, (x) => open(cat, x, true, true))));
+  const grid = el('div', { class: 'cards' }, cat.items.map((it) => card(cat, it, pick, (x) => pick(x, true))));
   main.replaceChildren(
     el('section', { class: 'klass', style: `--c:${cat.color};--i:${cat.n}` },
       el('div', { class: 'klass-top' }, exit, staff(s, cats)),
@@ -471,7 +486,8 @@ const countIt = (kind, key) => document.dispatchEvent(new CustomEvent('mwm:count
 function open(cat, item, inClass, intro = false) {
   if (item.play.kind === 'page') {
     remember('sessionStorage', FROM_KEY, location.pathname + location.search + location.hash);
-    location.assign(item.play.href);
+    // Play intro: the player plays its intro this time (controls.js skips it once watched).
+    location.assign(intro ? item.play.href.replace(/^([^?#]*)(\?[^#]*)?/, (m, a, q) => a + (q ? q + '&' : '?') + 'intro') : item.play.href);
     return;
   }
   pushed = true;
@@ -484,7 +500,8 @@ function show(cat, item, inClass, intro = false) {
   watchTitle.textContent = item.title;
   nextBtn.hidden = !inClass;
   nextBtn.classList.remove('ready');
-  const skip = item.skip > (p.start || 0) ? item.skip : 0;
+  const skip = hasIntro(item) ? item.skip : 0;
+  if (!skip) markSeen(item);
   // The intro plays the first time on this device; after that the song, unless Play intro was tapped.
   const atSong = skip && !intro && seen(item);
   let media;

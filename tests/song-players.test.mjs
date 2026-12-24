@@ -142,6 +142,39 @@ for (const d of PLAYERS) {
   });
 }
 
+/* Watched (videos/controls.js): past the intro once, a song starts at the song next time; ?intro
+   (the card's Play intro) plays it again. */
+for (const d of SONGS) {
+  test(`${d}: once watched, Play skips the intro, unless Play intro`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const seen = () => page.evaluate(() => JSON.parse(localStorage.getItem('videos.seen') || '[]'));
+    await page.goto(`${mock.base}/videos/${d}/`);
+    await page.click('#play');
+    await page.waitForSelector('#skip:not(.hide)');
+    assert.deepEqual(await seen(), []);
+    await page.click('#skip');
+    await page.waitForSelector('#skip.hide', { state: 'attached' });
+    assert.deepEqual(await seen(), [`/videos/${d}/`]);
+    for (const intro of [false, true]) {
+      await page.goto(`${mock.base}/videos/${d}/${intro ? '?intro' : ''}`);
+      await page.evaluate(() => {
+        window.shown = false;
+        const s = document.getElementById('skip');
+        new MutationObserver(() => { window.shown ||= !s.classList.contains('hide'); }).observe(s, { attributes: true });
+      });
+      await page.click('#play');
+      await page.waitForSelector(`#${END_ID[d] || 'end'}:not(.hide)`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.isVisible('#skip'), intro, `${d}: skip ${intro ? 'up' : 'gone'}`);
+      if (!intro) assert.equal(await page.evaluate(() => window.shown), false, `${d}: never flashed`);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}
+
 test('jenny-jenkins: the colors are big enough to tap on a phone, and clear of End', async () => {
   for (const [width, height] of [[390, 844], [360, 800], [844, 390], [820, 1180], [1280, 720]]) {
     const page = await browser.newPage({ viewport: { width, height } });
