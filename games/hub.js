@@ -5,13 +5,14 @@ import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
 import { SPEAKER } from './name-that-tune/speaker.js';
 import { loadAll } from './options.js';
+import * as fresh from '/assets/fresh/fresh.js';
 
 const list = document.querySelector('.hub-games');
 loadAll().then((opts) => {
   for (const li of list.querySelectorAll('[data-game]')) {
     const o = opts[li.dataset.game];
     li.hidden = o?.on === false;
-    if (!o?.soon) continue;
+    if (!o?.soon) { if (!li.hidden) fresh.ready.then(() => fresh.tag(li, `game:${li.dataset.game}`)); continue; }
     li.classList.add('soon');
     li.querySelector('.hub-link').removeAttribute('href');
     const tag = document.createElement('span');
