@@ -13,6 +13,7 @@
   const HEAR = 0.6;    // MHz either side where it starts to bleed through the static
   const AHEAD = 1.6;   // MHz either side where it starts loading, when "Load nearby stations" is on
   const MAXCH = 3;     // streams open at once
+  const STALL = 15000; // ms a stream may sit without moving on before it's opened again
   const WHEEL_PX = 140; // a tuning wheel moves this many pixels per MHz
   const KNOB_DEG = 180; // the tuning knob turns this many degrees per MHz
   const NOTCH = 60;     // scroll distance (px) per tenth, so a fast scroll can't outrun the loading
@@ -102,21 +103,34 @@
   // ---------- sound ----------
   // Every stream runs through Web Audio (the stations send CORS headers), so each can be
   // muffled, faded and mixed with the static. A stream without CORS falls back to plain volume.
+  // Safari (and every browser on an iPhone or iPad) can't do that with a live stream: it comes
+  // out at full volume whatever the mix says, so the stations loaded ahead were all heard at
+  // once. There every station plays on a plain player, muted unless it's the one being heard,
+  // and only one is heard at a time.
+  // An iPhone or iPad sets a player's volume only with its own buttons.
+  const FIXED_VOL = (() => { try { const a = document.createElement('audio'); a.volume = 0.5; return a.volume !== 0.5; } catch (e) { return false; } })();
+  const PLAIN = FIXED_VOL || /Apple/.test(navigator.vendor || '');
+  const masterLevel = () => (FIXED_VOL ? 1 : state.vol * state.vol);
   let ctx = null, master = null, noiseGain = null, chatterBus = null, whistle = null, whistleGain = null, noiseBuf = null;
   let on = false;
   let best = 0;                 // clearest station sounding right now, 0..1
   let noiseLevel = 0;           // how much static is showing, 0..1
+  let heard = null;             // the channel coming in clearest right now
   const chans = new Map();      // station id -> channel
   const noCors = new Set();     // urls that refused CORS
   const failedUrls = new Set(); // urls that wouldn't play at all this visit
+  const retryAt = new Map();    // url -> when a stream that stopped may be opened again
+  const losses = new Map();     // url -> { n, at }: how often it stopped lately
 
   function startAudio() {
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
+    // like a music app: on an iPhone set to silent the static plays too, as the stations do
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = state.vol * state.vol;
+    master.gain.value = masterLevel();
     master.connect(ctx.destination);
 
     // hiss with the odd crackle
@@ -153,12 +167,43 @@
     whistle.start();
   }
 
-  function makeChan(st) {
+  // A player's events go to the channel using it now (a.ch), so in Safari one player can serve
+  // station after station.
+  function player() {
     const a = new Audio();
     a.preload = 'auto';
-    const ch = { st, url: st.url, a, ready: false, seen: performance.now(), node: null, g: null, lp: null, hp: null };
-    const routed = ctx && !noCors.has(st.url);
-    if (routed) {
+    a.addEventListener('playing', () => { if (a.ch) { a.ch.ready = true; a.ch.played = true; } });
+    a.addEventListener('waiting', () => { if (a.ch) a.ch.ready = false; });
+    a.addEventListener('error', () => { if (a.ch && a.getAttribute('src')) lost(a.ch); });
+    a.addEventListener('ended', () => { if (a.ch) lost(a.ch); });
+    // The phone paused the station being heard (headphones out, a call, another app's sound):
+    // the radio goes off with it, so the static doesn't play on by itself.
+    a.addEventListener('pause', () => { if (on && a.ch && a.ch === heard && !a.muted && !a.ended) power(false); });
+    return a;
+  }
+  // In Safari a player made outside a tap may only play muted, while one made during a tap may
+  // play out loud from then on. So there the players are made in taps and used again.
+  const spare = [];
+  function stockPlayers() {
+    if (!PLAIN) return;
+    while (spare.length + chans.size < MAXCH) spare.push(player());
+  }
+  // A tap also starts the sound again if the phone stopped it (a call, another app).
+  function wakeAudio() {
+    if (!on || !ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    const p = ctx.resume();
+    if (p && p.catch) p.catch(() => {});
+  }
+  for (const type of ['click', 'touchend', 'keydown']) {
+    document.addEventListener(type, () => { stockPlayers(); wakeAudio(); }, { capture: true, passive: true });
+  }
+
+  function makeChan(st) {
+    const a = (PLAIN && spare.pop()) || player();
+    const now = performance.now();
+    const ch = { st, url: st.url, a, ready: false, played: false, seen: now, t: 0, moved: now, c: 0, node: null, g: null, lp: null, hp: null };
+    a.ch = ch;
+    if (ctx && !PLAIN && !noCors.has(st.url)) {
       a.crossOrigin = 'anonymous';
       ch.node = ctx.createMediaElementSource(a);
       ch.hp = ctx.createBiquadFilter(); ch.hp.type = 'highpass'; ch.hp.frequency.value = 350;
@@ -168,15 +213,6 @@
     } else {
       a.muted = true;
     }
-    a.addEventListener('playing', () => { ch.ready = true; });
-    a.addEventListener('waiting', () => { ch.ready = false; });
-    a.addEventListener('error', () => {
-      if (!a.getAttribute('src')) return;
-      dropChan(ch);
-      if (routed) noCors.add(ch.url);       // try again without Web Audio
-      else failedUrls.add(ch.url);
-      paint();
-    });
     a.src = st.url;
     const p = a.play();
     if (p && p.catch) p.catch(() => {});
@@ -185,11 +221,31 @@
   }
   function dropChan(ch) {
     if (chans.get(ch.st.id) === ch) chans.delete(ch.st.id);
+    if (heard === ch) heard = null;
     ch.ready = false;
-    try { ch.a.pause(); ch.a.removeAttribute('src'); ch.a.load(); } catch (e) { /* ignore */ }
+    const a = ch.a;
+    a.ch = null;
+    try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { /* ignore */ }
     if (ch.node) { try { ch.g.disconnect(); ch.node.disconnect(); } catch (e) { /* ignore */ } }
+    else if (PLAIN && spare.length < MAXCH) spare.push(a);
   }
   function dropAll() { [...chans.values()].forEach(dropChan); }
+  // A stream that stopped. One that had played comes back in a moment (a phone moving between
+  // networks, a station's server letting go); one that never played gets one more try, then
+  // shows No signal.
+  function lost(ch) {
+    dropChan(ch);
+    const now = performance.now(), url = ch.url;
+    if (ch.node && !ch.played) noCors.add(url);       // try again without Web Audio
+    else {
+      const l = losses.get(url);
+      const n = l && now - l.at < 120000 ? l.n + 1 : 1;
+      losses.set(url, { n, at: now });
+      if (n >= (ch.played ? 6 : 2)) failedUrls.add(url);
+      else retryAt.set(url, now + 1500);
+    }
+    paint();
+  }
 
   // where the dial is heading, so those stations load early
   let glideTarget = null, scanNext = null;
@@ -205,34 +261,57 @@
     const pick = [];
     const add = (s) => { if (s && !pick.includes(s)) pick.push(s); };
     const closest = (x, within) => live.filter((s) => dist(s, x) < within).sort((a, b) => dist(a, x) - dist(b, x))[0];
-    if (glideTarget != null) add(closest(glideTarget, 0.05));
+    const target = glideTarget != null ? closest(glideTarget, 0.05) : null;
+    add(target);
     add(closest(f, HEAR));
-    // parked on a station: keep only that stream open, to save data
-    const parked = glideTarget == null && !scanning && now - lastTurn > SETTLE && closest(f, ON);
+    // parked on a station, or the page out of sight: keep only that stream open, to save data
+    const parked = (document.hidden || (glideTarget == null && !scanning && now - lastTurn > SETTLE)) && closest(f, ON);
     if (opts.ahead && !saveData && !parked) {
       if (scanNext) add(scanNext);
       add(nextStation(1, f, live)); add(nextStation(-1, f, live));
       live.filter((s) => dist(s, f) < AHEAD).sort((a, b) => dist(a, f) - dist(b, f)).forEach(add);
     }
-    const near = pick.slice(0, MAXCH).map((s) => ({ s }));
-    for (const { s } of near) {
+    const near = pick.slice(0, MAXCH);
+    const waiting = (s) => retryAt.get(s.url) > now;   // stopped a moment ago: opened again soon
+    if (PLAIN) {
+      // only so many players: the streams not wanted now make way, longest unseen first
+      const opening = near.filter((s) => !chans.has(s.id) && !waiting(s)).length;
+      const spareChans = [...chans.values()].filter((ch) => !near.includes(ch.st)).sort((a, b) => a.seen - b.seen);
+      while (chans.size + opening > MAXCH && spareChans.length) dropChan(spareChans.shift());
+    }
+    for (const s of near) {
       let ch = chans.get(s.id);
       if (ch && ch.url !== s.url) { dropChan(ch); ch = null; }
-      if (!ch) ch = makeChan(s);
+      if (!ch) {
+        if (waiting(s)) continue;
+        ch = makeChan(s);
+      }
       ch.seen = now;
     }
     for (const ch of [...chans.values()]) {
-      if (now - ch.seen > 4000 || !state.stations.includes(ch.st)) dropChan(ch);
+      if (now - ch.seen > 4000 || !state.stations.includes(ch.st)) { dropChan(ch); continue; }
+      // a stream that stopped coming in without a word (no error, no pause) is opened again;
+      // one sent through Web Audio waits while the sound is stopped
+      const at = ch.a.currentTime;
+      if (at !== ch.t || (ch.node && ctx.state !== 'running')) { ch.t = at; ch.moved = now; } else if (now - ch.moved > STALL) lost(ch);
     }
 
     best = 0;
     const t = ctx ? ctx.currentTime : 0;
     // right on a station: that one alone, nothing bleeding in from its neighbours
     const lock = closest(f, ON);
+    heard = null;
     for (const ch of chans.values()) {
       const d = Math.abs(f - ch.st.freq);
       let c = d < ON ? 1 : clamp(1 - (d - ON) / (HEAR - ON), 0, 1);
       if (!ch.ready || (lock && ch.st !== lock)) c = 0;
+      // Safari: on the way to a station, only that one
+      if (PLAIN && target && ch.st !== target) c = 0;
+      ch.c = c;
+      if (c > 0 && (!heard || c > heard.c)) heard = ch;
+    }
+    for (const ch of chans.values()) {
+      const c = PLAIN && ch !== heard ? 0 : ch.c;   // Safari: one station at a time
       best = Math.max(best, c);
       // half-tuned stations fade in and out
       const flutter = c > 0 && c < 0.95 ? 1 - (1 - c) * 0.6 * Math.random() : 1;
@@ -242,8 +321,10 @@
         ch.lp.frequency.setTargetAtTime(700 + 15000 * Math.pow(c, 3), t, 0.05);
         ch.hp.frequency.setTargetAtTime(20 + 400 * (1 - c), t, 0.05);
       } else {
-        ch.a.muted = g < 0.05;
-        try { ch.a.volume = clamp(g * state.vol * state.vol, 0, 1); } catch (e) { /* iOS */ }
+        // an iPhone can't turn a player down, so there a station comes in at once, half tuned
+        const loud = FIXED_VOL ? c >= 0.5 : g >= 0.05;
+        if (ch.a.muted === loud) ch.a.muted = !loud;
+        if (!FIXED_VOL) { try { ch.a.volume = clamp(g * state.vol * state.vol, 0, 1); } catch (e) { /* ignore */ } }
       }
     }
 
@@ -429,8 +510,22 @@
     showTag();
     save(); paint();
   }
-  // let go of the dial: it rests on the nearest tenth, wherever the stations are
-  function settle() { setFreq(r1(state.freq)); }
+  // the station nearest f within `within` MHz, leaving out any with no signal
+  function stationNear(f, within) {
+    let st = null, bd = within;
+    for (const s of state.stations) {
+      const d = Math.abs(s.freq - f);
+      if (d < bd && !failedUrls.has(s.url)) { bd = d; st = s; }
+    }
+    return st;
+  }
+  // let go of the dial: it rests on the nearest tenth, wherever the stations are. A finger can't
+  // let go as exactly as a mouse, so on a touch screen it lands on the station it was bringing in.
+  function settle(e) {
+    const st = e && e.pointerType === 'touch' ? stationNear(state.freq, HEAR) : null;
+    if (st && st.freq !== state.freq) glideTo(st.freq);
+    else setFreq(r1(state.freq));
+  }
   function stopGlide() { cancelAnimationFrame(glide); glide = 0; glideTarget = null; }
   function glideTo(target, done) {
     stopGlide();
@@ -492,23 +587,28 @@
   // ---------- knobs ----------
   // A knob turns; a wheel (across or up and down) is pushed along like a thumbwheel.
   function knob(el, onTurn, onKey, onEnd, axis) {
-    let last = null;
+    let held = false, last = null;
     const angle = (e) => {
       const ax = axis && axis();
       if (ax === 'x') return e.clientX * KNOB_DEG / WHEEL_PX;
       if (ax === 'y') return -e.clientY * KNOB_DEG / WHEEL_PX;
       const r = el.getBoundingClientRect();
-      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+      const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      // right over the middle there's no telling which way it turns (a fingertip lands there)
+      if (Math.hypot(x, y) < r.width * 0.2) return null;
+      return Math.atan2(y, x) * 180 / Math.PI;
     };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
+      held = true;
       last = angle(e);
       el.classList.add('grab');
     });
     el.addEventListener('pointermove', (e) => {
-      if (last == null) return;
+      if (!held) return;
       const a = angle(e);
+      if (a == null || last == null) { last = a; return; }
       let d = a - last;
       if (!(axis && axis())) {
         if (d > 180) d -= 360;
@@ -517,7 +617,7 @@
       last = a;
       onTurn(d);
     });
-    const end = () => { if (last == null) return; last = null; el.classList.remove('grab'); if (onEnd) onEnd(); };
+    const end = (e) => { if (!held) return; held = false; last = null; el.classList.remove('grab'); if (onEnd) onEnd(e); };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('wheel', (e) => scrolled(e, onKey), { passive: false });
@@ -563,12 +663,14 @@
   }
   function setVol(v) {
     state.vol = clamp(v, 0, 1);
-    if (master) master.gain.setTargetAtTime(state.vol * state.vol, ctx.currentTime, 0.02);
+    if (master) master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, 0.02);
     save(); paint();
   }
   knob(volKnob,
     (d) => setVol(state.vol + d / 270),
     (dir, big) => setVol(state.vol + dir * (big ? 0.2 : 0.05)));
+  // an iPhone's own buttons are its volume
+  if (FIXED_VOL) volKnob.closest('.knob-wrap').hidden = true;
 
   // drag along the dial itself
   let dialDrag = false;
@@ -582,7 +684,7 @@
     setFreq(dialFreq(e));
   });
   dial.addEventListener('pointermove', (e) => { if (dialDrag) setFreq(dialFreq(e)); });
-  const dialEnd = () => { if (dialDrag) { dialDrag = false; settle(); } };
+  const dialEnd = (e) => { if (dialDrag) { dialDrag = false; settle(e); } };
   dial.addEventListener('wheel', (e) => scrolled(e, (dir) => { userTouch(); setFreq(r1(state.freq) + dir * 0.1); }), { passive: false });
   dial.addEventListener('pointerup', dialEnd);
   dial.addEventListener('pointercancel', dialEnd);
@@ -593,7 +695,7 @@
     powerBtn.setAttribute('aria-pressed', String(on));
     if (on) {
       startAudio();
-      if (ctx && ctx.state === 'suspended') ctx.resume();
+      wakeAudio();
       engine();
     } else {
       setScan(false);
@@ -603,8 +705,16 @@
       if (whistleGain) whistleGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       paintSignal();
     }
+    if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = on ? 'playing' : 'paused'; } catch (e) { /* unsupported */ } }
     paint();
   }
+  // Out of sight, only the station being heard stays open, to save data; back in sight, the
+  // sound starts again if the phone stopped it meanwhile.
+  document.addEventListener('visibilitychange', () => {
+    if (!on) return;
+    if (document.hidden) [...chans.values()].filter((ch) => ch !== heard).forEach(dropChan);
+    else wakeAudio();
+  });
   powerBtn.addEventListener('click', () => power(!on));
   scanBtn.addEventListener('click', () => setScan(!scanning));
   $('up').addEventListener('click', () => { userTouch(); if (!on) power(true); seek(1); });

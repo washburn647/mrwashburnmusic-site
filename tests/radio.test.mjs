@@ -422,3 +422,148 @@ test('a link on the kids’ radio loads only stations from the kids’ library',
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+/* Phones. Safari (and every browser on an iPhone) plays a live stream sent through Web Audio at
+   full volume, whatever the mix says, and lets a player made outside a tap play only muted: so
+   there each station gets a plain player made in a tap, muted unless it's the one being heard. */
+const STATIONS = [
+  { id: 'a', name: 'Alpha', genre: 'Classical', url: 'https://a.test/s', freq: 90.1 },
+  { id: 'b', name: 'Bravo', genre: 'Classical', url: 'https://b.test/s', freq: 90.5 },
+  { id: 'c', name: 'Charlie', genre: 'Classical', url: 'https://c.test/s', freq: 91.3 },
+  { id: 'd', name: 'Delta', genre: 'Classical', url: 'https://d.test/s', freq: 95.1 },
+];
+const MP3 = fs.readFileSync(new URL('../library/audio/bach-goldberg-var-5.mp3', import.meta.url));
+
+// Safari on an iPhone, as far as the radio can tell, and a count of the players being heard
+function iPhone() {
+  Object.defineProperty(Navigator.prototype, 'vendor', { get: () => 'Apple Computer, Inc.' });
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', { get: () => 1, set: () => {} });
+  AudioContext.prototype.createMediaElementSource = function () { window.routed = (window.routed || 0) + 1; return this.createGain(); };
+  const TAPS = new Set(['click', 'touchend', 'keydown']);
+  const inTap = () => { const e = window.event; return !!(e && e.isTrusted && TAPS.has(e.type)); };
+  window.players = [];
+  const Real = window.Audio;
+  window.Audio = function (src) { const a = new Real(src); a.free = inTap(); window.players.push(a); return a; };
+  window.Audio.prototype = Real.prototype;
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    if (inTap()) this.free = true;
+    if (!this.free && !this.muted) return Promise.reject(new DOMException('Tap first', 'NotAllowedError'));
+    return play.call(this);
+  };
+  const muted = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted');
+  Object.defineProperty(HTMLMediaElement.prototype, 'muted', { get() { return muted.get.call(this); }, set(v) {
+    if (inTap()) this.free = true;
+    muted.set.call(this, v);
+    if (!v && !this.free && !this.paused) this.pause();
+  } });
+  window.most = 0;
+  setInterval(() => {
+    window.heard = window.players.filter((a) => !a.paused && !a.muted && a.readyState >= 2 && a.getAttribute('src')).map((a) => a.src);
+    window.most = Math.max(window.most, window.heard.length);
+  }, 20);
+}
+
+async function phone({ apple = true, stream = () => ({ body: MP3 }) } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  if (apple) await ctx.addInitScript(iPhone);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/^https:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await page.route('**/api/live/radio.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ genres: ['Classical'], picks: STATIONS.map((s) => s.id), stations: STATIONS }) }));
+  await page.route('**/api/radio/now?*', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
+  const asked = [];
+  await page.route(/^https:\/\/[a-d]\.test\//, (r) => {
+    asked.push(r.request().url());
+    const s = stream(r.request().url());
+    return s ? r.fulfill({ contentType: 'audio/mpeg', headers: { 'Access-Control-Allow-Origin': '*' }, ...s }) : r.abort();
+  });
+  await page.goto(mock.base + '/404.html');
+  await page.evaluate((list) => localStorage.setItem('mwm-radio', JSON.stringify({ seed: 3, seen: list.map((s) => s.id), freq: 90.1,
+    stations: list.map((s) => ({ id: 'c:' + s.id, cat: s.id, name: s.name, url: s.url, freq: s.freq })) })), STATIONS);
+  await page.goto(mock.base + '/radio/');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  // a finger along the dial, from one frequency to another, then let go
+  const slide = async (from, to) => {
+    const r = await page.locator('#scale').boundingBox();
+    const x = (f) => r.x + (f - 87.5) / 20.5 * r.width, y = r.y + r.height / 2;
+    await touch('touchStart', x(from), y);
+    const n = Math.ceil(Math.abs(to - from) / 0.2);
+    for (let i = 1; i <= n; i++) { await touch('touchMove', x(from + (to - from) * i / n), y); await page.waitForTimeout(20); }
+    await touch('touchEnd');
+  };
+  return { ctx, page, errors, asked, slide };
+}
+const heard = (page, url) => page.waitForFunction((u) => window.heard && window.heard.length === 1 && window.heard[0] === u, url);
+
+test('on an iPhone one station plays at a time, by the buttons or by a finger on the dial', async () => {
+  const { ctx, page, errors, slide } = await phone();
+  await page.tap('#power');
+  // the stations either side load too, ready to tune: give them time to start
+  await page.waitForFunction(() => window.players.filter((a) => a.readyState >= 2).length >= 3);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.most), 1, 'one station at a time');
+  await heard(page, 'https://a.test/s');
+  await page.tap('#up');
+  await page.waitForFunction(() => document.getElementById('name').textContent === 'Bravo');
+  await heard(page, 'https://b.test/s');
+  // Delta wasn't loaded yet: its player comes in during the slide, with no tap to start it
+  await slide(90.5, 95.4);
+  await page.waitForFunction(() => document.getElementById('freq').textContent === '95.1');   // let go near a station, it lands on it
+  await heard(page, 'https://d.test/s');
+  assert.equal(await page.evaluate(() => window.most), 1, 'never two at once');
+  assert.equal(await page.evaluate(() => window.routed || 0), 0);
+  assert.ok(await page.isHidden('#vol'), 'the phone’s own buttons are its volume');
+  // the phone pauses it (headphones out, a call): the radio goes off, static and all
+  await page.evaluate(() => window.players.find((a) => a.src === 'https://d.test/s' && !a.paused).pause());
+  await page.waitForFunction(() => document.getElementById('power').getAttribute('aria-pressed') === 'false');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a finger letting go near a station lands on it; a mouse stays where it lets go', async () => {
+  const { ctx, page, errors, slide } = await phone({ apple: false });
+  assert.ok(await page.isVisible('#vol'));
+  await page.tap('#power');
+  await slide(90.1, 91.6);
+  await page.waitForFunction(() => document.getElementById('freq').textContent === '91.3');
+  await page.waitForFunction(() => document.getElementById('name').textContent === 'Charlie');
+  // out where nothing comes in, it rests on the nearest tenth
+  await slide(91.3, 93.2);
+  await page.waitForFunction(() => document.getElementById('freq').textContent === '93.2');
+  const r = await page.locator('#scale').boundingBox();
+  const x = (f) => r.x + (f - 87.5) / 20.5 * r.width, y = r.y + r.height / 2;
+  await page.mouse.move(x(93.2), y);
+  await page.mouse.down();
+  await page.mouse.move(x(94.8), y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.equal(await page.textContent('#freq'), '94.8');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a stream that stops comes back by itself; one that never plays shows No signal', async () => {
+  // a second of sound, then the station's server lets go
+  const wav = Buffer.alloc(44 + 8000);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8000, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40);
+  wav.fill(128, 44);
+  for (const apple of [false, true]) {
+    const { ctx, page, errors, asked } = await phone({ apple, stream: (u) => (u.startsWith('https://a.') ? { body: wav, contentType: 'audio/wav' } : u.startsWith('https://b.') ? null : { body: MP3 }) });
+    await page.tap('#power');
+    await page.waitForFunction(() => document.getElementById('name').textContent === 'Alpha');
+    const opened = () => asked.filter((u) => u.startsWith('https://a.')).length;
+    for (let i = 0; i < 100 && opened() < 2; i++) await page.waitForTimeout(100);
+    assert.ok(opened() >= 2, 'opened again after it stopped');
+    assert.equal(await page.textContent('#name'), 'Alpha');
+    assert.equal(await page.getAttribute('#power', 'aria-pressed'), 'true', 'the end of a stream is no pause');
+    await page.tap('#up');
+    await page.waitForFunction(() => document.getElementById('name').textContent === 'No signal', null, { timeout: 15000 });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
