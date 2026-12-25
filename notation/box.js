@@ -141,7 +141,8 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
       }));
     },
     get: () => '', put: tuplets.put, bad: (text) => `There can’t be ${text} here`,
-    where(at) { const p = page(), s = p.staff(T.line(tune, at.v), at.m); return [p.xAt(at.m, at.t) - 1.6 * s.sp, p.textY('tuplet', at.m, at.t, at.v) ?? s.y - 3 * s.sp]; },
+    // A little over its number, clear of the notes.
+    where(at) { const p = page(), s = p.staff(T.line(tune, at.v), at.m); return [p.xAt(at.m, at.t) - 1.6 * s.sp, (p.textY('tuplet', at.m, at.t, at.v) ?? s.y - 1.8 * s.sp) - 1.2 * s.sp]; },
     keys: () => ({}), build: (b) => [b.input, many],
   };
 
