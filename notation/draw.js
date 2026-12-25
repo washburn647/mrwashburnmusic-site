@@ -42,8 +42,8 @@ export async function sheet(host) {
   let texts = [];
   let took = 0, tight = new Map(), wide = '';
 
-  /* size: how big, 1 being as usual. */
-  async function draw(tune, size = 1) {
+  /* size: how big, 1 being as usual; per: how many measures go on a line, if that isn't by how much room there is. */
+  async function draw(tune, size = 1, per = 0) {
     let from = 0;
     const width = host.clientWidth / size, parts = staves(tune), drawn = rows(tune);
     // What didn't fit is found again when the lines are another length, or he has put one somewhere else.
@@ -51,7 +51,7 @@ export async function sheet(host) {
     if (laid !== wide) { tight = new Map(); wide = laid; }
     // A piano's brace is to the left of its staves.
     r.PageLeftMargin = parts.some((s) => s.brace || s.tab) ? 2.4 : 1;
-    await drawLines(O, osmd, tune, most(tune, width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: () => { from = performance.now(); } });
+    await drawLines(O, osmd, tune, per || most(tune, width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: (full) => { r.StretchLastSystemLine = !!per && full; from = performance.now(); } });
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];
@@ -197,6 +197,19 @@ export async function sheet(host) {
     return { x: here.every(({ e }) => e.full) ? b.on[here[0].k].rest : xAt(m, at), top: reach[0][0], bottom: reach.at(-1)[1], sp: b.sp };
   }
 
+  /* The lines of music there are: [{ from and to (the first and last measure on it), top and bottom (of all that's on it, and
+     the tail of a g) }]. */
+  function systems(tune) {
+    const out = [];
+    boxes.forEach((b, m) => {
+      if (!b) return;
+      const notes = (k) => Array.from({ length: count(tune) }, (_, v) => v).filter((v) => staffOf(tune, v) === k).flatMap((v) => evOf(tune.measures[m], v).flatMap((e) => e.p)), said = texts.filter((x) => x.m === m), low = b.on.length - 1;
+      const top = Math.min(tall(b.on[0], notes(0))[0], ...said.map((x) => x.y)), bottom = Math.max(tall(b.on[low], notes(low))[1], ...said.map((x) => x.y2 + 0.6 * b.sp)), last = out.at(-1);
+      if (last?.y === b.on[0].y) Object.assign(last, { to: m, top: Math.min(last.top, top), bottom: Math.max(last.bottom, bottom) }); else out.push({ from: m, to: m, top, bottom, y: b.on[0].y });
+    });
+    return out;
+  }
+
   /* So much of the way through a measure (0 to 1), whatever's in it, all the way down the staves. */
   function along(m, part) {
     const b = boxes[m];
@@ -230,5 +243,5 @@ export async function sheet(host) {
     return words[verse] ?? (words.length ? words.at(-1) + 2.5 * sp * (verse + 1 - words.length) : low + 2.5 * sp * verse);
   }
 
-  return { draw, hit, tabAt, textAt, textY, staff, column, moment, along, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
+  return { draw, hit, tabAt, textAt, textY, staff, column, moment, along, around, systems, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; }, get cut() { return tight.size > 0; } };
 }

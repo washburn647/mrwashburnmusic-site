@@ -131,7 +131,7 @@ export function welcome(add, listed) {
   });
   addEventListener('drop', (e) => { if (has(e)) { e.preventDefault(); add(openFiles(e.dataTransfer.files)); } });
   addEventListener('paste', (e) => {
-    if (!listed() || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
+    if (!listed() || document.querySelector('dialog[open], .ns-stage') || e.target.closest?.('input, textarea')) return;
     const { files } = e.clipboardData, text = e.clipboardData.getData('text/plain');
     if (files.length) add(openFiles(files)); else if (isMusic(text)) add(openText(text));
   });

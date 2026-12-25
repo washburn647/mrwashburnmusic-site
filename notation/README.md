@@ -73,7 +73,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
   to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
-  speed and print.
+  speed and print. `big.js` puts that over the whole screen, and `cover.js` covers up measures there.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
@@ -210,6 +210,18 @@ they're the reader's to change. The size of the music is there too, and stays wi
 Share has **Picture**, the music alone for a slide: with something selected, only those measures, which
 the buttons over a selection have as well. Print has a page with a QR code, to hear and slow down at
 home, and cards.
+
+**Present**, in the editor and on a shared tune, is for a projector: the music, as it's shown, with nothing else
+round it. On a computer it takes the whole screen (F leaves that and goes back to it, Escape closes it), and
+the screen stays awake.
+
+- **It's as big as fits** (`fit` in `view.js`): all of the tune and the words under it; or the tune alone, with a full
+  line of it on two if need be. When that would be too small to read across a room there are pages, with at
+  least two lines on each. The arrows, Page Up and Page Down, or a clicker turn them, and as it plays they turn
+  by themselves. The size in the View menu is only for that time; a press on it has it as big as fits again.
+- **Cover** hides what's tapped, a measure or the title, for a class to sing it from memory. One more covers another
+  one anywhere, All covers them all, and then the arrows or a clicker show them one after another. As it plays
+  covers each one as the music gets to it, so they read ahead.
 
 ## Activities
 

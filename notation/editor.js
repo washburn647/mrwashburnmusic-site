@@ -16,6 +16,7 @@ import { sheet } from './draw.js';
 import * as sound from './play.js';
 import * as midi from './midi.js';
 import { paper as toPaper } from './paper.js';
+import { present } from './big.js';
 import { share, sharePicture, saveFile } from './share.js';
 import { activity } from './activity.js';
 import { rules, NO as WHY } from './task.js';
@@ -29,7 +30,7 @@ import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } fr
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -819,7 +820,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const midiB = midi.here() && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => (keyboard ? unplug() : plugIn()) }, 'MIDI');
   async function plugIn(quiet) {
     try {
-      keyboard = await midi.listen((key, when) => { if (!document.querySelector('dialog[open]')) strike(key, when, `key ${key}`); }, (key, when) => { pressed.delete(`key ${key}`); solo.up(`key ${key}`, when); });
+      keyboard = await midi.listen((key, when) => { if (!document.querySelector('dialog[open], .ns-stage')) strike(key, when, `key ${key}`); }, (key, when) => { pressed.delete(`key ${key}`); solo.up(`key ${key}`, when); });
       if (gone) { unplug(); return; }
       midiB.setAttribute('aria-pressed', 'true');
       remember('notation-midi', 'true');
@@ -910,9 +911,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const area = h('div', { class: 'ns-sheet' }, stays, marks, band, now, others, line, paper, below, ghost, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const root = h('div', { class: 'ns' },
-    h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
+    h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
-      h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
+      h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-presents', onclick: () => { halt(); present(tune); } }, 'Present'), !job && h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, arrangeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB),
     task?.ask && h('p', { class: 'ns-ask' }, task.ask), chords.el, area, foot, help);
   host.append(root);
@@ -1291,7 +1292,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     return /^([rp ]|Arrow\w+|Backspace|Delete|Escape|Home|End)$/i.test(k) || (staff().rhythm ? /^[whqes]$/i : job.notes ? /^[a-g2-7]$/i : /^[a-g2-7#=+-]$/i).test(k);
   }
   function keys(e) {
-    if (typing(e.target) || document.querySelector('dialog[open]')) return;
+    if (typing(e.target) || document.querySelector('dialog[open], .ns-stage')) return;
     if (box.idle) {
       if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
       if (!e.ctrlKey && !e.metaKey && !e.altKey) { box.idle.key(e); return; }
@@ -1331,8 +1332,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   document.addEventListener('keydown', keys);
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ns-box')) box.idle?.shut(); }, true);
-  // After a click on a button or a menu, Space and Enter write music again rather than pressing it twice.
-  root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
+  letGoOf(root);
   const shutMenus = menus(root, [menu, hereM, transposeM, arrangeM, staffM, soundM, viewM, chords.pop], [soundM, viewM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; tall(); paint(); } });

@@ -6,6 +6,7 @@
 import { h } from './parts.js';
 import { editor } from './editor.js';
 import { view } from './view.js';
+import { present } from './big.js';
 import { mini } from './mini.js';
 import { newTune } from './tune.js';
 import { inShort, newRhythm } from './staves.js';
@@ -108,7 +109,7 @@ function shared(tune, packed, from) {
   called(tune);
   const host = h('div');
   main.replaceChildren(host);
-  open = view(host, tune, { lead: [brand()], edit: () => keep(tune), from, chose: (as) => history.replaceState(null, '', `#t=${packed}${forPlayer(as)}`) });
+  open = view(host, tune, { lead: [brand()], edit: () => keep(tune), from, present, chose: (as) => history.replaceState(null, '', `#t=${packed}${forPlayer(as)}`) });
 }
 
 /* An activity, from its link's text: a copy to write in, or if some have been written on this device already,

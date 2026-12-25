@@ -12,13 +12,14 @@ import { staves, staffOf, setHoles, players } from './staves.js';
 import { HANDS, chordsIn, shapesFor } from './chords.js';
 import { READERS, PLAYS, NOTES, readAt, toPart, toReader } from './readers.js';
 
-const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
+export const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4];
 const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', ta: 'Rhythm syllables', count: 'Counting' };
 
 /** change(fn) makes a change to the tune; sized() draws it again, as big as size says; staff() is the
     line of the staff a tab is for; as, for someone who's reading it, is what they've picked (readers.js),
-    which this changes. Returns { el: what's in the menu, fill: when the tune, or the staff, has changed, size }. */
-export function looks(tune, change, sized, staff, as) {
+    which this changes; fit(): makes it as big as fits, on the big screen, where the size isn't kept. Returns { el: what's
+    in the menu, fill: when the tune, the staff or the size has changed, size }. */
+export function looks(tune, change, sized, staff, as, fit) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
@@ -53,10 +54,10 @@ export function looks(tune, change, sized, staff, as) {
   const hands = strung('Chord shapes', [['', 'No chord shapes'], ...Object.entries(HANDS).map(([k, name]) => [k, `${name} chords`])], () => !moved() && tune.shapes, (to) => { if (to) tune.shapes = to; else delete tune.shapes; }, (is) => shapesFor(tune, is));
   const all = as ? players(tune) : [], whose = all.length > 1 && pick('Whose part', [['', 'Every part'], ...all.map(({ v, name }) => [v, name])], (v) => toPart(tune, as, v && Number(v)));
   const lines = pick('Measures on a line', PER.map((n) => [n, `${n} measure${n > 1 ? 's' : ''} a line`]), (n) => { delete tune.per; if (Number(n) !== perLine(tune)) tune.per = Number(n); });
-  const at = button('', () => go(1), { class: 'ns-rate' });
+  const at = button('', () => (fit ? fit() : go(1)), { class: 'ns-rate' });
   const step = (by) => go(SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(look.size) + by))]);
   const smaller = button('−', () => step(-1), { 'aria-label': 'Smaller' }), bigger = button('+', () => step(1), { 'aria-label': 'Bigger' });
-  function go(size) { look.size = size; remember('notation-size', size); say(); sized(); }
+  function go(size) { look.size = size; if (!fit) remember('notation-size', size); say(); sized(); }
   function say() {
     at.textContent = `${Math.round(look.size * 100)}%`;
     at.setAttribute('aria-label', `Size: ${at.textContent}`);
@@ -75,9 +76,9 @@ export function looks(tune, change, sized, staff, as) {
       hands.isS.hidden = moved() || (!tune.shapes && !chordsIn(tune).length);
       if (whose) whose.value = as.v;
       lines.value = perLine(tune);
+      say();
     },
   };
-  say();
   look.fill();
   return look;
 }

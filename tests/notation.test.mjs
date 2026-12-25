@@ -259,7 +259,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.reload();
   await p.waitForSelector('.ns[data-drawn]');
   assert.equal(await p.inputValue('.ns-title'), 'Rabbits & <Reels>');
-  const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:text-is("Download MusicXML")')]);
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Download MusicXML")')]);
   assert.equal(d.suggestedFilename(), 'Rabbits & Reels.musicxml');
   file = fs.readFileSync(await d.path(), 'utf8');
   const back = await p.evaluate(async (xml) => (await import('/notation/read.js')).fromXML(new DOMParser().parseFromString(xml, 'application/xml')), file);

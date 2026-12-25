@@ -214,6 +214,31 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-view .ns-tools .ns-play { min-width: 120px; }
 .ns-view .ns-tools > span .ns-rate { min-width: 76px; }
 
+/* The big screen (big.js): over everything, and white, for a projector. */
+.ns-stage { position: fixed; inset: 0; z-index: 2147483600; overflow: auto; scrollbar-width: none; background: #fff; color: #2F4A3A; }
+.ns-stage::-webkit-scrollbar { display: none; }
+body:has(> .ns-stage) { overflow: hidden; }
+.ns-stage .ns.ns-big { box-sizing: border-box; min-height: 100%; padding: 0 max(20px, 2vw); }
+.ns-big .ns-head.ns-head { justify-content: center; gap: 8px 24px; margin: 0; padding: 12px 56px 0; }
+.ns-big .ns-head h1 { flex: none; max-width: 100%; order: 0; padding: 0 16px; border-radius: 14px; font-size: clamp(26px, 3vw, 60px); line-height: 1.2; }
+.ns-big .ns-head .ns-by { margin: 0; font-size: clamp(16px, 1.6vw, 32px); }
+.ns-big .ns-x { position: absolute; top: 10px; right: 12px; width: 48px; height: 48px; padding: 0; border-radius: 50%; box-shadow: none; font-size: clamp(28px, 2.4vw, 46px); line-height: 1; }
+.ns-big .ns-sheet, .ns-big .ns-chords { background: none; box-shadow: none; }
+.ns-big .ns-sheet { padding-bottom: 0; }
+.ns-big .ns-paper { overflow: hidden; }
+.ns-big .ns-chords { justify-content: center; }
+.ns-big .ns-under { width: auto; margin: 1.6vw 12px 0; padding: 0; font-size: clamp(20px, 2vw, 40px); }
+.ns-big .ns-foot { margin: 0; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; }
+.ns-big .ns-tools :is(button, summary) { background: #F6F1E4; box-shadow: none; }
+.ns-big .ns-tools .ns-play, .ns-big .ns-tools button[aria-pressed="true"] { background: var(--ink); }
+.ns-big .ns-tools :is(button, summary):is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
+.ns-big .ns-menu > div { background: #fff; }
+.ns-covers div { position: absolute; margin: 10px 0 0 10px; border-radius: 12px; background: #E6DDC8; }
+.ns-big h1.covered { color: transparent; background: #E6DDC8; }
+.ns-big .ns-sheet:has(+ .ns-foot .ns-covering [aria-pressed="true"]) { cursor: pointer; }
+/* Nobody has a projector on a phone. */
+@media (max-width: 620px) { .ns-presents { display: none; } }
+
 /* The box over a list of tunes (find.js). */
 .finds { margin: 0 0 16px; }
 .finds .find { box-sizing: border-box; width: 100%; max-width: 420px; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: #2F4A3A; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
@@ -329,7 +354,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
   .ns-print div:last-child { break-after: auto; }
   .ns-print div > svg { display: block; width: 100%; height: auto; }
 }
-@media (max-width: 900px) { .ns-title { font-size: 22px; } }
+@media (max-width: 900px) { .ns-title { font-size: 22px; } .ns-word { display: none; } }
 /* On a phone each row of tools is one line that slides along, and its menu opens over the rest. */
 @media (max-width: 560px) {
   .ns-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }

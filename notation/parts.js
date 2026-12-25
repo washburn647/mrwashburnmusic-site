@@ -42,6 +42,9 @@ export function keepInSight(el, foot) {
 /** The bands that go along with the voices of a round after the first (round.js). */
 export const voices = () => [2, 3, 4].map((k) => h('div', { class: `ns-voice v${k}`, hidden: true }));
 
+/** After a press on a button or a menu, Space and Enter are the music's again rather than pressing it twice. */
+export const letGoOf = (root) => root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button:not(.ns-grip), summary') && !on.closest('dialog')) on.blur(); }));
+
 /** Menus (<details>) that close when something else is pressed, or once something's chosen from them;
     those in stay have more than one thing to choose. Returns a function that closes them: true when
     any was open. */
