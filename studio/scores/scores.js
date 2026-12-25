@@ -48,7 +48,7 @@ function list(board, name, entries, today = false) {
   return h('div', { class: 'lb-list' }, h('h4', {}, name),
     entries.length ? h('ol', {}, entries.map((e) => h('li', {},
       h('span', { class: 'lb-icon', 'aria-hidden': 'true' }, ICONS[e.icon] || ''),
-      h('strong', {}, e.i),
+      h('strong', {}, e.kyle ? 'Mr. Washburn' : e.i),
       h('span', { class: 'lb-s' }, scoreText(board, e.s)),
       h('small', {}, when(e.at, today)),
       confirmButton('Remove', 'Sure?', () => act(`${board}/${e.id}`, { method: 'DELETE' })))))

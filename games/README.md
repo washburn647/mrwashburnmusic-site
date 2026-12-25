@@ -190,8 +190,9 @@ else is asked.
   and takes its games and rows from `BOARDS` (a name like "Drums, Easy" is the Easy of the Drums row).
   A new game's colour goes in `COLORS` in `high-scores.js`.
 - Kyle's own scores go in as MRW with the piano and show as Mr. Washburn, with a face from
-  `lesson/faces/` that's happier the higher he is (`shownAs` in `scores.js`). What's kept is still
-  MRW and the piano, which is what the studio shows.
+  `lesson/faces/` that's happier the higher he is (`shownAs` in `scores.js`). Only his: the Worker
+  marks a score `kyle` when it comes with his studio sign-in (`kyleCookie`), and counts the ones from
+  before it checked (`KYLE_SINCE`). Anyone else's MRW and piano show as just that.
 
 ## Game options
 

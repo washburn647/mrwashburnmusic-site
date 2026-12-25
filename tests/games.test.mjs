@@ -828,7 +828,7 @@ test('High Scores: every game’s top scores, today and all time, Mr. Washburn b
   const { env, live } = makeEnv();
   const add = (board, i, icon, s, at) => live.lbAdd('203.0.113.7', board, { i, icon, s }, at);
   const before = Date.now() - 3 * DAY;
-  await add('copy-cat-easy', 'MRW', 'piano', 20, before);
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 20, kyle: true }, before);
   await add('copy-cat-easy', 'KAY', 'owl', 9);
   await add('copy-cat-drums-hard', 'ZED', 'drum', 7, before);
   await add('word-search-song-easy', 'KAY', 'owl', 75);
@@ -837,7 +837,7 @@ test('High Scores: every game’s top scores, today and all time, Mr. Washburn b
   await live.lbSetGames(['memory']);
   const all = await (await get(env, 'all')).json();
   assert.equal(Object.keys(all.boards).length, Object.values(S.BOARDS).filter((b) => b.gameId !== 'memory').length);
-  assert.deepEqual(Object.keys(all.boards['copy-cat-easy'].all[0]).sort(), ['i', 'icon', 'id', 's']);
+  assert.deepEqual(all.boards['copy-cat-easy'].all.map((e) => Object.keys(e).sort().join()), ['i,icon,id,kyle,s', 'i,icon,id,s']);
 
   const { ctx, page } = await open('/games/', { env });
   await page.click('.hub-scores');
@@ -870,12 +870,35 @@ test('High Scores: every game’s top scores, today and all time, Mr. Washburn b
   assert.deepEqual(errors, []);
 });
 
+test('only Kyle, signed in to the studio, goes on a board as Mr. Washburn; his scores from before that still do', async () => {
+  const { env, live } = makeEnv();
+  const send = (score, headers = {}, body = {}) => W.default.fetch(new Request('https://mrwashburnmusic.com/api/scores/copy-cat-easy', { method: 'POST',
+    headers: { Origin: 'https://mrwashburnmusic.com', 'CF-Connecting-IP': '203.0.113.7', ...headers },
+    body: JSON.stringify({ initials: 'MRW', icon: 'piano', score, ...body }) }), env, {}).then((r) => r.json());
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 40 }, S.KYLE_SINCE - 1000);
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 39 }, S.KYLE_SINCE + 1000);
+  const kyle = await signIn();
+  try {
+    const cookie = { Cookie: `a=b; CF_Authorization=${kyle.headers['Cf-Access-Jwt-Assertion']}` };
+    await send(30);
+    await send(29, { Cookie: 'CF_Authorization=junk' }, { kyle: true });
+    await send(28, cookie);
+    const out = await send(27, cookie, { initials: 'KAY' });
+    const want = [[40, true], [39, undefined], [30, undefined], [29, undefined], [28, true], [27, undefined]];
+    assert.deepEqual(out.all.map((e) => [e.s, e.kyle]), want);
+    assert.deepEqual((await (await get(env, 'all')).json()).boards['copy-cat-easy'].all.map((e) => [e.s, e.kyle]), want);
+    assert.deepEqual((await (await studio(env, 'all')).json()).boards['copy-cat-easy'].all.map((e) => [e.s, e.kyle]), want);
+  } finally {
+    kyle.done();
+  }
+});
+
 test('Mr. Washburn’s face is happier the higher he is; anyone else is their initials and icon', () => {
-  const kyle = { i: 'MRW', icon: 'piano' };
+  const kyle = { i: 'MRW', icon: 'piano', kyle: true };
   const faces = [0, 1, 2, 3, 9].map((k) => S.shownAs(kyle, k).face);
   assert.deepEqual(faces.map((f) => f.match(/(\w+)\.webp$/)[1]), ['excited', 'happy', 'calm', 'worried', 'worried']);
   for (const f of faces) assert.ok(fs.existsSync(new URL(f.slice(1), ROOT)), f);
-  assert.deepEqual(S.shownAs({ i: 'MRW', icon: 'cat' }, 0), { name: 'MRW', icon: '🐱' });
+  assert.deepEqual(S.shownAs({ i: 'MRW', icon: 'piano' }, 0), { name: 'MRW', icon: '🎹' });
   assert.deepEqual(S.shownAs({ i: 'KAY', icon: 'piano' }, 0), { name: 'KAY', icon: '🎹' });
 });
 

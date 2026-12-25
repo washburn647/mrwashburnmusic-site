@@ -110,11 +110,16 @@ export function cleanScore(board, body) {
 export const scoreText = (board, s) => (BOARDS[board]?.time ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s));
 
 /* Kyle's own scores go in as MRW with the piano, and show as Mr. Washburn with his face
-   (lesson/faces/): the higher he is on the list, the happier. */
+   (lesson/faces/): the higher he is on the list, the happier. Only the Worker says a score is his
+   (kyle on the entry): it came with his studio sign-in, or it was there before that was checked
+   (KYLE_SINCE). Anyone else's MRW and piano are just that. */
+export const KYLE_SINCE = Date.parse('2026-12-25T03:00:00Z');
+export const kyleMark = (e) => e.i === 'MRW' && e.icon === 'piano';
+export const isKyles = (e) => kyleMark(e) && (e.kyle === true || e.at < KYLE_SINCE);
 const KYLE_FACES = ['excited', 'happy', 'calm'];
 /** Who an entry shows as, k places down its list (0 first): { name, icon } or, Kyle's, { name, face }. */
 export function shownAs(e, k) {
-  if (e.i === 'MRW' && e.icon === 'piano') return { name: 'Mr. Washburn', face: `/lesson/faces/${KYLE_FACES[k] || 'worried'}.webp` };
+  if (e.kyle) return { name: 'Mr. Washburn', face: `/lesson/faces/${KYLE_FACES[k] || 'worried'}.webp` };
   return { name: e.i, icon: ICONS[e.icon] || '' };
 }
 
