@@ -55,12 +55,14 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
   pages, and with a QR code that opens the tune if that's asked for. The print window can save them as a
   PDF. `picture.js`: the tune, or some measures of it, as a picture.
+- `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
+  which the Recorder uses too).
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
   not Safari, so not an iPad). The button isn't there where it can't.
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy, send or print, a picture, the MusicXML file and the ABC. `view.js` is a tune someone shared: to read,
+  to copy, send or print, a picture, an MP3, the MusicXML file and the ABC. `view.js` is a tune someone shared: to read,
   play at any speed and print.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages.
@@ -248,6 +250,11 @@ Swing is for eighths in time signatures of quarters and halves. Triplets stay ev
 
 In a shared tune the menu is the listener's: turning the tune down to play it over the chords
 changes nothing for anybody else, nor in a copy they make.
+
+**An MP3** is in Share (of what's selected, when something is) and in a shared tune's Sound menu. It's
+as the tune sounds just then, at the speed it's playing and with the same clicks; the box it opens in
+can change those, and has it up to six times through. It's made on the device, a good deal faster than
+it plays (`render` in `play.js`), and has its title and composer in it for a music app to show.
 
 ## For everyone
 

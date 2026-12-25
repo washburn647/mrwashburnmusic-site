@@ -188,8 +188,15 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-qr svg { display: block; width: 100%; fill: #000; }
 .ns-picture { box-sizing: border-box; width: 320px; max-width: min(720px, 100vw - 68px); min-height: 120px; max-height: 60vh; padding: 6px; overflow: auto; border-radius: 14px; background: #fff; }
 .ns-picture img { display: block; width: 100%; }
+.ns-heard-as { display: grid; gap: 14px; width: 320px; max-width: 100%; }
+.ns-heard { display: grid; align-items: center; height: 54px; }
+.ns-heard > * { width: 100%; }
+.ns-heard progress { accent-color: #2F4A3A; }
+.ns-heard-as .ns-how :is(button, select) { flex: 1 1 0; height: 44px; min-width: 0; padding: 0 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #fff; text-align: center; }
+.ns-heard-as .ns-how button[aria-pressed="true"] { background: #2F4A3A; color: #fff; }
 .ns-share-by { display: grid; gap: 10px; width: 220px; }
 .ns-share-by button:not(.ns-x) { min-height: 48px; font-size: 17px; }
+.ns-share button:disabled { opacity: .35; cursor: default; }
 .ns-share-by p { margin: 4px 0 0; font-size: 15px; color: #5B6B5F; }
 .ns-share .ns-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
 /* A box to choose tunes from a book of them, or to paste one in (open.js). */

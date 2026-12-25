@@ -278,3 +278,94 @@ test('in a shared tune the sounds are theirs to change, and a copy has the tune�
   assert.deepEqual([tune.sound, tune.chordsBy], ['violin', 'piano']);
   await at.done(p);
 });
+
+test('an MP3 has what Play plays when it plays it, at any speed, over again, with clicks first, and says what it is', async () => {
+  const p = await at.page();
+  await p.goto(at.mock.base + '/notation/');
+  await p.waitForSelector('.ns[data-drawn]');
+  // A quarter note a second: notes on 1 and 3, and nothing on 2 and 4.
+  const tune = T.newTune({ title: 'Été', key: 0, measures: 2, tempo: 60 });
+  tune.composer = 'Trad.';
+  tune.sound = 'flute';
+  fill(tune, 'C5:48 r:48 G4:48 r:48 C5:48');
+  /* The seconds an MP3 lasts, and whether there's sound in the middle of each half second. */
+  const heard = (bars, how) => p.evaluate(async ([tune, bars, how]) => {
+    const file = await (await import('/notation/mp3.js')).mp3(tune, bars, how), bytes = await file.arrayBuffer(), front = new TextDecoder('latin1').decode(bytes.slice(0, 90)).replaceAll('\0', '');
+    const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes), x = b.getChannelData(0), half = b.sampleRate / 2;
+    const loud = Array.from({ length: Math.floor(x.length / half) }, (_, k) => Math.hypot(...x.subarray((k + 0.5) * half, (k + 0.5) * half + 1000)) > 1);
+    return { type: file.type, front, secs: Math.round(b.duration), loud: loud.map(Number).join('').replace(/0+$/, '') };
+  }, [tune, bars, how]);
+  const all = await heard(undefined, {});
+  assert.equal(all.type, 'audio/mpeg');
+  assert.match(all.front, /^ID3.*TIT2.*Été.*TPE1.*Trad\./s);
+  assert.equal(all.loud, '1100110011');
+  assert.equal((await heard(undefined, { speed: 0.5 })).loud, '11110000111100001111');
+  assert.equal((await heard(undefined, { times: 2 })).loud, '1100110011' + '000000' + '1100110011');
+  // Four seconds of clicks before it.
+  const clicked = await heard(undefined, { count: true });
+  assert.equal(clicked.loud.slice(8), all.loud);
+  assert.equal(clicked.secs, all.secs + 4);
+  assert.equal((await heard([1, 1], {})).loud, '11');
+  await at.done(p);
+});
+
+test('Share, MP3: it’s made with the speed and clicks he’s playing at, or what he picks there, to hear and download', async () => {
+  const p = await at.fresh({ viewport: { width: 1100, height: 800 }, acceptDownloads: true });
+  await p.fill('.ns-title', 'Red Wing');
+  await p.press('.ns-title', 'Enter');
+  const box = '.ns-share[aria-label="MP3"]', secs = async () => { await p.waitForSelector(`${box} audio`); return p.$eval(`${box} audio`, async (a) => { if (!a.duration) await new Promise((r) => { a.onloadedmetadata = r; }); return a.duration; }); };
+  await p.click('button:text-is("Share")');
+  await p.click('button:text-is("MP3")');
+  assert.equal(await p.textContent(`${box} .ns-heard`), 'There’s nothing to hear in it yet');
+  await p.click(`${box} [aria-label="Close"]`);
+  await p.fill('[aria-label="Tempo"]', '240');
+  await type(p, 'Enter 5 D F A D D F A D');
+  await p.click('summary:text-is("Sound")');
+  await p.click('.ns-sound [aria-label="Slower"]');
+  await type(p, 'Escape');
+  await p.click('button:text-is("Share")');
+  await p.click('button:text-is("MP3")');
+  assert.equal(await p.isDisabled(`${box} button:text-is("Download")`), true);
+  // Two seconds of music at 90%, and the last note dying away.
+  const once = await secs();
+  assert.ok(once > 2.2 && once < 3.2, String(once));
+  const [file] = await Promise.all([p.waitForEvent('download'), p.click(`${box} button:text-is("Download")`)]);
+  assert.equal(file.suggestedFilename(), 'Red Wing 90%.mp3');
+  await p.click(`${box} [aria-label="Faster"]`);
+  await p.selectOption(`${box} [aria-label="Times through"]`, '3');
+  await p.waitForSelector(`${box} progress`);
+  const thrice = await secs();
+  assert.ok(Math.abs(thrice - 6 - (once - 2 / 0.9)) < 0.3, `${once} ${thrice}`);
+  // What he picked is only the MP3's.
+  await p.click(`${box} [aria-label="Close"]`);
+  await p.click('summary:text-is("Sound")');
+  assert.equal(await p.textContent('.ns-sound .ns-rate'), '90%');
+  await type(p, 'Escape');
+  // Only the first measure, when that's what's selected.
+  await type(p, 'Home Shift+ArrowRight');
+  await p.click('button:text-is("Share")');
+  await p.click('button:text-is("MP3 of what’s selected")');
+  const some = await secs();
+  assert.ok(some < once - 0.8, `${once} ${some}`);
+  // Shut before it's made, it's let go.
+  await p.click(`${box} button:text-is("Click")`);
+  await p.click(`${box} [aria-label="Close"]`);
+  await p.waitForTimeout(700);
+  await at.done(p);
+});
+
+test('a shared tune’s MP3 is as it sounds there, and hearing it stops the tune', async () => {
+  const p = await at.page(), tune = T.newTune({ title: 'Reel', key: 0, measures: 1, tempo: 30 });
+  fill(tune, 'C5:48 D5:48 E5:48 F5:48');
+  await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+  await p.waitForSelector('.ns-view[data-drawn]');
+  await p.click('.ns-play');
+  await p.waitForSelector('.ns-now:not([hidden])');
+  await p.click('summary:text-is("Sound")');
+  await p.click('button:text-is("Save as MP3")');
+  await p.waitForSelector('.ns-share audio');
+  assert.equal(await p.textContent('.ns-play'), 'Stop');
+  await p.$eval('.ns-share audio', (a) => a.play());
+  await p.waitForFunction(() => document.querySelector('.ns-play').textContent === 'Play');
+  await at.done(p);
+});

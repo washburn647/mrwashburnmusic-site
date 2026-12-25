@@ -1,4 +1,5 @@
-/* Plays a tune on the site's recorded instruments (assets/sounds), and the note just written. */
+/* Plays a tune on the site's recorded instruments (assets/sounds), and the note just written; and
+   makes a tune's sound without playing it, for a file (mp3.js). */
 import * as snd from '/lesson/sound.js';
 import { midi, pace, full, phase, drumAt, Q } from './tune.js';
 import { staves, staffOf } from './staves.js';
@@ -33,6 +34,10 @@ function strike(name, key, t, dur, vol, dest, ring) {
 /** Lets sound out again, from a tap, if the browser is holding it back. */
 export const wake = () => { snd.ac(); };
 
+let ending = null;
+/** Stops the tune, if it's playing. */
+export const hush = () => ending?.();
+
 let last = [];
 /** Some pitches at once; or a run of events, one after another at so many seconds a tick. */
 export const hear = (pitches, sound) => run([{ p: pitches, len: 0.45 }], sound, 1);
@@ -57,6 +62,21 @@ function players(tune) {
   const by = PLAYERS[playerOf(tune)];
   return [...staves(tune), by ? { sound: by.sound, level: tune.chordsLevel ?? LEVEL } : { sound: 'guitar', level: 0 }];
 }
+/* What there is to play, from a measure on (perform.js); each note's k is who plays it. */
+function score(tune, from, only) {
+  const whole = tune.whole || tune, all = perform(tune, from, only), last = staves(whole).length;
+  for (const x of all.notes) x.k = x.v === undefined ? last : staffOf(whole, x.v);
+  return all;
+}
+/* Gets what they need to play these notes. */
+const load = (who, notes) => Promise.all(who.map(({ sound }, k) => { const keys = notes.filter((x) => x.k === k).map((x) => x.midi); return keys.length && ready(sound, new Set(keys)); }));
+/* A measure of clicks to go before measure m; into a pickup, what's before it in its measure too. */
+function countIn(tune, m) {
+  const each = pulse(tune, m), n = (full(tune, m) + phase(tune, m)) / each, long = each / Q * pace(tune) / pace(tune, m);
+  return Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * long, strong: k % (full(tune, m) / each) === 0, count: true }));
+}
+/* One of the notes: at t, with a quarter note lasting beat seconds. */
+const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat);
 
 /** Plays from a measure, or only the stretch [a, b] of one line. at({ m, at }) as each note sounds,
     at being its ticks into the measure; chord(name) as the chord changes; done() at the end. speed: 1
@@ -65,23 +85,17 @@ function players(tune) {
     click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
 export async function play(tune, from, { only, at, chord = () => {}, done, speed = 1, again = false, click = false, count = false }) {
   const whole = tune.whole || tune;
-  let notes, steps, beats, length, who = players(whole), chords;
-  /* What there is to play, from a measure on; each note's k is who plays it. */
+  let notes, steps, beats, length, who = players(whole);
   function set(start) {
-    ({ notes, steps, chords, beats, length } = perform(tune, start, only));
+    let chords;
+    ({ notes, steps, chords, beats, length } = score(tune, start, only));
     steps = [...steps, ...chords].sort((x, y) => x.t - y.t);
-    for (const x of notes) x.k = x.v === undefined ? who.length - 1 : staffOf(whole, x.v);
   }
-  const load = (list) => Promise.all(list.map(({ sound }, k) => { const keys = notes.filter((x) => x.k === k).map((x) => x.midi); return keys.length && ready(sound, new Set(keys)); }));
   set(from);
-  await load(who);
+  await load(who, notes);
   const buses = who.map(({ level }) => snd.bus(level / LEVEL));
   const beat = 60 * Q / pace(whole);     // seconds in a quarter note, at full speed
-  if (count) {
-    // Into a pickup, what's before it in its measure too.
-    const m = only ? only[0].m : from, each = pulse(whole, m), n = (full(whole, m) + phase(whole, m)) / each, long = each / Q * pace(whole) / pace(whole, m);
-    beats.unshift(...Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * long, strong: k % (full(whole, m) / each) === 0, count })));
-  }
+  if (count) beats.unshift(...countIn(whole, only ? only[0].m : from));
   let t0 = snd.now() + 0.12 - Math.min(0, count ? beats[0].t : 0) * beat / speed, p0 = 0;     // when, by the audio clock, it was at p0 (in quarter notes)
   const when = (p) => t0 + (p - p0) * beat / speed, place = (t) => p0 + (t - t0) * speed / beat;
   let n = 0, s = 0, b = 0, over = false;
@@ -90,7 +104,7 @@ export async function play(tune, from, { only, at, chord = () => {}, done, speed
     const now = snd.now(), soon = (x) => x && when(x.t) < now + 0.3;
     while (soon(notes[n])) {
       const x = notes[n++];
-      stops.add(strike(who[x.k].sound, x.midi, when(x.t) + (x.late || 0), x.dur * beat / speed * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat / speed));
+      stops.add(sing(who, buses, x, when(x.t), beat / speed));
     }
     while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong); }
     let shown = null, on = null;
@@ -110,9 +124,12 @@ export async function play(tune, from, { only, at, chord = () => {}, done, speed
   function stop() {
     if (over) return;
     over = true;
+    if (ending === end) ending = null;
     clearInterval(timer);
     stops.forEach((f) => f());
   }
+  function end() { stop(); done(); }
+  ending = end;
   return {
     stop,
     set(x) {
@@ -124,8 +141,53 @@ export async function play(tune, from, { only, at, chord = () => {}, done, speed
       const now = players(whole);
       if (now.length !== who.length) return;
       now.forEach(({ level }, k) => buses[k].gain.setTargetAtTime(level / LEVEL, snd.now(), 0.02));
-      await load(now);
+      await load(now, notes);
       who = now;
     },
   };
+}
+
+const RATE = 44100, PIECE = 10, TAIL = 5;       // samples a second; seconds made at a time, and how long the last note has to die away
+/** How long a tune is, in seconds, once through at full speed; 0 when there's nothing in it. */
+export function lasts(tune) { const { notes, length } = perform(tune); return notes.length && length * 60 * Q / pace(tune); }
+/** A tune as it plays from the beginning, times over, made without playing it, a good deal faster:
+    { samples (one channel), rate }. on: { progress(part) as it goes, 0 to 1, signal: to stop it }. */
+export async function render(tune, { speed = 1, click = false, count = false, times = 1 } = {}, { progress = () => {}, signal } = {}) {
+  const who = players(tune), { notes, beats, length } = score(tune, 0), beat = 60 * Q / pace(tune) / speed, long = length * beat;
+  await load(who, notes);
+  /* Some seconds of sound, from what fill(context) puts in it. */
+  function made(secs, fill) {
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    const c = new OfflineAudioContext(1, Math.ceil(secs * RATE), RATE);
+    fill(c);
+    return c.startRendering();
+  }
+  const silence = (secs) => new AudioBuffer({ length: Math.ceil(secs * RATE), sampleRate: RATE, numberOfChannels: 1 });
+  /* Adds some sound to more of it, from at seconds in. */
+  function add(sum, sound, at) {
+    const x = sum.getChannelData(0), y = sound.getChannelData(0), to = Math.round(at * RATE), last = Math.min(y.length, x.length - to);
+    for (let i = 0; i < last; i++) x[to + i] += y[i];
+  }
+  const tick = (c, x, t) => snd.click(t, x.strong, undefined, c.destination);
+  // Once through, in pieces (thousands of notes at once are slow), each with all of the notes that start in it.
+  const once = silence(long + TAIL), all = (click ? [...notes, ...beats] : notes).map((x) => ({ ...x, at: x.t * beat })), jobs = [];
+  for (let a = 0; a < long; a += PIECE) { const some = all.filter((x) => x.at >= a && x.at < a + PIECE); if (some.length) jobs.push([a, some]); }
+  const many = jobs.length;
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let job; (job = jobs.shift());) {
+      const [a, some] = job;
+      add(once, await made(Math.max(...some.map((x) => x.at - a + (x.dur || 0) * beat)) + TAIL, (c) => {
+        const buses = who.map(({ level }) => snd.bus(level / LEVEL, c.destination));
+        for (const x of some) if (x.midi === undefined) tick(c, x, x.at - a); else sing(who, buses, x, x.at - a, beat);
+      }), a);
+      progress((1 - jobs.length / many) * 0.8);
+    }
+  }));
+  // Then as many times as that, after the clicks, through what it's all played through.
+  const first = count ? countIn(tune, 0) : [], from = 0.05 - (first[0]?.t || 0) * beat, dry = silence(from + times * long + TAIL);
+  if (count) add(dry, await made(from, (c) => { for (const x of first) tick(c, x, from + x.t * beat); }), 0);
+  for (let k = 0; k < times; k++) add(dry, once, from + k * long);
+  const whole = await made(dry.duration, (c) => { const src = c.createBufferSource(); src.buffer = dry; src.connect(snd.way(c)); src.start(); });
+  progress(1);
+  return { samples: whole.getChannelData(0), rate: RATE };
 }

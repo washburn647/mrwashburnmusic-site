@@ -787,7 +787,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el, blocks.el, pads.el);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
-      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
+      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB),
     chords.el, area, foot, help);
   host.append(root);

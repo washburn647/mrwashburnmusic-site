@@ -63,9 +63,10 @@ function onset(buffer) {
   return 0;
 }
 
-/* Play a loaded buffer at time t. rate changes speed and pitch together. */
+/* Play a loaded buffer at time t. rate changes speed and pitch together. dest can be on another
+   audio context (an OfflineAudioContext, to make a file), and it's played there. */
 function play(s, t, { vol = 1, dest, rate = 1, dur = null, release = 0.05 } = {}) {
-  const c = context();
+  const c = dest && dest.context !== ctx ? dest.context : context();
   const src = c.createBufferSource();
   const g = c.createGain();
   src.buffer = s.buffer;

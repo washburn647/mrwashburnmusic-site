@@ -5,6 +5,7 @@ import { sheet } from './draw.js';
 import * as sound from './play.js';
 import { printTune } from './print.js';
 import { mixer, controls } from './mix.js';
+import { shareSound } from './share.js';
 import { looks } from './look.js';
 import { chordRow } from './shapes.js';
 import { staves } from './staves.js';
@@ -20,7 +21,7 @@ export function view(host, tune, { lead = [], edit }) {
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
   const playB = button('Play', () => (playing ? halt() : start(0)), { class: 'primary ns-play' });
   const { how, rate, loop, clicks } = controls((x) => playing?.set(x)), mix = mixer(mine, (fn) => { fn(); playing?.mix(); });
-  const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, clicks)));
+  const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, clicks, button('Save as MP3', () => { soundM.open = false; shareSound(mine, undefined, how); }))));
   const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab) || { v: 0 }).v);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
