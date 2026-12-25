@@ -44,6 +44,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js` and
   `blocks.js`: what's along the bottom in place of the piano: the neck of the instrument a tab is for,
   and whole rhythms or a drum set's drums.
+- `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
+  what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
   how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
@@ -113,6 +115,27 @@ it to the note before.
 
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
+
+## Playing it in
+
+**Play it in** (Shift with P), or **Tap it in** on a rhythm or a drum set, counts a measure and then
+writes what he plays: on the piano, the neck, the drums or a MIDI keyboard, by the letters, or by tapping a
+rhythm on Space or the pad (on a melody, that's the last note again, to put the right letters over
+afterwards, which keeps the rhythm). It starts at the line, or the note he picked, and goes over what's
+there as far as he plays; with something selected it stops at the end of that. The chords and the other
+staves play along, as slowly as the Sound menu says. Two measures of nothing and it stops by itself. It's
+all one thing to undo.
+
+- **Nobody plays exactly on the beat** (`dictation.js`), so for each beat how far off his notes would be
+  from a rhythm is weighed against how usual that rhythm is. Playing that's always early or late, as it
+  is with a wireless speaker, is found and taken off. A quick tap is a beat, with rests after it; a note
+  that's held is as long as it's held. Eighths that swing are written even, and turn on the tune's swing
+  if it's the first music in it.
+- Afterwards, until he does something else, a row says whether there are sixteenths or triplets in it. A press
+  on either writes it again from what he played, with those or without. **Try again** goes back to before it.
+- It was tuned with thousands of rhythms played unsteadily by a program: with every note 15 ms off, about
+  what a good player is, nearly all measures come out as they were meant; at 30 ms, easy ones do. Do that
+  again after changing what's usual there.
 
 ## The shape of a tune
 
@@ -326,5 +349,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-chords`, `-abc`, `-search`, `-print`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-tab`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

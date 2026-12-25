@@ -1,7 +1,7 @@
 /* Plays a tune on the site's recorded instruments (assets/sounds), and the note just written; and
    makes a tune's sound without playing it, for a file (mp3.js). */
 import * as snd from '/lesson/sound.js';
-import { midi, pace, full, phase, drumAt, Q } from './tune.js';
+import { midi, pace, full, phase, cap, drumAt, evOf, lastUsed, Q } from './tune.js';
 import { staves, staffOf } from './staves.js';
 import { SOUNDS, HITS, LEVEL } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
@@ -145,6 +145,65 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
       now.forEach(({ level }, k) => buses[k].gain.setTargetAtTime(level / LEVEL, snd.now(), 0.02));
       await load(now, notes);
       who = now;
+    },
+  };
+}
+
+/* When something he heard and played to happened (an event's timeStamp), by the audio clock: the sound takes a while to get out. */
+function heardAt(when) {
+  const c = snd.ac(), { contextTime, performanceTime } = c.getOutputTimestamp?.() || {};
+  return performanceTime ? contextTime + (when - performanceTime) / 1000 : c.currentTime - (c.outputLatency || c.baseLatency || 0) + (when - performance.now()) / 1000;
+}
+/** What he plays line v along with himself, from measure m on: a measure of clicks, then clicks for as long as it
+    takes, with the other staves and the chords, straight through (no repeats, and nothing held). beat({ m, nth, of, part, count, long, at })
+    as each click sounds: which one in its measure, of how many, how much of the measure has gone, whether it's before he
+    begins, how many seconds it lasts, and when it was, as an event's timeStamp has it.
+    Returns { stop(), at(when): where in the music something happened, in ticks from the start of measure m }. */
+export async function along(tune, v, m, { speed = 1, beat = () => {} } = {}) {
+  const others = structuredClone(tune);
+  for (const M of others.measures) {
+    const mute = [{ len: evOf(M, v).reduce((t, e) => t + e.len, 0), d: 0, dots: 0, p: [], full: true }];
+    if (v) M.lines[v - 1] = mute; else M.ev = mute;
+    for (const k of ['rs', 're', 'end', 'sign', 'jump']) delete M[k];
+    for (const e of [M.ev, ...(M.lines || [])].flat()) if (e.marks) e.marks = e.marks.filter((x) => x !== 'fermata');
+  }
+  const { notes } = score(others, m, null, [m, lastUsed(others)]), who = players(others), quarter = 60 * Q / pace(tune) / speed;
+  await load(who, notes);
+  const buses = who.map(({ level }) => snd.bus(level / LEVEL));
+  // Each measure from m on, and as many like the last one as he needs: when it starts, in quarter notes and in ticks.
+  const bars = [];
+  function bar(k) {
+    while (bars.length <= k) {
+      const was = bars.at(-1), j = m + bars.length, q = Math.min(j, tune.measures.length - 1), there = j === q;
+      bars.push({ t: was ? was.t + was.size / Q * was.rate : 0, ticks: was ? was.ticks + was.size : 0, size: there ? cap(tune, q) : full(tune, q), ph: there ? phase(tune, q) : 0, each: pulse(tune, q), full: full(tune, q), rate: pace(tune) / pace(tune, q) });
+    }
+    return bars[k];
+  }
+  const first = bar(0), clicks = countIn(tune, m).map((x, k) => ({ ...x, m, nth: k % (first.full / first.each), of: first.full / first.each, long: first.each / Q * first.rate * quarter }));
+  let made = 0, n = 0, b = 0, shown = 0;
+  const more = () => {
+    const { t, size, ph, each, full: all, rate } = bar(made);
+    for (let x = Math.ceil(ph / each) * each; x < ph + size; x += each) clicks.push({ t: t + (x - ph) / Q * rate, strong: x % all === 0, m: m + made, nth: x % all / each, of: Math.ceil(all / each), part: (x - ph) / size, long: each / Q * rate * quarter });
+    made++;
+  };
+  more();
+  const t0 = snd.now() + 0.15 - Math.min(0, clicks[0].t) * quarter, when = (t) => t0 + t * quarter, stops = new Set();
+  const tick = () => {
+    const now = snd.now();
+    for (; notes[n] && when(notes[n].t) < now + 0.3; n++) stops.add(sing(who, buses, notes[n], when(notes[n].t), quarter));
+    for (; when(clicks[b].t) < now + 0.3; b++) { snd.click(when(clicks[b].t), clicks[b].strong); if (b === clicks.length - 1) more(); }
+    while (shown < b && when(clicks[shown].t) <= now && !over) { const x = clicks[shown++]; beat({ ...x, at: performance.now() - (now - when(x.t)) * 1000 }); }
+  };
+  let over = false;
+  const timer = setInterval(tick, 25);
+  tick();
+  return {
+    stop() { over = true; clearInterval(timer); stops.forEach((f) => f()); },
+    at(when) {
+      const t = (heardAt(when) - t0) / quarter;
+      let k = 0;
+      while (t >= bar(k + 1).t) k++;
+      return bar(k).ticks + (t - bar(k).t) * Q / bar(k).rate;
     },
   };
 }

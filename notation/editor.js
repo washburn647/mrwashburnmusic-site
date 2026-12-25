@@ -23,6 +23,7 @@ import { looks } from './look.js';
 import { chordRow } from './shapes.js';
 import { neck as makeNeck } from './neck.js';
 import { blocks as makeBlocks, pads as makePads, eventsOf } from './blocks.js';
+import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { h, svg, remember, recall, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
@@ -45,7 +46,7 @@ const HELP = [[
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
   ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
-  ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], [`${CTRL}Z`, 'Undo'],
+  ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], ['Shift+P', 'Play or tap music in'], [`${CTRL}Z`, 'Undo'],
 ]];
 
 /** The editor on host. changed(tune) after every change; simple: it begins with only the tools a
@@ -577,12 +578,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   const neck = makeNeck();
   /* Where it all fits on the screen a press writes the moment it's touched; a narrow one scrolls, so
-     there it waits to see it's a tap. act(value of what's pressed, when, whose finger, with Shift). */
+     there it waits to see it's a tap, unless he's playing in time. act(value of what's pressed, when, whose
+     finger, with Shift). */
   function playable(el, act) {
     let touched = false;
     const at = (e) => e.target.closest('button')?.value;
     el.addEventListener('pointerdown', (e) => {
-      touched = !e.button && el.scrollWidth <= el.clientWidth && !!at(e);
+      touched = !e.button && (solo.on || el.scrollWidth <= el.clientWidth) && !!at(e);
       if (touched) act(at(e), e.timeStamp, e.pointerId, e.shiftKey);
     });
     for (const up of ['pointerup', 'pointercancel']) el.addEventListener(up, (e) => pressed.delete(e.pointerId));
@@ -595,8 +597,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const pressed = new Set();
   let struck = 0;
   /* One goes down: its pitch, when, whose finger, and with Shift or not. alone() writes it as the next
-     note; add(q) puts it on a note. */
-  function down(x, when, finger, shift, alone, add) {
+     note; add(q) puts it on a note. str: the string it's on, if it is. */
+  function down(x, when, finger, shift, alone, add, str) {
+    if (solo.on) { if (solo.ready && T.within(own(), x.n)) solo.down(x, when, finger, str); return; }
     const together = typed && pressed.size > 0 && when - struck < 100, { rhythm } = staff(), q = rhythm ? null : together ? typed : shift && target();
     struck = when;
     if (finger !== undefined) pressed.add(finger);
@@ -615,7 +618,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* A place on the neck: the string, from 0, and how many semitones up it. */
   function pluck(at, when, finger, shift) {
     const [s, k] = at.split('.').map(Number), on = frets().lines[s], x = spelled(on.open + k);
-    down(x, when, finger, shift, () => pitch(x.n, x.a, s + 1), (q) => !!Tab.putFret(tune, v, q, s + 1, on.say(k), len));
+    down(x, when, finger, shift, () => pitch(x.n, x.a, s + 1), (q) => !!Tab.putFret(tune, v, q, s + 1, on.say(k), len), s + 1);
   }
   /* Whole rhythms, and what's on a drum set (blocks.js). */
   const blocks = makeBlocks(), pads = makePads();
@@ -638,6 +641,59 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const [n, a] = at.split('.').map(Number);
     down({ n, a }, when, finger, shift, () => pitch(n, a), (q) => T.addPitch(own(), q, { n, a }));
   }
+
+  /* ---- Playing it in, in time (playin.js) ---- */
+
+  let base = null, mine = null;       // the tune as it was before he began, and what undoes all he has played since
+  const solo = playIn({
+    begin() {
+      halt();
+      base = snap(); mine = null;
+      const q = sel ? span()[0] : c, M = own().measures[q.m];
+      return { tune, v, m: q.m, from: T.starts(M)[T.group(M, q.i)?.[0] ?? q.i], to: sel ? span()[1].m : undefined, speed: how.speed };
+    },
+    write({ ev: list, end, swung }, on, first) {
+      change(() => {
+        restore(base);
+        const { m, i } = sel ? span()[0] : c;
+        // The first music in a tune says how it goes.
+        if (swung && T.every(tune).every((L) => L.measures.every((M) => M.ev.every(T.isRest)))) tune.swing ||= 2;
+        if (list.some((e) => e.str)) Tab.begin(tune, v);
+        T.takeDown(own(), { m, i }, list);
+        // The line goes after his last note; and there's a measure for him to go on in.
+        let k = m, t = end - 1;
+        while (t >= T.cap(tune, k)) t -= T.cap(tune, k++);
+        sel = null;
+        typed = { m: k, i: T.indexAt(own().measures[k], t) };
+        c = T.after(own(), typed);
+        while (on >= tune.measures.length) T.addMeasure(tune, tune.measures.length);
+      }, { join: !first });
+      if (first) mine = past.at(-1);
+    },
+    hear,
+    at(m, part) { place(now, m === null ? null : page?.along(m, part), 2.6); if (m !== null) follow(now); },
+    done(any) { turned(); if (!any) say('Nothing was played'); },
+    again() { if (past.at(-1) === mine) undo(); },
+  });
+  function playAlong() { if (solo.on) { solo.stop(); return; } sound.wake(); solo.start(); turned(); }
+  /* What Space or the pad is: the note he played last, or one near what's there; or a snare. */
+  const sameOne = () => { if (staff().rhythm) return plain(c); if (solo.last) return solo.last; const { n } = T.onDrums(own()) ? kitFrom(38) : { n: near() }; return { n, a: reads(c, n) }; };
+  const onPad = (e) => { if (!e.button) down(sameOne(), e.timeStamp, e.pointerId); };
+  solo.pad.addEventListener('pointerdown', onPad);
+  solo.pad.addEventListener('mousedown', (e) => e.preventDefault());
+  /* The keyboard as he plays: letters are notes, and anything else the last one again. */
+  function playKey(e) {
+    const k = e.key;
+    if (e.ctrlKey || e.metaKey || e.altKey || k === 'Shift' || k === 'Tab') return;
+    e.preventDefault();
+    if (k === 'Escape' || k === 'Enter' || /^p$/i.test(k)) { solo.stop(); return; }
+    if (e.repeat) return;
+    const letters = !staff().rhythm && /^[a-g]$/i.test(k), n = letters && T.nearest('CDEFGAB'.indexOf(k.toUpperCase()), solo.last?.n ?? near(), own());
+    down(letters ? { n, a: T.onDrums(own()) ? 0 : T.keyAlter(T.keyAt(tune, c.m), n) } : sameOne(), e.timeStamp, `key ${e.code}`);
+  }
+  const keyUp = (e) => solo.up(`key ${e.code}`, e.timeStamp);
+  document.addEventListener('keyup', keyUp);
+
   playable(piano, strike);
   playable(neck.el, pluck);
   playable(blocks.el, tapOut);
@@ -667,7 +723,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     neckB.hidden = !tab;
     neck.el.hidden = !tab || !out.neck;
     if (tab) neck.fit(tab, clef);
-    blocks.el.hidden = !rhythm || !(out.hits || few);
+    blocks.el.hidden = !rhythm || solo.on || !(out.hits || few);
     if (rhythm) blocks.fit(tune, c.m);
     pads.el.hidden = !struck || rhythm || !(out.hits || few);
     fitPiano();
@@ -675,7 +731,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     pianoB.textContent = rhythm ? 'Rhythms' : struck ? 'Drums' : 'Piano';
     on(pianoB, ![piano, blocks.el, pads.el].every((x) => x.hidden));
     on(neckB, !neck.el.hidden);
+    // While he plays there's always something to play on.
+    solo.pad.hidden = !solo.on || ![piano, neck.el, pads.el].every((x) => x.hidden);
+    solo.pad.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap here' : rhythm ? 'Tap Space' : 'Play the letters, or tap Space';
+    takeB.textContent = struck ? 'Tap it in' : 'Play it in';
+    root.classList.toggle('taking', solo.on);
+    solo.el.hidden = !solo.on && !(mine && past.at(-1) === mine);
   }
+  const takeB = h('button', { type: 'button', class: 'ns-in', title: 'Along with a click (Shift+P)', onclick: playAlong }, 'Play it in');
   const marksB = row('Marks', 'notation-marks', markRow), formB = row('Form', 'notation-form', formRow);
 
   const goB = [btn('Move left', '←', left, { key: '←', id: 'left' }), btn('Move right', '→', right, { key: '→', id: 'right' })];
@@ -695,7 +758,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const midiB = midi.here() && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => (keyboard ? unplug() : plugIn()) }, 'MIDI');
   async function plugIn(quiet) {
     try {
-      keyboard = await midi.listen((key, when) => { if (!document.querySelector('dialog[open]')) strike(key, when, `key ${key}`); }, (key) => pressed.delete(`key ${key}`));
+      keyboard = await midi.listen((key, when) => { if (!document.querySelector('dialog[open]')) strike(key, when, `key ${key}`); }, (key, when) => { pressed.delete(`key ${key}`); solo.up(`key ${key}`, when); });
       if (gone) { unplug(); return; }
       midiB.setAttribute('aria-pressed', 'true');
       remember('notation-midi', 'true');
@@ -780,12 +843,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
   const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, below, ghost, grips, callout);
-  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el, blocks.el, pads.el);
+  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, piano, neck.el, blocks.el, pads.el, solo.pad);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how) }, 'Share'),
       h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
-    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB),
+    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB),
     chords.el, area, foot, help);
   host.append(root);
 
@@ -864,8 +927,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (sel && !(ev(sel.a) && ev(sel.b))) sel = null;
     if (!waiting()) gracing = null;
     const q = target(), e = q && ev(q), M = tune.measures[bars()[1]], picked = !typed && q;
-    place(band, q && page?.column(own(), q), 2.6);
-    place(line, !picked && !sel && page?.column(own(), c), 0.3, 'into');
+    place(band, q && !solo.on && page?.column(own(), q), 2.6);
+    place(line, !picked && !sel && !solo.on && page?.column(own(), c), 0.3, 'into');
     mark();
     onStaff();
     lengths.forEach((b, k) => on(b, T.VALUES[k] === (picked ? e.d : len.d)));
@@ -883,7 +946,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     on(fingersB, notes.length && notes.every((x) => x.fing));
     look.fill();
     chords.fill(look.size);
-    if (!playing) light(e ? [e] : []);
+    if (!playing) light(e && !solo.on ? [e] : []);
     const from = startBar(), N = tune.measures[from];
     on(rsB, N.rs); on(reB, M.re);
     on(sectionB, N.sec); on(lineB, N.nl); on(dblB, M.dbl);
@@ -954,7 +1017,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
 
   area.addEventListener('pointerdown', (e) => {
-    if (e.button || !e.isPrimary || e.target.closest('.ns-box, .ns-callout, .ns-under')) return;
+    if (solo.on || e.button || !e.isPrimary || e.target.closest('.ns-box, .ns-callout, .ns-under')) return;
     document.activeElement?.blur?.();
     clearTimeout(press?.hold);
     press = tapped = null;
@@ -1110,6 +1173,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   let starting = false;
   async function toggle() {
+    if (solo.on) { solo.stop(); return; }
     if (playing) { halt(); return; }
     if (starting) return;
     starting = true;
@@ -1127,6 +1191,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   function keys(e) {
     if (typing(e.target) || document.querySelector('dialog[open]')) return;
+    if (solo.on) { playKey(e); return; }
     const k = e.key, cmd = e.ctrlKey || e.metaKey;
     let does = null;
     if (cmd) {
@@ -1148,7 +1213,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
-        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, U: () => voice(false), L: () => voice(true),
+        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, 'Shift+P': playAlong, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
@@ -1179,5 +1244,5 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     });
     fields();
   }
-  return { tune, ready, replace, destroy() { gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
+  return { tune, ready, replace, destroy() { if (solo.on) solo.stop(); gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); root.remove(); } };
 }

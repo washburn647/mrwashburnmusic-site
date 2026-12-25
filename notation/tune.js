@@ -789,6 +789,14 @@ export function paste(tune, pos, clip) {
   return { a: { m: pos.m, i: indexAt(M, from) }, b: prev(tune, end), next: end };
 }
 
+/** Writes what he has played (dictation.js) from a place on, over what's there; a measure with nothing in it
+    is one rest again. */
+export function takeDown(tune, pos, ev) {
+  const { m: last } = prev(tune, pour(tune, pos, ev));
+  for (let m = pos.m; m <= last; m++) if (silent(tune.measures[m].ev)) tune.measures[m].ev = [rest(cap(tune, m))];
+  tidy(tune);
+}
+
 /** Measures from..to of a tune as a tune by itself, to draw, in the key, time and tempo they're in.
     Both halves of one that's split go along. more: there's music after it, so it doesn't end with a
     final barline. */

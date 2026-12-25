@@ -197,6 +197,12 @@ export async function sheet(host) {
     return { x: here.every(({ e }) => e.full) ? b.on[here[0].k].rest : xAt(m, at), top: reach[0][0], bottom: reach.at(-1)[1], sp: b.sp };
   }
 
+  /* So much of the way through a measure (0 to 1), whatever's in it, all the way down the staves. */
+  function along(m, part) {
+    const b = boxes[m];
+    return b && { x: b.begin + (b.x2 - b.begin) * part, top: tall(b.on[0], [])[0], bottom: tall(b.on.at(-1), [])[1], sp: b.sp };
+  }
+
   /* A stretch of a line on the page: a box round it on each system, { x, x2, top, bottom }. */
   function around(line, a, b) {
     const out = [];
@@ -224,5 +230,5 @@ export async function sheet(host) {
     return words[verse] ?? (words.length ? words.at(-1) + 2.5 * sp * (verse + 1 - words.length) : low + 2.5 * sp * verse);
   }
 
-  return { draw, hit, tabAt, textAt, textY, staff, column, moment, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
+  return { draw, hit, tabAt, textAt, textY, staff, column, moment, along, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
 }
