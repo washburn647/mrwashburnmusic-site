@@ -51,6 +51,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   and whole rhythms, a drum set's drums, or the few notes of an activity.
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
   copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
+  `found.js`: how much is right, on the music and in words.
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
@@ -261,6 +262,9 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
   **Check** (Enter) marks each measure that has something in it: right when it sounds the same, however it's written, or
   only its rhythm, or its notes. A mark goes when its measure is changed. The answer is in their copy's `task`, not its
   music.
+- **The link to what they wrote by ear says how much of it is right** (`found`), as the box they share it from tells them.
+  Pasting in a class's links lists each student's, and **Copy results** has them all to paste in a spreadsheet. Opened, theirs
+  has the marks on the music until it's changed. They aren't on the big screen, where a room would see them.
 - **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
   or all of them, or print them as a book without keeping any.
 

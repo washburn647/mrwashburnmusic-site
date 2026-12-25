@@ -9,7 +9,8 @@ import { view } from './view.js';
 import { present } from './big.js';
 import { mini } from './mini.js';
 import { newTune } from './tune.js';
-import { inShort, newRhythm } from './staves.js';
+import { newRhythm } from './staves.js';
+import { abouts } from './found.js';
 import { STARTS, startFor, pickStart, copyOf } from './starts.js';
 import { begun, sized } from './task.js';
 import { store } from './store.js';
@@ -28,7 +29,7 @@ const called = (tune) => { document.title = `${tune ? `${tune.title || 'Untitled
 
 /* A tile for each of these tunes: tile(record, where to show it from, its name, what's under that). news is where
    it says one's been deleted. */
-const tiler = (all, news) => (r, at, name = r.tune.title || 'Untitled', about = inShort(r.tune)) => {
+const tiler = (all, news, says = abouts(all.map((r) => r.tune))) => (r, at, name = r.tune.title || 'Untitled', about = says(r.tune)) => {
   /* Gone at once, and back again if that wasn't meant. */
   const remove = async () => {
     await tunes.remove(r.id);

@@ -78,6 +78,7 @@ export const sounds = (there, text) => there.some(([x, ev]) => text.split(' ').i
 export function sized(tune, { size = Math.max(START, lastUsed(tune) + 2) }) {
   const out = structuredClone(tune);
   delete out.task;
+  delete out.found;
   while (out.measures.length > size && out.measures.length > lastUsed(out) + 1) out.measures.pop();
   while (out.measures.length < size) addMeasure(out, out.measures.length);
   return out;

@@ -6,6 +6,8 @@ import { fromXML } from './read.js';
 import { fromABC, tunesIn } from './abc.js';
 import { unpack } from './link.js';
 import { inShort } from './staves.js';
+import { about, results } from './found.js';
+import { copier } from './share.js';
 import { paperBook } from './paper.js';
 import { h, box } from './parts.js';
 
@@ -36,7 +38,7 @@ async function inside(file) {
 }
 
 /* Which of a book's tunes: a list of them, with a search for more than fit in it. Those from links can be
-   printed there and then, without keeping any. */
+   printed there and then, without keeping any; and when a class wrote them by ear, how much each got right is there to copy. */
 const long = (list) => list.length > 10;
 const choose = (list) => box('Choose a tune', (chosen) => {
   const rows = h('ul');
@@ -48,9 +50,9 @@ const choose = (list) => box('Choose a tune', (chosen) => {
     rows.scrollTop = 0;
   };
   show();
-  const shared = list.every((x) => x.tune);
+  const shared = list.every((x) => x.tune), right = shared && results(list.map((x) => x.tune));
   return [long(list) ? find : '', rows, h('div', { class: 'ns-pair' }, list.length <= MOST_AT_ONCE && h('button', { type: 'button', class: 'primary', onclick: () => chosen(list) }, `Open all ${list.length}`),
-    shared && h('button', { type: 'button', onclick: () => { chosen(null); paperBook(list.map(({ tune }, id) => ({ id, tune }))); } }, 'Print a book'))];
+    shared && h('button', { type: 'button', onclick: () => { chosen(null); paperBook(list.map(({ tune }, id) => ({ id, tune }))); } }, 'Print a book'), right && copier('Copy results', () => navigator.clipboard.writeText(right)))];
 }, long(list));
 
 /* Reads the ones chosen: { tunes, news }, news being what to say about them. Throws, in words, when
@@ -81,7 +83,7 @@ const isMusic = (text) => linksIn(text).length > 0 || tunesIn(text).length > 0;
 async function linked(links) {
   const got = await Promise.all(links.map((x) => unpack(x).catch(() => null))), list = got.filter(Boolean), cut = got.length - list.length;
   if (!list.length) throw new Error(cut > 1 ? 'Those links can’t be opened. Part of each may be missing.' : 'That link can’t be opened. Part of it may be missing.');
-  const out = await pickFrom(list.map((tune) => ({ tune, title: tune.title, about: tune.composer || inShort(tune), read: () => ({ tune, lost: [] }) })));
+  const out = await pickFrom(list.map((tune) => ({ tune, title: tune.title, about: tune.composer && !tune.found ? tune.composer : about(tune), read: () => ({ tune, lost: [] }) })));
   return cut && out.tunes.length ? { ...out, news: `${out.news || 'Opened one'}. ${cut === 1 ? 'One link' : `${cut} links`} couldn’t be opened: part of ${cut === 1 ? 'it' : 'each'} may be missing.` } : out;
 }
 const pickFrom = async (list) => read(list.length > 1 ? await choose(list) : list);

@@ -14,6 +14,7 @@
          rhythms, n: the notes, k: what stays ('b' the measures with something in them, 'r' all but the pitches),
          m: 1 when there can be more measures, a: what to do, h: they write the tune down by ear (HEAR), g: the
          measures they're given then },
+       i: how much of a tune they wrote by ear is right (found.js): [the line of music that's theirs, a letter for each measure (HOW)],
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
@@ -55,6 +56,8 @@ const SIGN = { S: 'segno', O: 'coda' }, JUMP = { d: 'dc', s: 'ds', f: 'fine', t:
 const letterOf = (of, value) => Object.keys(of).find((k) => of[k] === value) || '';
 /* What stays in an activity; and what's written down in one that's by ear: all of it, its notes, or its rhythm. */
 const KEEP = { b: 'bars', r: 'rhythm' }, HEAR = { a: 'all', n: 'notes', r: 'rhythm' };
+/* How a measure of what they wrote then is, as task.js's checked() says. */
+const HOW = { r: 'right', h: 'rhythm', n: 'notes', x: '', _: 'none', '.': null };
 const carries = (e) => Object.keys(CARRY).filter((c) => { const [key, value] = CARRY[c]; return key === 'marks' ? e.marks?.includes(value) : e[key] === value; }).join('');
 
 const trimmed = (list, by) => list.join(by).replace(new RegExp(`${by}+$`), '');
@@ -89,6 +92,7 @@ export function toText(tune, task) {
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
     e: task && some({ v: task.v, w: task.with, n: task.notes?.map(head(tune.key)).join(''), k: letterOf(KEEP, task.keep), m: task.size ? undefined : 1, a: task.ask, h: letterOf(HEAR, task.hear), g: task.given }),
+    i: task || !tune.found ? undefined : [tune.found.v || 0, tune.found.is.map((x) => letterOf(HOW, x)).join('')],
   }));
 }
 
@@ -183,6 +187,13 @@ function taskFrom(e, tune) {
   return some({ ...task, hear, given: given.length ? given : undefined });
 }
 
+/* How much of what they wrote is right. There can be more measures than the link has music for: it hasn't the empty ones at the end. */
+function foundFrom(x, tune) {
+  const [v, is] = Array.isArray(x) ? x : no();
+  if (headOf(tune, whole(v, 0, count(tune) - 1)) !== v || !/^[rhnx_.]*[rhnx_][rhnx_.]*$/.test(string(is)) || is.length < tune.measures.length || is.length > MOST_BARS) no();
+  return { ...(v ? { v } : {}), is: [...is].map((c) => HOW[c]) };
+}
+
 /** The tune a text says, or an error when it isn't one. */
 export function fromText(text) {
   const x = JSON.parse(text);
@@ -236,7 +247,7 @@ export function fromText(text) {
   }
   settle(tune);
   every(tune).forEach(tidy);
-  if (x.e !== undefined) tune.task = taskFrom(x.e, tune);
+  if (x.e !== undefined) tune.task = taskFrom(x.e, tune); else if (x.i !== undefined) tune.found = foundFrom(x.i, tune);
   return tune;
 }
 

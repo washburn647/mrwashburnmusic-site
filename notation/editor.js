@@ -20,6 +20,7 @@ import { present } from './big.js';
 import { share, sharePicture, saveFile } from './share.js';
 import { activity } from './activity.js';
 import { rules, answered, checked, NO as WHY } from './task.js';
+import { boxesFor, foundOn, listOf, tally } from './found.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
@@ -54,8 +55,6 @@ const HELP = [[
   ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], ['Shift+P', 'Play or tap music in'], [`${CTRL}Z`, 'Undo'],
 ]];
 
-/* What's right in a measure they wrote by ear (task.js's checked). */
-const FOUND = { right: '✓', rhythm: 'Rhythm ✓', notes: 'Notes ✓' };
 /* What a key taps in, in an activity on a rhythm: the first of these it has. */
 const TAPS = { q: ['q', 'q.'], Q: ['Q', 'Q.'], e: ['ee', 'eee'], h: ['h', 'h.'], w: ['w'], s: ['ssss', 'ssssss'] };
 
@@ -109,6 +108,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (why) { restore(before); say(why); return false; }
     if (music !== JSON.stringify(tune)) {
       if (say.stays) say('');
+      if (tune.found && JSON.stringify(JSON.parse(before).tune.measures) !== JSON.stringify(tune.measures)) delete tune.found;
       if (!join) { past.push(before); if (past.length > 300) past.shift(); }
       future = [];
       changed(tune);
@@ -928,7 +928,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, tools3, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
-      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
+      h('button', { type: 'button', onclick: () => share(ear ? { ...tune, found: { ...(v ? { v } : {}), is: checked(tune, task) } } : tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
       h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-presents', onclick: () => { halt(); present(tune); } }, 'Present'), !job && h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, arrangeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB),
     task?.ask && h('p', { class: 'ns-ask' }, task.ask), chords.el, area, foot, help);
@@ -1327,21 +1327,17 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     };
     start(some ? some[0] : 0, { bars: some, at }, answered(tune, task), b);
   }
-  let found = [];               // how each measure was when they last asked, till it's changed: [{ m, is, ev }]
+  let found = [];               // how each measure was when they last asked, till it's changed: [{ m, is, ev }] (found.js)
   const evIn = (m) => JSON.stringify(T.evOf(tune.measures[m], v));
   function check() {
-    const all = checked(tune, task), theirs = all.filter((is) => is !== null), right = theirs.filter((is) => is === 'right').length;
-    found = all.flatMap((is, m) => (is === null || is === 'none' ? [] : { m, is, ev: evIn(m) }));
+    const all = checked(tune, task), { right, of } = tally(all);
+    found = listOf(all).map((x) => ({ ...x, ev: evIn(x.m) }));
     showFound();
-    say(right === theirs.length ? 'All of it is right!' : right ? `${right} of ${theirs.length} measures ${right > 1 ? 'are' : 'is'} right` : found.length ? 'Not yet. Listen again.' : 'Listen, then write what you hear', true);
+    say(right === of ? 'All of it is right!' : right ? `${right} of ${of} measures ${right > 1 ? 'are' : 'is'} right` : found.length ? 'Not yet. Listen again.' : 'Listen, then write what you hear', true);
   }
   function showFound() {
     found = found.filter((x) => x.ev === evIn(x.m));
-    finds.replaceChildren(...found.flatMap(({ m, is }) => (page?.around(own(), ...T.measureAt(own(), m)) || []).map((r) => {
-      const el = h('div', { class: is === 'right' ? 'right' : '' }, FOUND[is] && h('span', {}, FOUND[is]));
-      lay(el, r.x, r.top, r.x2 - r.x, r.bottom - r.top);
-      return el;
-    })));
+    if (page) finds.replaceChildren(...boxesFor(page, own(), found), ...foundOn(page, tune));
   }
 
   /* ---- Keys ---- */

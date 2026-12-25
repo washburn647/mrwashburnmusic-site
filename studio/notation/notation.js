@@ -7,7 +7,8 @@ import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
 import { newTune } from '/notation/tune.js';
-import { inShort, newRhythm } from '/notation/staves.js';
+import { newRhythm } from '/notation/staves.js';
+import { abouts } from '/notation/found.js';
 import { pickStart, copyOf } from '/notation/starts.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import { finds } from '/notation/find.js';
@@ -44,9 +45,9 @@ function list(all) {
   document.body.classList.remove('editing');
   document.title = 'Notation Station · Studio';
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
-  const ul = h('ul', { class: 'nt-list' });
+  const ul = h('ul', { class: 'nt-list' }), says = abouts(all.map((r) => r.tune));
   const row = ({ r, at }) => h('li', { dataset: { id: r.id } },
-    h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled'), at.from ? mini(r.tune, at) : '', h('small', {}, inShort(r.tune))),
+    h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled'), at.from ? mini(r.tune, at) : '', h('small', {}, says(r.tune))),
     h('button', { 'aria-label': `Make a copy of ${r.tune.title || 'Untitled'}`, onclick: () => start(copyOf(r.tune)) }, 'Copy'),
     confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(

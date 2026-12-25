@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as T from '../notation/tune.js';
 import * as S from '../notation/staves.js';
 import * as K from '../notation/task.js';
+import * as F from '../notation/found.js';
 import { pack, unpack, toText, fromText } from '../notation/link.js';
 import { music, n, fill, station, type, settled } from './notation-page.mjs';
 
@@ -18,6 +19,8 @@ const make = (text, { pickup = 0, ...about } = {}) => {
   if (T.isBlank(tune.measures.at(-1))) tune.measures.pop();
   return tune;
 };
+/* What a student sent back of it, a link that's out there. */
+const SENT = 'zJcJBCoMwFEXRrcgdf9oIjt7MdtI9iARJhEpLbRItBXHvDjycjR-qjQXxmJfqnudSqtv6KRgB0cYB44WcURDNtcFIqHbOeKNuIyNSep4xvogxhjGG6D17b0yoc8Yl_z39fgAf9gh';
 const BUNS = 'E4:48 D4:48 C4:96 E4:48 D4:48 C4:96 C4:24 C4:24 C4:24 C4:24 D4:24 D4:24 D4:24 D4:24 E4:48 D4:48 C4:96';
 const buns = (more) => make(BUNS, { title: 'Hot Cross Buns', ...more });
 /* What someone's given: { tune, task }, and the task it's from. */
@@ -153,6 +156,42 @@ test('its link says what they hear and which measures they’re given, and what 
   not((e) => { e.m = 1; }, 'more measures than there are to hear');
   not((e, x) => { Object.assign(x.l[0], { r: 'ffff', p: '' }); }, 'nothing to hear');
   not((e, x) => { x.l[0].o = 1; e.h = 'n'; }, 'the notes of a rhythm');
+});
+
+test('what they send back says which measures are right', async () => {
+  const it = begun(buns(), 'all', { given: [0] }), mine = structuredClone(it.tune);
+  mine.composer = 'Ada';
+  fill(mine, 'E4:48 D4:48 C4:96 D4:48 r:48 r:96', { m: 1, i: 0 });
+  const theirs = { ...mine, found: { is: K.checked(mine, it.task) } }, packed = await pack(theirs), back = await unpack(packed);
+  assert.deepEqual(back.found, { is: [null, 'right', '', 'none'] });
+  assert.equal(back.measures.length, 3, 'without the empty one, though it’s counted');
+  assert.deepEqual(F.tally(back.found.is), { right: 1, of: 3 });
+  assert.equal(F.about(back), 'Ada · 1 of 3 right');
+  assert.equal(await pack(back), packed);
+  assert.equal(await unpack(SENT).then((t) => JSON.stringify(t)), JSON.stringify(back), 'a link that’s out there opens the same');
+  // It isn't an activity's, nor any more of a tune's that's made one of.
+  const task = K.taskFor(back, 0, { hear: 'all' });
+  assert.equal((await unpack(await pack(K.sized(back, task), task))).found, undefined);
+  assert.equal(K.sized(back, { size: 4 }).found, undefined);
+  // On the second staff.
+  const two = buns(), v = S.addStaff(two, 0, { clef: 'bass' });
+  two.found = { v, is: ['right', 'notes', 'rhythm', ''] };
+  assert.deepEqual((await unpack(await pack(two))).found, two.found);
+
+  const good = JSON.parse(toText(theirs)), not = (i, why) => assert.throws(() => fromText(JSON.stringify({ ...good, i })), Error, why);
+  assert.deepEqual(good.i, [0, '.rx_']);
+  not([1, '.rx_'], 'a line there isn’t');
+  not([0, '.r'], 'fewer than its measures');
+  not([0, '....'], 'nothing of theirs');
+  not([0, '.rz_'], 'something else');
+  not('.rx_', 'not a list');
+  assert.equal(F.results([theirs, buns(), { ...back, composer: '' }]), 'Ada\t1 of 3 right\nHot Cross Buns\t1 of 3 right');
+});
+
+test('a list says whose a tune is where there’s more than one with its title', () => {
+  const [a, b, c, d, e] = ['Ada', 'Ben', '', 'Cy', ''].map((composer, k) => Object.assign(buns({ title: k < 3 ? 'Buns' : k < 4 ? 'Other' : '' }), { composer }));
+  const says = F.abouts([a, b, c, d, e, buns({ title: '' })]);
+  assert.deepEqual([a, b, c, d, e].map(says), ['Ada · C major, 4/4', 'Ben · C major, 4/4', 'C major, 4/4', 'C major, 4/4', 'C major, 4/4']);
 });
 
 /* ---- The page ---- */
@@ -294,5 +333,51 @@ test('with its rhythm there they pick the notes, and one that’s held on is one
   assert.deepEqual(await marked(q), ['*✓', '']);
   await q.click('.ns-ears button:text-is("Listen")');
   await q.waitForSelector('.ns-now:not([hidden])');
+  await at.done(q);
+});
+
+test('what a class sends back: how much each has right, to see, to copy, and on the music till it’s changed', async () => {
+  // Ada writes two of them, and sends it.
+  const p = await opened(buns(), 'all', {}, { permissions: ['clipboard-read', 'clipboard-write'] });
+  await p.fill('[placeholder="Your name"]', 'Ada');
+  await p.press('[placeholder="Your name"]', 'Enter');
+  await type(p, '5 e d 6 c 5 e d 6 e');
+  await p.click('button:text-is("Share")');
+  assert.match(await p.innerText('.ns-share p'), /^The link has the tune as it is now, and how much of it is right\.$/);
+  await p.click('button:text-is("Copy link"):enabled');
+  await p.waitForSelector('button:text-is("Copied")');
+  const ada = await p.evaluate(() => navigator.clipboard.readText());
+  assert.deepEqual((await unpack(ada.split('#t=')[1])).found, { is: ['right', 'rhythm', 'none', 'none'] });
+  assert.equal((await saved(p)).found, undefined);
+  await p.goto('about:blank');
+  await p.goto(ada);
+  await p.waitForSelector('.ns[data-drawn]');
+  assert.deepEqual(await marked(p), ['*✓', 'Rhythm ✓']);
+  assert.ok((await p.locator('.ns-by').allInnerTexts()).includes('Ada · 1 of 4 right'));
+  await p.click('button:text-is("Present")');
+  await p.waitForSelector('.ns-big .vf-stavenote');
+  assert.equal(await p.locator('.ns-big .ns-found div').count(), 0, 'not for the whole room to see');
+  assert.ok((await p.locator('.ns-big .ns-by').allInnerTexts()).includes('Ada'));
+  await at.done(p);
+
+  const ben = { ...buns(), composer: 'Ben', found: { is: ['right', 'right', 'right', 'right'] } }, q = await at.page({ permissions: ['clipboard-read', 'clipboard-write'] });
+  await q.goto(at.mock.base + '/studio/notation/');
+  await q.evaluate((x) => navigator.clipboard.writeText(x), `${ada}\n${at.mock.base}/notation/#t=${await pack(ben)}`);
+  await q.click('button:text-is("Paste ABC or links")');
+  await q.waitForSelector('.ns-pick li');
+  assert.deepEqual(await q.locator('.ns-pick li small').allInnerTexts(), ['Ada · 1 of 4 right', 'Ben · 4 of 4 right']);
+  await q.click('.ns-pick button:text-is("Copy results")');
+  await q.waitForSelector('.ns-pick button:text-is("Copied")');
+  assert.equal(await q.evaluate(() => navigator.clipboard.readText()), 'Ada\t1 of 4 right\nBen\t4 of 4 right');
+  await q.click('.ns-pick button:text-is("Open all 2")');
+  await q.waitForSelector('.nt-list li');
+  assert.deepEqual((await q.locator('.nt-list small').allInnerTexts()).sort(), ['Ada · 1 of 4 right', 'Ben · 4 of 4 right']);
+  await q.click('.nt-list a:has-text("Ada")');
+  await q.waitForSelector('.ns[data-drawn]');
+  assert.deepEqual(await marked(q), ['*✓', 'Rhythm ✓']);
+  await type(q, 'Home ArrowUp');
+  assert.deepEqual(await marked(q), [], 'it isn’t what was sent now');
+  await type(q, 'Control+z');
+  assert.deepEqual(await marked(q), ['*✓', 'Rhythm ✓']);
   await at.done(q);
 });

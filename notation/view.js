@@ -12,6 +12,7 @@ import { looks, SIZES } from './look.js';
 import { covers } from './cover.js';
 import { READERS, reading, dressed, picks } from './readers.js';
 import { chordRow } from './shapes.js';
+import { about, foundOn } from './found.js';
 import { staves } from './staves.js';
 import { line, perLine } from './tune.js';
 import { h, letGoOf, menus, voices } from './parts.js';
@@ -46,13 +47,13 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   const chords = chordRow(mine);
   const status = h('p', { class: 'ns-status', role: 'status' }), who = h('p', { class: 'ns-by', hidden: true });
 
-  const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' });
+  const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
   const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => shown.measures.length, title);
   const under = tune.below && h('p', { class: 'ns-under' }, tune.below);
-  const area = h('div', { class: 'ns-sheet' }, marks, now, others, paper, cover?.el, under, grips);
+  const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, cover?.el, under, grips);
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, cover?.tools));
-  const head = h('div', { class: 'ns-head' }, lead, title, tune.composer && h('p', { class: 'ns-by' }, tune.composer), who,
+  const head = h('div', { class: 'ns-head' }, lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
     close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); present(mine, as); }, { class: 'ns-presents' })]);
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : ''}` }, head, chords.el, area, foot);
   host.append(root);
@@ -218,6 +219,8 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
       who.hidden = !shown.part;
       who.textContent = shown.part ? shown.name : '';
       mark();
+      // Whose it is and how much is right aren't for a whole room to see.
+      if (!close && !shown.part) finds.replaceChildren(...foundOn(page, shown)); else finds.replaceChildren();
       cover?.lay(page, shown);
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
     } catch (e) { console.error(e); status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }

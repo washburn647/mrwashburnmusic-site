@@ -84,7 +84,7 @@ export async function share(tune, bars, how, activity) {
     button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); }),
     button('Download MusicXML', () => saveFile(tune)),
     copier('Copy ABC', () => navigator.clipboard.writeText(toABC(tune))),
-    h('p', {}, 'The link has the tune as it is now.'));
+    h('p', {}, `The link has the tune as it is now${tune.found ? ', and how much of it is right' : ''}.`));
   link = await linkTo(tune);
   for (const b of [copyB, sendB]) if (b) b.disabled = false;
   await code.show(link);
