@@ -24,6 +24,13 @@ const GROUPS = {
 /** Every sound, by its name in assets/sounds: { name, group, program, xml, level }. */
 export const SOUNDS = Object.fromEntries(Object.entries(GROUPS).flatMap(([group, list]) => Object.entries(list).map(([k, [name, program, xml, level]]) => [k, { name, group, program, xml, level }])));
 
+/** How a sound goes on to the next note without being struck again: 'held', by a bow or a breath; 'plucked', on the
+    same string; or '', when it has to be, as on a piano. */
+export function flows(name) {
+  const { group } = SOUNDS[name] || {};
+  return name === 'pizzicato' || (group === 'Plucked' && name !== 'harp') ? 'plucked' : ['Strings', 'Winds', 'Brass'].includes(group) ? 'held' : '';
+}
+
 /** How loud a staff is unless it says: out of 100, as other programs have it. */
 export const LEVEL = 80;
 

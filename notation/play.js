@@ -3,7 +3,7 @@
 import * as snd from '/lesson/sound.js';
 import { midi, pace, full, phase, cap, drumAt, evOf, lastUsed, Q } from './tune.js';
 import { staves, staffOf } from './staves.js';
-import { SOUNDS, HITS, LEVEL } from './sounds.js';
+import { SOUNDS, HITS, LEVEL, flows } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 import { performance as perform, pulse } from './perform.js';
 
@@ -25,10 +25,14 @@ async function ready(name, keys) {
   Object.assign(has, { low, high });
   has.inst = await snd.instrument(name, { lo: low, hi: high }) || has.inst;
 }
-function strike(name, key, t, dur, vol, dest, ring) {
-  const hit = struck(name, key), inst = loaded.get(hit ? hit.file : name)?.inst;
+/* A note that isn't struck again comes in under the end of the one before, without the sound of a bow, a breath or a
+   pick beginning: how long it takes (attack), and how much of its beginning is left out (skip), in seconds. */
+const SOFT = { held: { attack: 0.04, skip: 0.06, level: 1 }, plucked: { attack: 0.012, skip: 0.06, level: 0.85 } };
+/* ring: a drum's, how long till it's stopped; soft and bend are perform.js's, bend in seconds here. */
+function strike(name, key, t, dur, vol, dest, { ring, soft, bend } = {}) {
+  const hit = struck(name, key), inst = loaded.get(hit ? hit.file : name)?.inst, { level = 1, ...how } = (soft && SOFT[flows(name)]) || {};
   if (hit) return inst ? inst.hit(t, { vol: vol * 4 * hit.level, dest, rate: hit.rate, dur: ring, release: 0.03 }) : snd.block(t, vol * 2, dest);
-  return inst ? inst.note(key, t, dur, { vol: vol * SOUNDS[name].level, dest }) : snd.note(key, t, dur, { vol, dest });
+  return inst ? inst.note(key, t, dur, { vol: vol * SOUNDS[name].level * level, dest, bend, ...how }) : snd.note(key, t, dur, { vol, dest });
 }
 
 /** Lets sound out again, from a tap, if the browser is holding it back. */
@@ -76,7 +80,7 @@ function countIn(tune, m) {
   return Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * long, strong: k % (full(tune, m) / each) === 0, count: true }));
 }
 /* One of the notes: at t, with a quarter note lasting beat seconds. */
-const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat);
+const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], { ring: x.ring && x.ring * beat, soft: x.soft, bend: x.bend?.map(([at, by]) => [at * beat, by]) });
 
 /** Plays from a measure, or only the stretch [a, b] of one line, or no further than the measures bars,
     [first, last]. at({ m, at, voice, over }) as each note sounds, at being its ticks into the measure,

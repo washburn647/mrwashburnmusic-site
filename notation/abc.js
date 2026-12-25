@@ -86,11 +86,11 @@ function voiceFrom(text, lost) {
 /* Marks, by what they're called between two !s, and by the letters that are short for some of them. */
 const MARK = {
   accent: 'accent', '>': 'accent', emphasis: 'accent', marcato: 'strong-accent', '^': 'strong-accent', staccato: 'staccato', tenuto: 'tenuto', upbow: 'up-bow', downbow: 'down-bow',
-  trill: 'trill-mark', mordent: 'mordent', lowermordent: 'mordent', turn: 'turn', turnx: 'turn', roll: 'turn', fermata: 'fermata', invertedfermata: 'fermata',
+  trill: 'trill-mark', mordent: 'mordent', lowermordent: 'mordent', turn: 'turn', turnx: 'turn', roll: 'turn', fermata: 'fermata', invertedfermata: 'fermata', slide: 'scoop',
 };
 const SHORT = { '.': 'staccato', '~': 'roll', H: 'fermata', L: 'accent', M: 'lowermordent', O: 'coda', P: 'uppermordent', S: 'segno', T: 'trill', u: 'upbow', v: 'downbow', J: 'slide', R: 'roll' };
 const JUMP = { 'D.C.': 'dc', dacapo: 'dc', 'D.S.': 'ds', fine: 'fine', dacoda: 'to' };
-const WEDGE = { '<': '<', crescendo: '<', '>': '>', diminuendo: '>' };
+const WEDGE = { '<': '<', crescendo: '<', '>': '>', diminuendo: '>' }, SLIDE = /^(~|-|glissando)([()])$/;
 
 /* A chord symbol as we have it, or null. One we have no name for goes by the nearest that begins it. */
 function chordFrom(text, lost) {
@@ -250,6 +250,8 @@ export function fromABC(text, long = null) {
     if (MARK[name]) more.marks = Object.keys(MARKS).filter((k) => k === MARK[name] || more.marks?.includes(k));
     else if (/^[0-5]$/.test(name) || name === 'thumb') (more.fingers ||= []).push(name === 'thumb' ? 'T' : name);
     else if (DYNAMICS.includes(name)) v.loud.push({ bar, t: bar.t, how: name });
+    // It slides to the next note, which has the end of it.
+    else if (SLIDE.test(name)) { if (name.endsWith('(')) more.slide = true; }
     else if (way) {
       // It reaches to the end of the note that closes it.
       if (wedge[2] === '(') v.wedges.push({ bar, t: bar.t, way });
@@ -461,7 +463,7 @@ export function fromABC(text, long = null) {
   frame[0].key ||= { key: head.key.key, mode: head.key.mode };
   const at = ({ bar, t }, it) => frame[it.bars.indexOf(bar)]?.began + t;
   const read = arrange(score, playing.map((x) => x.id)).map((list, k) => {
-    const part = { bars: frame.map((b) => (k ? { ...b, chords: [], texts: [], key: undefined } : b)), lines: new Map(), clefs: new Map(), strung: new Map(), staves: list.length, moved: null, loud: [], wedges: [], slurs: [] };
+    const part = { bars: frame.map((b) => (k ? { ...b, chords: [], texts: [], key: undefined } : b)), lines: new Map(), clefs: new Map(), strung: new Map(), staves: list.length, moved: null, loud: [], wedges: [], slides: [], hammers: [], slurs: [] };
     const [one] = list.flat().map((id) => voices.get(id));
     list.forEach((ids, s) => ids.forEach((id, j) => {
       const it = voices.get(id), staff = String(s + 1), number = (n) => 4 * j + n + 1, on1 = { staff, voice: String(number(0)) };
@@ -518,7 +520,7 @@ export function tunesIn(all) {
 
 /* ---- A tune as ABC ---- */
 
-const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H' };
+const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H', scoop: '!slide!' };
 const BENT = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }, TAP = 'B';           // TAP: the one line of a rhythm
 
 const words = (s) => String(s).replace(/[\\%]/g, '\\$&').replace(/\s+/g, ' '), inQuotes = (s) => `"${words(s).replace(/"/g, '”')}"`;
@@ -567,10 +569,12 @@ function writer(tune, { unit, up, first, over }) {
       if (e.dyn) x += `!${e.dyn}!`;
       if (e.hair && before?.hair !== e.hair) x += `!${e.hair}(!`;
       if (e.hair && following?.hair !== e.hair) x += `!${e.hair})!`;
+      if (before?.slide && !rhythm) x += '!~)!';
+      if (e.slide && !rhythm) x += '!~(!';
       x += (e.marks || []).map((y) => MARKED[y]).join('') + ((!rhythm && !drums && e.fing) || []).map((f) => (/^[0-5]$/.test(f) ? `!${f}!` : f === 'T' ? '!thumb!' : '')).join('');
       // A dotted note and a short one that fill a beat are A>B, when there's nothing between them.
       const pair = !led && !!next && !e.tup && !next.tup && !!e.p.length && !!next.p.length && s[i] % unit === 0 && e.len + next.len === 2 * unit && (e.len === 3 * next.len || next.len === 3 * e.len);
-      const leads = pair && !e.tie && !ends && !(next.slur && (!e.slur || next.slur === 's')) && !['grace', 'marks', 'dyn', 'hair', 'fing'].some((k) => next[k]) && !above.some(({ t }) => t === s[i + 1]) && !(first && M.jump && i + 2 === M.ev.length);
+      const leads = pair && !e.tie && !ends && !(next.slur && (!e.slur || next.slur === 's')) && !e.slide && !['grace', 'marks', 'dyn', 'hair', 'fing', 'slide'].some((k) => next[k]) && !above.some(({ t }) => t === s[i + 1]) && !(first && M.jump && i + 2 === M.ev.length);
       const len = leads || led ? '' : many(e.full ? e.len : e.d * (e.dots ? 1.5 : 1), unit);
       // A silent measure is one rest, unless that's shorter than a whole one and no length there is (five eighths).
       const rest = !e.full || e.len >= WHOLE || [1, 1.5, 1.75].some((x) => VALUES.includes(e.len / x)) ? `z${len}` : unseen(e.len, unit).replace(/x/g, 'z');

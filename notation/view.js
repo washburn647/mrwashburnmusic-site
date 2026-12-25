@@ -30,7 +30,7 @@ export function view(host, tune, { lead = [], edit }) {
   });
   const mix = mixer(mine, (fn, more, seen) => { fn(); playing?.mix(); if (seen) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, button('Save as MP3', () => { soundM.open = false; shareSound(mine, bars || undefined, how); }))));
-  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab || s.holes) || { v: 0 }).v);
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab || s.holes) || { v: 0 }).v, true);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
   const status = h('p', { class: 'ns-status', role: 'status' });

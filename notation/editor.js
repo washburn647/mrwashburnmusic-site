@@ -29,7 +29,7 @@ import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } fr
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, menus, voices, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -40,12 +40,12 @@ const HELP = [[
   ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer'], ['.', 'Dot'], ['T', 'Triplet'], [',', 'Tie'],
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ], [
-  ['Click a tab', 'Type frets'], ['↑ ↓', 'Another string'], ['Space', 'The next note'], [`${CTRL}↑ ↓`, 'The same note on another string'], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
+  ['Click a tab', 'Type frets'], ['↑ ↓', 'Another string'], ['Space', 'The next note'], ['/', 'Slide'], ['Shift+H P', 'Hammer on, pull off'], [`${CTRL}↑ ↓`, 'The same note on another string'], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
 ], [
   ['Q E H W S', 'On a rhythm: a quarter, eighth, half, whole, 16th'], ['Shift+Q', 'Its rest'],
   ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
 ], [
-  ['S', 'Slur'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
+  ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
   ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
@@ -310,6 +310,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     return to && (typed ? [to, q] : [q, to]);
   }
   function slur() { if (!under() || !change(() => K.slur(own(), ...under(), !sel))) say('A slur goes over two notes or more'); }
+  /* A slide goes from one of those to the next. */
+  function slide() { if (!under() || !change(() => K.slide(own(), ...under()))) say('A slide goes from one note to another'); }
   /* Waits for a grace note's pitch. Asked again, it takes off those there are. */
   function grace() {
     if (!one()) return;
@@ -537,10 +539,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     })) say('This measure can’t be that long');
   };
   const icon = (body) => svg('0 0 32 24', body);
-  const MARK_KEY = { staccato: 'Shift+S', tenuto: 'Shift+N', accent: 'Shift+V', 'strong-accent': 'Shift+O', 'down-bow': 'N', 'up-bow': 'V', 'trill-mark': 'Shift+T', fermata: 'H' };
+  const MARK_KEY = { staccato: 'Shift+S', tenuto: 'Shift+N', accent: 'Shift+V', 'strong-accent': 'Shift+O', 'down-bow': 'N', 'up-bow': 'V', 'trill-mark': 'Shift+T', fermata: 'H', scoop: '|' };
   const markB = Object.keys(K.MARKS).map((k) => [k, btn(K.MARKS[k].name, icon(MARK[k]), () => putMark(k), { key: MARK_KEY[k], id: k })]);
   const loudB = K.DYNAMICS.map((k) => [k, btn(k, icon(LOUD[k]), () => putLoud(k), { id: k })]);
   const hairB = [['<', 'Louder'], ['>', 'Softer']].map(([k, name]) => [k, btn(name, icon(HAIR[k]), () => putHair(k), { key: k, id: name.toLowerCase() })]);
+  const slideB = btn('Slide', icon(SLIDE), slide, { key: '\\', id: 'slide' });
   const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
   const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
@@ -559,7 +562,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     show();
     return b;
   }
-  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6), ['grace', graceB]], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
+  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6, -1), ['grace', graceB]], [['slide', slideB], markB.at(-1)], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
 
   /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
 
@@ -1015,6 +1018,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     loudB.forEach(([k, b]) => on(b, list[0]?.dyn === k));
     hairB.forEach(([k, b]) => on(b, list.length && list.every((x) => x.hair === k)));
     on(slurB, slurred && T.places(own(), ...slurred).slice(0, -1).every((x) => ev(x).slur));
+    on(slideB, slurred && K.slid(own(), ...slurred));
     on(graceB, waiting());
     accB.forEach((b) => on(b, acc === b.a));
     on(fingersB, notes.length && notes.every((x) => x.fing));
@@ -1312,7 +1316,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       does = { ' ': () => enter([]), R: sameAgain, 'Shift+R': sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
-        '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
+        '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, 'Shift+K': () => arrange.suggest(false), I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, 'Shift+P': playAlong, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing || loading) halt(); else { letGo(); typed = gracing = null; refresh(); } },

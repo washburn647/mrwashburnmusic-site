@@ -225,7 +225,7 @@ test('any tune at all is the same as ABC and back', () => {
     for (let j = 0; j < 50; j++) {
       const L = T.line(tune, R(T.count(tune))), m = R(tune.measures.length), pos = { m, i: R(L.measures[m].ev.length) }, p = [{ n: T.topOf(L) - 10 + R(14), a: R(3) - 1 }], end = T.places(L, pos, { m: tune.measures.length - 1, i: 0 })[R(5)] || pos, t = 24 * R(T.cap(tune, m) / 24);
       one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48])), () => T.tie(L, pos),
-        () => T.setChord(tune, { m, t }, one(['G', 'Am7', 'D/F♯', 'Bb'])), () => K.mark(L, pos, end, one(Object.keys(K.MARKS))), () => K.hairpin(L, pos, end, one(['<', '>'])), () => F.setText(tune, { m, t }, one(['slow', 'as one'])),
+        () => T.setChord(tune, { m, t }, one(['G', 'Am7', 'D/F♯', 'Bb'])), () => K.mark(L, pos, end, one(Object.keys(K.MARKS))), () => K.slide(L, pos, end), () => K.hairpin(L, pos, end, one(['<', '>'])), () => F.setText(tune, { m, t }, one(['slow', 'as one'])),
         () => T.toggleRepeat(tune, m, one(['rs', 're'])), () => R(3) || T.setTime(tune, one(T.TIMES).split('/').map(Number), m), () => R(3) || T.setKey(tune, R(11) - 5, 'minor', m), () => !m || R(3) || T.resize(tune, m, one([72, 120, 168]))])();
     }
     T.write(tune, { m: 0, i: 0 }, { d: 24, p: [n('G4')] });

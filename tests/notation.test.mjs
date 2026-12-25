@@ -136,7 +136,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => T.setEnding(all, m, 1 + R(2)), () => T.setChord(all, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
-        () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
+        () => K.mark(t, a, b, Object.keys(K.MARKS)[R(11)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
         () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
         () => (m || !all.pickup) && T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
         () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
@@ -144,7 +144,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
-        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(47)]();
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(48)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -161,7 +161,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
         T.tidy(T.line(tidy, w));
       });
-      // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
+      // Nothing's left over that means nothing: a mark or a word on a rest, a slur, a slide or a tie to nowhere.
       assert.deepEqual(all, tidy);
       assert.ok(all.measures.every((M) => (M.lines?.length || 0) === (all.lines?.length || 0)));
       // On a tab every note's on a string that can play it, and no two are on one string at once.
@@ -522,7 +522,7 @@ test('a file from elsewhere opens as a copy, and says what it left out', async (
   const note = (s, o, d, more = '') => `<note><pitch><step>${s}</step><octave>${o}</octave></pitch><duration>${d}</duration><voice>1</voice>${more}</note>`;
   const xml = `<score-partwise version="3.1"><movement-title>From Noteflight</movement-title><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">
 <measure number="1"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Slow</words></direction-type><sound tempo="90"/></direction>
-${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><scoop/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
+${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><falloff/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
   await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
   await p.waitForSelector('.ns[data-drawn]');
   assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes');

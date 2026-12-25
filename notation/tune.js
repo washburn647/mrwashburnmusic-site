@@ -39,7 +39,8 @@
      tie: held into the next note; tup: 's', 'm' or 'e', the start, middle or end of a triplet;
      full: a rest for the whole measure.
      What else a note can carry (marks.js puts it there): marks: ['staccato', …]; slur: slurred
-     into the next one ('s': a new slur starts on it, though another reaches it); dyn: 'mf';
+     into the next one ('s': a new slur starts on it, though another reaches it); slide: it slides
+     into the next one, which is another pitch; dyn: 'mf';
      hair: '<' or '>', louder or softer over it; ly: its syllable in each verse, { t, to? }, to
      being '-' (the word goes on) or '_' (held over the notes after); grace: pitches before it;
      fing: the finger for each pitch, from the lowest ('' where there's none); str: the string he
@@ -235,17 +236,33 @@ function put(tune, m, a, b, list) {
 /* What a note carries besides its pitches and length, to go with it when it's written again, though a
    finger and a string only with the pitch they're for (p: its pitches now); and what of it goes on
    over the notes tied to it. */
-const CARRIED = ['marks', 'slur', 'dyn', 'hair', 'ly', 'grace', 'fing', 'str'], EACH = { fing: '', str: 0 };
+const CARRIED = ['marks', 'slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing', 'str'], EACH = { fing: '', str: 0 };
+/* What joins it to the next note. */
+const ONTO = ['tie', 'slur', 'slide'];
 const alike = (p, q) => p.length === q.length && p.every((x, j) => midi(x) === midi(q[j]));
 export const carried = (e, p = e.p) => structuredClone(Object.fromEntries(CARRIED.filter((k) => e[k] && (!(k in EACH) || alike(p, e.p))).map((k) => [k, e[k]])));
 export const onward = (e) => ({ ...(e.slur ? { slur: true } : {}), ...(e.hair ? { hair: e.hair } : {}) });
 
-/* A note is tied only into the same pitch, a slur goes from one note to a later one, a rest has
-   nothing to sing or play, and there are no more fingers or strings than pitches. */
+/** Which pitches of a note go on to which of the next one's, when it slides or is slurred into it: [[j, k], …]. Each
+    goes to the one in its place, or the top one to the top one when there are more of either; not those that stay. */
+export function into(e, f) {
+  if (!f || isRest(e) || isRest(f)) return [];
+  const all = e.p.length === f.p.length ? e.p.map((_, j) => [j, j]) : [[e.p.length - 1, f.p.length - 1]];
+  return all.filter(([j, k]) => midi(e.p[j]) !== midi(f.p[k]));
+}
+
+/* A note is tied only into the same pitch, and slides only into another one, from where it ends if it's
+   tied. A slur goes from one note to a later one, a rest has nothing to sing or play, and there are no
+   more fingers or strings than pitches. */
 export function tidy(tune) {
   const list = [];
   tune.measures.forEach((M, m) => M.ev.forEach((e, i) => {
     if (e.tie && !sameNext(tune, { m, i })) delete e.tie;
+    if (e.slide) {
+      const q = next(tune, { m, i }), f = q && at(tune, q);
+      if (e.tie) f.slide = true;
+      if (e.tie || onDrums(tune) || !into(e, f).length) delete e.slide;
+    }
     if (isRest(e)) for (const k of ['marks', 'ly', 'grace']) delete e[k];
     for (const k in EACH) if (e[k]) { e[k].length = Math.min(e[k].length, e.p.length); while (e[k].length && !e[k].at(-1)) e[k].pop(); if (!e[k].length) delete e[k]; }
     list.push(e);
@@ -641,9 +658,9 @@ export function setTime(tune, time, m = 0) {
 function inARow(measures) {
   const out = [];
   measures.forEach((M) => M.ev.forEach((e, i) => {
-    const last = out.at(-1), cut = !i && last?.tie && !last.tup && !e.tup && String(last.p.map(midi)) === String(e.p.map(midi)) && JSON.stringify(carried(e)) === JSON.stringify(onward(last));
+    const last = out.at(-1), { slide, ...has } = carried(e), cut = !i && last?.tie && !last.tup && !e.tup && String(last.p.map(midi)) === String(e.p.map(midi)) && JSON.stringify(has) === JSON.stringify(onward(last));
     const v = cut && valueOf(last.len + e.len);
-    if (v) out[out.length - 1] = { ...last, ...v, len: last.len + e.len, tie: e.tie }; else out.push(e);
+    if (v) out[out.length - 1] = { ...last, ...v, len: last.len + e.len, tie: e.tie, slide }; else out.push(e);
   }));
   return out;
 }
@@ -751,8 +768,8 @@ export function copy(tune, a, b) {
     out.bars = structuredClone(tune.measures.slice(a.m, b.m + 1).map((M) => ({ ev: M.ev, ...with1(M.chords), ...(M.len ? { len: M.len } : {}) })));
     lasts.push(out.bars.at(-1).ev.at(-1));
   }
-  // A tie or a slur doesn't reach out of it.
-  for (const e of lasts) { delete e.tie; delete e.slur; }
+  // Nothing reaches out of it into the next note.
+  for (const e of lasts) for (const k of ONTO) delete e[k];
   return out;
 }
 
@@ -810,7 +827,7 @@ export function excerpt(tune, from, to) {
   Object.assign(out, { key: keyAt(tune, from), mode: modeAt(tune, from), time: timeAt(tune, from), tempo: tempoAt(tune, from), pickup: from ? 0 : tune.pickup });
   out.measures = out.measures.slice(from, to + 1);
   settle(out);
-  for (const L of every(out)) { const e = L.measures.at(-1).ev.at(-1); delete e.tie; delete e.slur; tidy(L); }
+  for (const L of every(out)) { for (const k of ONTO) delete L.measures.at(-1).ev.at(-1)[k]; tidy(L); }
   return out;
 }
 

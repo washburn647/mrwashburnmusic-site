@@ -36,7 +36,7 @@ function written(x) {
 /* A finger, on its pitch till the note has all of them; something longer isn't one. */
 const fingerOf = (x) => { const f = text(x, 'notations fingering').replace(/[\s&]/g, ''); return f.length > 3 ? '' : f; };
 /* A mark on a note there's no place for, in a part with a tab or without. */
-const strange = (x, tab) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark' && !(tab && /^(string|fret)$/.test(x.nodeName)));
+const strange = (x, tab) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && !/^(accidental-mark|hammer-on|pull-off)$/.test(x.nodeName) && !(tab && /^(string|fret)$/.test(x.nodeName)));
 const TAB = 'tab';           // as a clef
 const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'step')), a: Math.round(num(el, 'alter')) || 0 });
 /* One that's struck: where it is on the staff, whether it has an ordinary head, and which of its part's
@@ -61,10 +61,10 @@ const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 
 /* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
    tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, end }], lines: Map(staff, voice →
    { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
-   top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs }. A
-   note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
+   top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs, slides and
+   hammers (hammer-ons and pull-offs), each from one note to another }. A note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
 function readPart(part, lost) {
-  const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [] };
+  const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [], slides: [], hammers: [] };
   // Where our own rounds come in is found from what the round is (round.js).
   const numbered = part.ownerDocument.querySelector('miscellaneous-field[name="round"]') ? 'words[enclosure="circle"]' : null;
   const lineOf = (staff, voice) => {
@@ -72,6 +72,18 @@ function readPart(part, lost) {
     if (!out.lines.has(id)) out.lines.set(id, { staff, voice: parseInt(voice, 10) || 0, bars: [], open: new Map(), graces: [] });
     return out.lines.get(id);
   };
+  /* What joins a note to one before it, or to one that's to come: its line keeps which are open. */
+  function join(x, e, L) {
+    for (const s of x.querySelectorAll('slur, slide, glissando, hammer-on, pull-off')) {
+      const is = s.nodeName, id = `${is} ${s.getAttribute('number') || '1'}`, kind = s.getAttribute('type'), from = L.open.get(id);
+      if (kind === 'stop' && from) {
+        // From a grace note, it slides in.
+        if (from.p) (is === 'slur' ? out.slurs : /^[sg]/.test(is) ? out.slides : out.hammers).push([from, e]); else if (from === e.grace?.at(-1) && !e.marks?.includes('scoop')) (e.marks ||= []).push('scoop');
+        L.open.delete(id);
+      }
+      if (kind === 'start') L.open.set(id, e);
+    }
+  }
   let div = 1, time = [4, 4], ending = 0, began = 0, on = null, next = {};     // on: the line the last note went to; next: what's said for the measure to come
   [...part.querySelectorAll(':scope > measure')].forEach((el, m) => {
     const bar = { chords: [], texts: [], number: el.getAttribute('number') || m + 1, implicit: el.getAttribute('implicit') === 'yes', ...next };
@@ -138,7 +150,7 @@ function readPart(part, lost) {
         const L = cue || x.getAttribute('print-object') === 'no' ? null : chord && on?.staff === staff ? on : lineOf(staff, text(x, 'voice') || '1');
         const notes = L && (L.bars[m] ||= []);
         on = L;
-        if (kid(x, 'grace')) { if (L && q) L.graces.push(q); continue; }
+        if (kid(x, 'grace')) { if (L && q) { L.graces.push(q); join(x, q, L); } continue; }
         if (!chord) { start = t; t += len; furthest = Math.max(furthest, t); }
         if (cue) lost.add('cue notes');
         if (drum) out.clefs.set(staff, 'drums');
@@ -146,14 +158,10 @@ function readPart(part, lost) {
         if (q && fingerOf(x)) q.f = fingerOf(x);
         if (q && out.clefs.get(staff) === TAB) q.on = [num(x, 'technical > string'), num(x, 'technical > fret')];
         const tie = !!x.querySelector('tie[type="start"]'), with1 = chord && notes.at(-1);
-        if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n && y.id === q.id)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } continue; }
+        if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n && y.id === q.id)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } join(x, with1, L); continue; }
         const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x) };
         if (L.graces.length) e.grace = L.graces.splice(0);
-        for (const s of x.querySelectorAll('slur')) {
-          const id = s.getAttribute('number') || '1', kind = s.getAttribute('type');
-          if (kind === 'stop' && L.open.has(id)) { out.slurs.push([L.open.get(id), e]); L.open.delete(id); }
-          if (kind === 'start') L.open.set(id, e);
-        }
+        join(x, e, L);
         const mod = kid(x, 'time-modification');
         if (mod) {
           const a = num(mod, 'actual-notes'), b = num(mod, 'normal-notes');
@@ -221,7 +229,7 @@ function pieces(n, number) {
   return out;
 }
 
-/* Dynamics, hairpins and slurs go on the events they're over, wherever those ended up. L: the line
+/* Dynamics, hairpins, slurs and slides go on the events they're over, wherever those ended up. L: the line
    as a tune by itself; on: is a direction in the file for this one? */
 function markUp(L, part, on, lost) {
   const list = [];
@@ -235,6 +243,15 @@ function markUp(L, part, on, lost) {
     if (a < 0 || b < 0) continue;
     if (list.slice(a, b).some((q) => q.e.slur)) { lost.add('slurs inside other slurs'); continue; }
     for (let k = a; k < b; k++) list[k].e.slur = k === a && list[k - 1]?.e.slur ? 's' : true;
+  }
+  // One of these is a slur too, unless the file has that as well.
+  for (const [x, y] of part.hammers) {
+    const a = list.findIndex((q) => q.e === x.at?.[0]), b = list.findIndex((q) => q.e === y.at?.at(-1));
+    for (let k = a; a >= 0 && k < b; k++) list[k].e.slur ||= true;
+  }
+  for (const [x, y] of part.slides) {
+    const a = list.findIndex((q) => q.e === x.at?.at(-1));
+    if (a >= 0 && list[a + 1]?.e === y.at?.[0]) list[a].e.slide = true; else if (a >= 0) lost.add('slides over other notes');
   }
   tidy(L);
 }

@@ -1,5 +1,5 @@
-/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), the
-   a recorder's fingerings (holes.js), the chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
+/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), a
+   recorder's fingerings (holes.js), the chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
    last are the tune's, so they go along when it's shared or printed; in a shared one (view.js) they're
    the reader's to change. How big it is, is this device's. */
 import { h, remember, recall } from './parts.js';
@@ -14,9 +14,9 @@ const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
 const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', ta: 'Rhythm syllables', count: 'Counting' };
 
 /** change(fn) makes a change to the tune; sized() draws it again, as big as size says; staff() is the
-    line of the staff a tab is for. Returns { el: what's in the menu, fill: when the tune, or the
-    staff, has changed, size }. */
-export function looks(tune, change, sized, staff) {
+    line of the staff a tab is for; theirs: it's for whoever's reading the tune. Returns { el: what's in
+    the menu, fill: when the tune, or the staff, has changed, size }. */
+export function looks(tune, change, sized, staff, theirs = false) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
@@ -43,7 +43,7 @@ export function looks(tune, change, sized, staff) {
   // A staff has one or the other: a tab, or fingerings.
   const tabs = strung('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`]), ...Object.entries(HOLES).map(([k, { name }]) => [k, `${name} fingerings`])],
     () => { const { tab, holes } = its(); return tab || (holes && { is: holes }); },
-    (to) => (to && Object.hasOwn(HOLES, to.is) ? setHoles(tune, staff(), to.is) : setTab(tune, staff(), to)),
+    (to) => (to && Object.hasOwn(HOLES, to.is) ? setHoles(tune, staff(), to.is) : setTab(tune, staff(), to, theirs)),
     (is) => (Object.hasOwn(HOLES, is) ? { is } : usual(is, tune.key, tune.mode)));
   const hands = strung('Chord shapes', [['', 'No chord shapes'], ...Object.entries(HANDS).map(([k, name]) => [k, `${name} chords`])], () => tune.shapes, (to) => { if (to) tune.shapes = to; else delete tune.shapes; }, (is) => shapesFor(tune, is));
   const lines = pick('Measures on a line', PER.map((n) => [n, `${n} measure${n > 1 ? 's' : ''} a line`]), (n) => { delete tune.per; if (Number(n) !== perLine(tune)) tune.per = Number(n); });

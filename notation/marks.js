@@ -1,16 +1,18 @@
 /* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
-   slurs, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up after a
-   change. */
-import { at, next, prev, places, before, isRest, tidy } from './tune.js';
+   slurs, slides, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up
+   after a change. */
+import { at, next, prev, places, before, isRest, tidy, into, onDrums } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
-    in. A note has one from each group. */
+    in. A note has one from each group. A link has them by their order, so a new one goes last. A scoop
+    slides up into the note, from its grace note if it has one. */
 export const MARKS = {
   staccato: { name: 'Staccato', in: 'articulations', group: 'short' }, tenuto: { name: 'Tenuto', in: 'articulations', group: 'short' },
   accent: { name: 'Accent', in: 'articulations', group: 'strong' }, 'strong-accent': { name: 'Strong accent', in: 'articulations', group: 'strong' },
   'down-bow': { name: 'Down bow', in: 'technical', group: 'bow' }, 'up-bow': { name: 'Up bow', in: 'technical', group: 'bow' },
   'trill-mark': { name: 'Trill', in: 'ornaments', group: 'turn' }, mordent: { name: 'Mordent', in: 'ornaments', group: 'turn' }, turn: { name: 'Turn', in: 'ornaments', group: 'turn' },
   fermata: { name: 'Fermata', group: 'fermata' },
+  scoop: { name: 'Slide in', in: 'articulations', group: 'scoop' },
 };
 export const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
 
@@ -44,6 +46,21 @@ export function slur(tune, a, b, on = false) {
   if (!off && apart) last.slur = 's';
   tidy(tune);
   return true;
+}
+
+/* The notes from a to b that can slide into the next one, before b. One that's tied slides from where it ends. */
+function slippery(tune, a, b) {
+  const list = onDrums(tune) || tune.rhythm ? [] : places(tune, a, b).slice(0, -1);
+  return list.filter((q) => !at(tune, q).tie && into(at(tune, q), at(tune, next(tune, q))).length).map((q) => at(tune, q));
+}
+/** Do they all? */
+export const slid = (tune, a, b) => { const list = slippery(tune, a, b); return list.length > 0 && list.every((e) => e.slide); };
+/** Each note from a to b slides into the next one; or none of them does, if they all did. False when there's
+    nowhere to slide to. */
+export function slide(tune, a, b) {
+  const list = slippery(tune, a, b), off = slid(tune, a, b);
+  for (const e of list) set(e, 'slide', off ? undefined : true);
+  return list.length > 0;
 }
 
 /** How loud from a note on; the same again takes it off. */

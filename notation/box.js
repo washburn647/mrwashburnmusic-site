@@ -197,13 +197,16 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   /* ---- Frets ----
      On one string of the tab. A fret is written as it's typed, and heard, and the next one is for the next
      note, unless he goes to another string of this one first. A 1 may be the start of 10 to 19, so what
-     comes after it is part of it, till Space. On a fiddle it's a finger, which goes where the key has it. */
+     comes after it is part of it, till Space. On a fiddle it's a finger, which goes where the key has it. A / slides on
+     to the next note, and a capital H or P hammers on or pulls off to it (a slur): the one that's there, or the next fret
+     he types. With nothing on the string yet, it's slid up into. */
 
   let string = 1, said = '';
+  let joining = null;         // what the next fret is joined to: { from (null when it's slid up into), how: 'slide' or 'slur', sign (shown after the fret when there's no note yet to join), done (it has been, but there may be more of the fret to come) }
   const lines = () => { const { tab, clef } = staves(tune)[staffOf(tune, v)]; return tab ? strings(tab, clef) : []; };
   const LENGTHS = { w: 192, h: 96, q: 48, e: 24, s: 12, t: 6 };
   /* The box where he is now, after something else he's done there. */
-  function there(b) { said = ''; b.go(pen.at); }
+  function there(b) { said = ''; joining = null; b.go(pen.at); }
   /* The next note or rest, or the one before; not one that's only held on. */
   function along(b, by = 1) {
     const L = line(), all = T.chain(L, b.at), q = by > 0 ? pen.next || T.next(L, all.at(-1)) : T.prev(L, all[0]);
@@ -225,10 +228,35 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   function put(b, text, more, q) {
     const over = !T.isRest(T.at(line(), b.at));
     let w = null;
-    change(() => { w = putFret(tune, v, b.at, string, text, pen.len, q); if (!w) return false; pen.wrote(w, !!text, over); }, { join: more });
+    change(() => { w = putFret(tune, v, b.at, string, text, pen.len, q); if (!w) return false; pen.wrote(w, !!text, over); if (text) joinTo(w.at); }, { join: more });
     if (!w) { b.el.classList.add('bad'); say(`${text} doesn’t go there`); return; }
+    if (!text) joining = null;
     b.go(pen.at);
     said = text;
+  }
+  const waiting = () => joining && !joining.done && joining, last = (q) => T.chain(line(), q).at(-1);
+  function wait(b, j) { joining = j; said = ''; b.input.value += j.sign; }
+  /* To the note that's there, or off it; or when there isn't one it waits, and doesn't when he asks again. */
+  function joinOn(b, how, sign) {
+    const L = line(), to = pen.next || T.next(L, last(b.at)), on = b.input.value;
+    if (waiting()?.sign) there(b);
+    else if (on && to && change(() => T.into(T.at(L, b.at), T.at(L, to)).length > 0 && K[how](L, b.at, to, true)) !== false) {
+      there(b);
+      if (T.at(L, last(b.at))[how]) wait(b, { from: b.at, how, sign: '' });
+    } else if (on || how === 'slide') wait(b, { from: on ? b.at : null, how, sign });
+  }
+  function joinTo(to) {
+    const L = line();
+    if (!joining) return;
+    const { from, how } = joining;
+    joining.done = true;
+    if (!from) { if (!T.at(L, to).marks?.includes('scoop')) K.mark(L, to, to, 'scoop'); } else if (!T.at(L, last(from))[how]) K[how](L, from, to, true);
+  }
+  /* The next fret he types is for the next note, once there's one here, or this is to be joined to it. */
+  function onward(b) {
+    if (!waiting()) joining = null;
+    const to = pen.next || (joining?.from && T.next(line(), last(b.at)));
+    if (to) b.go(to);
   }
   const its = () => TABS[staves(tune)[staffOf(tune, v)].tab?.is] || {};
   /* A finger, or the one that's there moved (by), as place() has it. */
@@ -238,12 +266,12 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   }
   function type(b, x) {
     if (its().fingers) {
-      if (/\d/.test(x)) { if (pen.next) b.go(pen.next); finger(b, x); } else finger(b, b.input.value, x === '+' ? 1 : -1);
+      if (/\d/.test(x)) { onward(b); finger(b, x); } else finger(b, b.input.value, x === '+' ? 1 : -1);
       return;
     }
     const l = lines()[string - 1], more = (said || (x === '+' ? b.input.value : '')) + x;
     if (/^1\d$|\+$/.test(more) && l.from(more) !== null) { put(b, more, !!said); return; }
-    if (pen.next) b.go(pen.next);
+    onward(b);
     put(b, x);
   }
   const frets = {
@@ -259,18 +287,18 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
     keys(b, e) {
       const back = (step) => () => { step(); v = pen.v; there(b); }, undo = back(e.shiftKey ? pen.redo : pen.undo);
       if (e.ctrlKey || e.metaKey) return { ArrowUp: () => other(b, -1), ArrowDown: () => other(b), z: undo, Z: undo, y: back(pen.redo) };
-      const off = () => put(b, '');
+      const off = () => (waiting()?.sign ? there(b) : put(b, ''));
       return { ArrowUp: () => across(b, -1), ArrowDown: () => across(b, 1), ArrowLeft: () => along(b, -1), ArrowRight: () => along(b), Tab: () => along(b, e.shiftKey ? -1 : 1),
-        Backspace: b.input.value ? off : () => along(b, -1), Delete: off };
+        Backspace: b.input.value ? off : () => along(b, -1), Delete: off, ...(e.shiftKey ? { H: () => joinOn(b, 'slur', 'H'), P: () => joinOn(b, 'slur', 'P') } : {}) };
     },
     build(b) {
       said = '';
-      const does = (x) => { if (LENGTHS[x]) pen.length(LENGTHS[x]); else pen[{ '[': 'shorter', ']': 'longer', '.': 'dot', ',': 'tie' }[x]]?.(); there(b); };
+      const does = (x) => { const j = waiting(); if (LENGTHS[x]) pen.length(LENGTHS[x]); else pen[{ '[': 'shorter', ']': 'longer', '.': 'dot', ',': 'tie' }[x]]?.(); there(b); if (j) wait(b, j); };
       // As they go in, not as keys, as with words.
       b.input.addEventListener('beforeinput', (e) => {
         e.preventDefault();
-        if (e.inputType.startsWith('delete')) { put(b, ''); return; }
-        for (const x of (e.data || '').toLowerCase()) if (/[\d+]/.test(x) || (/[-−]/.test(x) && its().fingers)) type(b, x); else if (x === ' ') along(b); else if (LENGTHS[x] || '[].,'.includes(x)) does(x);
+        if (e.inputType.startsWith('delete')) { if (waiting()?.sign) there(b); else put(b, ''); return; }
+        for (const x of (e.data || '').toLowerCase()) if (/[\d+]/.test(x) || (/[-−]/.test(x) && its().fingers)) type(b, x); else if (x === ' ') along(b); else if ('/\\'.includes(x)) joinOn(b, 'slide', '/'); else if (LENGTHS[x] || '[].,'.includes(x)) does(x);
       });
       return [b.input, h('span', {}, its().fingers ? button('Lower or higher (− +)', '±', () => finger(b, b.input.value, 0)) : its().frets && button('Half a fret more (+)', '+', () => type(b, '+')), button('Another string (Ctrl+↑ ↓)', '⇅', () => other(b)), button('Next note (Space)', '›', () => along(b)))];
     },

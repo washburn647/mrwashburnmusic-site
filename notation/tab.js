@@ -1,7 +1,7 @@
 /* Tablature: the instruments it can be for, the string and fret of every note, and writing music by
    them. He can put a note on a string (its str, tune.js); where the rest go is worked out, low on the
    neck and without the hand moving more than it has to. Pure, like tune.js. */
-import { midi, starts, heldFrom, line, at, after, headOf, chain, repitch, write, erase, spell, within, keyAt, modeAt, keyAlter, isRest, evOf } from './tune.js';
+import { midi, starts, heldFrom, line, at, after, headOf, chain, into, repitch, write, erase, spell, within, keyAt, modeAt, keyAlter, isRest, evOf } from './tune.js';
 import { staves, staffOf, about } from './staves.js';
 
 /* Its strings as the lines of the tab have them, from the top, as MIDI numbers, and as its music is
@@ -47,6 +47,9 @@ export function readTab(text) {
   const [is, tuning, capo = 0] = String(text).split('.');
   return Object.hasOwn(TABS, is) && Number(capo) >= 0 && Number(capo) <= CAPO ? made({ is, tuning, capo: Math.round(Number(capo)) }) : null;
 }
+/** Is a slur on it a hammer-on or a pull-off? On a fiddle it's the bow's; and so it is when it's bowed: someone
+    has picked this tab to read a tune by that wasn't written for one (setTab). */
+export const hammers = (tab) => !!tab && !TABS[tab.is].fingers && !tab.bowed;
 export const tuningOf = ({ is, tuning }) => TABS[is].tunings[tuning] || Object.values(TABS[is].tunings)[0];
 /** What a player does before playing from it, or '': "Double C (gCGCD), capo 2". */
 export const setUp = ({ is, tuning, capo }) => [tuning && tuningOf({ is, tuning })[0], capo && `${tuning ? 'c' : 'C'}apo ${capo}`].filter(Boolean).join(', ');
@@ -139,45 +142,63 @@ function waysTo(notes, on, lines) {
   return ways.sort((a, b) => a.cost - b.cost).slice(0, 24);
 }
 
+/* What it costs to go to another string for a note that's slid into, or hammered on or pulled off to: a slide
+   can't, and a slur only when the hand would have far to go. And to slide on a string that's open. */
+const STAY = { slide: 20, slur: 2 }, OPEN = 10;
+
 /** Where some music is played: a Map from each event to a list with, for each of its pitches, { s (the
     line of the tab, from 0 at the top), k (semitones up the string), held (it's only held on) }, or
     null when it can't be played there; and from each grace note to its own. views: a staff's lines of
     music (tune.js's line()); lines: its strings(); his: do the strings he put notes on count? */
 export function places(views, tab, lines, his = true) {
   const on = TABS[tab.is], out = new Map(), known = new Map();
-  // What's struck together, one after another.
+  // What's struck together, one after another. A note can be joined to one before it (from: that one, which has goes then;
+  // stay: what it costs not to be on its string), and slid is one that slides or is slid into.
   const strikes = [];
   let begins = 0;
-  const last = views.map(() => null);
+  const last = views.map(() => null), struck = views.map(() => []);          // struck: when each pitch of the last event was
   views[0].measures.forEach((M, m) => {
     const now = new Map();
     const strike = (t, x) => { if (!now.has(t)) now.set(t, []); now.get(t).push(x); };
     views.forEach((L, w) => {
       const { ev } = L.measures[m], s = starts({ ev });
       ev.forEach((e, i) => {
-        const before = last[w], held = heldFrom(before);
+        const before = last[w], held = heldFrom(before), was = struck[w], how = before?.slide ? 'slide' : before?.slur && hammers(tab) && 'slur';
         last[w] = e;
-        if (!e.p.length) return;
+        if (!e.p.length) { struck[w] = []; return; }
         out.set(e, e.p.map((q) => (held.has(midi(q)) ? { like: before, key: midi(q) } : null)));
-        (e.grace || []).forEach((q, j) => strike(s[i] - (e.grace.length - j) / 100, { e: q, j: -1, key: midi(q) }));
-        e.p.forEach((q, j) => { if (!held.has(midi(q))) strike(s[i], { e, j, key: midi(q), want: his && e.str?.[j] }); });
+        const quick = (e.grace || []).map((q) => ({ e: q, j: -1, key: midi(q) })), notes = struck[w] = e.p.map((q, j) => (held.has(midi(q)) ? was.find((x) => x.key === midi(q)) : { e, j, key: midi(q), want: his && e.str?.[j] }));
+        quick.forEach((x, j) => strike(s[i] - (quick.length - j) / 100, x));
+        for (const x of notes) if (!held.has(x.key)) strike(s[i], x);
+        const join = (x, y, how) => { Object.assign(y, { from: x, stay: STAY[how] }); x.goes = true; if (how === 'slide') x.slid = y.slid = true; };
+        if (how) for (const [j, k] of into(before, e)) if (!held.has(notes[k].key)) join(was[j], notes[k], how);
+        if (e.marks?.includes('scoop')) { if (quick.length) join(quick.at(-1), notes.at(-1), 'slide'); else notes.at(-1).slid = true; }
       });
     });
     for (const t of [...now.keys()].sort((a, b) => a - b)) strikes.push({ t: begins + t, notes: now.get(t) });
     begins += starts(M).at(-1) + M.ev.at(-1).len;
   });
-  // The easiest way through all of them, by where the hand has got to. Two voices on one pitch are one note.
-  let hands = new Map([[1, { cost: 0 }]]);
+  // The easiest way through all of them, by where the hand has got to, and which string each note is on that's to go on to
+  // another. Two voices on one pitch are one note.
+  let hands = new Map([['', { cost: 0, hand: 1, strung: new Map() }]]);
   for (const { notes } of strikes) {
     const keys = [...new Set(notes.map((x) => x.key))].sort((a, b) => a - b).map((key) => ({ key, want: notes.find((x) => x.key === key && x.want)?.want }));
     const id = keys.map(({ key, want }) => `${key}/${want || ''}`).join();
     if (!known.has(id)) known.set(id, waysTo(keys, on, lines));
-    const next = new Map();
-    for (const [at, from] of hands) {
+    const next = new Map(), joined = notes.filter((x) => x.from || x.goes || x.slid);
+    for (const from of hands.values()) {
       for (const way of known.get(id)) {
-        const to = !way.hi || on.span === undefined ? at : Math.max(1, way.hi - on.span, Math.min(at, way.lo));
-        const cost = from.cost + way.cost + (to === at ? 0 : 0.2 + 0.35 * Math.abs(to - at));
-        if (!(next.get(to)?.cost <= cost)) next.set(to, { cost, way, keys, notes, from });
+        const at = from.hand, to = !way.hi || on.span === undefined ? at : Math.max(1, way.hi - on.span, Math.min(at, way.lo));
+        const strung = joined.length ? new Map(from.strung) : from.strung;
+        let cost = from.cost + way.cost + (to === at ? 0 : 0.2 + 0.35 * Math.abs(to - at));
+        for (const x of joined) {
+          const [s, k] = way.at[keys.findIndex((y) => y.key === x.key)] || [];
+          if (x.slid && k === 0 && !on.drones) cost += OPEN;
+          if (x.from) { if (strung.get(x.from) !== s) cost += x.stay; strung.delete(x.from); }
+          if (x.goes) strung.set(x, s);
+        }
+        const is = `${to} ${[...strung.values()]}`;
+        if (!(next.get(is)?.cost <= cost)) next.set(is, { cost, hand: to, strung, way, keys, notes, from });
       }
     }
     hands = next;
@@ -208,12 +229,26 @@ export function tabOf(tune, v) {
   const lines = strings(tab, clef);
   return { lines, at: places((two ? [head, head + 1] : [head]).map((w) => line(tune, w)), tab, lines, about(tune, head).strung === kind(tab)) };
 }
+/** What joins the notes of a line of music on its staff's tab, those on one string: [{ by ('slide', 'hammer-on' or
+    'pull-off'), e and j (from which event, and which of its pitches), f and k (to which) }]. at: its places(); struck: one
+    that's held on goes from where it was struck. */
+export function joins(L, tab, at, struck = false) {
+  const list = L.measures.flatMap((M) => M.ev);
+  return list.flatMap((e, i) => (!e.slide && !(e.slur && hammers(tab)) ? [] : into(e, list[i + 1]).flatMap(([j, k]) => {
+    const f = list[i + 1], a = at.get(e)[j], b = at.get(f)[k], key = midi(e.p[j]);
+    if (!a || a.s !== b?.s || b.held) return [];
+    let from = i, is = j;
+    while (struck && at.get(list[from])[is].held) is = list[--from].p.findIndex((q) => midi(q) === key);
+    return [{ by: e.slide ? 'slide' : a.k < b.k ? 'hammer-on' : 'pull-off', e: list[from], j: is, f, k }];
+  })));
+}
 /** Another tab for it, or none (null), in place of any fingerings (staves.js). The strings he put notes on
-    are kept, for when it's this one again. */
-export function setTab(tune, v, tab) {
-  const on = about(tune, headOf(tune, v));
+    are kept, for when it's this one again. theirs: it's only for someone reading the tune, so unless it was
+    written for fingers its slurs are still the bow's. */
+export function setTab(tune, v, tab, theirs = false) {
+  const on = about(tune, headOf(tune, v)), bowed = theirs && !hammers(on.tab);
   delete on.holes;
-  if (tab) { on.tab = made(tab); return; }
+  if (tab) { on.tab = { ...made(tab), ...(bowed ? { bowed } : {}) }; return; }
   delete on.tab;
   if (on.sound === 'piano') delete on.sound;
 }
@@ -223,7 +258,7 @@ export function retune(tune, fn) {
   const usually = ({ is }) => usual(is, tune.key, tune.mode), hands = tune.shapes, same = hands && hands.is !== 'piano' && !hands.own && sayTab(hands) === sayTab(usually(hands));
   const list = staves(tune).filter(({ v, tab }) => tab && sayTab(tab) === sayTab(usually(tab)) && about(tune, v).strung !== kind(tab));
   if (fn() === false) return false;
-  for (const { v, tab } of list) setTab(tune, v, usually(tab));
+  for (const { v, tab } of list) setTab(tune, v, usually(tab), tab.bowed);
   if (same) tune.shapes = usually(hands);
   return true;
 }

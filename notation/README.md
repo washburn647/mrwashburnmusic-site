@@ -1,7 +1,7 @@
 # Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
-needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, bowings, fingers and other
+needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
 marks, dynamics, repeats, first and second endings, sections, D.C., D.S. and codas, another key, time
 signature or tempo along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
 the site's other tools (and Noteflight, MuseScore), and as ABC, the text that tune sites use.
@@ -14,7 +14,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   and what changes notes takes that. What changes measures takes the tune, and changes every line.
 - `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
   staves and second voices. A second voice with nothing in it is let go when he leaves it.
-- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
+- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs, slides,
   dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
   barred again or played over.
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
@@ -38,7 +38,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   word under a finger. `lines.js` keeps it to so many measures a line, four unless he says (fewer on a
   narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
   fit. A section, or a coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
-  tempos (`setSigns`, `untangle`).
+  tempos (`setSigns`, `untangle`), and draws the slides, and a tab's hammer-ons and pull-offs, itself (`drawJoins`).
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
@@ -52,7 +52,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
-  how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
+  how loud, slurs, slides and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
   tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
 - `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
@@ -93,6 +93,9 @@ mark does. V and N are up and down bow, H a fermata, `<` and `>` hairpins, Shift
 T staccato, tenuto, accent, strong accent and trill (as in MuseScore); the Marks row has them all,
 and the dynamics. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
 before the note he's on; `/` twice takes its grace notes off.
+
+`\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
+slides up into the note, from its grace note if it has one, or else from nowhere. Both are in the Marks row.
 
 Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
 goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
@@ -182,7 +185,7 @@ in Share.
   different notes for a slur. A reel, a jig or a waltz that doesn't say how fast it is goes at a usual
   speed for one. What a tune says of itself (source, book, notes, other titles) goes under the music.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
-  knows. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
+  knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
   and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
 
 ## Finding a tune
@@ -267,7 +270,12 @@ ones. The staff sounds like that instrument then. A tab is the same notes, so it
   as the length that's picked, and the next digit goes to the next note; after a 1 it can be the rest of
   10 to 19 (Space first, for a new note). ↑ ↓ go to another string of the same note, for a chord; ← →
   and Space go along; Ctrl or ⌘ with ↑ ↓ puts the note on another string that has it; W H Q E S T
-  are the lengths, `[` `]` `.` `,` as ever, and on a dulcimer `+` is the half fret (6+).
+  are the lengths, `[` `]` `.` `,` as ever, and on a dulcimer `+` is the half fret (6+). Slides go in as they're
+  read, `2/4` and `/5`, and a capital H or P between two frets hammers on or pulls off (`joining` in `box.js`).
+- **Notes that are joined are on one string**: a slide, with a finger down all the way if there's room (so not from or
+  to an open string), and a slur, which is a hammer-on or a pull-off (`joins`). A fiddle's slurs are bowed, so they
+  aren't. Nor are the slurs in a tune written without a tab, or for a fiddle, when someone reads it as tab for a guitar
+  (`bowed`).
 - **Neck** has the instrument along the bottom, with its strings in the tab's order and its frets
   numbered as the tab has them. A tap writes that note on that string, two at once are played together,
   and Shift with a click adds to the note before. It lights the note he's on, and what's playing.
@@ -362,6 +370,10 @@ what's under the slash, then the root), two to the measure in 4/4, and a strum c
 start with the first chord, change wherever the next one is written, and ring on the tune's last note.
 
 Swing is for eighths in time signatures of quarters and halves. Triplets stay even.
+
+A slide glides at the end of its note, and what's slid or slurred into isn't plucked, bowed or tongued again: it comes
+in under the end of the one before (`flows` in `sounds.js` says how, `SOFT` in `play.js`). A piano, a harp or
+bars can't do either, so a slide there runs through the notes between.
 
 In a shared tune the menu is the listener's: turning the tune down to play it over the chords
 changes nothing for anybody else, nor in a copy they make.

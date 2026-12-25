@@ -3,10 +3,10 @@
    lines are as long, and one full of notes or words isn't left with a measure over. */
 import { parseXML } from '/lesson/score.js';
 import { toXML, NAME_LINES, HOLE_LINES } from './xml.js';
-import { lastUsed, count, evOf } from './tune.js';
+import { lastUsed, count, evOf, headOf, line, starts, into, midi } from './tune.js';
 import { jumpText } from './form.js';
 import { staves, rows } from './staves.js';
-import { strings } from './tab.js';
+import { strings, tabOf, joins } from './tab.js';
 import { picture } from './holes.js';
 import { entries } from './round.js';
 import { drawn } from './parts.js';
@@ -141,6 +141,103 @@ function dressNames(osmd, tune) {
   });
 }
 
+/* Each note of the tune's lines with what's drawn for it, a staff or a tab at a time (which hasn't those that are only
+   held on): fn(e, note, its line of the page, which line of music it's in, how far along the page's line it is). Its
+   grace notes are part of it. */
+function eachNote(osmd, tune, fn) {
+  const list = staves(tune), all = rows(tune);
+  osmd.GraphicSheet.MeasureList.forEach((row, m) => row.forEach((gm, j) => {
+    for (const { graphicalVoiceEntries, relInMeasureTimestamp, PositionAndShape: { RelativePosition: { x } } } of gm?.staffEntries || []) for (const { vfStaveNote: note, parentVoiceEntry: entry } of graphicalVoiceEntries) {
+      if (!note || entry.IsGrace || (all[j].tab && !note.positions)) continue;
+      // xml.js gives each staff of a part four voices' numbers.
+      const v = list[all[j].k].v + (entry.ParentVoice.VoiceId - 1) % 4, ev = evOf(tune.measures[m], v), e = ev[starts({ ev }).indexOf(Math.round(relInMeasureTimestamp.RealValue * 192))];
+      if (e?.p.length) fn(e, note, gm.ParentStaffLine, v, gm.PositionAndShape.RelativePosition.x + x);
+    }
+  }));
+}
+const scooped = (e) => !!e.marks?.includes('scoop'), SCOOP = 11;          // how much room a slide up into a note takes
+const LETTERS = { slide: 'sl.', 'hammer-on': 'H', 'pull-off': 'P' }, OVER = 1.4;           // over a tab, and how far over it (in staff spaces)
+/* What joins the notes on its tabs, from one to the next: [{ e, f, by: [[one of LETTERS, which pitch of e's, of f's]] }]. */
+function onTabs(tune) {
+  const out = new Map();
+  for (const { v, two, tab } of staves(tune)) for (const w of !tab ? [] : two ? [v, v + 1] : [v]) {
+    for (const { by, e, j, f, k } of joins(line(tune, w), tab, tabOf(tune, v).at, true)) {
+      if (!out.has(f)) out.set(f, { e, f, by: [] });
+      out.get(f).by.push([by, j, k]);
+    }
+  }
+  return [...out.values()];
+}
+/* Before it's drawn: room for a slide up into a note, and over a tab for its letters. */
+function makeRoom(osmd, tune) {
+  eachNote(osmd, tune, (e, note) => {
+    if (!scooped(e) || e.grace || note.positions) return;
+    const usual = note.calcExtraPx;
+    note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += SCOOP; };
+    note.calcExtraPx();
+  });
+  const list = onTabs(tune);
+  if (!list.length) return;
+  // It does this once it knows how far along everything is, and before what's over and under a staff.
+  osmd.GraphicSheet.GetCalculator.calculateGlissandi = () => {
+    const at = new Map();
+    eachNote(osmd, tune, (e, note, on, v, x) => { if (note.positions) at.set(e, { on, x }); });
+    for (const { e, f } of list) {
+      const a = at.get(e), b = at.get(f);
+      if (!a || !b) continue;
+      for (const [{ SkyBottomLineCalculator: sky }, from, to] of a.on === b.on ? [[a.on, a.x, b.x]] : [[a.on, a.x, a.on.PositionAndShape.Size.width], [b.on, b.x - 3, b.x]]) sky.updateSkyLineInRange(from, to, Math.min(sky.getSkyLineMinInRange(from, to), -OVER - 1));
+    }
+  };
+}
+/* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs. */
+function drawJoins(osmd, tune) {
+  const tabs = new Map(staves(tune).filter((s) => s.tab).map(({ v }) => [v, tabOf(tune, v).at]));
+  const onStaff = new Map(), onTab = new Map();       // by event: { note, on (its line of the page), x and x2 (where it begins, with its accidentals but not its grace notes, and ends), ys (how high each pitch is), graces }
+  eachNote(osmd, tune, (e, note, on, v) => {
+    const graces = note.modifiers.find((x) => x.grace_notes)?.grace_notes, tab = !!note.positions && tabs.get(headOf(tune, v)), string = (x) => x && note.getStave().getYForLine(x.s);
+    if (tab) { onTab.set(e, { note, on, x: note.getTieLeftX(), x2: note.getTieRightX(), ys: tab.get(e).map(string), graces, led: string(tab.get(e.grace?.at(-1))) }); return; }
+    const { modLeftPx, modRightPx } = note.getMetrics();
+    onStaff.set(e, { note, on, x: note.getAbsoluteX() - modLeftPx + (note.modifiers.find((x) => x.grace_notes)?.getWidth() || 0), x2: note.getNoteHeadEndX() + modRightPx, ys: [...note.getYs()].sort((a, b) => b - a), graces, led: graces?.at(-1).getYs()[0] });
+  });
+  const put = (note, name, has, ...kids) => note.getAttribute('el').parentNode.append(drawn(name, { class: 'ns-join', ...has }, ...kids));
+  const stroke = (note, x, y, x2, y2) => put(note, 'path', { d: `M${x} ${y}L${x2} ${y2}`, stroke: '#000', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
+  /* Up or down (1 or -1) from one place to another, clear of what's at each of them and never flat. */
+  const slide = (note, up, steep, x, y, x2, y2) => stroke(note, x + 3, y + up * steep, Math.max(x + 6, x2 - 3), y2 - up * steep);
+  const rises = (p, q) => (midi(p) < midi(q) ? 1 : -1);
+  /* From one note to another; over the end of a line of music, half of it goes there, and the rest comes before the note
+     on the next one. go(note, x, y, x2, y2) draws a part of it. */
+  function across(a, j, b, k, go) {
+    if (a.on === b.on) { go(a.note, a.x2, a.ys[j], b.x, b.ys[k]); return; }
+    const { AbsolutePosition, Size } = a.on.PositionAndShape, high = ({ note, ys }, at) => ys[at] - note.getStave().getYForLine(0), half = (high(b, k) - high(a, j)) / 2;
+    go(a.note, a.x2, a.ys[j], (AbsolutePosition.x + Size.width) * 10, a.ys[j] + half);
+    go(b.note, b.x - 20, b.ys[k] - half, b.x, b.ys[k]);
+  }
+  for (let v = 0; v < count(tune); v++) {
+    const list = line(tune, v).measures.flatMap((M) => M.ev);
+    list.forEach((e, i) => {
+      const f = list[i + 1], here = onStaff.get(e);
+      if (scooped(e)) {
+        for (const at of [here, onTab.get(e)]) {
+          if (!at) continue;
+          if (at.led) slide(at.note, rises(e.grace.at(-1), e.p.at(-1)), at === here ? 1.5 : 4, at === here ? at.graces.at(-1).getNoteHeadEndX() : at.graces.at(-1).getTieRightX(), at.led, at.x, at.ys.at(-1));
+          else stroke(at.note, at.x - SCOOP - 1, at.ys.at(-1) + 8, at.x - 2.5, at.ys.at(-1) + 1);
+        }
+      }
+      if (e.slide && here && onStaff.has(f)) for (const [j, k] of into(e, f)) across(here, j, onStaff.get(f), k, (note, ...to) => slide(note, rises(e.p[j], f.p[k]), 1.5, ...to));
+    });
+  }
+  for (const { e, f, by } of onTabs(tune)) {
+    const a = onTab.get(e), b = onTab.get(f);
+    if (a && b) by.forEach(([is, j, k], nth) => across(a, j, b, k, (note, x, y, x2, y2) => {
+      if (is === 'slide') slide(note, rises(e.p[j], f.p[k]), 4, x, y, x2, y2); else put(note, 'path', { d: `M${x} ${y - 3}Q${(x + x2) / 2} ${y - 12} ${x2} ${y - 3}Q${(x + x2) / 2} ${y - 14} ${x} ${y - 3}Z` });
+      if (by.findIndex(([same]) => same === is) < nth) return;
+      // Its letter goes over it, to one side of a barline.
+      const bar = b.note.getStave().getX(), split = a.on === b.on && bar > x && bar < x2, [from, to] = !split ? [x, x2] : bar - x > x2 - bar ? [Math.min(x, bar - 18), bar] : [bar, Math.max(x2, bar + 18)];
+      put(note, 'text', { x: (from + to) / 2, y: note.getStave().getYForLine(0) - OVER * 10, 'text-anchor': 'middle', 'font-family': 'Times New Roman, Times, serif', 'font-weight': 700, 'font-size': 13, ...(is === 'slide' ? { 'font-style': 'italic' } : {}) }, LETTERS[is]);
+    }));
+  }
+}
+
 /* Where each voice of a round comes in: its number, in a ring with its band's color. */
 const RINGS = ['#F6DFA6', '#C6E3C4', '#F6CDD6', '#D7D1F2'];
 function ringNumbers(osmd, tune) {
@@ -170,6 +267,7 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
     await osmd.load(parseXML(toXML(tune, { lines, keepBlank })));
     setSigns(O, osmd, tune, lines);
     setFrets(osmd, tune);
+    makeRoom(osmd, tune);
     osmd.zoom = zoom;
     osmd.render();
     // A line the music went on to by itself is one that didn't fit.
@@ -189,6 +287,7 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   for (const x of osmd.GraphicSheet.MusicPages[0].MusicSystems[0].MeasureNumberLabels) if (x.Label.text === '1') x.SVGNode?.remove();
   if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
   if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
+  else drawJoins(osmd, tune);
   trimTabs(osmd, tune);
   ringNumbers(osmd, tune);
   untangle(osmd.container);

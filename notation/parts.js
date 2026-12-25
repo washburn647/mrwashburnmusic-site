@@ -115,7 +115,9 @@ export const MARK = {
   'down-bow': '<path d="M8 4h16v16h-2.4V9.5H10.4V20H8z"/>', 'up-bow': line('M10 4l6 16 6-16'),
   'trill-mark': word('tr'), mordent: line('M5 14l4-5 5 6 4-6 5 6 4-5M16 4v17'), turn: line('M6 12c0-6 6-6 10 0s10 6 10 0M6 12a1 1 0 1 0 2 1M26 12a1 1 0 1 0-2-1'),
   fermata: `${line('M5 18a11 11 0 0 1 22 0')}<circle cx="16" cy="16.5" r="2.4"/>`,
+  scoop: `<ellipse cx="22" cy="9" rx="5" ry="3.7" transform="rotate(-20 22 9)"/>${line('M5 21l9-7.5')}`,
 };
+export const SLIDE = `<ellipse cx="5.5" cy="18" rx="4.6" ry="3.4" transform="rotate(-20 5.5 18)"/><ellipse cx="26.5" cy="6" rx="4.6" ry="3.4" transform="rotate(-20 26.5 6)"/>${line('M12 15l8.5-5.5')}`;
 export const FINGERS = '<text x="16" y="11" text-anchor="middle" font-size="14" font-weight="600">3</text><ellipse cx="16" cy="18.5" rx="5" ry="3.7" transform="rotate(-20 16 18.5)"/>';
 /* The signs a D.S. goes back to, and that one after it goes on to (form.js). */
 export const SIGN = {

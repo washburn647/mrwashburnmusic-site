@@ -44,9 +44,9 @@ import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
 
 const VALUE = 'whqest', HEADS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;/|?$', BENT = { '!': -2, '-': -1, '=': 0, '+': 1, '*': 2 };
 /* What an event carries, by its character in r. */
-const LOUD = 'abcdgi', CARRY = {
-  '-': ['tie', true], '~': ['slur', true], '^': ['slur', 's'], '<': ['hair', '<'], '>': ['hair', '>'],
-  ...Object.fromEntries(DYNAMICS.map((d, k) => [LOUD[k], ['dyn', d]])), ...Object.fromEntries(Object.keys(MARKS).map((x, k) => [k, ['marks', x]])),
+const LOUD = 'abcdgi', MARKED = '0123456789u', CARRY = {
+  '-': ['tie', true], '~': ['slur', true], '^': ['slur', 's'], '/': ['slide', true], '<': ['hair', '<'], '>': ['hair', '>'],
+  ...Object.fromEntries(DYNAMICS.map((d, k) => [LOUD[k], ['dyn', d]])), ...Object.fromEntries(Object.keys(MARKS).map((x, k) => [MARKED[k], ['marks', x]])),
 };
 /* A sign or a jump, by its character in b. */
 const SIGN = { S: 'segno', O: 'coda' }, JUMP = { d: 'dc', s: 'ds', f: 'fine', t: 'to' };

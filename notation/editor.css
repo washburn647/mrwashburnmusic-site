@@ -81,7 +81,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-status { position: absolute; bottom: calc(100% + 8px); left: 16px; max-width: calc(100% - 64px); margin: 0; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: #F6F1E4; pointer-events: none; }
 .ns-status:empty { display: none; }
 .ns-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; }
-.ns-tools + .ns-tools { margin-top: 6px; }
+.ns-tools:not([hidden]) ~ .ns-tools { margin-top: 6px; }
 .ns-tools > span { display: inline-flex; gap: 3px; }
 .ns-tools > .ns-go { margin-left: auto; }
 .ns-tools button, .ns-tools summary { min-width: 38px; height: 44px; padding: 0 5px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 19px; line-height: 1; touch-action: manipulation; }

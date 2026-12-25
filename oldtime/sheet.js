@@ -77,7 +77,7 @@ export async function sheet(host, xml, { tune: it = {}, as, picked = () => {} } 
     if (as === undefined || (as !== '' && !TABS[as] && !HOLES[as])) as = has;
     mine = structuredClone(tune);
     if (as === has) return;
-    if (HOLES[as]) setHoles(mine, at.v, as); else setTab(mine, at.v, as && usual(as, tune.key, tune.mode));
+    if (HOLES[as]) setHoles(mine, at.v, as); else setTab(mine, at.v, as && usual(as, tune.key, tune.mode), true);
   }
   if (tune && !at.struck) {
     fit();
