@@ -11,7 +11,7 @@ import { fromABC, toABC } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
 import { writtenFor } from '../notation/readers.js';
 import { performance as perform } from '../notation/perform.js';
-import { n, station, type, kept, settled } from './notation-page.mjs';
+import { n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /* 'C5:48>breath-mark,accent!sfz C4+E4:96': notes, each with its marks and how loud it is. */
@@ -176,6 +176,22 @@ test('they’re drawn once each: strokes on the stem, and what comes after a not
   // A rhythm's one line has them too.
   await see(p, tuneOf('G4:48>tremolo-3 G4:48>breath-mark G4:96', { rhythm: true, hit: 'snare' }));
   assert.equal((await drawn(p)).length, 4);
+  await done(p);
+});
+
+test('a whole note’s strokes, and a breath, keep clear of what’s over and under the staff', async () => {
+  const p = await page({ viewport: { width: 1200, height: 800 } }), t = tuneOf('C5:192>tremolo-3!ppp A4:192>tremolo-3!f A5:192>tremolo-3,accent D5:192>tremolo-3,breath-mark');
+  S.secondVoice(t, 0);
+  fill(T.line(t, 1), 'r:192 r:192 C4:192 r:192');
+  K.mark(T.line(t, 1), at(2, 0), at(2, 0), 'tremolo-3');
+  K.dynamic(t, at(2, 0), 'pp');
+  for (const m of [0, 1, 2, 3]) T.setChord(t, { m, t: 0 }, 'G7');
+  T.setChord(t, { m: 3, t: 144 }, 'Bm7b5');
+  K.words(t, at(0, 0), 0, 'Oh my dar- ling');
+  await see(p, t);
+  const signs = await drawn(p), words = await drawn(p, 'svg text');
+  assert.equal(signs.length, 16, 'three strokes on each of five notes, and a breath');
+  for (const [x, y, w, h] of signs) assert.ok(words.every(([a, b, c, d]) => x + w < a || a + c < x || y + h < b || b + d < y), String([x, y, w, h]));
   await done(p);
 });
 

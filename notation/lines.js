@@ -3,7 +3,7 @@
    lines are as long, and one full of notes or words isn't left with a measure over. */
 import { parseXML } from '/lesson/score.js';
 import { toXML, NAME_LINES, HOLE_LINES } from './xml.js';
-import { lastUsed, count, evOf, headOf, line, starts, into, midi } from './tune.js';
+import { lastUsed, count, evOf, every, headOf, line, starts, into, midi } from './tune.js';
 import { jumpText, timesText } from './form.js';
 import { staves, rows } from './staves.js';
 import { strings, tabOf, joins } from './tab.js';
@@ -142,8 +142,8 @@ function dressNames(osmd, tune) {
 }
 
 /* Each note and rest of the tune's lines with what's drawn for it, a staff or a tab at a time (which hasn't the notes that
-   are only held on): fn(e, note, its line of the page, which line of music it's in, how far along the page's line it is). Its
-   grace notes are part of it. */
+   are only held on): fn(e, note, its line of the page, which line of music it's in, how far along the page's line it is, and
+   how far along that its measure ends). Its grace notes are part of it. */
 function eachNote(osmd, tune, fn) {
   const list = staves(tune), all = rows(tune);
   osmd.GraphicSheet.MeasureList.forEach((row, m) => row.forEach((gm, j) => {
@@ -151,13 +151,16 @@ function eachNote(osmd, tune, fn) {
       if (!note || entry.IsGrace || (all[j].tab && !note.positions)) continue;
       // xml.js gives each staff of a part four voices' numbers.
       const v = list[all[j].k].v + (entry.ParentVoice.VoiceId - 1) % 4, ev = evOf(tune.measures[m], v), e = ev[starts({ ev }).indexOf(Math.round(relInMeasureTimestamp.RealValue * 192))];
-      if (e) fn(e, note, gm.ParentStaffLine, v, gm.PositionAndShape.RelativePosition.x + x);
+      const from = gm.PositionAndShape.RelativePosition.x;
+      if (e) fn(e, note, gm.ParentStaffLine, v, from + x, from + gm.PositionAndShape.Size.width);
     }
   }));
 }
 const scooped = (e) => !!e.marks?.includes('scoop'), SCOOP = 11;          // how much room a slide up into a note takes
 /* What comes after a note, and how much room that takes: a breath, or two strokes to stop at. */
 const AFTER = { 'breath-mark': 12, caesura: 16 }, afterOf = (e) => Object.keys(AFTER).find((k) => e.marks?.includes(k));
+/* How many strokes its tremolo has. */
+const strokesOf = (e) => Number(e.marks?.find((k) => k.startsWith('tremolo'))?.at(-1)) || 0;
 const LETTERS = { slide: 'sl.', 'hammer-on': 'H', 'pull-off': 'P' }, OVER = 1.4;           // over a tab, and how far over it (in staff spaces)
 /* What joins the notes on its tabs, from one to the next: [{ e, f, by: [[one of LETTERS, which pitch of e's, of f's]] }]. */
 function onTabs(tune) {
@@ -170,18 +173,21 @@ function onTabs(tune) {
   }
   return [...out.values()];
 }
-/* Before it's drawn: room for a slide up into a note and for a breath after one, over a tab for its letters, and over a repeat
-   for how many times it's played. Says where those go: how far under the top line, by measure (and that's less than nothing). */
+/* Before it's drawn: room for a slide up into a note, and for a breath after one; for a tremolo's strokes, over or under a note
+   with no stem; over a tab for its letters; and over a repeat for how many times it's played. Says where those go: how far
+   under the top line, by measure (and that's less than nothing). */
 function makeRoom(osmd, tune) {
+  let signs = false;
   eachNote(osmd, tune, (e, note) => {
     const left = scooped(e) && !e.grace ? SCOOP : 0, right = AFTER[afterOf(e)] || 0;
+    signs ||= !!right || strokesOf(e) > 0;
     if (!(left || right) || note.positions) return;
     const usual = note.calcExtraPx;
     note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += left; this.extraRightPx += right; };
     note.calcExtraPx();
   });
   const list = onTabs(tune), times = new Map(tune.measures.flatMap((M, m) => (M.x ? [[m, 0]] : [])));
-  if (!list.length && !times.size) return times;
+  if (!list.length && !times.size && !signs) return times;
   // It does this once it knows how far along everything is, and before what's over and under a staff.
   osmd.GraphicSheet.GetCalculator.calculateGlissandi = () => {
     for (const m of times.keys()) {
@@ -191,9 +197,17 @@ function makeRoom(osmd, tune) {
       times.set(m, high);
       sky.updateSkyLineInRange(from, to, high - 1.7);
     }
-    if (!list.length) return;
-    const at = new Map();
-    eachNote(osmd, tune, (e, note, on, v, x) => { if (note.positions) at.set(e, { on, x }); });
+    const at = new Map(), onStaff = new Map();
+    eachNote(osmd, tune, (e, note, on, v, x, end) => (note.positions ? at : onStaff).set(e, { note, on, x, end }));
+    for (const { measures } of signs ? every(tune) : []) for (const { ev } of measures) ev.forEach((e, i) => {
+      const { note, on, x, end } = onStaff.get(e) || {}, sky = on?.SkyBottomLineCalculator, after = afterOf(e);
+      if (!sky) return;
+      const over = (from, to, y) => sky.updateSkyLineInRange(from, to, Math.min(sky.getSkyLineMinInRange(from, to), y));
+      if (after) { const f = onStaff.get(ev[i + 1]), to = f ? f.x - 0.6 : end; over(to - AFTER[after] / 10, to, -1.7); }
+      if (!strokesOf(e) || note.hasStem()) return;
+      const ys = note.getKeyProps().map((k) => 5 - k.line), from = x - 1, to = x + 1;
+      if (note.getStemDirection() > 0) over(from, to, Math.min(...ys) - 3.2); else sky.updateBottomLineInRange(from, to, Math.max(sky.getBottomLineMaxInRange(from, to), Math.max(...ys) + 3.2));
+    });
     for (const { e, f } of list) {
       const a = at.get(e), b = at.get(f);
       if (!a || !b) continue;
@@ -251,8 +265,8 @@ function drawJoins(osmd, tune) {
   for (let v = 0; v < count(tune); v++) {
     const list = line(tune, v).measures.flatMap((M) => M.ev.map((e, i) => [e, M.ev[i + 1]]));
     list.forEach(([e, beside], i) => {
-      const f = list[i + 1]?.[0], here = onStaff.get(e), roll = here && e.marks?.find((k) => k.startsWith('tremolo'));
-      if (roll) strokes(here, e, Number(roll.at(-1)));
+      const f = list[i + 1]?.[0], here = onStaff.get(e);
+      if (here && strokesOf(e)) strokes(here, e, strokesOf(e));
       if (here && afterOf(e)) after(here, beside, afterOf(e));
       if (scooped(e)) {
         for (const at of [here, onTab.get(e)]) {
