@@ -4,11 +4,19 @@
    about one takes that line (tune.js's line()) as its tune. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines, isName } from './lines.js';
-import { starts, cap, evOf, count, CLEFS, drumNear } from './tune.js';
+import { starts, cap, evOf, count, CLEFS, drumNear, perLine } from './tune.js';
 import { staves, staffOf, rows } from './staves.js';
 
 const FIRST = 1.8;    // a measure's first note: how far past its clef, key and time the notehead's middle is, in staff spaces
-const perLine = (width) => (width < 560 ? 2 : width < 820 ? 3 : 4);
+/* The most measures to try on a line of a screen so wide. More than the usual four fit when there's little
+   in them; a narrow screen has half of the line, or a quarter. */
+function most(tune, width) {
+  const room = width < 560 ? 2 : width < 820 ? 3 : 4;
+  let per = perLine(tune);
+  if (!tune.per) return room;
+  while (per > 2 * room) per = Math.ceil(per / 2);
+  return per;
+}
 
 export async function sheet(host) {
   const O = await loadOSMD();
@@ -32,16 +40,18 @@ export async function sheet(host) {
   // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
   // sung: v, t and its verse), 'finger' (v, t), 'text' (words over a staff: v, t) or 'section' (its letter).
   let texts = [];
-  let took = 0, tight = new Map(), wide = 0;
+  let took = 0, tight = new Map(), wide = '';
 
   /* size: how big, 1 being as usual. */
   async function draw(tune, size = 1) {
     let from = 0;
     const width = host.clientWidth / size, parts = staves(tune), drawn = rows(tune);
-    if (width !== wide) { tight = new Map(); wide = width; }
+    // What didn't fit is found again when the lines are another length, or he has put one somewhere else.
+    const laid = `${width} ${tune.per} ${tune.measures.flatMap((M, m) => (M.nl ? m : []))}`;
+    if (laid !== wide) { tight = new Map(); wide = laid; }
     // A piano's brace is to the left of its staves.
     r.PageLeftMargin = parts.some((s) => s.brace || s.tab) ? 2.4 : 1;
-    await drawLines(O, osmd, tune, perLine(width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: () => { from = performance.now(); } });
+    await drawLines(O, osmd, tune, most(tune, width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: () => { from = performance.now(); } });
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];

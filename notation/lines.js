@@ -1,6 +1,6 @@
 /* A tune in lines of music: so many measures to a line, with a section or a coda starting a new one,
-   and where that's too many to fit, that line in two (and in four). So most lines are as long, and
-   one full of notes or words isn't left with a measure over. */
+   and wherever he has said to; and where that's too many to fit, that line in two (and in four). So most
+   lines are as long, and one full of notes or words isn't left with a measure over. */
 import { parseXML } from '/lesson/score.js';
 import { toXML } from './xml.js';
 import { lastUsed, count, evOf } from './tune.js';
@@ -10,11 +10,11 @@ import { strings } from './tab.js';
 
 /* The line each measure would be on, if they all fit; which it is on that line; and whether a line
    can start with it. A pickup, or the second half of a measure split in two, goes with the measure
-   it's next to, unless a section starts on it. */
+   it's next to, unless a section starts on it, or a new line does. */
 function groups(tune, measures, per) {
   let line = 0, nth = -1, led = false;                     // led: this line starts with part of a measure
   return measures.map((M, m) => {
-    const part = (m === 0 && !!tune.pickup) || !!M.cont, section = m > 0 && (M.sec || M.sign === 'coda') && nth + 1 >= per / 2;
+    const part = (m === 0 && !!tune.pickup) || !!M.cont, section = m > 0 && (M.nl || ((M.sec || M.sign === 'coda') && nth + 1 >= per / 2));
     if (section || (!part && nth === per - 1)) { line++; nth = -1; led = false; }
     if (part) { if (nth < 0) led = true; } else nth++;
     return { line, nth: Math.max(0, nth), starts: m > 0 && !!(part ? section : nth || !led) };

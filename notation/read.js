@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear } from './tune.js';
 import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
@@ -57,7 +57,7 @@ function quarters(x) {
 const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 'fine'], ['tocoda', 'to']].find(([k]) => sound?.hasAttribute(k))?.[1] || jumpFrom(said);
 
 /* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
-   tempo, implicit, chords, texts, sec, sign, jump, dbl, rs, re, end }], lines: Map(staff, voice →
+   tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, end }], lines: Map(staff, voice →
    { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
    top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs }. A
    note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
@@ -96,7 +96,7 @@ function readPart(part, lost) {
           if (!out.strung.has(staff)) out.strung.set(staff, { opens: opens.slice(0, n), capo: num(s, 'capo'), lines: num(s, 'staff-lines') });
         }
         if (move) { const by = num(move, 'octave-change'); out.moved = { steps: num(move, 'diatonic') + 7 * by, semis: num(move, 'chromatic') + 12 * by }; }
-      } else if (x.nodeName === 'backup') t -= num(x, 'duration') / div * Q;
+      } else if (x.nodeName === 'print') { if (x.getAttribute('new-system') === 'yes') bar.nl = true; } else if (x.nodeName === 'backup') t -= num(x, 'duration') / div * Q;
       else if (x.nodeName === 'forward') t += num(x, 'duration') / div * Q;
       else if (x.nodeName === 'barline') {
         const e = kid(x, 'ending'), r = kid(x, 'repeat');
@@ -345,6 +345,9 @@ export function fromXML(doc) {
   if (own('colors') === 'yes') said.colors = true;
   const hands = readShapes(own('shapes'));
   if (hands) said.shapes = hands;
+  if (PER.includes(Number(own('lines')))) said.per = Number(own('lines'));
+  // Other programs say where every line of theirs starts, whether or not anyone chose it.
+  if (text(doc, 'encoding > software') !== 'Notation Station') for (const { bars } of read) for (const bar of bars) delete bar.nl;
   if (own('below')) said.below = doc.querySelector('miscellaneous-field[name="below"]').textContent.trimEnd().slice(0, MOST_BELOW);
   if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) said.chordsBy = by;
   if (loud && Number(loud) !== LEVEL) said.chordsLevel = Math.min(100, Number(loud));
@@ -430,7 +433,7 @@ export function tuneFrom(read, { tempo: quick, ...said }, lost) {
       if (bar.implicit && m && len < bar.size) M.cont = true;
       if (len !== full(tune, m)) M.len = len;
     }
-    for (const k of ['sec', 'sign', 'jump', 'dbl']) if (says(k, m)) M[k] = says(k, m);
+    for (const k of ['sec', 'sign', 'nl', 'jump', 'dbl']) if (says(k, m)) M[k] = says(k, m);
     // One as long as the pickup would leave it has a signature only by changing, and changing back.
     if (own && !crooked({ ...tune, measures: [...tune.measures, first.bars[m + 1]] }, m)) { M.time = bar.time; if (len === full(tune, m)) delete M.len; }
     if (M.re || m === first.bars.length - 1) delete M.dbl;

@@ -1,7 +1,7 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
+import { Q, VALUES, MODES, CLEFS, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
 import { jumpFrom, signFrom, jumpText } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
@@ -519,7 +519,7 @@ export function tunesIn(all) {
 /* ---- A tune as ABC ---- */
 
 const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H' };
-const PER_LINE = 4, BENT = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }, TAP = 'B';           // TAP: the one line of a rhythm
+const BENT = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }, TAP = 'B';           // TAP: the one line of a rhythm
 
 const words = (s) => String(s).replace(/[\\%]/g, '\\$&').replace(/\s+/g, ' '), inQuotes = (s) => `"${words(s).replace(/"/g, '”')}"`;
 /* A length, as so many of the unit: '', '2', '/', '3/2'. */
@@ -644,7 +644,7 @@ function written(all, unit) {
   let on = 0;
   bars.forEach((M, m) => {
     const part = (!m && !!tune.pickup) || !!M.cont;
-    if (!m || M.sec || M.sign === 'coda' || (!part && on === PER_LINE)) { rows.push([]); on = 0; }
+    if (!m || M.nl || M.sec || M.sign === 'coda' || (!part && on === perLine(tune))) { rows.push([]); on = 0; }
     rows.at(-1).push(m);
     if (!part) on++;
   });

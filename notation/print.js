@@ -2,11 +2,11 @@
    what's under it, and a QR code that opens it if that's asked for. The print window can save them as a PDF. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
+import { perLine } from './tune.js';
 import { laid } from './chords.js';
 import { h, svg as drawing } from './parts.js';
 
 const WIDE = 816;                          // a Letter page's width, at 96 to the inch
-const PER_LINE = 4;                        // measures on a line, when that many fit
 const SIZES = [0.8, 0.72, 0.65];           // the music's size: a staff 8.5 mm tall, 7.6 or 6.9
 const EDGE = 52;                           // the margin, as WIDE
 const TITLE = 4, GAP = 2;                  // how tall a title is, and how far under the code the music starts, in staff spaces
@@ -97,7 +97,7 @@ async function fill(O, host, tune, size, code) {
   // One without a title keeps their place at the top: the drawer would write a title of its own.
   const shown = tune.title || !(code || row) ? tune : { ...tune, title: '\u00a0' };
   // The last line is as wide as the rest when it's as long.
-  const draw = () => drawLines(O, osmd, shown, PER_LINE, { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
+  const draw = () => drawLines(O, osmd, shown, perLine(tune), { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
   await draw();
   // A long title is as big as fits, beside the code if there is one.
   const room = (WIDE - 2 * (EDGE + wide)) / unit, long = osmd.GraphicSheet.Title?.PositionAndShape.Size.width || 0;

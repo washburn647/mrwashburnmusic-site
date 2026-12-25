@@ -79,7 +79,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-tools .ns-play { min-width: 56px; }
 .ns-tools.small { column-gap: 10px; }
 .ns-tools.small button { min-width: 37px; padding: 0 3px; }
-.ns-tools.small button:is([data-id="section"], [data-id="text"]) { font-size: 16px; padding: 0 9px; }
+.ns-tools.small button:is([data-id="section"], [data-id="text"], [data-id="line"]) { font-size: 16px; padding: 0 9px; }
 .ns-tools button:is([data-id="dc"], [data-id="ds"], [data-id="fine"], [data-id="to"]) { grid-auto-flow: column; font: italic 700 18px "Times New Roman", Times, serif; padding: 0 7px; }
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }

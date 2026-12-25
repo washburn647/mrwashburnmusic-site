@@ -1,9 +1,10 @@
 /* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), the
-   chords' shapes (chords.js), and how big the music is. All but the last are the tune's, so they go
-   along when it's shared or printed; in a shared one (view.js) they're the reader's to change. How
-   big it is, is this device's. */
+   chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
+   last are the tune's, so they go along when it's shared or printed; in a shared one (view.js) they're
+   the reader's to change. How big it is, is this device's. */
 import { h, remember, recall } from './parts.js';
 import { NAMES } from './names.js';
+import { PER, perLine } from './tune.js';
 import { TABS, CAPO, usual, made, setTab } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { HANDS, chordsIn, shapesFor } from './chords.js';
@@ -39,6 +40,7 @@ export function looks(tune, change, sized, staff) {
   }
   const tabs = strung('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`])], tab, (to) => setTab(tune, staff(), to), (is) => usual(is, tune.key, tune.mode));
   const hands = strung('Chord shapes', [['', 'No chord shapes'], ...Object.entries(HANDS).map(([k, name]) => [k, `${name} chords`])], () => tune.shapes, (to) => { if (to) tune.shapes = to; else delete tune.shapes; }, (is) => shapesFor(tune, is));
+  const lines = pick('Measures on a line', PER.map((n) => [n, `${n} measure${n > 1 ? 's' : ''} a line`]), (n) => { delete tune.per; if (Number(n) !== perLine(tune)) tune.per = Number(n); });
   const at = button('', () => go(1), { class: 'ns-rate' });
   const step = (by) => go(SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(look.size) + by))]);
   const smaller = button('−', () => step(-1), { 'aria-label': 'Smaller' }), bigger = button('+', () => step(1), { 'aria-label': 'Bigger' });
@@ -51,7 +53,7 @@ export function looks(tune, change, sized, staff) {
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, tabs.all, hands.all, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
     fill() {
       for (const [k, b] of names) b.setAttribute('aria-pressed', tune.names === k);
       colors.setAttribute('aria-pressed', !!tune.colors);
@@ -59,6 +61,7 @@ export function looks(tune, change, sized, staff) {
       tabs.isS.hidden = its().struck;
       hands.fill();
       hands.isS.hidden = !tune.shapes && !chordsIn(tune).length;
+      lines.value = perLine(tune);
     },
   };
   say();

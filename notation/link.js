@@ -7,6 +7,7 @@
      { v: 1, t: title, c: composer, k: key, m: mode, s: '4/4', q: tempo, p: pickup, b: bars, h: chords,
        y: who plays the chords, z: how loud, f: swing, n: what's under the notes (NAMES), d: 1 when
        they're in color, a: sections [[measure, name]],
+       o: how many measures go on a line, r: the measures that start a new one,
        u: changes [[measure, { s, k, m, q }]], x: words over a staff [[measure, ticks, words, line]],
        w: what's under the music,
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
@@ -24,7 +25,7 @@
    the next's, and a space between events. s: the strings the same way, of the notes he has put on one
    (1 the tab's top line, 0 for the others in the event).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
-import { VALUES, MODES, CLEFS, MOST_BELOW, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy } from './tune.js';
+import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST } from './staves.js';
@@ -68,9 +69,10 @@ export function toText(tune) {
   });
   /* What some of the measures have: [[measure, …]], or nothing. */
   const at = (of) => { const list = measures.flatMap((M, m) => of(M, m).map((x) => [m, ...x])); return list.length ? list : undefined; };
+  const lined = measures.flatMap((M, m) => (M.nl ? m : []));
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
-    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, g: tune.shapes && sayShapes(tune.shapes), w: tune.below,
+    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below,
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
@@ -156,7 +158,7 @@ export function fromText(text) {
   if (x?.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: signature(x.s), tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
-  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, shapes: x.g === undefined ? undefined : readShapes(string(x.g)), below: string(x.w).replace(/[^\P{Cc}\n]/gu, ' ').trimEnd().slice(0, MOST_BELOW) }));
+  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: string(x.w).replace(/[^\P{Cc}\n]/gu, ' ').trimEnd().slice(0, MOST_BELOW) }));
   const bars = pieces(x.b), M = tune.measures;
   const changes = listed(x.u, (c) => some({ time: c?.s === undefined ? undefined : signature(c.s), key: c?.k === undefined ? undefined : whole(c.k, -7, 7), mode: c?.k === undefined ? undefined : named(c.m, MODES, 'major'), tempo: c?.q === undefined ? undefined : whole(c.q, 20, 300) }));
   x.l.forEach((l, v) => {
@@ -195,6 +197,7 @@ export function fromText(text) {
     if (chordOf(name)?.name !== name || !M[m] || t >= cap(tune, m)) no();
     M[m].chords.push({ t: Number(t), name });
   }));
+  for (const m of x.r === undefined ? [] : Array.isArray(x.r) ? x.r : no()) (M[whole(m, 1, MOST_BARS)] || no()).nl = true;
   for (const [m, name] of listed(x.a, (s) => words(s, 30))) if (name) (M[m] || no()).sec = name;
   for (const [m, t, said, v = 0] of x.x === undefined ? [] : Array.isArray(x.x) ? x.x : no()) {
     if (!M[m] || whole(t, 0, 999999) >= cap(tune, m) || whole(v, 0, count(tune) - 1) !== headOf(tune, v)) no();

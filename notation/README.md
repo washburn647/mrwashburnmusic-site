@@ -32,9 +32,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `abc.js`: ABC as a tune (`fromABC`, by way of `read.js`), a tune as ABC (`toABC`), and which tunes are
   in a text (`tunesIn`).
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
-  word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
-  lines stay put while he types, and cuts a line in half when that's too much to fit. A section, or a
-  coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
+  word under a finger. `lines.js` keeps it to so many measures a line, four unless he says (fewer on a
+  narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
+  fit. A section, or a coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
   tempos (`setSigns`, `untangle`).
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
@@ -127,6 +127,8 @@ the one just written; with something picked, both are for that.
 - **𝄋, 𝄌, D.C., D.S., Fine, To 𝄌** and a double bar. A D.C. says "al Fine" or "al Coda" by itself, once
   there's one to go to. It's played as musicians do: back once, with the repeats left out (the second
   ending, if there are two), to the Fine, or from To Coda to the coda.
+- **New line** (Enter) starts a line of music there. The View menu has how many measures go on a line,
+  4 unless he picks another (`per`): fewer when that's too many to fit, and on a narrow screen.
 - **From here** has the key, time signature and tempo from that measure to the next change. Another
   time signature bars the notes again up to there. The row over the music has what the tune starts in.
 

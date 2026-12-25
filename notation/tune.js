@@ -12,6 +12,7 @@
      and rhythm? (only its rhythm is shown, on one line, and tapped on hit?, one of HITS: the notes
        keep their pitches, for when it isn't). On a staff whose clef is 'drums' a note is one of KIT's
        (sounds.js), n where it is and a how it's played
+     and how many measures go on a line: per? (4, unless it says)
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
        note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
        music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
@@ -20,8 +21,8 @@
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
      and what form.js puts on one: sec? (the section that starts on it: 'A'), sign? ('segno' or
-       'coda', where it starts), jump? ('dc', 'ds', 'fine' or 'to', where it ends), dbl? (it ends with
-       a double bar), texts?: [{ t, text, v? }] (words over a staff, v being its first line when it
+       'coda', where it starts), nl? (it starts a new line), jump? ('dc', 'ds', 'fine' or 'to', where
+       it ends), dbl? (it ends with a double bar), texts?: [{ t, text, v? }] (words over a staff, v being its first line when it
        isn't the top one).
      From a measure on, till the next that says so, there can be another time?, tempo?, or key? and
        mode?. The first has none: the tune's are its own.
@@ -60,6 +61,9 @@ export const CLEFS = {
   treble8: { name: 'Treble, octave down', sign: 'G', line: 2, octave: -1, top: 31 },
   drums: { name: 'Drum set', sign: 'percussion', top: 38 },
 };
+/** How many measures go on a line, when that many fit; and how many he can choose. */
+export const perLine = (tune) => tune.per || 4;
+export const PER = [1, 2, 3, 4, 5, 6, 8];
 /** How much there can be under the music, in characters. */
 export const MOST_BELOW = 4000;
 export const onDrums = (tune) => tune.clef === 'drums';
@@ -437,7 +441,7 @@ export function addMeasure(tune, m) {
 }
 /* What starts with a measure that goes starts with the next one, unless that has its own. */
 function handOn(M, N) {
-  for (const what of [['sec'], ['sign'], ['time'], ['tempo'], ['key', 'mode']]) if (N[what[0]] === undefined && M[what[0]] !== undefined) for (const k of what) N[k] = M[k];
+  for (const what of [['sec'], ['sign'], ['nl'], ['time'], ['tempo'], ['key', 'mode']]) if (N[what[0]] === undefined && M[what[0]] !== undefined) for (const k of what) N[k] = M[k];
 }
 export function deleteMeasure(tune, m) {
   const M = tune.measures[m], N = tune.measures[m + 1];
@@ -452,6 +456,7 @@ export function deleteMeasure(tune, m) {
 export function settle(tune) {
   const [first, ...rest] = tune.measures;
   for (const k of ['key', 'mode', 'time', 'tempo']) if (first[k] !== undefined) { tune[k] = first[k]; delete first[k]; }
+  delete first.nl;
   rest.forEach((M, k) => {
     if (M.time && String(M.time) === String(timeAt(tune, k))) delete M.time;
     if (M.key !== undefined && M.key === keyAt(tune, k) && M.mode === modeAt(tune, k)) { delete M.key; delete M.mode; }
@@ -642,7 +647,7 @@ function inARow(measures) {
   return out;
 }
 /* What a measure has where it starts, and where it ends. */
-const STARTS = ['sec', 'sign', 'key', 'mode', 'tempo'], ENDS = ['jump', 'dbl'];
+const STARTS = ['sec', 'sign', 'nl', 'key', 'mode', 'tempo'], ENDS = ['jump', 'dbl'];
 function barAgain(tune, time) {
   const old = tune.measures, pickup = tune.pickup, streams = every(tune).map((L) => inARow(L.measures));
   let total = 0;

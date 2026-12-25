@@ -209,7 +209,7 @@ function frame(whole, last, lines) {
   return tune.measures.map((M, m) => {
     const part = (m === 0 && !!tune.pickup) || !!M.cont;
     if (!part) number++;
-    const open = `<measure number="${part ? (m ? `X${number}` : 0) : number}"${part ? ' implicit="yes"' : ''}>${lines?.has(m) ? '<print new-system="yes"/>' : ''}`;
+    const open = `<measure number="${part ? (m ? `X${number}` : 0) : number}"${part ? ' implicit="yes"' : ''}>${(lines ? lines.has(m) : tune.measures[m].nl) ? '<print new-system="yes"/>' : ''}`;
     // One that's crooked has a signature that says so, and one split in two says what both halves come to.
     const size = tune.measures[m + 1]?.cont ? cap(tune, m) + cap(tune, m + 1) : crooked(tune, m) ? cap(tune, m) : full(tune, m);
     const sign = M.cont ? shown : size === full(tune, m) ? timeAt(tune, m) : ownTime(tune, m, size);
@@ -276,7 +276,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   const used = ({ v, two, sound }) => sound === 'drums' && drumsIn((two ? [v, v + 1] : [v]).flatMap((w) => line(tune, w).measures.slice(0, last + 1).flatMap((M) => M.ev)));
   const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : s.rhythm ? 'Rhythm' : s.struck ? 'Drums' : 'Melody'))}</part-name>${played(s, p, used(s))}</score-part>`);
   // What only we have.
-  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', shapes: tune.shapes && sayShapes(tune.shapes), below: tune.below && esc(tune.below) })
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', shapes: tune.shapes && sayShapes(tune.shapes), lines: tune.per, below: tune.below && esc(tune.below) })
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`

@@ -9,7 +9,8 @@ import * as S from '../notation/staves.js';
 import * as K from '../notation/marks.js';
 import { performance as perform } from '../notation/perform.js';
 import { toXML } from '../notation/xml.js';
-import { pack, unpack } from '../notation/link.js';
+import { toABC } from '../notation/abc.js';
+import { pack, unpack, toText, fromText } from '../notation/link.js';
 import { music, chords, fill, station, type, kept, settled } from './notation-page.mjs';
 
 /* A tune with these on its measures, a comma between two: '|:' and ':|', '1' or '2' for an ending,
@@ -236,6 +237,25 @@ test('a link with the shape of a tune still opens as it was', async () => {
 const drawn = async (p, text) => { const b = await p.locator('.ns-paper text', { hasText: new RegExp(`^${text}$`) }).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const shape = (tune) => tune.measures.map(({ sec, sign, jump, dbl, texts }) => [sec, sign, jump, dbl && '||', ...(texts || []).map((x) => `${x.t}"${x.text}"`)].filter(Boolean).join(' ') || '-');
 
+test('how many measures go on a line, and where one starts: kept in a link, and on the lines of the ABC', () => {
+  const tune = T.newTune({ measures: 10 });
+  fill(tune, Array(10).fill('C5:192').join(' '));
+  const lines = (t) => toABC(t).split('\n').map((x) => x.split('c8').length - 1).filter(Boolean);
+  assert.deepEqual(lines(tune), [4, 4, 2]);
+  tune.measures.length = 10;
+  tune.per = 3;
+  F.toggle(tune, 4, 'nl');
+  assert.deepEqual(lines(tune), [3, 1, 3, 3]);
+  assert.deepEqual(fromText(toText(tune)), tune);
+  // One that's taken out leaves its line to start with the next; the first measure needs none.
+  T.deleteMeasure(tune, 4);
+  assert.deepEqual(lines(tune), [3, 1, 3, 2]);
+  for (let k = 0; k < 4; k++) T.deleteMeasure(tune, 0);
+  assert.deepEqual([tune.measures.length, tune.measures.some((M) => M.nl)], [5, false]);
+  // A link from a page that's newer than this one, with more to choose from, has the usual four.
+  assert.equal(fromText(JSON.stringify({ ...JSON.parse(toText(tune)), o: 40 })).per, undefined);
+});
+
 test('from the keyboard: a section where the next note goes, words over the note he’s on, and typing D.C. al Fine is one', async () => {
   const p = await at.fresh({ viewport: { width: 1280, height: 900 } });
   await type(p, 'm 5 d e f g m a b c d e');
@@ -392,4 +412,56 @@ test('a key signature is drawn in every mode, at the start of each line and wher
     assert.deepEqual([drawn[0], drawn.length > 2, drawn], [2, true, major], mode);
   }
   await at.done(p);
+});
+
+/* How many measures there are on each line of the first staff. */
+const perLine = (p) => p.evaluate(() => { const at = new Map(); for (const el of document.querySelectorAll('.ns-paper .staffline')) at.set(el, el.querySelectorAll('.vf-measure').length); return [...at.values()].join(' '); });
+
+test('Enter starts a line where the next note goes; the View menu has how many measures go on one, and so has a shared tune’s', async () => {
+  const p = await at.fresh({ viewport: { width: 1180, height: 820 } });
+  await type(p, '6 ' + Array(16).fill('D').join(' '));
+  await settled(p);
+  assert.equal(await perLine(p), '4 4 1', 'and an empty one to write in');
+  const newLine = p.locator('button[data-id="line"]');
+  await p.click('button:text-is("Form")');
+  // The button lets go of the keyboard a moment after it's clicked.
+  await p.waitForFunction(() => document.activeElement === document.body);
+  await type(p, 'Home');
+  assert.equal(await newLine.isDisabled(), true, 'the first line starts there anyway');
+  await type(p, 'Enter Control+ArrowRight Control+ArrowRight Enter');
+  await settled(p);
+  assert.deepEqual([await perLine(p), await newLine.getAttribute('aria-pressed')], ['2 4 3', 'true']);
+  await p.click('summary:text-is("View")');
+  await p.selectOption('[aria-label="Measures on a line"]', '6');
+  await settled(p);
+  assert.equal(await perLine(p), '2 6 1');
+  const tune = await kept(p);
+  assert.deepEqual([tune.per, tune.measures.findIndex((M) => M.nl)], [6, 2]);
+  // A file keeps them. Another program's says where all its lines are, and those are only how it came out.
+  const back = (xml) => p.evaluate(async (xml) => { const { fromXML } = await import('/notation/read.js'), { tune } = fromXML(new DOMParser().parseFromString(xml, 'application/xml')); return [tune.per, tune.measures.flatMap((M, m) => (M.nl ? m : []))]; }, xml);
+  assert.deepEqual(await back(toXML(tune)), [6, [2]]);
+  assert.deepEqual(await back(toXML(tune).replace('<software>Notation Station', '<software>Another').replace(/<misc.*misc[^>]*>/, '')), [undefined, []]);
+  await p.selectOption('[aria-label="Measures on a line"]', '4');
+  await p.keyboard.press('Escape');
+  await type(p, 'Enter');
+  await settled(p);
+  const now = await kept(p);
+  assert.deepEqual([await perLine(p), now.per, now.measures.some((M) => M.nl)], ['4 4 1', undefined, false]);
+  await at.done(p);
+
+  const q = await at.page({ viewport: { width: 1180, height: 820 } });
+  await q.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+  await q.waitForSelector('.ns-view[data-drawn]');
+  assert.equal(await perLine(q), '2 6');
+  await q.click('summary:text-is("View")');
+  await q.selectOption('[aria-label="Measures on a line"]', '3');
+  await q.waitForFunction(() => document.querySelectorAll('.ns-paper .staffline').length === 3);
+  assert.equal(await perLine(q), '2 3 3');
+  // On a phone, half as many.
+  await q.selectOption('[aria-label="Measures on a line"]', '8');
+  await q.waitForFunction(() => document.querySelectorAll('.ns-paper .staffline').length === 2);
+  await q.setViewportSize({ width: 390, height: 800 });
+  await q.waitForFunction(() => document.querySelectorAll('.ns-paper .staffline').length > 2);
+  assert.equal(await perLine(q), '2 4 2');
+  await at.done(q);
 });

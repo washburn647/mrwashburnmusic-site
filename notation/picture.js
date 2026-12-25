@@ -2,7 +2,7 @@
    chords' shapes if it shows them, on white, cut close. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
-import { excerpt } from './tune.js';
+import { excerpt, perLine } from './tune.js';
 import { pinned } from './tab.js';
 import { laid } from './chords.js';
 import { putShapes } from './print.js';
@@ -28,7 +28,7 @@ export async function picture(tune, from, to) {
     r.PageLeftMargin = 2.4;
     r.PageRightMargin = 1;
     r.MinimumDistanceBetweenSystems = 6;
-    await drawLines(O, osmd, piece, 4, { zoom: 1, before: (full) => { r.StretchLastSystemLine = full; } });
+    await drawLines(O, osmd, piece, perLine(piece), { zoom: 1, before: (full) => { r.StretchLastSystemLine = full; } });
     const svg = host.querySelector('svg'), { x: left, y: top } = svg.getBBox(), row = laid(piece, WIDE - 40);
     if (row) putShapes(svg, row, left, top - row.height - 12);
     const box = svg.getBBox(), width = Math.ceil(box.width + 2 * EDGE), height = Math.ceil(box.height + 2 * EDGE);

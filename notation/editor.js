@@ -41,7 +41,7 @@ const HELP = [[
   ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
 ], [
   ['S', 'Slur'], ['K', 'Chord'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
-  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'],
+  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
   ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
@@ -519,6 +519,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   const sectionB = btn('Section', 'Section', () => change(() => F.section(tune, startBar())), { key: 'M', id: 'section' });
   const textB = btn('Text', 'Text', () => openOver(), { key: 'W', id: 'text' });
+  const lineB = btn('New line', 'New line', () => { if (startBar()) change(() => F.toggle(tune, startBar(), 'nl')); }, { key: 'Enter', id: 'line' });
   const signB = Object.keys(F.SIGNS).map((k) => [k, btn(F.SIGNS[k], icon(SIGN[k]), () => putSign(k), { id: k })]);
   const jumpB = Object.keys(F.JUMPS).map((k) => [k, btn(F.JUMPS[k], k === 'to' ? ['To', icon(SIGN.coda)] : F.JUMPS[k], () => putJump(k), { id: k })]);
   const dblB = btn('Double bar', svg('0 0 24 32', DOUBLE), () => change(() => F.toggle(tune, bars()[1], 'dbl')), { id: 'dbl' });
@@ -559,7 +560,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tempoHere = tempoPick('Tempo from here', (tempo) => change(() => { const m = startBar(); T.setTempo(tune, tempo || T.tempoAt(tune, Math.max(0, m - 1)), m); }));
   const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el));
   const formRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Form' },
-    h('span', {}, sectionB, textB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB), h('span', {}, hereM));
+    h('span', {}, sectionB, textB, lineB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB), h('span', {}, hereM));
 
   /* The piano, from under the staff to over it, each black key spelled as the key would; and for a
      staff with a tab, the neck of what that's for. */
@@ -889,7 +890,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!playing) light(e ? [e] : []);
     const from = startBar(), N = tune.measures[from];
     on(rsB, N.rs); on(reB, M.re);
-    on(sectionB, N.sec); on(dblB, M.dbl);
+    on(sectionB, N.sec); on(lineB, N.nl); on(dblB, M.dbl);
+    lineB.disabled = !from;
     on(textB, F.textAt(tune, overAt()));
     signB.forEach(([k, b]) => on(b, N.sign === k));
     jumpB.forEach(([k, b]) => on(b, M.jump === k));
@@ -1150,7 +1152,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
-        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, I: openFingers, M: () => sectionB.click(), W: openOver, P: toggle, U: () => voice(false), L: () => voice(true),
+        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
