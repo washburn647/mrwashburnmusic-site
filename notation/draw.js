@@ -187,13 +187,13 @@ export async function sheet(host) {
     return { x: M.ev[i].full ? box.rest : into, into, top, bottom, sp: box.sp, box };
   }
 
-  /* A time in a measure, all the way down the staves, for the band that goes along as it plays. */
-  function moment(tune, { m, at }) {
+  /* A time in a measure, all the way down the staves, for the band that goes along as it plays; or only on the first. */
+  function moment(tune, { m, at }, first = false) {
     const b = boxes[m], M = tune.measures[m];
     if (!b || !M) return null;
-    const here = Array.from({ length: count(tune) }, (_, v) => ({ k: staffOf(tune, v), e: evOf(M, v)[starts({ ev: evOf(M, v) }).indexOf(at)] })).filter(({ k, e }) => e && b.on[k]);
+    const here = Array.from({ length: count(tune) }, (_, v) => ({ k: staffOf(tune, v), e: evOf(M, v)[starts({ ev: evOf(M, v) }).indexOf(at)] })).filter(({ k, e }) => e && b.on[k] && !(first && k));
     if (!here.length) return null;
-    const reach = b.on.map((s, k) => tall(s, here.flatMap((q) => (q.k === k ? q.e.p : []))));
+    const reach = (first ? b.on.slice(0, 1) : b.on).map((s, k) => tall(s, here.flatMap((q) => (q.k === k ? q.e.p : []))));
     return { x: here.every(({ e }) => e.full) ? b.on[here[0].k].rest : xAt(m, at), top: reach[0][0], bottom: reach.at(-1)[1], sp: b.sp };
   }
 

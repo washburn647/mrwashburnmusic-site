@@ -42,7 +42,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns.few .ns-under:placeholder-shown { display: none; }
 /* The tools would cover the line being typed. */
 .ns:has(textarea.ns-under:focus) .ns-foot { position: static; }
-.ns-band, .ns-line, .ns-now, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
+.ns-band, .ns-line, .ns-now, .ns-voice, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
 .ns-marks div { margin: 0; background: #CFE0F2; border-radius: 8px; }
 /* What stays as it is in an activity. */
 .ns-stays div { background: #ECE8DC; }
@@ -51,7 +51,10 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-line { background: #C46A5A; border-radius: 3px; animation: ns-blink 1.1s steps(1) infinite; }
 .ns.second .ns-line { background: #4E8A54; }
 .ns.second .ns-band { background: #CDE6CB; }
-.ns-now { background: #F6DFA6; border-radius: 8px; }
+.ns-now, .ns-voice { background: #F6DFA6; border-radius: 8px; }
+.ns-voice.v2 { background: #C6E3C4; }
+.ns-voice.v3 { background: #F6CDD6; }
+.ns-voice.v4 { background: #D7D1F2; }
 @keyframes ns-blink { 60% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .ns-line { animation: none; } }
 .ns-ghost, .ns-quick { border-radius: 50%; background: var(--blue); opacity: .55; transform: translate(-50%, -50%) rotate(-20deg); }
@@ -106,12 +109,13 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-menu.down .ns-keys button { min-width: 52px; text-align: center; font-weight: 600; }
 /* What it sounds like (mix.js): a line for each staff and the chords, and how it's played back. */
 .ns-menu > .ns-sound { gap: 8px; width: max-content; padding: 12px; }
-.ns-mix { display: grid; grid-template-columns: 170px 120px; gap: 8px 12px; align-items: center; }
-.ns-mix.many { grid-template-columns: auto 170px 120px; }
+.ns-mix { display: grid; grid-template-columns: minmax(170px, 1fr) 120px; gap: 8px 12px; align-items: center; }
+.ns-mix.many { grid-template-columns: auto minmax(170px, 1fr) 120px; }
 .ns-mix span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-mix select, .ns-look select, .ns-here select, .ns-here input { box-sizing: border-box; min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
 .ns-menu > div .ns-mix input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; accent-color: var(--ink); }
-.ns-mix .ns-swing { grid-column: 1 / -1; }
+.ns-mix .ns-wide { grid-column: 1 / -1; }
+.ns-round { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
 /* Another key, time or tempo from a measure on. */
 .ns-menu > .ns-here { gap: 6px; width: max-content; padding: 10px; }
 .ns-here .ns-tempo input { flex: 1; }

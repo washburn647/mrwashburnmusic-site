@@ -4,6 +4,7 @@ import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, start
 import { order } from './form.js';
 import { staves } from './staves.js';
 import { strums } from './backing.js';
+import { together } from './round.js';
 
 const LOUD = { pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6 };
 const SWELL = 1.4;                          // how much a hairpin changes when no dynamic says
@@ -88,9 +89,18 @@ function within(all, [a, b], from) {
     chords; or no further than the measures bars, [first, last]. Tied notes are one; gate is how much
     of its length a note sounds for, and vol how loud it is (1 as usual). The chords' notes have late,
     how many seconds after t they are, instead of a line; and an open hi-hat's has ring, how long till
-    the hi-hat's played again. */
+    the hi-hat's played again. All of it's a round, if the tune is (round.js). */
 export function performance(tune, from = 0, only = null, bars = null) {
-  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], chords = [], beats = [];
+  if (!tune.round || only || bars) return once(tune, from, only, bars);
+  // Nothing's held in one, or the voices would part.
+  const even = structuredClone(tune);
+  for (const M of even.measures) for (const ev of [M.ev, ...(M.lines || [])]) for (const e of ev) if (e.marks) e.marks = e.marks.filter((x) => x !== 'fermata');
+  return together(even, once(even), once(even, 0, null, null, true), from);
+}
+/* The tune by itself; played: when each of its measures starts, [{ m, t }]. more: there's more after it, so the
+   last chord isn't left to ring. */
+function once(tune, from = 0, only = null, bars = null, more = false) {
+  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], chords = [], beats = [], played = [];
   const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v);
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   let t = 0, held = new Map(), was = -1;
@@ -98,6 +108,7 @@ export function performance(tune, from = 0, only = null, bars = null) {
   for (const [nth, m] of list.entries()) {
     if (m !== was + 1) held = new Map();       // a tie doesn't follow a repeat back
     was = m;
+    played.push({ m, t: t / Q });
     const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v))), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
     // Only what's selected: from where that starts, to where it ends.
     let a = 0, b = size;
@@ -136,9 +147,9 @@ export function performance(tune, from = 0, only = null, bars = null) {
     }
     for (const [at, played] of [...times].sort((x, y) => x[0] - y[0])) steps.push({ t: (t + played - when(a)) / Q, m, at });
     if (!only) {
-      const on = chordOn(whole, m);
-      for (const c of [...(on ? [{ t: 0, name: on }] : []), ...M.chords.filter((x) => x.t)]) chords.push({ t: (t + when(c.t)) / Q, name: c.name });
-      const sung = nth === list.length - 1 && !bars ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
+      const is = chordOn(whole, m);
+      for (const c of [...(is ? [{ t: 0, name: is }] : []), ...M.chords.filter((x) => x.t)]) chords.push({ t: (t + when(c.t)) / Q, name: c.name });
+      const sung = nth === list.length - 1 && !bars && !more ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
       for (const { t: at, len, midi: key, vol, late } of strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
     }
     const beat = pulse(whole, m), ph = phase(whole, m);
@@ -148,5 +159,5 @@ export function performance(tune, from = 0, only = null, bars = null) {
   notes.sort((x, y) => x.t - y.t);
   const hats = notes.map((x) => { const on = x.v !== undefined && staffAt(x.v); return on && on.sound === 'drums' && /hat/.test(drumAt(x.midi)?.file) && { x, on, open: /open/.test(drumAt(x.midi).file) }; }).filter(Boolean);
   hats.forEach(({ x, on, open }, k) => { const next = open && hats.slice(k + 1).find((y) => y.on === on && y.x.t > x.t); if (next) x.ring = next.x.t - x.t; });
-  return { notes, steps, chords, beats, length: t / Q };
+  return { notes, steps, chords, beats, played, length: t / Q };
 }

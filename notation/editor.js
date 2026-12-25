@@ -29,7 +29,7 @@ import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } fr
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, menus, voices, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -862,7 +862,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const arrange = arranger(tune, { at: () => startBar(), some: () => sel && bars(), v: () => v, added: (w) => { if (w <= v) v++; }, change, say });
   const arrangeM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'Arrange'), arrange.el);
   const { how, rate, loop, quicker, clicks } = controls((x) => playing?.set(x));
-  const mix = mixer(tune, (fn, join) => { change(fn, { join, heard: true }); playing?.mix(); });
+  const mix = mixer(tune, (fn, join, seen) => { change(fn, { join, heard: !seen }); playing?.mix(); if (seen && playing) start(0); });
   const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, quicker, clicks)));
   const look = looks(tune, (fn) => { change(fn); playing?.mix(); }, () => paint(), () => T.headOf(tune, v));
   /* How big it's drawn: as he has it on this device; or an activity, so that two measures or four fill a line. */
@@ -896,12 +896,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     h('button', { type: 'button', onclick: () => help.close() }, 'Close'));
   const paper = h('div', { class: 'ns-paper' });
   const band = h('div', { class: 'ns-band', hidden: true }), line = h('div', { class: 'ns-line', hidden: true });
-  const now = h('div', { class: 'ns-now', hidden: true }), ghost = h('div', { class: 'ns-ghost', hidden: true });
+  const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true });
   const marks = h('div', { class: 'ns-marks' }), stays = h('div', { class: 'ns-marks ns-stays' });
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
-  const area = h('div', { class: 'ns-sheet' }, stays, marks, band, now, line, paper, below, ghost, grips, callout);
+  const area = h('div', { class: 'ns-sheet' }, stays, marks, band, now, others, line, paper, below, ghost, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
@@ -1240,13 +1240,17 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* ---- Playing ---- */
 
   let asked = 0, loading = false;      // how many times something has begun or stopped, and is the last of them waiting for its sounds?
-  function halt() { asked++; loading = false; playing?.stop(); playing = null; now.hidden = true; chords.light(null); playB.textContent = 'Play'; light(target() ? [ev(target())] : []); }
-  /* The band goes along with the music, and lights what's sounding on his staff. */
+  function halt() { asked++; loading = false; playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); playB.textContent = 'Play'; light(target() ? [ev(target())] : []); }
+  /* The band goes along with the music, one for each voice of a round, and lights what's sounding on his staff. */
   function show(q) {
     if (gone) return;
+    const el = q.voice ? others[q.voice - 1] : now;
+    place(el, q.over ? null : page?.moment(tune, q, q.voice !== undefined), 2.6);
+    // The page goes with the first that's still singing.
+    if (el === [now, ...others].find((x) => !x.hidden)) follow(el);
+    if (q.voice) return;
+    if (q.over) { light([]); return; }
     const { v: head, two } = staff(), M = tune.measures[q.m];
-    place(now, page?.moment(tune, q), 2.6);
-    follow(now);
     light((two ? [head, head + 1] : [head]).map((w) => { const list = T.evOf(M, w); return list[T.indexAt({ ev: list }, q.at)]; }));
   }
   /* Plays from measure m on, or only what's said (as play() has it), unless something else is asked for before its

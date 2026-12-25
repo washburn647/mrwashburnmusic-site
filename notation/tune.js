@@ -12,6 +12,7 @@
      and rhythm? (only its rhythm is shown, on one line, and tapped on hit?, one of HITS: the notes
        keep their pitches, for when it isn't). On a staff whose clef is 'drums' a note is one of KIT's
        (sounds.js), n where it is and a how it's played
+     and round? ({ n, by, times }: it's sung as one, by n voices, round.js)
      and how many measures go on a line: per? (4, unless it says)
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
        note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
@@ -804,6 +805,7 @@ export function excerpt(tune, from, to) {
   if (tune.measures[from].cont) from--;
   if (tune.measures[to + 1]?.cont) to++;
   const out = structuredClone(tune);
+  delete out.round;
   if (to < lastUsed(tune)) out.more = true;
   Object.assign(out, { key: keyAt(tune, from), mode: modeAt(tune, from), time: timeAt(tune, from), tempo: tempoAt(tune, from), pickup: from ? 0 : tune.pickup });
   out.measures = out.measures.slice(from, to + 1);

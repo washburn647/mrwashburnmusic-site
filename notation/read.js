@@ -9,6 +9,7 @@ import { HOLES } from './holes.js';
 import { LEVEL, STICKS, KIT, soundFrom, soundCalled, hitFrom, kitFrom } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { readShapes } from './chords.js';
+import { roundFrom } from './round.js';
 
 const STEPS = 'CDEFGAB';
 const kid = (el, tag) => [...el.children].find((c) => c.nodeName === tag);
@@ -64,6 +65,8 @@ const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 
    note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
 function readPart(part, lost) {
   const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [] };
+  // Where our own rounds come in is found from what the round is (round.js).
+  const numbered = part.ownerDocument.querySelector('miscellaneous-field[name="round"]') ? 'words[enclosure="circle"]' : null;
   const lineOf = (staff, voice) => {
     const id = `${staff} ${voice}`;
     if (!out.lines.has(id)) out.lines.set(id, { staff, voice: parseInt(voice, 10) || 0, bars: [], open: new Map(), graces: [] });
@@ -117,7 +120,7 @@ function readPart(part, lost) {
         const said = [...x.children].map((d) => [...d.querySelectorAll('words')].map((w) => w.textContent).join('')).join(' ').replace(/\s+/g, ' ').trim(), jump = jumpIn(kid(x, 'sound'), said), sign = x.querySelector('segno, coda')?.nodeName;
         if (jump) bar.jump = jump; else if (sign) Object.assign(bar, { sign, meant: !!kid(x, 'sound')?.hasAttribute(sign) });
         if (text(x, 'rehearsal')) bar.sec = text(x, 'rehearsal').slice(0, 30);
-        if (said && !jump && !(sign && /^(segno|coda)$/i.test(said))) bar.texts.push({ t: Math.round(offset(x)), text: said.slice(0, 80).trim(), staff: on.staff });
+        if (said && !jump && !(numbered && x.querySelector(numbered)) && !(sign && /^(segno|coda)$/i.test(said))) bar.texts.push({ t: Math.round(offset(x)), text: said.slice(0, 80).trim(), staff: on.staff });
         if (quarters(x) && x.querySelector('metronome')?.getAttribute('print-object') !== 'no') (t ? next : bar).tempo = quarters(x);
         const how = DYNAMICS.find((d) => x.querySelector(`dynamics > ${d}`));
         if (how) out.loud.push({ t: when, how, ...on });
@@ -347,6 +350,8 @@ export function fromXML(doc) {
   const hands = readShapes(own('shapes'));
   if (hands) said.shapes = hands;
   if (PER.includes(Number(own('lines')))) said.per = Number(own('lines'));
+  const round = roundFrom(own('round').split(' ').map(Number));
+  if (round) said.round = round;
   // Other programs say where every line of theirs starts, whether or not anyone chose it.
   if (text(doc, 'encoding > software') !== 'Notation Station') for (const { bars } of read) for (const bar of bars) delete bar.nl;
   if (own('below')) said.below = doc.querySelector('miscellaneous-field[name="below"]').textContent.trimEnd().slice(0, MOST_BELOW);

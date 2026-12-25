@@ -11,7 +11,7 @@ import { looks } from './look.js';
 import { chordRow } from './shapes.js';
 import { staves } from './staves.js';
 import { line } from './tune.js';
-import { h, menus } from './parts.js';
+import { h, menus, voices } from './parts.js';
 
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change.
     Returns { ready, destroy }. */
@@ -28,16 +28,16 @@ export function view(host, tune, { lead = [], edit }) {
     // Let go, it goes on from there to the end.
     if (x.again !== undefined && bars) { bars = null; mark(); if (playing) start(here); }
   });
-  const mix = mixer(mine, (fn) => { fn(); playing?.mix(); });
+  const mix = mixer(mine, (fn, more, seen) => { fn(); playing?.mix(); if (seen) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, button('Save as MP3', () => { soundM.open = false; shareSound(mine, bars || undefined, how); }))));
   const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab || s.holes) || { v: 0 }).v);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
   const status = h('p', { class: 'ns-status', role: 'status' });
 
-  const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), marks = h('div', { class: 'ns-marks' });
+  const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
-  const area = h('div', { class: 'ns-sheet' }, marks, now, paper, tune.below && h('p', { class: 'ns-under' }, tune.below), grips);
+  const area = h('div', { class: 'ns-sheet' }, marks, now, others, paper, tune.below && h('p', { class: 'ns-under' }, tune.below), grips);
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM));
   const root = h('div', { class: 'ns ns-view' },
     h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
@@ -46,7 +46,7 @@ export function view(host, tune, { lead = [], edit }) {
 
   const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);
 
-  function halt() { playing?.stop(); playing = null; now.hidden = true; chords.light(null); playB.textContent = 'Play'; }
+  function halt() { playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); playB.textContent = 'Play'; }
   async function start(from) {
     if (starting) return;
     starting = true;
@@ -57,14 +57,16 @@ export function view(host, tune, { lead = [], edit }) {
       if (gone) halt();
     } finally { starting = false; }
   }
-  /* The band goes along with the music, and the page turns to keep the next line in sight. */
+  /* The band goes along with the music, one for each voice of a round, and the page turns to keep the next line in
+     sight, of the first that's still singing. */
   function show(q) {
-    here = q.m;
-    const k = !gone && page?.moment(mine, q);
-    now.hidden = !k;
+    const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && page?.moment(mine, q, q.voice !== undefined);
+    if (!q.voice && !q.over) here = q.m;
+    el.hidden = !k;
     if (!k) return;
-    Object.assign(now.style, { left: `${k.x - 1.3 * k.sp}px`, top: `${k.top}px`, width: `${2.6 * k.sp}px`, height: `${k.bottom - k.top}px` });
-    const r = now.getBoundingClientRect();
+    Object.assign(el.style, { left: `${k.x - 1.3 * k.sp}px`, top: `${k.top}px`, width: `${2.6 * k.sp}px`, height: `${k.bottom - k.top}px` });
+    if (el !== [now, ...others].find((x) => !x.hidden)) return;
+    const r = el.getBoundingClientRect();
     if (r.bottom + r.height > foot.getBoundingClientRect().top || r.top < 10) scrollBy({ top: r.top - 60, behavior: 'smooth' });
   }
 

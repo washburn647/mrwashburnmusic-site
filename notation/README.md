@@ -24,7 +24,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   `chords.js`: the shapes for its chords, and how they're drawn; `shapes.js`: the row of them over the
   music. `look.js`: the View menu, which has all of these.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
-  a harmony or a bordun. `arrange.js`: the Arrange menu, which has these.
+  a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -352,8 +352,8 @@ of the things in the Sound menu. Its notes keep their pitches, so pressed again 
 ## Sound
 
 The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
-guitar, a piano, a ukulele or nobody); swing; and how it's played back: slower or faster, on a loop,
-with clicks, and a measure of them first. The first three are the tune's own, kept in its file (as
+guitar, a piano, a ukulele or nobody); swing; a round; and how it's played back: slower or faster, on a loop,
+with clicks, and a measure of them first. All but the last are the tune's own, kept in its file (as
 other programs have them, apart from who plays the chords) and its link, and undone like anything
 else. A staff that's named Fiddle sounds like one, unless it has had another sound picked for it.
 
@@ -365,6 +365,16 @@ Swing is for eighths in time signatures of quarters and halves. Triplets stay ev
 
 In a shared tune the menu is the listener's: turning the tune down to play it over the chords
 changes nothing for anybody else, nor in a copy they make.
+
+**A round** has two, three or four voices, so many measures apart, each going through it so many times. How far
+apart starts as what sounds best: every measure is weighed with those that would be sung with it.
+
+- A number over the staff is where the first voice has got to when each one comes in: with a pickup, on theirs.
+  In a file it's a number in a circle, and what the round is is in a field of our own.
+- Only the first staff is sung that way. The other staves, the chords and the clicks go along with it till the
+  last voice is done. Nothing is held at a fermata, or the voices would part.
+- Each voice has a band going along with it, in its number's color. The page follows the first that's still
+  singing. What's selected plays by itself.
 
 **Loop** goes round the tune. In the editor it's what's selected that plays, and goes round: whole
 measures with the chords and the other staves, and anything less by itself. In a shared tune, with Loop
@@ -415,6 +425,6 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-chords`, `-arrange`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
+`-tab`, `-holes`, `-chords`, `-arrange`, `-round`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
 `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

@@ -100,6 +100,7 @@ export function removeStaff(tune, v) {
   // The next one is the first now.
   for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung', 'holes', 'rhythm', 'hit']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
+  delete tune.round;
   // What's over it goes, and what's over the next one is over it.
   textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
   drop(tune, 1);

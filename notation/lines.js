@@ -8,6 +8,7 @@ import { jumpText } from './form.js';
 import { staves, rows } from './staves.js';
 import { strings } from './tab.js';
 import { picture } from './holes.js';
+import { entries } from './round.js';
 import { drawn } from './parts.js';
 
 /* The line each measure would be on, if they all fit; which it is on that line; and whether a line
@@ -139,6 +140,19 @@ function dressNames(osmd, tune) {
   });
 }
 
+/* Where each voice of a round comes in: its number, in a ring with its band's color. */
+const RINGS = ['#F6DFA6', '#C6E3C4', '#F6CDD6', '#D7D1F2'];
+function ringNumbers(osmd, tune) {
+  for (const { m, k } of entries(tune)) {
+    const row = osmd.GraphicSheet.MeasureList[m], x = row?.[0]?.ParentStaffLine.AbstractExpressions.find(({ label, parentMeasure }) => parentMeasure === row[0].parentSourceMeasure && label?.label.text === String(k));
+    const el = x?.label.SVGNode?.querySelector('text');
+    if (!el) continue;
+    const { x: left, y, width, height } = el.getBBox(), g = drawn('g', { class: 'ns-enters', transform: `translate(${left + width / 2} ${y + height / 2 - 4})` });
+    g.innerHTML = `<circle r="11" fill="${RINGS[k - 1]}" stroke="${INK}" stroke-width="1.6"/><text y="5.5" text-anchor="middle" fill="${INK}" font-family="Fredoka, sans-serif" font-weight="600" font-size="16">${k}</text>`;
+    el.replaceWith(g);
+  }
+}
+
 /** Draws a tune with OpenSheetMusicDisplay (O), per measures to a line at most. tight: a Map this keeps
     from one drawing to the next, of the lines it had to cut. before(full): just before it's drawn,
     whether the last line is as long as it can be. */
@@ -175,5 +189,6 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
   if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
   trimTabs(osmd, tune);
+  ringNumbers(osmd, tune);
   untangle(osmd.container);
 }

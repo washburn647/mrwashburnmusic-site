@@ -79,11 +79,12 @@ function countIn(tune, m) {
 const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat);
 
 /** Plays from a measure, or only the stretch [a, b] of one line, or no further than the measures bars,
-    [first, last]. at({ m, at }) as each note sounds, at being its ticks into the measure; chord(name) as
-    the chord changes; done() at the end. speed: 1 as the tempo says; again: from the beginning (of
-    those measures) once more at the end, until it's stopped, and lap() is asked how fast each time;
-    click: a metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed,
-    again, click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
+    [first, last]. at({ m, at, voice, over }) as each note sounds, at being its ticks into the measure,
+    and in a round voice which one it is, from 0, and over that that one is done; chord(name) as the
+    chord changes; done() at the end. speed: 1 as the tempo says; again: from the beginning (of those
+    measures) once more at the end, until it's stopped, and lap() is asked how fast each time; click: a
+    metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
+    click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
 export async function play(tune, from, { only, bars, at, chord = () => {}, done, speed = 1, again = false, lap = () => speed, click = false, count = false }) {
   const whole = tune.whole || tune;
   let notes, steps, beats, length, who = players(whole);
@@ -108,9 +109,10 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
       stops.add(sing(who, buses, x, when(x.t), beat / speed));
     }
     while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong); }
-    let shown = null, on = null;
-    while (s < steps.length && when(steps[s].t) <= now) { const x = steps[s++]; if (x.name) on = x; else shown = x; }
-    if (shown) at(shown);
+    let on = null;
+    const shown = [];                    // the last of each voice's
+    while (s < steps.length && when(steps[s].t) <= now) { const x = steps[s++]; if (x.name) on = x; else shown[x.voice || 0] = x; }
+    shown.forEach((x) => at(x));
     if (on) chord(on.name);
     if (again && n === notes.length && when(length) < now + 0.3) {
       // The next time through begins as this one ends; what's left of this one is already on its way.
