@@ -29,7 +29,7 @@ export function view(host, tune, { lead = [], edit }) {
   });
 
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true });
-  const area = h('div', { class: 'ns-sheet' }, now, paper);
+  const area = h('div', { class: 'ns-sheet' }, now, paper, tune.below && h('p', { class: 'ns-under' }, tune.below));
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM));
   const root = h('div', { class: 'ns ns-view' },
     h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
@@ -60,6 +60,7 @@ export function view(host, tune, { lead = [], edit }) {
   }
 
   area.addEventListener('click', (e) => {
+    if (e.target.closest('.ns-under')) return;
     const r = paper.getBoundingClientRect(), p = page?.hit(e.clientX - r.left, e.clientY - r.top, mine);
     if (p) start(p.m);
   });

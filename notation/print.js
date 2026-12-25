@@ -1,5 +1,5 @@
-/* Prints a tune: clean pages with only the music on them, and a QR code that opens it if that's asked
-   for. The print window can save them as a PDF. */
+/* Prints a tune: clean pages with only the music on them and what's under it, and a QR code that opens
+   it if that's asked for. The print window can save them as a PDF. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { h } from './parts.js';
@@ -9,7 +9,65 @@ const PER_LINE = 4;                        // measures on a line, when that many
 const SIZES = [0.8, 0.72, 0.65];           // the music's size: a staff 8.5 mm tall, 7.6 or 6.9
 const EDGE = 52;                           // the margin, as WIDE
 const TITLE = 4, GAP = 2;                  // how tall a title is, and how far under the code the music starts, in staff spaces
-const MM = WIDE / 215.9;
+const MM = WIDE / 215.9, TALL = 275 * MM;  // a little shorter than the paper, so a page never runs over onto another
+const WORDS = { size: 15.5, line: 21, gap: 11, above: 34, between: 44, font: '"Times New Roman", Times, serif' };   // what's under the music, as WIDE
+
+/* What's under the music, as lines that fit across the page, '' being the gap between verses; and how
+   many columns they go in, two when they're short. */
+function linesOf(text) {
+  const pen = h('canvas').getContext('2d'), room = WIDE - 2 * EDGE, lines = text.trim().split('\n').map((x) => x.trimEnd());
+  pen.font = `${WORDS.size}px ${WORDS.font}`;
+  const wide = (s) => pen.measureText(s).width;
+  if (lines.length > 6 && lines.includes('') && lines.every((x) => wide(x) <= (room - WORDS.between) / 2)) return { lines, side: 2 };
+  return { side: 1, lines: lines.flatMap((x) => {
+    const out = [''];
+    for (const word of x.split(' ')) { const more = out.at(-1) ? `${out.at(-1)} ${word}` : word; if (out.at(-1) && wide(more) > room) out.push(word); else out[out.length - 1] = more; }
+    return out;
+  }) };
+}
+/* Puts them on the last page, under the music, or on pages of their own when there isn't room. size: the
+   music's, which the pages' own measurements go by. */
+function under(host, text, size) {
+  const { lines, side } = linesOf(text), low = TALL - EDGE, tall = (x) => (x ? WORDS.line : WORDS.gap);
+  let left = lines, svg = host.lastElementChild.querySelector('svg');
+  const { y, height } = svg.getBBox();
+  let top = (y + height) * size + WORDS.above;
+  const page = () => { svg = svg.cloneNode(false); host.append(h('div', {}, svg)); top = EDGE; };
+  /* What goes in columns so tall, and what's left. A verse is only cut in two when it must be. */
+  const into = (room, must) => {
+    let rest = left;
+    const cols = Array.from({ length: side }, () => {
+      let k = 0;
+      for (let t = 0; k < rest.length && (t += tall(rest[k])) <= room;) k++;
+      const gap = rest.lastIndexOf('', k), col = rest.slice(0, k === rest.length || (must && gap < 1) ? k : Math.max(0, gap));
+      rest = rest.slice(col.length);
+      while (rest.length && !rest[0]) rest = rest.slice(1);
+      return col;
+    });
+    return { cols, rest };
+  };
+  /* All of it, in columns as short as they can be, if there's room. */
+  const all = (room) => { for (let t = WORDS.line; t <= room; t += 5) { const put = into(t); if (!put.rest.length) return put; } return null; };
+  while (left.length) {
+    const room = low - top;
+    let put = all(room);
+    if (!put && top !== EDGE && (all(low - EDGE) || !into(room).cols[0].length)) { page(); continue; }
+    put ||= into(room, true);
+    put.cols.forEach((col, k) => {
+      let at = top;
+      for (const x of col) {
+        at += tall(x);
+        if (!x) continue;
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        for (const [name, v] of Object.entries({ x: (EDGE + k * (WIDE - 2 * EDGE + WORDS.between) / 2) / size, y: at / size, 'font-size': WORDS.size / size, 'font-family': WORDS.font, fill: '#000' })) el.setAttribute(name, v);
+        el.textContent = x;
+        svg.append(el);
+      }
+    });
+    left = put.rest;
+    if (left.length) page();
+  }
+}
 
 /* Draws the tune's pages in host; the number of them. code: a QR code for the first one, at its top
    left: 22 mm of paper, or as many more as keep its squares big enough for a phone. */
@@ -20,8 +78,7 @@ async function fill(O, host, tune, size, code) {
     autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
   });
-  // A little shorter than the paper, so a page never runs over onto another.
-  osmd.setCustomPageFormat(215.9, 275);
+  osmd.setCustomPageFormat(215.9, TALL / MM);
   const r = osmd.EngravingRules;
   r.PageLeftMargin = r.PageRightMargin = r.PageTopMargin = r.PageBottomMargin = r.TitleTopDistance = EDGE / unit;
   r.TitleBottomDistance = tune.composer ? -2 : 0;
@@ -45,6 +102,7 @@ async function fill(O, host, tune, size, code) {
     for (const [k, v] of Object.entries({ x: EDGE / size, y: EDGE / size, width: wide / size, height: wide / size })) code.setAttribute(k, v);
     host.querySelector('svg').append(code);
   }
+  if (tune.below) under(host, tune.below, size);
   return host.children.length;
 }
 

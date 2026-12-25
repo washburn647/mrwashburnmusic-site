@@ -3,7 +3,8 @@
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, with chord symbols, words, slurs, bowings, fingers and other marks, dynamics, repeats, first
 and second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
-note names, tab, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+note names, tab, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore),
+and as ABC, the text that tune sites use.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -27,6 +28,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `read.js`: a MusicXML file as a tune (`fromXML`), with what it couldn't keep, in words. It takes
   what other programs write: several parts, two voices on a staff, clefs that change, and instruments
   written higher or lower than they sound, which come in as they sound.
+- `abc.js`: ABC as a tune (`fromABC`, by way of `read.js`), a tune as ABC (`toABC`), and which tunes are
+  in a text (`tunesIn`).
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
   word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
   lines stay put while he types, and cuts a line in half when that's too much to fit. A section, or a
@@ -54,9 +57,10 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy, send or print, a picture and the MusicXML file. `view.js` is a tune someone shared: to read,
+  to copy, send or print, a picture, the MusicXML file and the ABC. `view.js` is a tune someone shared: to read,
   play at any speed and print.
-- `page.js`, `page.css`, `mini.js`, `open.js`: the public page, its tiles, and opening a file.
+- `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
+  copied, on both pages.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -124,6 +128,27 @@ the one just written; with something picked, both are for that.
 Sections, text and changes go along when measures are added and taken out, and are kept in the file
 and the link. A file that has another time signature for a measure or three has crooked measures, not
 changes.
+
+## Under the music
+
+There's a place for more verses, or where a tune is from, under the last line of music. It's on the
+printed page (in two columns when the lines are short) and in a shared tune, and in the file, the ABC
+and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 characters at most.
+
+## ABC
+
+**Open MusicXML or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
+of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC**
+opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is in
+Share.
+
+- ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
+  a line or in the middle of one, quotes that are words or fingers and not chords, a `-` between two
+  different notes for a slur. A reel, a jig or a waltz that doesn't say how fast it is goes at a usual
+  speed for one. What a tune says of itself (source, book, notes, other titles) goes under the music.
+- What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
+  knows. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
+  and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
 
 ## For teaching
 
@@ -219,4 +244,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-teach`,
-`-tab`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+`-tab`, `-abc`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they
+share.

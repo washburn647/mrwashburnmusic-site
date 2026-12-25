@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
+import { Q, MOST_BELOW, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
 import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
@@ -205,9 +205,9 @@ function fill(notes, size, number) {
 function pieces(n, number) {
   const out = [];
   while (n >= 6) {
-    const d = VALUES.find((x) => x <= n);
-    out.push({ len: d, d, dots: 0 });
-    n -= d;
+    const d = VALUES.find((x) => x <= n), dots = d > 6 && d * 1.5 <= n ? 1 : 0, len = dots ? d * 1.5 : d;
+    out.push({ len, d, dots });
+    n -= len;
   }
   if (n) throw cant(number, RHYTHM);
   return out;
@@ -296,7 +296,26 @@ export function fromXML(doc) {
     if (!read.length) throw new Error('That’s a drum part, and tunes here need pitches');
     lost.add('the drums');
   }
+  const credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title'), swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
+  const said = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'), composer: text(doc, 'identification > creator[type="composer"]'), tempo: quarters(doc) };
+  if (long > 0.52 && text(swing, 'swing-type') !== '16th') said.swing = long > 0.63 ? 2 : 1;
+  // A first measure longer than the rest isn't what the time is.
+  const [start, next, after] = read[0].bars;
+  if (start.size > next?.size && start.len === start.size && String(next.time) === String(after?.time)) said.time = next.time;
+  // Who plays the chords, and what's shown with the notes, which only our own files say.
+  const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
+  if (Object.hasOwn(NAMES, own('names'))) said.names = own('names');
+  if (own('colors') === 'yes') said.colors = true;
+  if (own('below')) said.below = doc.querySelector('miscellaneous-field[name="below"]').textContent.trimEnd().slice(0, MOST_BELOW);
+  if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) said.chordsBy = by;
+  if (loud && Number(loud) !== LEVEL) said.chordsLevel = Math.min(100, Number(loud));
+  return tuneFrom(read, said, lost);
+}
 
+/** { tune, lost } from the parts some music has (as readPart gives them, with a name and what plays
+    it) and what's said of all of it: its title, composer and tempo (quarter notes a minute, or 0), and
+    whatever else a tune has. */
+export function tuneFrom(read, { tempo: quick, ...said }, lost) {
   // Instruments that sound other than they're written all go at the pitch they sound, in one key,
   // unless they're all alike. One an octave down has the clef for that.
   const same = read.every((x) => JSON.stringify(x.moved) === JSON.stringify(read[0].moved));
@@ -336,9 +355,8 @@ export function fromXML(doc) {
   });
   if (staves.length > MOST) { lost.add('the staves after the eighth'); staves.length = MOST; }
 
-  const [first] = read, [start] = first.bars, credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
-  const tune = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'),
-    composer: text(doc, 'identification > creator[type="composer"]'), key: start.key.key, mode: start.key.mode || 'major', time: start.time, tempo: 100, pickup: 0, measures: [] };
+  const [first] = read, [start] = first.bars;
+  const tune = { title: '', composer: '', key: start.key.key, mode: start.key.mode || 'major', time: start.time, tempo: 100, pickup: 0, measures: [], ...said };
   const what = staves.flatMap(({ clef, name, brace, tab, sound, level = LEVEL, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}), ...(tab ? { tab } : {}),
     ...(!sound || sound === (tab ? soundCalled(tab.is) : 'piano') ? {} : { sound }), ...(level === LEVEL ? {} : { level }) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
   const [on, ...lines] = what, sources = staves.flatMap(({ voices }) => (voices.length ? voices : [null]));
@@ -348,21 +366,23 @@ export function fromXML(doc) {
   const counted = (q, m) => Math.max(20, Math.min(300, Math.round(q * Q / beatOf(tune, m))));
   /* What the first part that has something to say of a measure says. */
   const says = (what, m) => read.map(({ bars }) => bars[m]?.[what]).find(Boolean);
-  /* Is a measure's time signature only its own? It is when the one there was before (was) comes back
-     after it, or after a few like it. */
+  /* Is a measure's time signature only its own? It is until the one there was before (was) comes back,
+     or two measures have the same, or the music ends, when that's soon. */
   const passing = (m, was) => {
+    const time = (k) => String(first.bars[k]?.time);
     let k = m;
-    while (first.bars[k] && String(first.bars[k].time) !== String(was)) { if (k > m && String(first.bars[k].time) === String(first.bars[k - 1].time)) return false; k++; }
-    return !!first.bars[k] && k - m < 4;
+    while (first.bars[k] && time(k) !== String(was) && time(k) !== time(k + 1)) k++;
+    return k > m && k - m < 4;
   };
-  const fast = says('tempo', 0) || quarters(doc), heads = [];
+  const fast = says('tempo', 0) || quick, heads = [];
+  let late = [];           // chords after a measure's last note, which are for the next one
   if (fast) tune.tempo = counted(fast, 0);
   staves.reduce((v, { voices }, k) => { heads[k] = v; return v + Math.max(1, voices.length); }, 0);
   first.bars.forEach((bar, m) => {
     const M = { ev: [], chords: [], ...(bar.rs ? { rs: true } : {}), ...(bar.re ? { re: true } : {}), ...(bar.end ? { end: bar.end } : {}) };
     tune.measures.push(M);
     const len = Math.max(...read.map((x) => x.bars[m]?.len || 0)) || bar.size, was = timeAt(tune, m), { key } = bar, tempo = says('tempo', m);
-    const own = m > 0 && String(bar.time) !== String(was) && passing(m, was) && bar.size !== full(tune, m) && String(bar.time) === String(ownTime(tune, m, bar.size));
+    const own = m > 0 && String(bar.time) !== String(was) && passing(m, was) && len === bar.size && len !== full(tune, m) && String(bar.time) === String(ownTime(tune, m, bar.size));
     if (m && String(bar.time) !== String(was) && !own) M.time = bar.time;
     if (m && key && (key.key !== keyAt(tune, m) || (key.mode && key.mode !== modeAt(tune, m)))) Object.assign(M, { key: key.key, mode: key.mode || 'major' });
     if (m && tempo && counted(tempo, m) * beatOf(tune, m) !== pace(tune, m)) M.tempo = counted(tempo, m);
@@ -374,7 +394,9 @@ export function fromXML(doc) {
     // One as long as the pickup would leave it has a signature only by changing, and changing back.
     if (own && !crooked({ ...tune, measures: [...tune.measures, first.bars[m + 1]] }, m)) { M.time = bar.time; if (len === full(tune, m)) delete M.len; }
     if (M.re || m === first.bars.length - 1) delete M.dbl;
-    for (const { bars } of read) for (const c of bars[m]?.chords || []) if (!M.chords.some((x) => x.t === c.t)) M.chords.push(c);
+    const chords = [...read.flatMap(({ bars }) => bars[m]?.chords || []), ...late];
+    late = [];
+    for (const { t, name } of chords) { if (t >= cap(tune, m)) late.push({ t: 0, name }); else if (!M.chords.some((x) => x.t === Math.max(0, t))) M.chords.push({ t: Math.max(0, t), name }); }
     M.chords.sort((a, b) => a.t - b.t);
     const texts = [];
     staves.forEach(({ part, staff }, k) => {
@@ -403,13 +425,5 @@ export function fromXML(doc) {
   // Of two codas with nothing that says to go to one, the first is where to go from.
   const codas = [...tune.measures.keys()].filter((m) => tune.measures[m].sign === 'coda'), M = tune.measures[codas[0]];
   if (codas.length > 1 && !says('meant', codas[0]) && !tune.measures.some((x) => x.jump === 'to')) { delete M.sign; M.jump ||= 'to'; }
-  const swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
-  if (long > 0.52 && text(swing, 'swing-type') !== '16th') tune.swing = long > 0.63 ? 2 : 1;
-  // Who plays the chords, and what's shown with the notes, which only our own files say.
-  const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
-  if (Object.hasOwn(NAMES, own('names'))) tune.names = own('names');
-  if (own('colors') === 'yes') tune.colors = true;
-  if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) tune.chordsBy = by;
-  if (loud && Number(loud) !== LEVEL) tune.chordsLevel = Math.min(100, Number(loud));
   return { tune, lost: [...lost] };
 }

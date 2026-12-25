@@ -4,7 +4,8 @@
    A tune:
      { title, composer, key (sharps, or minus flats), mode, time: [beats, unit], tempo (beats a
        minute, a beat being beatOf()), pickup (ticks, 0 for none), measures, clef? (one of CLEFS,
-       treble when there's none), name? (the staff's), lines? }
+       treble when there's none), name? (the staff's), lines?, below? (what's under the music: more
+       verses, where it's from) }
      and what it sounds like: sound? (the staff's: one of SOUNDS, a piano when there's none), level?
        (how loud it is, out of 100), swing? (1 a little, 2 a lot), and who plays along from the chord
        symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?
@@ -52,6 +53,8 @@ export const CLEFS = {
   treble8: { name: 'Treble, octave down', sign: 'G', line: 2, octave: -1, top: 31 },
 };
 /** The top line of a tune's staff, and the lowest and highest a note goes (in treble clef, F3 to C7). */
+/** How much there can be under the music, in characters. */
+export const MOST_BELOW = 4000;
 export const topOf = (tune) => CLEFS[tune.clef || 'treble'].top;
 export const range = (tune) => [topOf(tune) - 14, topOf(tune) + 11];
 export const within = (tune, n) => n >= topOf(tune) - 14 && n <= topOf(tune) + 11;
@@ -552,7 +555,7 @@ export function crooked(tune, m) {
 
 /** The time signature that says how long a crooked measure is. */
 export function ownTime(tune, m, len = cap(tune, m)) {
-  const unit = [timeAt(tune, m)[1], 8, 16, 32].find((u) => len % (4 * Q / u) === 0);
+  const unit = [timeAt(tune, m)[1], 4, 8, 16, 32].find((u) => len % (4 * Q / u) === 0);
   return [len / (4 * Q / unit), unit];
 }
 

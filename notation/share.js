@@ -1,8 +1,9 @@
 /* Sharing a tune: a link that has all of it (link.js), to copy, send, scan with a phone or print on a
-   page of the music; a picture of it (picture.js); and the MusicXML file for other programs. A link
-   opens in view.js, on the public page (page.js). */
+   page of the music; a picture of it (picture.js); and the MusicXML file or ABC (abc.js) for other
+   programs and sites. A link opens in view.js, on the public page (page.js). */
 import { pack } from './link.js';
 import { toXML } from './xml.js';
+import { toABC } from './abc.js';
 import { printTune } from './print.js';
 import { picture } from './picture.js';
 import { loadScript } from '/lesson/score.js';
@@ -46,9 +47,9 @@ function open(name, look, ...does) {
   return box;
 }
 /* A button that copies: what() starts it, and it says how that went. */
-function copier(label, what) {
+function copier(label, what, more = {}) {
   let t = 0;
-  const b = button(label, () => what().then(() => 'Copied', () => 'Couldn’t copy').then((said) => { b.textContent = said; clearTimeout(t); t = setTimeout(() => { b.textContent = label; }, 2500); }), { class: 'primary', disabled: true });
+  const b = button(label, () => what().then(() => 'Copied', () => 'Couldn’t copy').then((said) => { b.textContent = said; clearTimeout(t); t = setTimeout(() => { b.textContent = label; }, 2500); }), more);
   return b;
 }
 const letGo = () => { /* they thought better of it */ };
@@ -58,12 +59,13 @@ const letGo = () => { /* they thought better of it */ };
 export async function share(tune, bars) {
   const code = h('div', { class: 'ns-qr' });
   let link = '';
-  const copyB = copier('Copy link', () => navigator.clipboard.writeText(link));
+  const copyB = copier('Copy link', () => navigator.clipboard.writeText(link), { class: 'primary', disabled: true });
   const sendB = navigator.share && button('Send', () => navigator.share({ title: tune.title || 'A tune', url: link }).catch(letGo), { disabled: true });
   const printB = button('Print with the code', () => printTune(tune, code.firstChild.cloneNode(true)), { hidden: true });
   const box = open('Share', code, copyB, sendB, printB,
     button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }),
     button('Download MusicXML', () => saveFile(tune)),
+    copier('Copy ABC', () => navigator.clipboard.writeText(toABC(tune))),
     h('p', {}, 'The link has the tune as it is now.'));
   link = await linkTo(tune);
   for (const b of [copyB, sendB]) if (b) b.disabled = false;
@@ -76,7 +78,7 @@ export async function share(tune, bars) {
 export async function sharePicture(tune, bars = []) {
   const look = h('div', { class: 'ns-picture' });
   let made = null;
-  const copyB = copier('Copy', () => navigator.clipboard.write([new ClipboardItem({ 'image/png': made })]));
+  const copyB = copier('Copy', () => navigator.clipboard.write([new ClipboardItem({ 'image/png': made })]), { class: 'primary', disabled: true });
   const saveB = button('Download', () => save(made, `${nameOf(tune)}.png`), { disabled: true });
   const sendB = navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] })
     && button('Send', () => navigator.share({ files: [new File([made], `${nameOf(tune)}.png`, { type: 'image/png' })] }).catch(letGo), { disabled: true });

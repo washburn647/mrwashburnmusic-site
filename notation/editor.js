@@ -655,6 +655,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const composer = h('input', { class: 'ns-composer', 'aria-label': 'Composer', placeholder: 'Composer', maxLength: 120, oninput: () => wide(), onchange: () => change(() => { tune.composer = composer.value.trim(); }) });
   // It's as wide as what's in it, and the title has the rest.
   const wide = () => { composer.size = Math.max(8, Math.min(26, composer.value.length)); };
+  // What's under the music is kept as it's typed, and undone a visit at a time.
+  let writing = false;
+  const below = h('textarea', { class: 'ns-under', rows: 1, 'aria-label': 'Under the music', placeholder: 'Verses or notes', maxLength: T.MOST_BELOW, onfocus: () => { writing = false; }, oninput: () => {
+    tall();
+    change(() => { if (below.value.trim()) tune.below = below.value.trimEnd(); else delete tune.below; }, { join: writing, heard: true });
+    writing = true;
+  } });
+  const tall = () => { below.style.height = 'auto'; below.style.height = `${below.scrollHeight}px`; };
   const keyS = keyPick('Key', (k, mode) => { change(() => Tab.retune(tune, () => T.setKey(tune, k, mode))); fields(); });
   const staffName = h('input', { 'aria-label': 'Staff name', placeholder: 'Name', maxLength: 40, onchange: () => change(() => S.nameStaff(tune, v, staffName.value.trim())) });
   const clefB = Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', onclick: () => { if (!change(() => T.setClef(tune, k, v))) say(NO); } }, name)]);
@@ -689,6 +697,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (title.value !== tune.title) title.value = tune.title;
     if (composer.value !== tune.composer) composer.value = tune.composer;
     wide();
+    if (below.value.trimEnd() !== (tune.below || '')) below.value = tune.below || '';
+    tall();
     keyS.show(tune.key, tune.mode);
     toKeys.replaceChildren(...[0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5].map((k) => k - T.MODES[tune.mode]).map((k) => (k < -6 ? k + 12 : k)).map((k) => h('button', {
       type: 'button', title: T.keyName(k, tune.mode), 'aria-label': `To ${T.keyName(k, tune.mode)}`, 'aria-pressed': String(k === tune.key), onclick: () => transposeTo(k) }, T.tonic(k, tune.mode))));
@@ -718,7 +728,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
-  const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, ghost, grips, callout);
+  const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, below, ghost, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
@@ -838,7 +848,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* Keeps a place on the screen, clear of the tools; not while he's busy in what's over the music,
      unless sure. */
   function follow(el = box.el || (sel ? (T.before(sel.b, sel.a) ? marks.firstChild : marks.lastChild) : line.hidden ? band : line), sure = false) {
-    if (el && !el.hidden && (sure || !document.activeElement?.closest('.ns-set, .ns-head'))) keepInSight(el, foot);
+    if (el && !el.hidden && (sure || !document.activeElement?.closest('.ns-set, .ns-head, .ns-under'))) keepInSight(el, foot);
   }
 
   /* ---- Mouse, pencil and finger ----
@@ -886,7 +896,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
 
   area.addEventListener('pointerdown', (e) => {
-    if (e.button || !e.isPrimary || e.target.closest('.ns-box, .ns-callout')) return;
+    if (e.button || !e.isPrimary || e.target.closest('.ns-box, .ns-callout, .ns-under')) return;
     document.activeElement?.blur?.();
     clearTimeout(press?.hold);
     press = tapped = null;
@@ -921,6 +931,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const s = press;
     if (!s) {
       if (e.pointerType !== 'mouse' || e.buttons) return;
+      if (e.target === below) { ghost.hidden = true; return; }
       const words = textAt(e);
       area.style.cursor = words ? 'text' : '';
       showGhost(words ? null : point(e));
@@ -1091,7 +1102,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
   const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM, viewM], [soundM, viewM]);
   let width = 0;
-  const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; paint(); } });
+  const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; tall(); paint(); } });
 
   S.letGo(tune, 0);
   fields();

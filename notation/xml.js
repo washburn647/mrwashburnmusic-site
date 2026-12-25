@@ -9,11 +9,12 @@ import { SOUNDS, LEVEL, soundCalled } from './sounds.js';
 import { playerOf } from './backing.js';
 
 const STEPS = 'CDEFGAB';
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/* Text in a file, without the control characters one can't have. */
+const esc = (s) => String(s).replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ACC = { '-2': 'flat-flat', '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' };
 
-/* The beams of a measure's notes: for each event, one of begin/continue/end/hook for each beam. */
-function beams(tune, m) {
+/** The beams of a measure's notes: for each event, one of begin/continue/end/hook for each beam. */
+export function beams(tune, m) {
   const M = tune.measures[m], s = starts(M), ph = phase(tune, m), [count, unit] = timeAt(tune, m);
   const short = (e) => !isRest(e) && e.d < Q;
   const eighths = (win) => M.ev.every((e, i) => Math.floor((s[i] + ph) / 96) !== win || (e.d === 24 && !e.dots && !e.tup && !isRest(e)));
@@ -190,9 +191,10 @@ function played({ sound, level, name: called, tab }, p) {
 const keyXML = (tune, m) => `<key><fifths>${keyAt(tune, m)}</fifths><mode>${modeAt(tune, m)}</mode></key>`;
 /* What every part's measures have alike: { open (its tag), key and time (when they're shown), left
    and right (its barlines) }. */
-function frame(tune, last, lines) {
+function frame(whole, last, lines) {
+  const tune = { ...whole, measures: whole.measures.slice(0, last + 1) };
   let number = 0, shown = null;
-  return tune.measures.slice(0, last + 1).map((M, m) => {
+  return tune.measures.map((M, m) => {
     const part = (m === 0 && !!tune.pickup) || !!M.cont;
     if (!part) number++;
     const open = `<measure number="${part ? (m ? `X${number}` : 0) : number}"${part ? ' implicit="yes"' : ''}>${lines?.has(m) ? '<print new-system="yes"/>' : ''}`;
@@ -258,7 +260,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   });
   const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : 'Melody'))}</part-name>${played(s, p)}</score-part>`);
   // What only we have.
-  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes' })
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', below: tune.below && esc(tune.below) })
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`

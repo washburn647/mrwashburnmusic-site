@@ -9,7 +9,7 @@ import { mini } from './mini.js';
 import { newTune, keyName } from './tune.js';
 import { store } from './store.js';
 import { unpack } from './link.js';
-import { readTune, KINDS } from './open.js';
+import { openFiles, openPasted, welcome, KINDS } from './open.js';
 
 const main = document.getElementById('main');
 const tunes = store('mwm-tunes');
@@ -22,7 +22,7 @@ const called = (tune) => { document.title = `${tune ? `${tune.title || 'Untitled
 function list(all, said = '') {
   document.body.classList.remove('open');
   called();
-  const file = h('input', { type: 'file', accept: KINDS, hidden: true, onchange: () => { addFile(file.files[0]); file.value = ''; } });
+  const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
   const news = h('p', { class: 'news', role: 'status' }, said);
   /* Gone at once, and back again if that wasn't meant. */
   const remove = async (r, li) => {
@@ -39,16 +39,21 @@ function list(all, said = '') {
   main.replaceChildren(news, h('ul', { class: 'tiles' },
     h('li', {}, h('a', { class: 'tile new', href: '#new' }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, 'New tune'))),
     all.sort((a, b) => b.updated - a.updated).map(tile)),
-  h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open a MusicXML file'), file,
+  h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
     all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
 }
 
-async function addFile(file) {
-  if (!file) return;
+/* Tunes from files or the clipboard (open.js): one is opened, and more go on the list. */
+async function add(got) {
+  let said = '';
   try {
-    const { tune, news } = await readTune(file);
-    await keep(tune, news);
-  } catch (e) { list(await tunes.all().catch(() => []), e.message); }
+    const { tunes: added, news } = await got;
+    if (added.length === 1) { await keep(added[0], news); return; }
+    if (!added.length) return;
+    for (const tune of added.reverse()) await tunes.put({ id: crypto.randomUUID(), tune, created: Date.now() });
+    said = news;
+  } catch (e) { said = e.message; }
+  if (open) { told = said; location.hash = 'tunes'; } else list(await tunes.all().catch(() => []), said);
 }
 
 /* A tune that came from somewhere else, now one of theirs, and open. */
@@ -109,9 +114,10 @@ async function route() {
   if (me !== turn) return;
   if (rec) edit(rec);
   else if (at === 'new' || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: newTune({ key: 0 }), created: Date.now() }, true);
-  else list(all, at.startsWith('t=') ? 'That link can’t be opened. Part of it may be missing, so ask for it again.' : '');
+  else { list(all, at.startsWith('t=') ? 'That link can’t be opened. Part of it may be missing, so ask for it again.' : told); told = ''; }
 }
 
+welcome(add, () => !open);
 addEventListener('hashchange', route);
 addEventListener('pagehide', () => open?.save?.());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') open?.save?.(); });

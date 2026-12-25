@@ -1,13 +1,13 @@
 /* Notation Station in the studio: Kyle's tunes, kept on this device as he writes them
    (notation/store.js) and in step with his other devices (sync.js), and the editor
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
-   it before (versions.js). Open MusicXML makes a new tune from a file and says what it couldn't
-   keep. */
+   it before (versions.js). Open and Paste ABC make new tunes from files and from what's copied, and
+   say what couldn't be kept (notation/open.js). */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
 import { newTune, keyName } from '/notation/tune.js';
-import { readTune, KINDS } from '/notation/open.js';
+import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
@@ -23,25 +23,26 @@ async function start(tune) {
   location.hash = rec.id;
 }
 
-async function addFile(file) {
-  if (!file) return;
+/* Tunes from files or the clipboard: one is opened, and more go on the list. */
+async function add(got) {
   try {
-    const got = await readTune(file);
-    ({ news } = got);
-    await start(got.tune);
-  } catch (e) {
-    news = e.message;
-    route();
-  }
+    const { tunes: added, news: said } = await got;
+    if (!added.length) return;
+    news = said;
+    if (added.length === 1) { await start(added[0]); return; }
+    for (const tune of added.reverse()) await tunes.put({ id: crypto.randomUUID(), tune, created: Date.now() });
+  } catch (e) { news = e.message; }
+  if (location.hash.length > 1) location.hash = ''; else route();
 }
 
 function list(all) {
   document.body.classList.remove('editing');
   document.title = 'Notation Station · Studio';
-  const file = h('input', { type: 'file', accept: KINDS, hidden: true, onchange: (e) => { addFile(e.target.files[0]); e.target.value = ''; } });
+  const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
-      h('button', { onclick: () => file.click() }, 'Open MusicXML'), file,
+      h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
+      h('button', { onclick: () => add(openPasted()) }, 'Paste ABC'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),
     h('ul', { class: 'nt-list' }, all.sort((a, b) => b.updated - a.updated).map((r) => h('li', { dataset: { id: r.id } },
@@ -105,6 +106,7 @@ async function freshen() {
   route();
 }
 
+welcome(add, () => !open);
 beforeSync(() => open?.save());
 sync.onPulled(freshen);
 addEventListener('hashchange', route);
