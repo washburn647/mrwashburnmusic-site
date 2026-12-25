@@ -122,10 +122,14 @@ export default {
       return res;
     }
     if (url.pathname === '/api/radio/find' && request.method === 'GET') {
+      // Each find can fetch about 15 pages for whoever asks: a few a minute per address.
+      if (env.RADIO_FIND_LIMIT && !(await env.RADIO_FIND_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || '' })).success) {
+        return reply({ error: 'busy' }, 429);
+      }
       const found = await radioFind(url.searchParams.get('u') || '').catch(() => null);
       return found ? reply(found) : reply({ error: 'not found' }, 404);
     }
-    if (url.pathname === '/api/radio/now' && request.method === 'GET') return radioNowApi(url, ctx);
+    if (url.pathname === '/api/radio/now' && request.method === 'GET') return radioNowApi(url, ctx, request, env);
     if (url.pathname === '/api/radio/search' && request.method === 'GET') {
       const list = await radioSearch(url.searchParams.get('q') || '').catch(() => null);
       if (!list) return reply({ error: 'unavailable' }, 502);
@@ -849,8 +853,18 @@ const CHUNK = 1024 * 1024;
 async function boxApi(request, env, [, studio, id, results]) {
   if (!BOX_ID.test(id)) return reply({ error: 'not found' }, 404);
   if (studio && !(env.ACCESS_TEAM && env.ACCESS_AUD && await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
-  const box = env.BOXES.get(env.BOXES.idFromName(id));
   const method = request.method;
+  /* A student's side is held to a few tries a minute per address, before any box is asked:
+     the box's id comes from the code, so without this someone who knows a student's first name
+     could try code after code. Opening the page is a handful of tries at most (LESSON_LIMIT);
+     results come one by one as a student practises (LESSON_SEND_LIMIT), and one that's turned
+     away waits on the device for next time. */
+  if (!studio) {
+    const ip = request.headers.get('CF-Connecting-IP') || 'here';
+    const limit = results ? env.LESSON_SEND_LIMIT : env.LESSON_LIMIT;
+    if (limit && !(await limit.limit({ key: ip })).success) return reply({ error: 'Too many tries. Wait a minute and try again.' }, 429);
+  }
+  const box = env.BOXES.get(env.BOXES.idFromName(id));
   if (!studio && !results && method === 'GET') return box.read();
   if (!studio && results && method === 'POST') {
     const body = await request.text();
@@ -1514,12 +1528,19 @@ export async function radioFind(raw, fetcher = fetch) {
    Each radio asks every 20 s or so while it sits on a station; the answer is kept 15 s, so
    many listeners make one ask. Any page may read it (Kyle's dashboard does). Nothing about
    the listener is kept or passed on. */
-async function radioNowApi(url, ctx) {
+export async function radioNowApi(url, ctx, request, env = {}) {
   const raw = url.searchParams.get('u') || '';
   const key = new Request('https://radio-now.internal/?u=' + encodeURIComponent(raw));
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const hit = cache && await cache.match(key).catch(() => null);
   if (hit) return hit;
+  /* Only an answer that has to be fetched counts, per address: a classroom of radios on one
+     school network asks every 20 s each, mostly answered from the cache. */
+  if (env.RADIO_LIMIT && !(await env.RADIO_LIMIT.limit({ key: request?.headers.get('CF-Connecting-IP') || '' })).success) {
+    const busy = reply({ error: 'busy' }, 429);
+    busy.headers.set('Access-Control-Allow-Origin', '*');
+    return busy;
+  }
   const now = await radioNow(raw).catch(() => ({}));
   const res = new Response(JSON.stringify(now), { headers: headers({ 'Content-Type': 'application/json' }) });
   res.headers.set('Cache-Control', 'public, max-age=15');
@@ -2151,11 +2172,14 @@ export class Box extends DurableObject {
   }
 
   async add(token, text) {
-    const meta = await this.ctx.storage.get('meta');
-    if (!meta || meta.token !== await sha256(token)) return reply({ error: 'forbidden' }, 403);
     let r;
     try { r = JSON.parse(text); } catch { return reply({ error: 'bad result' }, 400); }
-    if (typeof r.iv !== 'string' || typeof r.ct !== 'string') return reply({ error: 'bad result' }, 400);
+    if (!r || typeof r.iv !== 'string' || typeof r.ct !== 'string') return reply({ error: 'bad result' }, 400);
+    /* A result for no box, or with the wrong token, is let go with the same answer as one kept:
+       a different answer would tell someone trying codes that they had found a real one. Only
+       the code's own device has the token, so a real student's results are never let go. */
+    const meta = await this.ctx.storage.get('meta');
+    if (!meta || meta.token !== await sha256(token)) return reply({ ok: true });
     const count = (await this.ctx.storage.get('count')) || 0;
     if (count >= MAX_RESULTS) return reply({ error: 'full' }, 507);
     const key = `r:${String(Date.now()).padStart(15, '0')}:${crypto.randomUUID().slice(0, 8)}`;

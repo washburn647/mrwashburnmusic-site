@@ -2,6 +2,7 @@
    cookie, and the Vault that keeps each tester's library. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { register } from 'node:module';
 
 register('./cf-loader.mjs', import.meta.url);
@@ -491,3 +492,87 @@ test('a video player\'s clips come by byte range (iPads play nothing else)', asy
   assert.equal(r.headers.get('Accept-Ranges'), null);
   assert.deepEqual(seen, ['/videos/charlie/player.js']);
 });
+
+/* Lesson students' boxes and the radio's lookups: held to a few tries a minute per address. */
+function boxEnv(allow = Infinity) {
+  const objects = new Map(), asked = [];
+  const limiter = (name) => {
+    const left = new Map();
+    return { async limit({ key }) {
+      asked.push(name);
+      const n = left.has(key) ? left.get(key) : allow;
+      left.set(key, n - 1);
+      return { success: n > 0 };
+    } };
+  };
+  const BOXES = {
+    idFromName: (n) => n,
+    get(id) {
+      if (!objects.has(id)) objects.set(id, new W.Box({ storage: memStorage() }, {}));
+      return objects.get(id);
+    }
+  };
+  return { asked, objects, env: { BOXES, LESSON_LIMIT: limiter('open'), LESSON_SEND_LIMIT: limiter('send'),
+    RADIO_LIMIT: limiter('now'), RADIO_FIND_LIMIT: limiter('find') } };
+}
+const site = (env, path, init = {}) => worker.fetch(new Request('https://mrwashburnmusic.com' + path,
+  { ...init, headers: { 'CF-Connecting-IP': '198.51.100.4', ...(init.headers || {}) } }), env, ctx);
+
+test('a lesson code can’t be guessed by trying one after another', async () => {
+  const { env, objects } = boxEnv(3);
+  const id = (i) => i.toString(16).padStart(32, '0');
+  const codes = [];
+  for (let i = 0; i < 5; i++) codes.push((await site(env, `/api/s/${id(i)}`)).status);
+  assert.deepEqual(codes, [404, 404, 404, 429, 429]);
+  assert.equal(objects.size, 3, 'past the limit, no box is even asked');
+  // Another address still gets in.
+  assert.equal((await site(env, `/api/s/${id(9)}`, { headers: { 'CF-Connecting-IP': '203.0.113.9' } })).status, 404);
+});
+
+test('a result with a wrong token is let go with the same answer as one kept', async () => {
+  const { env } = boxEnv();
+  const id = 'ab'.repeat(16);
+  const token = 'secret-token';
+  const box = env.BOXES.get(id);
+  assert.equal((await box.publish(JSON.stringify({ iv: 'i', ct: 'c', token: await sha256(token) }))).status, 200);
+  const send = (tok, at = id) => site(env, `/api/s/${at}/r`, { method: 'POST', headers: { 'X-Token': tok }, body: JSON.stringify({ iv: 'x', ct: 'y' }) });
+  for (const [tok, at] of [['wrong', id], [token, 'cd'.repeat(16)]]) {
+    const r = await send(tok, at);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
+  }
+  assert.equal((await (await box.results()).json()).results.length, 0, 'nothing kept');
+  assert.equal((await send(token)).status, 200);
+  assert.equal((await (await box.results()).json()).results.length, 1);
+  assert.equal((await site(env, `/api/s/${id}/r`, { method: 'POST', headers: { 'X-Token': 'wrong' }, body: 'nope' })).status, 400);
+});
+
+test('results have their own, roomier limit, and the studio has none', async () => {
+  const { env, asked } = boxEnv(1);
+  const id = 'ef'.repeat(16);
+  await site(env, `/api/s/${id}`);
+  await site(env, `/api/s/${id}/r`, { method: 'POST', headers: { 'X-Token': 't' }, body: '{"iv":"a","ct":"b"}' });
+  assert.deepEqual(asked, ['open', 'send']);
+  await site(env, `/studio/api/s/${id}`);
+  assert.deepEqual(asked, ['open', 'send'], 'Kyle’s side isn’t counted');
+  const limits = fs.readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  const of = (name) => Number(new RegExp(`"${name}".*?"limit": (\\d+)`).exec(limits)?.[1]);
+  assert.ok(of('LESSON_LIMIT') > 0 && of('LESSON_LIMIT') <= 20, 'opening: a handful a minute');
+  assert.ok(of('LESSON_SEND_LIMIT') >= 30, 'results: room for a practice session');
+});
+
+test('the radio’s lookups are held to a few a minute per address', async () => {
+  const { env } = boxEnv(0);
+  const real = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = async () => { fetched++; return new Response('', { status: 404 }); };
+  try {
+    let r = await site(env, '/api/radio/find?u=' + encodeURIComponent('https://radio.example/'));
+    assert.equal(r.status, 429);
+    r = await site(env, '/api/radio/now?u=' + encodeURIComponent('https://radio.example/stream'));
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*', 'Kyle’s dashboard still reads it');
+    assert.equal(fetched, 0, 'nothing was fetched for them');
+  } finally { globalThis.fetch = real; }
+});
+
