@@ -701,7 +701,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .plaque b { font-weight: 600; }
 .plaque small { font-size: .7em; opacity: .72; }
 .bay:hover .plaque { transform: translateX(-50%) translateY(-2px); }
-.plaque .check {
+.plaque .check, .plaque .unplayed {
   position: absolute;
   top: -8px;
   right: -8px;
@@ -717,6 +717,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 700;
   border: 1.5px solid #8A6418;
 }
+.plaque .unplayed { background: #D1374A; border-color: #FFF; }
+.plaque .unplayed svg { width: 14px; height: 14px; }
 .plaque .stopno {
   position: absolute;
   top: -14px;
