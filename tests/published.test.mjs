@@ -4,6 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { FIXED, fixed } from './mock-server.mjs';
 import { cleanHelp } from '../help/clean.js';
 import { cleanFame } from '../hall-of-fame/clean.js';
@@ -59,4 +64,32 @@ test('every file the backup writes has a fixed copy for the tests', () => {
   assert.ok(listed.size > 5);
   assert.deepEqual([...listed].sort(), Object.keys(FIXED).sort());
   for (const file of Object.keys(FIXED)) assert.ok(fixed(file), file);
+});
+
+test('the backup keeps the options of a game that Kyle hasn’t published with yet', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
+  for (const d of ['games', 'library', 'tools', 'assets/sounds']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets/sounds/index.json'), '{}');
+  for (const f of ['tools/pull_live.py', 'games/options.json']) fs.copyFileSync(new URL(f, ROOT), path.join(dir, f));
+  // Published before Cat on a Wire, and before one of Copy Cat's songs.
+  const mine = complete({ guess: { tries: 9 }, 'copy-cat': { songs: { twinkle: false } } });
+  delete mine['cat-on-a-wire'];
+  delete mine['copy-cat'].songs.mary;
+  const live = http.createServer((q, r) => {
+    if (q.url !== '/api/live/game-options.json') { r.writeHead(404); r.end(); return; }
+    r.end(JSON.stringify(mine));
+  });
+  await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
+  try {
+    await promisify(execFile)('python3', [path.join(dir, 'tools/pull_live.py'), `http://127.0.0.1:${live.address().port}`]);
+    const text = fs.readFileSync(path.join(dir, 'games/options.json'), 'utf8');
+    const got = JSON.parse(text);
+    assert.deepEqual(got, complete(got));
+    assert.equal(text, JSON.stringify(complete(got), null, 1) + '\n');
+    assert.deepEqual([got.guess.tries, got['copy-cat'].songs.twinkle, got['copy-cat'].songs.mary], [9, false, repo('games/options.json')['copy-cat'].songs.mary]);
+    assert.deepEqual(got['cat-on-a-wire'], repo('games/options.json')['cat-on-a-wire']);
+  } finally {
+    live.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -51,6 +51,16 @@ guess.className = 'hub-guess';
 guess.innerHTML = `<span class="hub-band">${['guitar', 'drums', 'trumpet'].map((id) => `<span>${art(id)}</span>`).join('')}</span><svg class="hub-slots" viewBox="0 0 258 58">${tiles}</svg>`; // fixed markup
 pic('guess').append(guess);
 
+/* Cat on a Wire: Mookie on the wires, and birds for notes: one on a line, one in a space. */
+const bird = (x, y, color) => `<g transform="translate(${x} ${y}) scale(1.2)"><path d="M14 -7L42 -15L37 -3L42 4L30 10L14 8Z" fill="color-mix(in srgb, ${color} 72%, #000)"/>`
+  + `<path d="M-17 -9L-36 -2L-17 5Z" fill="#F58A1F"/><ellipse rx="24" ry="20" fill="${color}"/><ellipse cx="-5" cy="10" rx="14" ry="8" fill="#FFF3D6"/>`
+  + `<ellipse cx="11" cy="3" rx="12" ry="8" fill="color-mix(in srgb, ${color} 72%, #000)" transform="rotate(14 11 3)"/><circle cx="-12" cy="-8" r="5.5" fill="#fff"/><circle cx="-13" cy="-8" r="3.4" fill="#1A1512"/></g>`;
+const wires = document.createElement('span');
+wires.className = 'hub-wires';
+wires.innerHTML = `<svg viewBox="0 0 400 300"><path class="hub-pole" d="M356 34V300M322 84H390M322 246H390"/><path class="hub-wire" d="M0 85H400M0 125H400M0 165H400M0 205H400M0 245H400"/>`
+  + `${bird(222, 125, '#EE4B3E')}${bird(294, 185, '#FFC02E')}<path class="hub-wire" d="M192 125H252"/></svg>${mookie().innerHTML.replace('<svg ', '<svg class="hub-wire-cat" ')}`; // fixed markup
+pic('cat-on-a-wire').append(wires);
+
 /* Trivia: Mookie asks. */
 const ask = document.createElement('span');
 ask.className = 'hub-ask';
