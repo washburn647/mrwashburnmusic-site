@@ -103,7 +103,7 @@ export function paperBook(list) {
   const find = h('input', { type: 'search', placeholder: 'Find a tune', 'aria-label': 'Find a tune', hidden: list.length <= FEW, autocomplete: 'off', oninput: () => fill() });
   const rows = sorted.map((r) => {
     const at = h('span'), tick = h('input', { type: 'checkbox', onchange: () => { if (tick.checked) chosen.push(r); else chosen.splice(chosen.indexOf(r), 1); again(); } });
-    return { r, at, tick, el: h('li', {}, h('label', {}, tick, at, h('strong', {}, called(r)))) };
+    return { r, at, tick, el: h('li', {}, h('label', {}, tick, at, h('strong', {}, called(r)), r.tune.composer && h('small', {}, r.tune.composer))) };
   });
   const allB = button('All', () => {
     const shown = rows.filter((x) => !x.el.hidden).map((x) => x.r), more = shown.filter((r) => !chosen.includes(r));

@@ -10,6 +10,9 @@
        o: how many measures go on a line, r: the measures that start a new one,
        u: changes [[measure, { s, k, m, q }]], x: words over a staff [[measure, ticks, words, line]],
        w: what's under the music,
+       e: for an activity (task.js), what there is to write in it with: { v: the line of music that's written on, w: the
+         rhythms, n: the notes, k: what stays ('b' the measures with something in them, 'r' all but the pitches),
+         m: 1 when there can be more measures, a: what to do },
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
@@ -26,10 +29,11 @@
    the next's, and a space between events. s: the strings the same way, of the notes he has put on one
    (1 the tab's top line, 0 for the others in the event).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
-import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy } from './tune.js';
+import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST } from './staves.js';
+import { MOST_ASK } from './task.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { HOLES } from './holes.js';
 import { SOUNDS, HITS, LEVEL, inKit } from './sounds.js';
@@ -46,14 +50,17 @@ const LOUD = 'abcdgi', CARRY = {
 /* A sign or a jump, by its character in b. */
 const SIGN = { S: 'segno', O: 'coda' }, JUMP = { d: 'dc', s: 'ds', f: 'fine', t: 'to' };
 const letterOf = (of, value) => Object.keys(of).find((k) => of[k] === value) || '';
+/* What stays in an activity. */
+const KEEP = { b: 'bars', r: 'rhythm' };
 const carries = (e) => Object.keys(CARRY).filter((c) => { const [key, value] = CARRY[c]; return key === 'marks' ? e.marks?.includes(value) : e[key] === value; }).join('');
 
 const trimmed = (list, by) => list.join(by).replace(new RegExp(`${by}+$`), '');
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== false));
 
-/** A tune as the text that's packed: all of it, up to the last measure with anything in it. */
-export function toText(tune) {
-  const end = lastUsed(tune) + 1, measures = tune.measures.slice(0, end);
+/** A tune as the text that's packed: all of it, up to the last measure with anything in it; or as an activity
+    with this task, when the empty ones after that are to write in. */
+export function toText(tune, task) {
+  const end = task ? tune.measures.length : lastUsed(tune) + 1, measures = tune.measures.slice(0, end);
   const strung = (v) => { const { tab, strung: on } = v ? tune.lines[v - 1] : tune; return tab && on === kind(tab); };
   const head = (key) => ({ n, a }) => (a === keyAlter(key, n) ? '' : Object.keys(BENT).find((c) => BENT[c] === a)) + HEADS[n];
   const lines = Array.from({ length: count(tune) }, (_, v) => {
@@ -78,6 +85,7 @@ export function toText(tune) {
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
+    e: task && some({ v: task.v, w: task.with, n: task.notes?.map(head(tune.key)).join(''), k: letterOf(KEEP, task.keep), m: task.size ? undefined : 1, a: task.ask }),
   }));
 }
 
@@ -87,6 +95,8 @@ const no = () => { throw new Error('That isn’t a tune'); };
 const whole = (x, low, high) => (Number.isInteger(x) && x >= low && x <= high ? x : no());
 const string = (x) => (x === undefined ? '' : typeof x === 'string' ? x : no());
 const words = (x, most) => string(x).replace(/\p{Cc}/gu, ' ').trim().slice(0, most);
+/* The same, in lines. */
+const prose = (x, most) => string(x).replace(/[^\P{Cc}\n]/gu, ' ').trimEnd().slice(0, most);
 const named = (x, of, other) => (x === undefined ? other : typeof x === 'string' && Object.hasOwn(of, x) ? x : no());
 /* What only changes how it sounds, or what's shown with it: when a link has something newer than this
    page, it's as usual. */
@@ -112,12 +122,14 @@ function listed(list, of) {
   return new Map(list.map((x) => (Array.isArray(x) ? [whole(x[0], 0, MOST_BARS), of(x[1])] : no())));
 }
 
+/* Some pitches, from their characters. */
+const headsIn = (s, key) => [...s.matchAll(/([!=+*-]?)([^&])/g)].map(([, bent, c]) => { const n = HEADS.indexOf(c); return { n, a: bent ? BENT[bent] : keyAlter(key, n) }; });
 /* A line of music's events, a measure at a time: bar(size, key) gives the next one's, and sung is
    every event with notes so far. */
 function eventsOf(rhythm, pitches) {
   let r = 0, p = 0, key = 0;
   const sung = [];
-  const heads = (s) => [...s.matchAll(/([!=+*-]?)([^&])/g)].map(([, bent, c]) => { const n = HEADS.indexOf(c); return { n, a: bent ? BENT[bent] : keyAlter(key, n) }; });
+  const heads = (s) => headsIn(s, key);
   function event(size, left, tup) {
     EVENT.lastIndex = r;
     const [, open, letter, more, shut] = EVENT.exec(rhythm) || no();
@@ -154,13 +166,22 @@ function eventsOf(rhythm, pitches) {
   };
 }
 
+/* What an activity's to be written with. */
+const FIGURES = /^(?:[whqes]\.?|\([whqes]{3}\))+(?: (?:[whqes]\.?|\([whqes]{3}\))+){0,39}$/i, NOTES = new RegExp(`^(?:${NOTE}){1,99}$`);
+function taskFrom(e, tune) {
+  const v = whole(e?.v ?? 0, 0, count(tune) - 1), on = line(tune, v), all = e.n === undefined ? [] : NOTES.test(e.n) ? headsIn(e.n, tune.key) : no();
+  if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x) : within(on, x.n)))) no();
+  const notes = all.filter((x, k) => all.findIndex((y) => y.n === x.n && y.a === x.a) === k).sort((x, y) => midi(x) - midi(y));
+  return some({ v: v || undefined, with: e.w, notes: notes.length ? notes : undefined, keep: e.k === undefined ? undefined : named(e.k, KEEP) && KEEP[e.k], size: e.m === 1 ? undefined : tune.measures.length, ask: prose(e.a, MOST_ASK) });
+}
+
 /** The tune a text says, or an error when it isn't one. */
 export function fromText(text) {
   const x = JSON.parse(text);
   if (x?.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: signature(x.s), tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
-  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: string(x.w).replace(/[^\P{Cc}\n]/gu, ' ').trimEnd().slice(0, MOST_BELOW) }));
+  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: prose(x.w, MOST_BELOW) }));
   const bars = pieces(x.b), M = tune.measures;
   const changes = listed(x.u, (c) => some({ time: c?.s === undefined ? undefined : signature(c.s), key: c?.k === undefined ? undefined : whole(c.k, -7, 7), mode: c?.k === undefined ? undefined : named(c.m, MODES, 'major'), tempo: c?.q === undefined ? undefined : whole(c.q, 20, 300) }));
   x.l.forEach((l, v) => {
@@ -207,6 +228,7 @@ export function fromText(text) {
   }
   settle(tune);
   every(tune).forEach(tidy);
+  if (x.e !== undefined) tune.task = taskFrom(x.e, tune);
   return tune;
 }
 
@@ -216,9 +238,9 @@ export function fromText(text) {
 const check = (s) => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 0x01000193); return (x >>> 0).toString(36).padStart(7, '0').slice(-4); };
 const MOST_TEXT = 60000, MOST_SAID = 1e6;      // characters in a link, and bytes in what it unpacks to
 
-/** A tune as what goes after a link's #. */
-export async function pack(tune) {
-  const bytes = new TextEncoder().encode(toText(tune)), small = await deflateRaw(bytes);
+/** A tune as what goes after a link's #; or with a task, an activity. */
+export async function pack(tune, task) {
+  const bytes = new TextEncoder().encode(toText(tune, task)), small = await deflateRaw(bytes);
   let s = '';
   for (const b of small || bytes) s += String.fromCharCode(b);
   const body = (small ? 'z' : 'a') + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

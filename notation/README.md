@@ -44,7 +44,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   line are green.
 - `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js` and
   `blocks.js`: what's along the bottom in place of the piano: the neck of the instrument a tab is for,
-  and whole rhythms or a drum set's drums.
+  and whole rhythms, a drum set's drums, or the few notes of an activity.
+- `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
+  copy. `activity.js`: the box that makes one.
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
@@ -65,8 +67,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy or send, a picture, an MP3, the MusicXML file and the ABC. `view.js` is a tune someone shared: to
-  read, play at any speed and print.
+  to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
+  with it, for a room to scan. `view.js` is a tune someone shared: to read, play at any speed and print.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
@@ -169,9 +171,9 @@ and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 c
 ## ABC
 
 **Open MusicXML or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
-of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC**
-opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is in
-Share.
+of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC or
+links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is
+in Share.
 
 - ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
   a line or in the middle of one, quotes that are words or fingers and not chords, a `-` between two
@@ -201,6 +203,28 @@ Share has **Picture**, the music alone for a slide: with something selected, onl
 the buttons over a selection have as well. Print has a page with a QR code, to hear and slow down at
 home, and cards.
 
+## Activities
+
+**Make an activity**, in Share, gives a tune out to be written in, with only what's picked for it: what to
+do, in words; the notes (do re mi and the like where the key has them, the tune's own, or any, pressed on a
+small piano or the drums); the rhythms, which are whole figures for a rhythm; what's written already that
+stays (the measures with something in them, only their rhythm, or none of it); and how many measures, to 32
+or as many as they like. It has a link and a QR code of its own. Try it opens it as they'll have it.
+
+- **Whoever opens it writes in a copy**, on `/notation/`, with only those notes and rhythms out: a bar for
+  each note, as on a xylophone with the others taken off, and colored and named as the View menu has the
+  tune. A letter, a press on the staff and a note that's pulled go to the nearest there is. There's room
+  for what fits in a measure, and nothing ties over into the next.
+- **Their copy stays on their device**, with what it can be written with (`task`, `kept`). The link opened there
+  again has the ones already begun, by the name they put on each, and a new one. Theirs is shared as any
+  tune is, and that link is a plain tune.
+- **`rules` in `task.js` has the last word.** The editor asks it where the next note goes and what fits, but
+  whatever a change was made with, one that breaks a rule is taken back, and it says why (`wrong`).
+- How it's set up is kept with the tune (`task`), for the next time, and goes to Kyle's other devices with
+  it, but isn't in the tune's own link, a file or ABC.
+- **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
+  or all of them, or print them as a book without keeping any.
+
 ## On paper
 
 **Print** opens a box with the pages as they'll come out. It has the whole tune, or what's selected; with
@@ -221,7 +245,8 @@ both sides (turned over like the page of a book, "long edge").
 
 **Print a book**, over the list in the studio and under it at `/notation/`, takes several tunes, in the
 order they're picked (All takes the rest, from A to Z, or those the search finds). As many go on a page as
-fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it.
+fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it, and who
+each is by.
 
 ## Tab
 
@@ -369,5 +394,6 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-tab`, `-holes`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
+`-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

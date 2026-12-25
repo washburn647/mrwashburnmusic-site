@@ -1,14 +1,15 @@
 /* Notation Station for everyone (/notation/): a visitor's own tunes, kept on this device and
    nowhere else; the editor on one of them (#<id>) or on a new one (#new, #rhythm), with only its
    first tools out until they ask for more; and a tune someone shared, which is all in its link
-   (#t=…, link.js). The first time there's no list to see, so it opens on an empty tune, which is
-   kept once there's something in it. */
+   (#t=…, link.js), or an activity (task.js), which opens on a copy to write in. The first time
+   there's no list to see, so it opens on an empty tune, which is kept once there's something in it. */
 import { h } from './parts.js';
 import { editor } from './editor.js';
 import { view } from './view.js';
 import { mini } from './mini.js';
 import { newTune } from './tune.js';
 import { inShort, newRhythm } from './staves.js';
+import { begun, sized } from './task.js';
 import { store } from './store.js';
 import { unpack } from './link.js';
 import { openFiles, openPasted, welcome, KINDS } from './open.js';
@@ -23,28 +24,31 @@ const brand = () => h('a', { class: 'brand', href: '/', 'aria-label': 'Mr. Washb
 const mine = () => h('a', { class: 'mine', href: '#tunes' }, 'My tunes');
 const called = (tune) => { document.title = `${tune ? `${tune.title || 'Untitled'} · ` : ''}Notation Station · Mr. Washburn Music`; };
 
+/* A tile for each of these tunes: tile(record, where to show it from, its name, what's under that). news is where
+   it says one's been deleted. */
+const tiler = (all, news) => (r, at, name = r.tune.title || 'Untitled', about = inShort(r.tune)) => {
+  /* Gone at once, and back again if that wasn't meant. */
+  const remove = async () => {
+    await tunes.remove(r.id);
+    all.splice(all.indexOf(r), 1);
+    li.remove();
+    news.replaceChildren(`Deleted ${name} `, h('button', { type: 'button', onclick: async () => { await tunes.putAsIs(r); route(); } }, 'Undo'));
+  };
+  const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune, at), h('strong', {}, name), h('small', {}, about)),
+    h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: remove }, '×'));
+  return li;
+};
+const plus = (to, name) => h(typeof to === 'string' ? 'a' : 'button', { class: 'tile new', ...(typeof to === 'string' ? { href: to } : { type: 'button', onclick: to }) }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name));
+
 function list(all, said = '') {
   document.body.classList.remove('open');
   called();
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
-  const news = h('p', { class: 'news', role: 'status' }, said);
-  /* Gone at once, and back again if that wasn't meant. */
-  const remove = async (r, li) => {
-    await tunes.remove(r.id);
-    all.splice(all.indexOf(r), 1);
-    li.remove();
-    news.replaceChildren(`Deleted ${r.tune.title || 'Untitled'} `, h('button', { type: 'button', onclick: async () => { await tunes.putAsIs(r); route(); } }, 'Undo'));
-  };
-  const tile = (r, at) => {
-    const name = r.tune.title || 'Untitled';
-    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune, at), h('strong', {}, name), h('small', {}, inShort(r.tune))),
-      h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: () => remove(r, li) }, '×'));
-    return li;
-  };
-  const begin = h('li', { class: 'begin' }, [['new', 'New tune'], ['rhythm', 'New rhythm']].map(([to, name]) => h('a', { class: 'tile new', href: `#${to}` }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name))));
+  const news = h('p', { class: 'news', role: 'status' }, said), tile = tiler(all, news);
+  const begin = h('li', { class: 'begin' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'));
   const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
   main.replaceChildren(news, find, tiles,
-    h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
+    h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { type: 'button', onclick: () => paperBook(all) }, 'Print a book'),
       all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
 }
@@ -93,7 +97,7 @@ function edit(rec, fresh = false) {
     return last;
   };
   main.replaceChildren(status, host);
-  const ed = editor(host, rec.tune, { simple: true, lead: [brand(), mine()], changed: () => { called(rec.tune); clearTimeout(timer); timer = setTimeout(save, 400); } });
+  const ed = editor(host, rec.tune, { simple: true, lead: [brand(), mine()], task: rec.task, changed: () => { called(rec.tune); clearTimeout(timer); timer = setTimeout(save, 400); } });
   const me = { save, destroy: ed.destroy };
   open = me;
 }
@@ -106,15 +110,27 @@ function shared(tune) {
   open = view(host, tune, { lead: [brand()], edit: () => keep(tune) });
 }
 
+/* An activity, from its link's text: a copy to write in, or if some have been written on this device already,
+   those and a new one. */
+function activity({ task, ...tune }, from, all) {
+  const copy = sized(tune, task), start = () => edit({ id: crypto.randomUUID(), tune: copy, task: begun(copy, task), from, created: Date.now() }, true);
+  if (!all.length) { start(); return; }
+  document.body.classList.remove('open');
+  called(tune);
+  const news = h('p', { class: 'news', role: 'status' }), tile = tiler(all, news);
+  main.replaceChildren(news, h('h2', {}, tune.title || 'Untitled'), task.ask && h('p', { class: 'ns-ask' }, task.ask),
+    h('ul', { class: 'tiles' }, h('li', { class: 'begin' }, plus(start, 'Start a new one')), all.sort((a, b) => b.updated - a.updated).map((r) => tile(r, undefined, r.tune.composer || r.tune.title || 'Untitled', r.tune.composer ? r.tune.title : ''))));
+}
+
 let turn = 0;
 async function route() {
   const me = ++turn, was = open, at = location.hash.slice(1);
   open = null;
   if (was) { was.destroy(); await was.save?.(); }
   if (at.startsWith('t=')) {
-    const tune = await unpack(at.slice(2)).catch(() => null);
+    const tune = await unpack(at.slice(2)).catch(() => null), some = tune?.task ? (await tunes.all().catch(() => [])).filter((r) => r.from === at) : [];
     if (me !== turn) return;
-    if (tune) { shared(tune); return; }
+    if (tune) { if (tune.task) activity(tune, at, some); else shared(tune); return; }
   }
   const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at);
   if (me !== turn) return;

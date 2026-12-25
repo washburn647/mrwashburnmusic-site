@@ -1,7 +1,7 @@
 /* Notation Station in the studio: Kyle's tunes, kept on this device as he writes them
    (notation/store.js) and in step with his other devices (sync.js), and the editor
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
-   it before (versions.js). Open and Paste ABC make new tunes from files and from what's copied, and
+   it before (versions.js). Open and Paste make new tunes from files and from what's copied, and
    say what couldn't be kept (notation/open.js). */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
@@ -50,7 +50,7 @@ function list(all) {
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
-      h('button', { onclick: () => add(openPasted()) }, 'Paste ABC'),
+      h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),

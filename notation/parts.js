@@ -65,7 +65,7 @@ const NOTE = {
   12: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(2)}`,
   6: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(3)}`,
 };
-export const noteIcon = (d) => svg('0 0 22 34', NOTE[d]);
+export const noteIcon = (d, dots = 0) => svg('0 0 22 34', `${NOTE[d]}${dots ? '<circle cx="20" cy="27" r="2"/>' : ''}`);
 /* A rest as long as each. */
 const DOT = '<circle cx="8" cy="14" r="2.8"/><path d="M8 16.8c3.4.9 6.4-.9 8-3.6L11.5 29H9.8l3.4-11.2c-1.7.9-3.6 1-5.2.4z"/>';
 const RESTS = { 192: '<path d="M4 13h14v6H4z"/>', 96: '<path d="M4 15h14v6H4z"/>', 48: '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>', 24: DOT, 12: `<g transform="translate(1.5 -7)">${DOT}</g>${DOT}` };

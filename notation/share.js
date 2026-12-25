@@ -14,7 +14,8 @@ import { h, svg } from './parts.js';
 /* The longest link that makes a QR code a phone can read off a screen. */
 const MOST_QR = 1200;
 
-export const linkTo = async (tune) => `${location.origin}/notation/#t=${await pack(tune)}`;
+/** A link to a tune; or with a task, to an activity (task.js). */
+export const linkTo = async (tune, task) => `${location.origin}/notation/#t=${await pack(tune, task)}`;
 
 const nameOf = (tune) => (tune.title || 'Tune').replace(/[\\/:*?"<>|\s]+/g, ' ').trim() || 'Tune';
 function save(blob, name) {
@@ -38,33 +39,47 @@ export async function qrCode(link) {
   return svg(`-3 -3 ${n + 6} ${n + 6}`, `<path d="${d}"/>`);
 }
 
-const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
-/* A box with something to look at, and what to do with it. */
-function open(name, look, ...does) {
+/** Where a link's QR code goes: { el, show(link) }. Pressed, it fills the screen, for a room to scan. */
+export function codeBox() {
+  const el = h('button', { type: 'button', class: 'ns-qr', 'aria-label': 'QR code: make it fill the screen', onclick: () => el.classList.toggle('big') });
+  return { el, async show(link) {
+    const squares = await qrCode(link).catch(() => null);
+    el.hidden = !squares;
+    el.replaceChildren(squares || '');
+  } };
+}
+
+export const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
+/** A box with something to look at, and what to do with it. */
+export function open(name, look, ...does) {
   const box = h('dialog', { class: 'ns-share', 'aria-label': name, onclick: (e) => { if (e.target === box) box.close(); }, onclose: () => box.remove() },
     look, h('div', { class: 'ns-share-by' }, does, button('×', () => box.close(), { class: 'ns-x', 'aria-label': 'Close' })));
   document.body.append(box);
   box.showModal();
   return box;
 }
-/* A button that copies: what() starts it, and it says how that went. */
-function copier(label, what, more = {}) {
+/** A button that copies: what() starts it, and it says how that went. */
+export function copier(label, what, more = {}) {
   let t = 0;
   const b = button(label, () => what().then(() => 'Copied', () => 'Couldn’t copy').then((said) => { b.textContent = said; clearTimeout(t); t = setTimeout(() => { b.textContent = label; }, 2500); }), more);
   return b;
 }
 const letGo = () => { /* they thought better of it */ };
+/** A button that sends link() with whatever the device sends things with, where there's something. */
+export const linkSender = (title, link, more) => navigator.share && button('Send', () => navigator.share({ title, url: link() }).catch(letGo), more);
 /* A button that sends a file with whatever the device sends things with, where there's something: what() is the file. */
 const sender = (type, what) => navigator.canShare?.({ files: [new File([''], 'a', { type })] }) && button('Send', () => navigator.share({ files: [what()] }).catch(letGo), { disabled: true });
 
 /** Opens the box to share it from. bars: the first and last measure of what's selected, for the
-    picture and the MP3; how: how fast it's playing, and with what clicks (mix.js's controls). */
-export async function share(tune, bars, how) {
-  const code = h('div', { class: 'ns-qr' });
+    picture and the MP3; how: how fast it's playing, and with what clicks (mix.js's controls); activity():
+    opens the box to make one of it (activity.js), where it can be. */
+export async function share(tune, bars, how, activity) {
+  const code = codeBox();
   let link = '';
   const copyB = copier('Copy link', () => navigator.clipboard.writeText(link), { class: 'primary', disabled: true });
-  const sendB = navigator.share && button('Send', () => navigator.share({ title: tune.title || 'A tune', url: link }).catch(letGo), { disabled: true });
-  const box = open('Share', code, copyB, sendB,
+  const sendB = linkSender(tune.title || 'A tune', () => link, { disabled: true });
+  const box = open('Share', code.el, copyB, sendB,
+    activity && button('Make an activity', () => { box.close(); activity(); }),
     button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }),
     button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); }),
     button('Download MusicXML', () => saveFile(tune)),
@@ -72,8 +87,7 @@ export async function share(tune, bars, how) {
     h('p', {}, 'The link has the tune as it is now.'));
   link = await linkTo(tune);
   for (const b of [copyB, sendB]) if (b) b.disabled = false;
-  const squares = await qrCode(link).catch(() => null);
-  if (squares) code.append(squares); else code.hidden = true;
+  await code.show(link);
 }
 
 /** Opens a box with a picture of it, or of some measures, to copy, save or send. */
