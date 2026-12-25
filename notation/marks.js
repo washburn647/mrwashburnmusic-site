@@ -1,5 +1,6 @@
 /* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
-   slurs, how loud, the words, and grace notes. Pure, like tune.js, which tidies up after a change. */
+   slurs, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up after a
+   change. */
 import { at, next, prev, places, before, isRest, tidy } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
@@ -60,6 +61,27 @@ export function hairpin(tune, a, b, way) {
 export function grace(tune, pos, x) {
   const e = at(tune, pos);
   set(e, 'grace', x ? [...(e.grace || []), { n: x.n, a: x.a }] : undefined);
+}
+
+/* ---- Fingers ----
+   As they're typed, from the lowest pitch: 0 (an open string) to 5, a thumb (T), a guitar's right hand
+   (p i m a), a finger moved low or high (L2, H3), or - for a pitch with none. */
+
+const FINGER = /[LH]?[0-5]|[TPIMA]|-/gi;
+/** What some typing says: a finger for each pitch, or null when it's something else (or an L, still
+    waiting for its number). */
+export function fingers(text) {
+  const said = text.replace(/\s+/g, ''), list = said.match(FINGER) || [];
+  return list.join('') !== said ? null : list.map((x) => (x === '-' ? '' : /^[pima]$/i.test(x) ? x.toLowerCase() : x.toUpperCase()));
+}
+export const fingersAt = (tune, pos) => { const list = at(tune, pos).fing || []; return list.map((x) => x || '-').join(''); };
+/** Puts them on a note ('' takes them off). False when that's not what they are. */
+export function finger(tune, pos, text) {
+  const e = at(tune, pos), list = fingers(text);
+  if (!list) return false;
+  set(e, 'fing', list.slice(0, e.p.length));
+  tidy(tune);
+  return true;
 }
 
 /* ---- Words ---- */

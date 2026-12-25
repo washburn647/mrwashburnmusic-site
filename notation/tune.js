@@ -8,6 +8,8 @@
      and what it sounds like: sound? (the staff's: one of SOUNDS, a piano when there's none), level?
        (how loud it is, out of 100), swing? (1 a little, 2 a lot), and who plays along from the chord
        symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?
+     and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
+       note), colors? (each note in its own)
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
@@ -31,7 +33,8 @@
      What else a note can carry (marks.js puts it there): marks: ['staccato', …]; slur: slurred
      into the next one ('s': a new slur starts on it, though another reaches it); dyn: 'mf';
      hair: '<' or '>', louder or softer over it; ly: its syllable in each verse, { t, to? }, to
-     being '-' (the word goes on) or '_' (held over the notes after); grace: pitches before it.
+     being '-' (the word goes on) or '_' (held over the notes after); grace: pitches before it;
+     fing: the finger for each pitch, from the lowest ('' where there's none).
    A measure's events always fill it exactly, so writing a note takes the place of what was
    there, and what's left over becomes rests. A place in a tune is { m, i }: measure, event. */
 
@@ -80,6 +83,8 @@ export function pace(tune, m = 0) {
 /** The tempo as it's counted in a measure. */
 export const tempoAt = (tune, m = 0) => Math.round(pace(tune, m) / beatOf(tune, m));
 export const isRest = (e) => !e.p.length;
+/** The notes that go on from the event before one (tied), as midi. */
+export const heldFrom = (before) => new Set(before?.tie ? before.p.map((x) => midi(x)) : []);
 /* Every pitch of an event, its grace notes' too; and each of them changed by fn. */
 const pitches = (e) => [...e.p, ...(e.grace || [])];
 const repitched = (e, fn) => { e.p = e.p.map(fn); if (e.grace) e.grace = e.grace.map(fn); };
@@ -202,17 +207,18 @@ function put(tune, m, a, b, list) {
 
 /* What a note carries besides its pitches and length, to go with it when it's written again; and
    what of it goes on over the notes tied to it. */
-const CARRIED = ['marks', 'slur', 'dyn', 'hair', 'ly', 'grace'];
+const CARRIED = ['marks', 'slur', 'dyn', 'hair', 'ly', 'grace', 'fing'];
 export const carried = (e) => structuredClone(Object.fromEntries(CARRIED.filter((k) => e[k]).map((k) => [k, e[k]])));
 export const onward = (e) => ({ ...(e.slur ? { slur: true } : {}), ...(e.hair ? { hair: e.hair } : {}) });
 
-/* A note is tied only into the same pitch, a slur goes from one note to a later one, and a rest
-   has nothing to sing or play. */
+/* A note is tied only into the same pitch, a slur goes from one note to a later one, a rest has
+   nothing to sing or play, and there are no more fingers than pitches. */
 export function tidy(tune) {
   const list = [];
   tune.measures.forEach((M, m) => M.ev.forEach((e, i) => {
     if (e.tie && !sameNext(tune, { m, i })) delete e.tie;
     if (isRest(e)) for (const k of ['marks', 'ly', 'grace']) delete e[k];
+    if (e.fing) { e.fing.length = Math.min(e.fing.length, e.p.length); while (e.fing.length && !e.fing.at(-1)) e.fing.pop(); if (!e.fing.length) delete e.fing; }
     list.push(e);
   }));
   for (let i = 0; i < list.length;) {
@@ -358,7 +364,12 @@ export function repitch(tune, pos, fn) {
   for (let q = prev(tune, pos); q && at(tune, q).tie; q = prev(tune, q)) chain.unshift(q);
   const p = fn(at(tune, pos).p.map((x) => ({ ...x })));
   if (!p || !p.every((x) => within(tune, x.n) && Math.abs(x.a) <= 2)) return false;
-  for (const q of chain) at(tune, q).p = p.map((x) => ({ ...x }));
+  for (const q of chain) {
+    const e = at(tune, q), was = e.p;
+    e.p = p.map((x) => ({ ...x }));
+    // Each keeps its finger when there's one more, or one fewer.
+    if (e.fing && was.length !== p.length) e.fing = p.map((x) => e.fing[was.findIndex((y) => y.n === x.n)] || '');
+  }
   tidy(tune);
   return true;
 }
@@ -739,6 +750,21 @@ export function paste(tune, pos, clip) {
   }
   tidy(tune);
   return { a: { m: pos.m, i: indexAt(M, from) }, b: prev(tune, end), next: end };
+}
+
+/** Measures from..to of a tune as a tune by itself, to draw, in the key, time and tempo they're in.
+    Both halves of one that's split go along. more: there's music after it, so it doesn't end with a
+    final barline. */
+export function excerpt(tune, from, to) {
+  if (tune.measures[from].cont) from--;
+  if (tune.measures[to + 1]?.cont) to++;
+  const out = structuredClone(tune);
+  if (to < lastUsed(tune)) out.more = true;
+  Object.assign(out, { key: keyAt(tune, from), mode: modeAt(tune, from), time: timeAt(tune, from), tempo: tempoAt(tune, from), pickup: from ? 0 : tune.pickup });
+  out.measures = out.measures.slice(from, to + 1);
+  settle(out);
+  for (const L of every(out)) { const e = L.measures.at(-1).ev.at(-1); delete e.tie; delete e.slur; tidy(L); }
+  return out;
 }
 
 /** Empties it: rests as long, and in whole measures no chords or words over it either. Returns where

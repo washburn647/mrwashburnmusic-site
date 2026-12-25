@@ -1,4 +1,5 @@
-/* What the editor's page is built from: an element, and the pictures on its buttons. */
+/* What the editor's page is built from: an element, and the pictures on its buttons; and what it
+   remembers. */
 
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -12,6 +13,10 @@ export function h(tag, props = {}, ...kids) {
   el.append(...kids.flat().filter((x) => x != null && x !== false));
   return el;
 }
+
+/** What this device remembers for the editor (nothing, in a private window). */
+export const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
+export const recall = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 
 /** Scrolls the page to keep something in sight, above the tools along the bottom (foot) and a
     tablet's own keyboard. */
@@ -70,6 +75,7 @@ export const MARK = {
   'trill-mark': word('tr'), mordent: line('M5 14l4-5 5 6 4-6 5 6 4-5M16 4v17'), turn: line('M6 12c0-6 6-6 10 0s10 6 10 0M6 12a1 1 0 1 0 2 1M26 12a1 1 0 1 0-2-1'),
   fermata: `${line('M5 18a11 11 0 0 1 22 0')}<circle cx="16" cy="16.5" r="2.4"/>`,
 };
+export const FINGERS = '<text x="16" y="11" text-anchor="middle" font-size="14" font-weight="600">3</text><ellipse cx="16" cy="18.5" rx="5" ry="3.7" transform="rotate(-20 16 18.5)"/>';
 /* The signs a D.S. goes back to, and that one after it goes on to (form.js). */
 export const SIGN = {
   segno: `${line('M21 7.5c-1.5-4.5-10-4-10 .5 0 4 10 4 10 8.3 0 4.3-8.5 4.7-10 .2M22.5 2.5L9.5 21.5')}<circle cx="9.3" cy="12.8" r="1.7"/><circle cx="22.7" cy="11.2" r="1.7"/>`,

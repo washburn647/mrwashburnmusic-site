@@ -1,9 +1,9 @@
 # Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
-needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
-second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
-and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+needs one, with chord symbols, words, slurs, bowings, fingers and other marks, dynamics, repeats, first
+and second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
+note names, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -14,10 +14,12 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
   staves and second voices. A second voice with nothing in it is let go when he leaves it.
 - `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
-  dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
+  dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
   barred again or played over.
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
+- `names.js`: what the notes are called and their colors, worked out from the tune. `look.js`: the View
+  menu.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -35,7 +37,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords and words are typed in, over the music.
+- `box.js`: the box that chords, words and fingers are typed in, over the music.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
   how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
@@ -44,13 +46,15 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   out so that none drowns another, and which is nearest to what another program's file asks for.
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
-  pages. The print window can save them as a PDF.
+  pages, and with a QR code that opens the tune if that's asked for. The print window can save them as a
+  PDF. `picture.js`: the tune, or some measures of it, as a picture.
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
   not Safari, so not an iPad). The button isn't there where it can't.
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
-- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link, its QR code
-  and the MusicXML file. `view.js` is a tune someone shared: to read, play at any speed and print.
+- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
+  to copy, send or print, a picture and the MusicXML file. `view.js` is a tune someone shared: to read,
+  play at any speed and print.
 - `page.js`, `page.css`, `mini.js`, `open.js`: the public page, its tiles, and opening a file.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
@@ -75,7 +79,9 @@ before the note he's on; `/` twice takes its grace notes off.
 
 Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
 goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
-syllable to a note (`Oh Su-san-na`). A click or a tap on a word or a chord opens it.
+syllable to a note (`Oh Su-san-na`). I types fingers over them, and goes on by itself once a note has
+one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a, L2 and H3 (a low second finger, a high
+third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
 
 L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
 Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
@@ -116,6 +122,18 @@ the one just written; with something picked, both are for that.
 Sections, text and changes go along when measures are added and taken out, and are kept in the file
 and the link. A file that has another time signature for a measure or three has crooked measures, not
 changes.
+
+## For teaching
+
+The View menu shows, under every note, its letter, do re mi (do is the key's), how its rhythm is said
+(du de, or ta ti-ti) or how it's counted, one of those at a time, and colors the notes as Boomwhackers
+are. They're never typed: they follow the notes. They're the tune's own, so they're in its link and on
+its printed page, but a file's music has none of them, only a note of which were on. In a shared tune
+they're the reader's to change. The size of the music is there too, and stays with the device.
+
+Share has **Print with the code**, a page of the music with a QR code that opens it, to hear and slow
+down at home, and **Picture**, the music alone for a slide: with something selected, only those
+measures, which the buttons over a selection have as well.
 
 ## Sound
 
@@ -170,5 +188,5 @@ there's something in it; after that, on their tunes.
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-public`,
-`-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-teach`,
+`-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

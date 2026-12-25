@@ -5,10 +5,11 @@
    The text is small, so that a link can be sent in a message or be a QR code: what there is, as
    JSON, deflated and base64url encoded, with a check at the end that tells when a link was cut short.
      { v: 1, t: title, c: composer, k: key, m: mode, s: '4/4', q: tempo, p: pickup, b: bars, h: chords,
-       y: who plays the chords, z: how loud, f: swing, a: sections [[measure, name]],
+       y: who plays the chords, z: how loud, f: swing, n: what's under the notes (NAMES), d: 1 when
+       they're in color, a: sections [[measure, name]],
        u: changes [[measure, { s, k, m, q }]], x: words over a staff [[measure, ticks, words, line]],
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
-         i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words] }] }
+         i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers }] }
    b: each measure's own things, between commas: '[' ']' repeats, '1' '2' endings, 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
    or To Coda, '=96' its length. h: each measure's chords ('D', or '96:G' later in it).
@@ -16,10 +17,12 @@
    what it carries after it (CARRY), and ( ) around a triplet. A measure's events always fill it, so
    nothing says where one ends. p: each event's pitches, one character a line or space (HEADS), with
    its accidental before it (BENT) if that isn't the key's, & between those played together, { }
-   around grace notes, _ a rest.
+   around grace notes, _ a rest. f: the fingers of each event with notes, & between one pitch's and
+   the next's, and a space between events.
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
 import { VALUES, MODES, CLEFS, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
+import { NAMES } from './names.js';
 import { MOST } from './staves.js';
 import { SOUNDS, LEVEL } from './sounds.js';
 import { PLAYERS } from './backing.js';
@@ -51,13 +54,14 @@ export function toText(tune) {
       r: ev.map((e) => `${e.tup === 's' ? '(' : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
+      f: trimmed(sung.map((e) => (e.fing || []).join('&')), ' '),
     });
   });
   /* What some of the measures have: [[measure, …]], or nothing. */
   const at = (of) => { const list = measures.flatMap((M, m) => of(M, m).map((x) => [m, ...x])); return list.length ? list : undefined; };
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
-    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing,
+    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1,
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
@@ -71,7 +75,8 @@ const whole = (x, low, high) => (Number.isInteger(x) && x >= low && x <= high ? 
 const string = (x) => (x === undefined ? '' : typeof x === 'string' ? x : no());
 const words = (x, most) => string(x).replace(/\p{Cc}/gu, ' ').trim().slice(0, most);
 const named = (x, of, other) => (x === undefined ? other : typeof x === 'string' && Object.hasOwn(of, x) ? x : no());
-/* What only changes how it sounds: when a link has something newer than this page, it's as usual. */
+/* What only changes how it sounds, or what's shown with it: when a link has something newer than this
+   page, it's as usual. */
 const known = (x, of) => (typeof x === 'string' && Object.hasOwn(of, x) ? x : undefined);
 const loud = (x) => (x === undefined || whole(x, 0, 100) === LEVEL ? undefined : x);
 const pieces = (x, by = ',') => (string(x) ? x.split(by) : []);
@@ -142,7 +147,7 @@ export function fromText(text) {
   if (x?.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: signature(x.s), tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
-  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2) }));
+  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1 }));
   const bars = pieces(x.b), M = tune.measures;
   const changes = listed(x.u, (c) => some({ time: c?.s === undefined ? undefined : signature(c.s), key: c?.k === undefined ? undefined : whole(c.k, -7, 7), mode: c?.k === undefined ? undefined : named(c.m, MODES, 'major'), tempo: c?.q === undefined ? undefined : whole(c.q, 20, 300) }));
   x.l.forEach((l, v) => {
@@ -165,6 +170,7 @@ export function fromText(text) {
         e.ly[k] = { t, ...(to ? { to } : {}) };
       });
     });
+    pieces(l.f, ' ').forEach((list, i) => { if (list) (line.sung[i] || no()).fing = pieces(list, '&').map((x) => words(x, 3)); });
   });
   if (!M.length || M[0].cont || (tune.pickup && M[0].len !== tune.pickup)) no();
   pieces(x.h).forEach((list, m) => pieces(list, ' ').forEach((c) => {

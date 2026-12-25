@@ -10,7 +10,8 @@
    Students never see the settings. Notes play on the sampled piano when it
    loads (assets/sounds), otherwise on the built-in tone. */
 
-import { loadOSMD, parseXML, letterName, solfege } from './score.js';
+import { loadOSMD, parseXML } from './score.js';
+import { letterName, solfege } from './names.js';
 import { keyboard } from './keyboard.js';
 import * as snd from './sound.js';
 import { activeClock } from './active.js';

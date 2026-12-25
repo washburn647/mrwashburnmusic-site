@@ -70,6 +70,21 @@ function untangle(host) {
   }
 }
 
+/* Is this one of the names under the notes (names.js), and not a word that's sung? */
+export const isName = ({ LyricsEntry }) => LyricsEntry.VerseNumber[0] === '0';
+/* They're in the site's own letters, so nobody sings them, each under the middle of its note. */
+function dressNames(osmd) {
+  for (const row of osmd.GraphicSheet.MeasureList) for (const gm of row) for (const e of gm?.staffEntries || []) {
+    for (const x of e.LyricsEntries) {
+      const el = isName(x) && x.GraphicalLabel.SVGNode?.querySelector('text');
+      if (!el) continue;
+      el.setAttribute('class', 'ns-name');
+      el.setAttribute('x', e.PositionAndShape.AbsolutePosition.x * 10);
+      Object.assign(el.style, { font: '600 17px Fredoka, sans-serif', fill: '#2F4A3A', textAnchor: 'middle' });
+    }
+  }
+}
+
 /** Draws a tune with OpenSheetMusicDisplay (O), per measures to a line at most. tight: a Map this keeps
     from one drawing to the next, of the lines it had to cut. before(full): just before it's drawn,
     whether the last line is as long as it can be. */
@@ -100,5 +115,6 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
     });
     if (!over) break;
   }
+  if (tune.names) dressNames(osmd);
   untangle(osmd.container);
 }

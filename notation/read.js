@@ -2,6 +2,7 @@
 import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
 import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
+import { NAMES } from './names.js';
 import { MOST } from './staves.js';
 import { LEVEL, soundFrom } from './sounds.js';
 import { PLAYERS } from './backing.js';
@@ -28,6 +29,10 @@ function written(x) {
   if (ly.length) e.ly = ly;
   return e;
 }
+/* A finger, on its pitch till the note has all of them; something longer isn't one. */
+const fingerOf = (x) => { const f = text(x, 'notations fingering').replace(/[\s&]/g, ''); return f.length > 3 ? '' : f; };
+/* A mark on a note there's no place for. */
+const strange = (x) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark');
 const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'step')), a: Math.round(num(el, 'alter')) || 0 });
 function chordFrom(x, lost) {
   const root = kid(x, 'root'), bass = kid(x, 'bass'), kind = KINDS.find(([k]) => k === text(x, 'kind'));
@@ -121,6 +126,7 @@ function readPart(part, lost) {
         if (cue) lost.add('cue notes');
         if (drum) out.drums = true;
         if (!L) continue;
+        if (q && fingerOf(x)) q.f = fingerOf(x);
         const tie = !!x.querySelector('tie[type="start"]'), with1 = chord && notes.at(-1);
         if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } continue; }
         const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x) };
@@ -148,6 +154,10 @@ function readPart(part, lost) {
     began += Math.round(furthest) || size;
   });
   out.bars[0].key ||= { key: 0, mode: '' };
+  for (const L of out.lines.values()) for (const e of L.bars.flat()) {
+    if (e.p.some((q) => q.f)) e.fing = e.p.map((q) => q.f || '');
+    for (const q of e.p) delete q.f;
+  }
   return out;
 }
 
@@ -222,7 +232,7 @@ export function fromXML(doc) {
   const lost = new Set();
   const parts = [...doc.querySelectorAll('score-partwise > part')];
   if (!parts.length || !parts[0].querySelector('measure')) throw new Error('There’s no music in that file');
-  if ([...doc.querySelectorAll('articulations > *, ornaments > *, technical > *')].some((x) => !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark')) lost.add('some marks on notes');
+  if ([...doc.querySelectorAll('articulations > *, ornaments > *, technical > *')].some(strange)) lost.add('some marks on notes');
   if ([...doc.querySelectorAll('dynamics > *')].some((x) => !DYNAMICS.includes(x.nodeName))) lost.add('some dynamics');
   let read = parts.map((part) => Object.assign(readPart(part, lost), about([...doc.querySelectorAll('score-part')].find((x) => x.id === part.id))));
   if (read.some((x) => x.drums)) {
@@ -331,8 +341,10 @@ export function fromXML(doc) {
   if (codas.length > 1 && !says('meant', codas[0]) && !tune.measures.some((x) => x.jump === 'to')) { delete M.sign; M.jump ||= 'to'; }
   const swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
   if (long > 0.52 && text(swing, 'swing-type') !== '16th') tune.swing = long > 0.63 ? 2 : 1;
-  // Who plays the chords, which only our own files say.
-  const [, by, loud] = /^(\w+) (\d+)$/.exec(text(doc, 'miscellaneous-field[name="chords"]')) || [];
+  // Who plays the chords, and what's shown with the notes, which only our own files say.
+  const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
+  if (Object.hasOwn(NAMES, own('names'))) tune.names = own('names');
+  if (own('colors') === 'yes') tune.colors = true;
   if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) tune.chordsBy = by;
   if (loud && Number(loud) !== LEVEL) tune.chordsLevel = Math.min(100, Number(loud));
   return { tune, lost: [...lost] };

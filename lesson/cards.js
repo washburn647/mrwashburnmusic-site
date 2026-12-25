@@ -9,7 +9,8 @@
 import { patternById, toneMidi, toneLabel, METERS, TONALITIES, KEYS } from '/assets/patterns/patterns.js';
 import { notation } from '/assets/patterns/notation.js';
 import * as samples from '/assets/sounds/samples.js';
-import { loadScript, letterName, solfege } from './score.js';
+import { loadScript } from './score.js';
+import { letterName, solfege } from './names.js';
 import { VEXFLOW_SRC } from './paths.js';
 import * as snd from './sound.js';
 

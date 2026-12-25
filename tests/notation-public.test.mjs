@@ -176,7 +176,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
 test('only the first tools are out, till More; and the piano has its letters', async () => {
   const p = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
   const seen = () => p.locator('.ns-tools button:visible, .ns-set :is(button, select, summary):visible').evaluateAll((l) => l.map((b) => b.dataset.id || b.getAttribute('aria-label') || b.textContent));
-  assert.deepEqual(await seen(), ['Key', 'Time signature', 'Sound', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
+  assert.deepEqual(await seen(), ['Key', 'Time signature', 'Sound', 'View', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
   assert.match(await p.locator('.ns-piano').innerText(), /^G\s+A\s+B\s+C\s+D/);
   // All on one line, with nothing off the side of the page.
   assert.equal(new Set(await p.locator('.ns-tools button:visible').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)))).size, 1);
@@ -240,12 +240,12 @@ test('a shared tune plays from the measure that’s pressed, faster or slower, a
   assert.ok(await where() > heads[1], 'from the second measure');
   // Slower and slower, and it's still going long after it would have ended.
   for (let k = 0; k < 6; k++) await p.click('[aria-label="Slower"]');
-  assert.equal(await p.locator('.ns-rate').innerText(), '40%');
+  assert.equal(await p.locator('[aria-label^="Speed:"]').innerText(), '40%');
   assert.ok(await p.locator('[aria-label="Slower"]').isDisabled());
   await p.waitForTimeout(1300);
   assert.equal(await p.locator('.ns-play').innerText(), 'Stop');
-  await p.click('.ns-rate');
-  assert.equal(await p.locator('.ns-rate').innerText(), '100%');
+  await p.click('[aria-label^="Speed:"]');
+  assert.equal(await p.locator('[aria-label^="Speed:"]').innerText(), '100%');
   await p.waitForSelector('.ns-play:text-is("Play")');
   // Again and again, till it's let go.
   await p.click('button:text-is("Loop")');

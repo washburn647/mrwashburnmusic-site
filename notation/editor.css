@@ -39,6 +39,7 @@
 .ns-box { position: absolute; z-index: 3; margin: 10px 0 0 10px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); cursor: default; }
 .ns-box input { width: 66px; font: 600 17px "Fredoka", system-ui, sans-serif; border: 0; border-radius: 9px; padding: 5px 8px; color: var(--ink); background: #fff; outline: none; }
 .ns-box input.long { width: 190px; }
+.ns-box input.short { box-sizing: border-box; width: 50px; text-align: center; }
 .ns-box.bad input { background: #F8D9D2; }
 .ns-box button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
@@ -85,7 +86,13 @@
 .ns-how span { flex: 1 0 100%; display: flex; gap: 6px; }
 .ns-menu > div .ns-how button { flex: 1; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
 .ns-menu > div .ns-how button[aria-pressed="true"] { background: var(--ink); }
-.ns-how .ns-rate { font-variant-numeric: tabular-nums; }
+.ns-rate { font-variant-numeric: tabular-nums; }
+/* What's shown with the notes, and how big it all is (look.js). */
+.ns-menu > .ns-look { grid-template-columns: repeat(2, 1fr); gap: 5px; width: max-content; padding: 10px; }
+.ns-menu > div.ns-look button { min-width: 88px; height: 44px; padding: 0 8px; justify-content: center; text-align: center; background: #F6F1E4; }
+.ns-menu > div.ns-look button[aria-pressed="true"] { background: var(--ink); }
+.ns-look span { grid-column: 1 / -1; display: flex; gap: 5px; }
+.ns-menu > div.ns-look span button { flex: 1; min-width: 0; }
 .ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ns-piano span { position: relative; flex: 1 0 38px; }
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
@@ -99,6 +106,7 @@
 .ns.few .ns-more { display: none !important; }
 .ns.few .ns-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .ns.few .ns-tools { margin: 0; }
+.ns.few .ns-tools:has(.ns-play) { margin-left: auto; }
 .ns.few .ns-tools > span { gap: 4px; }
 .ns.few .ns-tools button { min-width: 46px; height: 50px; }
 .ns.few .ns-tools svg { height: 31px; max-width: 34px; }
@@ -115,7 +123,7 @@
 .ns-view .ns-tools { justify-content: center; }
 .ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; }
 .ns-view .ns-tools .ns-play { min-width: 120px; }
-.ns-view .ns-tools .ns-rate { min-width: 76px; font-variant-numeric: tabular-nums; }
+.ns-view .ns-tools > span .ns-rate { min-width: 76px; }
 
 /* The box to share it from (share.js). */
 .ns-share { box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); border: 0; border-radius: 22px; padding: 22px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
@@ -124,6 +132,8 @@
 .ns-qr { width: 320px; max-width: 100%; aspect-ratio: 1; padding: 6px; border-radius: 14px; background: #fff; }
 .ns-qr[hidden] { display: none; }
 .ns-qr svg { display: block; width: 100%; fill: #000; }
+.ns-picture { box-sizing: border-box; width: 320px; max-width: min(720px, 100vw - 68px); min-height: 120px; max-height: 60vh; padding: 6px; overflow: auto; border-radius: 14px; background: #fff; }
+.ns-picture img { display: block; width: 100%; }
 .ns-share-by { display: grid; gap: 10px; width: 220px; }
 .ns-share-by button:not(.ns-x) { min-height: 48px; font-size: 17px; }
 .ns-share-by p { margin: 4px 0 0; font-size: 15px; color: #5B6B5F; }
@@ -145,7 +155,7 @@
   .ns-print { position: static; width: auto !important; }
   .ns-print div { break-after: page; }
   .ns-print div:last-child { break-after: auto; }
-  .ns-print svg { display: block; width: 100%; height: auto; }
+  .ns-print div > svg { display: block; width: 100%; height: auto; }
 }
 @media (max-width: 900px) { .ns-title { font-size: 22px; } }
 /* On a phone each row of tools is one line that slides along, and its menu opens over the rest. */
@@ -163,11 +173,16 @@
   .ns-set .ns-menu { position: static; }
   .ns-set .ns-menu.down > div { top: calc(100% + 4px); max-width: 100%; box-sizing: border-box; }
   /* With only the first tools, two lines that fit; the black keys do for sharps and flats. */
+  .ns-share:has(.ns-picture) { padding-top: 52px; }
   .ns.few .ns-tools { flex: 1 1 100%; padding: 0; justify-content: space-between; overflow: visible; }
   .ns.few .ns-tools > span { flex: 1; justify-content: space-between; }
   .ns.few .ns-tools > .ns-bend { display: none; }
   .ns.few .ns-tools button { min-width: 0; flex: 1; }
   .ns.few .ns-tools .ns-play { min-width: 84px; }
-  .ns-view .ns-tools { flex-wrap: wrap; margin: 0; padding: 0; justify-content: space-between; overflow: visible; }
-  .ns-view .ns-tools .ns-play { flex: 1 0 100%; }
+  .ns.few .ns-set .ns-menu:has(> .ns-look) { display: none; }
+  /* A shared tune's: Play and how fast, and the rest under them. */
+  .ns-view .ns-tools { flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+  .ns-view .ns-tools > :not(span) { flex: 1; }
+  .ns-view .ns-tools .ns-play { flex: 1 0 calc(100% - 196px); min-width: 0; }
+  .ns-view .ns-tools summary { box-sizing: border-box; width: 100%; }
 }

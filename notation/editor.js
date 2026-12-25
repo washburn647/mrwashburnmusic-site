@@ -14,14 +14,12 @@ import { sheet } from './draw.js';
 import * as sound from './play.js';
 import * as midi from './midi.js';
 import { printTune } from './print.js';
-import { share, saveFile } from './share.js';
+import { share, sharePicture, saveFile } from './share.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
-import { h, svg, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, SIGN, DOUBLE } from './parts.js';
+import { looks } from './look.js';
+import { h, svg, remember, recall, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
-/* What this device remembers for the editor (nothing, in a private window). */
-const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
-const recall = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
@@ -32,7 +30,7 @@ const HELP = [[
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ], [
   ['S', 'Slur'], ['K', 'Chord'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
-  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'],
+  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
   ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
@@ -465,7 +463,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const markB = Object.keys(K.MARKS).map((k) => [k, btn(K.MARKS[k].name, icon(MARK[k]), () => putMark(k), { key: MARK_KEY[k], id: k })]);
   const loudB = K.DYNAMICS.map((k) => [k, btn(k, icon(LOUD[k]), () => putLoud(k), { id: k })]);
   const hairB = [['<', 'Louder'], ['>', 'Softer']].map(([k, name]) => [k, btn(name, icon(HAIR[k]), () => putHair(k), { key: k, id: name.toLowerCase() })]);
-  const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' });
+  const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
   const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
 
@@ -484,7 +482,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     show();
     return b;
   }
-  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), markB.slice(4, 6), [...markB.slice(6), ['grace', graceB]], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
+  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6), ['grace', graceB]], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
 
   /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
 
@@ -632,6 +630,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const { how, rate, loop, clicks } = controls((x) => playing?.set(x));
   const mix = mixer(tune, (fn, join) => { change(fn, { join, heard: true }); playing?.mix(); });
   const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, clicks)));
+  const look = looks(tune, (fn) => change(fn), () => paint());
+  const viewM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'View'), look.el);
   // Enter goes back to the music.
   for (const box of [title, composer, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
   function fields() {
@@ -666,13 +666,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const marks = h('div', { class: 'ns-marks' });
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
-    [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
+    [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
   const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, ghost, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
-      h('button', { type: 'button', onclick: () => share(tune) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
-    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, pianoB, midiB),
+      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
+    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, midiB),
     area, foot, help);
   host.append(root);
 
@@ -695,7 +695,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (busy) { again = true; return; }
     busy = true;
     try {
-      do { again = false; await page.draw(tune); } while (again && !gone);
+      do { again = false; await page.draw(tune, look.size); } while (again && !gone);
       area.querySelectorAll('.ns-quick').forEach((x) => x.remove());
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
       refresh();
@@ -763,6 +763,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     on(slurB, slurred && T.places(own(), ...slurred).slice(0, -1).every((x) => ev(x).slur));
     on(graceB, waiting());
     accB.forEach((b) => on(b, acc === b.a));
+    on(fingersB, notes.length && notes.every((x) => x.fing));
+    look.fill();
     const from = startBar(), N = tune.measures[from];
     on(rsB, N.rs); on(reB, M.re);
     on(sectionB, N.sec); on(dblB, M.dbl);
@@ -936,12 +938,15 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const openOver = () => box.text(overAt());
   /* One that's there already. */
   function openText({ is, v: w, m, t, verse }) {
-    if (is !== 'word') { box[is]({ m, t, v: w }); return; }
+    const onNote = { word: 'words', finger: 'fingers' }[is];
+    if (!onNote) { box[is]({ m, t, v: w }); return; }
     turn(w);
     refresh();
-    box.words(v, { m, i: T.starts(own().measures[m]).indexOf(t) }, verse);
+    box[onNote](v, { m, i: T.starts(own().measures[m]).indexOf(t) }, verse);
   }
-  const openWords = () => { const q = K.singing(own(), sel ? span()[0] : target() || c); if (q) box.words(v, q); else say('Write some notes first'); };
+  /* From the note he's on, or the nearest. */
+  const openOn = (what) => { const q = K.singing(own(), sel ? span()[0] : target() || c); if (q) box[what](v, q); else say('Write some notes first'); };
+  const openWords = () => openOn('words'), openFingers = () => openOn('fingers');
 
   /* ---- Playing ---- */
 
@@ -984,7 +989,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '{': () => rsB.click(), '}': () => reB.click(),
-        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, M: () => sectionB.click(), W: openOver, P: toggle, U: () => voice(false), L: () => voice(true),
+        Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, I: openFingers, M: () => sectionB.click(), W: openOver, P: toggle, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing) halt(); else { letGo(); typed = gracing = null; refresh(); } },
         ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
@@ -996,7 +1001,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   document.addEventListener('keydown', keys);
   // After a click on a button or a menu, Space and Enter write music again rather than pressing it twice.
   root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
-  const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM], [soundM]);
+  const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM, viewM], [soundM, viewM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; paint(); } });
 

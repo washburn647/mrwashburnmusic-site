@@ -1,7 +1,8 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor } from './tune.js';
+import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom } from './tune.js';
 import { jumpText } from './form.js';
 import { MARKS } from './marks.js';
+import { called, colorOf } from './names.js';
 import { staves, nothing } from './staves.js';
 import { SOUNDS, LEVEL, soundCalled } from './sounds.js';
 import { playerOf } from './backing.js';
@@ -47,9 +48,9 @@ function harmony(c, offset) {
   return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${x.kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
 }
 
-/* A note's marks, inside its <notations>. */
-function marksXML(marks = []) {
-  const list = (where) => marks.filter((x) => MARKS[x].in === where).map((x) => `<${x}/>`).join('');
+/* A note's marks, and its finger, inside its <notations>. */
+function marksXML(marks = [], finger = '') {
+  const list = (where) => marks.filter((x) => MARKS[x].in === where).map((x) => `<${x}/>`).join('') + (where === 'technical' ? finger : '');
   return ['ornaments', 'technical', 'articulations'].map((where) => (list(where) ? `<${where}>${list(where)}</${where}>` : '')).join('') + (marks.includes('fermata') ? '<fermata/>' : '');
 }
 /* Its words: a syllable is the start, middle or end of a word by what the one before it does. */
@@ -62,10 +63,12 @@ function wordsXML(e, joined) {
   }).join('');
 }
 
+/* What it's called, on lines of its own over the words (names.js). They're numbered to come before
+   those, and a staff's second voice (j) after its first. */
+const namesXML = (names, j) => names.map((t, k) => `<lyric number="0${'abcdefghijklmnop'[8 * j + k]}"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`).join('');
+
 const pitchXML = (q) => `<pitch><step>${STEPS[q.n % 7]}</step>${q.a ? `<alter>${q.a}</alter>` : ''}<octave>${Math.floor(q.n / 7)}</octave></pitch>`;
 const TRIPLET = '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
-/* The pitches an event has from the one before it, tied. */
-const heldFrom = (before) => new Set(before?.tie ? before.p.map(midi) : []);
 
 /* The accidentals a staff shows in a measure, by pitch: what differs from the key, or from the last
    there was on its line, in either voice. */
@@ -92,19 +95,20 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
 
 /* Writes a line's notes, a measure after another. voice: its number; staff: which of its part's (0
    when that has only one); alone: it's all the part has; k: which of the part's lines it is; chords:
-   with the chord symbols; over: with the words over its staff, by that staff's first line. Returns
+   with the chord symbols; over: with the words over its staff, by that staff's first line; below: its
+   fingers go under it; look: with what's only for reading it, { names, colors }. Returns
    (m, { acc, stem, last }) → XML. */
-function writer(tune, { voice, staff, alone, k, chords, over }) {
-  const joined = [], on = staff ? `<staff>${staff}</staff>` : '';
+function writer(tune, { voice, staff, alone, k, chords, over, below, look }) {
+  const joined = [], on = staff ? `<staff>${staff}</staff>` : '', color = (q) => (look.colors ? `<notehead color="${colorOf(q)}">normal</notehead>` : '');
   let before = null, slurs = 0;                // before: the event before this one, in any measure
   return (m, { acc, stem = '', last }) => {
-    const M = tune.measures[m], s = starts(M), bm = beams(tune, m);
-    const note = (what, type, more = '') => `<note>${what}<voice>${voice}</voice>${type}${stem && `<stem>${stem}</stem>`}${on}${more}</note>`;
+    const M = tune.measures[m], s = starts(M), bm = beams(tune, m), names = look.names ? called(tune, m, look.names) : [];
+    const note = (what, type, more = '', head = '') => `<note>${what}<voice>${voice}</voice>${type}${stem && `<stem>${stem}</stem>`}${head}${on}${more}</note>`;
     const direction = (inside) => directing(inside, { where: 'below', ...(alone ? {} : { voice, on }) });
     const texts = (M.texts || []).filter((x) => (x.v || 0) === over);
     const graceXML = (list = []) => list.map((q, j) => {
       const one = list.length < 2, beam = one ? '' : [1, 2].map((l) => `<beam number="${l}">${j ? (j < list.length - 1 ? 'continue' : 'end') : 'begin'}</beam>`).join('');
-      return note(`<grace${one ? ' slash="yes"' : ''}/>${pitchXML(q)}`, `<type>${one ? 'eighth' : '16th'}</type>${acc.get(q) || ''}`, beam);
+      return note(`<grace${one ? ' slash="yes"' : ''}/>${pitchXML(q)}`, `<type>${one ? 'eighth' : '16th'}</type>${acc.get(q) || ''}`, beam, color(q));
     }).join('');
     let x = '';
     M.ev.forEach((e, i) => {
@@ -119,7 +123,7 @@ function writer(tune, { voice, staff, alone, k, chords, over }) {
       const typed = (v) => `<type>${VALUE_NAMES[v.d]}</type>${'<dot/>'.repeat(v.dots)}`, type = e.full ? '' : typed(e), tup = e.tup ? TRIPLET : '';
       const mark = e.tup === 's' ? '<tuplet type="start" bracket="yes"/>' : e.tup === 'e' ? '<tuplet type="stop"/>' : '';
       if (isRest(e)) {
-        const say = (kind, len, more) => `<note><rest${kind}/><duration>${len}</duration><voice>${voice}</voice>${more}${on}${mark && `<notations>${mark}</notations>`}</note>`;
+        const say = (kind, len, more) => `<note><rest${kind}/><duration>${len}</duration><voice>${voice}</voice>${more}${on}${mark && `<notations>${mark}</notations>`}${namesXML(names[i] || [], k % 2)}</note>`;
         // In a pickup, or half of a measure, a rest for all of it is as long as it's written.
         if (e.full && M.len && !crooked(tune, m)) for (const r of restsFor(tune, m, phase(tune, m), e.len)) x += say('', r.len, typed(r));
         else x += say(e.full ? ' measure="yes"' : '', e.len, type + tup);
@@ -134,9 +138,10 @@ function writer(tune, { voice, staff, alone, k, chords, over }) {
       x += graceXML(e.grace);
       e.p.forEach((q, j) => {
         const id = midi(q), stop = held.has(id), start = !!e.tie && !!following?.p.some((y) => midi(y) === id);
-        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark + marksXML(e.marks)}`;
+        const finger = e.fing?.[j] ? `<fingering${below ? ' placement="below"' : ''}>${esc(e.fing[j])}</fingering>` : '';
+        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${marksXML(j ? [] : e.marks, finger)}`;
         x += note(`${j ? '<chord/>' : ''}${pitchXML(q)}<duration>${e.len}</duration>${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}`, type + (acc.get(q) || '') + tup,
-          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : wordsXML(e, joined)}`);
+          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : namesXML(names[i] || [], k % 2) + wordsXML(e, joined)}`, color(q));
       });
       x += lull;
     });
@@ -168,8 +173,9 @@ function frame(tune, last, lines) {
     shown = sign;
     const starting = M.end && tune.measures[m - 1]?.end !== M.end, stopping = M.end && (m === last || tune.measures[m + 1].end !== M.end);
     const left = M.rs || starting ? `<barline location="left">${M.rs ? '<bar-style>heavy-light</bar-style>' : ''}${starting ? `<ending number="${M.end}" type="start"/>` : ''}${M.rs ? '<repeat direction="forward"/>' : ''}</barline>` : '';
-    const right = M.re || stopping || M.dbl || m === last
-      ? `<barline location="right">${M.re || m === last ? '<bar-style>light-heavy</bar-style>' : M.dbl ? '<bar-style>light-light</bar-style>' : ''}${stopping ? `<ending number="${M.end}" type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? '<repeat direction="backward"/>' : ''}</barline>` : '';
+    const ends = m === last && !tune.more;
+    const right = M.re || stopping || M.dbl || ends
+      ? `<barline location="right">${M.re || ends ? '<bar-style>light-heavy</bar-style>' : M.dbl ? '<bar-style>light-light</bar-style>' : ''}${stopping ? `<ending number="${M.end}" type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? '<repeat direction="backward"/>' : ''}</barline>` : '';
     return { open, key: m && M.key !== undefined ? keyXML(tune, m) : '', time, left, right };
   });
 }
@@ -185,11 +191,12 @@ const SENDS = { dc: 'dacapo="yes"', ds: 'dalsegno="segno"', fine: 'fine="yes"', 
 const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`, { sound: `${sign}="${sign}"` }) : '') + (sec ? directing(`<rehearsal>${esc(sec)}</rehearsal>`) : '') + (!m || tempo ? tempoXML(tune, m) : '');
 const closes = (tune, m, { jump }) => (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
-/** The tune as MusicXML text. lines: also says which measures start a line of music (for the
-    editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end,
-    which a finished file leaves out. */
+/** The tune as MusicXML text. lines: also says which measures start a line of music, and has the
+    names and colors of the notes when the tune shows them (for the editor's own view and for
+    printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
+    out. */
 export function toXML(tune, { lines = null, keepBlank = false } = {}) {
-  const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines);
+  const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines), look = lines ? tune : {};
   // Staves joined with a brace are one part, as a piano's are.
   const parts = [];
   for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
@@ -197,7 +204,7 @@ export function toXML(tune, { lines = null, keepBlank = false } = {}) {
     const many = list.length > 1;
     const each = list.map(({ v, two, clef }, n) => {
       const views = (two ? [v, v + 1] : [v]).map((k) => line(tune, k));
-      return { clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v })) };
+      return { clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, below: n > 0, look })) };
     });
     let out = '';
     bars.forEach(({ open, key, time, left, right }, m) => {
@@ -217,9 +224,11 @@ export function toXML(tune, { lines = null, keepBlank = false } = {}) {
     return out;
   });
   const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : 'Melody'))}</part-name>${played(s, p)}</score-part>`);
-  const chords = tune.chordsBy || tune.chordsLevel !== undefined ? `<miscellaneous><miscellaneous-field name="chords">${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}</miscellaneous-field></miscellaneous>` : '';
+  // What only we have.
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes' })
+    .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`
-    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${chords}</identification>`
+    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
     + `<part-list>${names.join('')}</part-list>${music.map((x, p) => `<part id="P${p + 1}">${x}</part>`).join('')}</score-partwise>`;
 }

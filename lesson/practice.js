@@ -9,7 +9,7 @@ import * as snd from './sound.js';
 import { keyboard } from './keyboard.js';
 import { confetti } from './fun.js';
 import { coach } from './coach.js';
-import { letterName } from './score.js';
+import { letterName } from './names.js';
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);

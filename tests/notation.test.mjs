@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../notation/tune.js';
 import * as F from '../notation/form.js';
+import { NAMES } from '../notation/names.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
@@ -136,7 +137,8 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
         () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
         () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
-        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v)][R(40)]();
+        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
+        () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 })][R(42)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -150,7 +152,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
           }
           assert.equal(inside, false);
         });
-        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)))));
+        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
         T.tidy(T.line(tidy, w));
       });
       // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
@@ -162,6 +164,12 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       assert.deepEqual(all, tidy);
       toXML(all);
       perform(all);
+      // Some of it by itself is as good, and there's a name for everything that wants one.
+      const q = R(all.measures.length), some = T.excerpt(all, q, Math.min(q + R(3), all.measures.length - 1));
+      T.every(some).forEach((L) => L.measures.forEach((M, i) => assert.equal(M.ev.reduce((x, e) => x + e.len, 0), T.cap(some, i))));
+      some.names = Object.keys(NAMES)[R(5)];
+      toXML(some, { lines: new Set() });
+      assert.deepEqual(all, tidy);
     }
   }
 });

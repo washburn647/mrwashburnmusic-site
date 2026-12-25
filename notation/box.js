@@ -1,15 +1,16 @@
-/* Typing over the music: a chord above a beat, the words under the notes, text over a staff, or what
-   a section is called. There's one box at a time. It goes along from place to place, keeping what's
-   typed, and stays with the music as that's drawn again. */
+/* Typing over the music: a chord above a beat, the words under the notes, their fingers, text over a
+   staff, or what a section is called. There's one box at a time. It goes along from place to place,
+   keeping what's typed, and stays with the music as that's drawn again. */
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as F from './form.js';
+import { staves, staffOf } from './staves.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's. Returns { chord(at), text(at), section(at), words(v, at, verse), lay, el }, at
-    being { m, t }, a time in a measure (and for text its staff's first line, v), and for words a
-    place in the tune's line v. */
+    follow: the editor's. Returns { chord(at), text(at), section(at), words(v, at, verse),
+    fingers(v, at), lay, el }, at being { m, t }, a time in a measure (and for text its staff's first
+    line, v), and for words and fingers a place in the tune's line v. */
 export function boxes({ tune, area, page, change, say, follow }) {
   let open = null;
   // A button in the box leaves the typing where it is.
@@ -158,9 +159,28 @@ export function boxes({ tune, area, page, change, say, follow }) {
     },
   };
 
+  /* ---- Fingers ----
+     Once there's one for each pitch it goes on to the next note by itself. */
+
+  const fingers = {
+    name: 'Fingers', attrs: { maxLength: 16, inputMode: 'numeric', class: 'short' },
+    get: (at) => K.fingersAt(line(), at), put: (at, text) => K.finger(line(), at, text), bad: (text) => `${text} isn’t a finger`,
+    // Clear of the note: over it, or under a left hand's.
+    where(at) {
+      const p = page(), L = line(), { x, box: s } = p.column(L, at), y = T.at(L, at).p.map((q) => p.yOf(s, q.n)), under = staves(tune)[staffOf(tune, v)].brace;
+      return [x - 25, under ? Math.max(s.y + 4 * s.sp, ...y) + 1.2 * s.sp + 20 : Math.min(s.y, ...y) - 1.2 * s.sp - 20];
+    },
+    keys: (b, e) => ({ ' ': on(b), Tab: on(b, e.shiftKey ? -1 : 1), ArrowRight: on(b), ArrowLeft: on(b, -1), Backspace: b.input.value ? null : on(b, -1) }),
+    build(b) {
+      b.input.addEventListener('input', () => { if (K.fingers(b.input.value)?.length >= T.at(line(), b.at).p.length) on(b)(); });
+      return [b.input, button('Next note (Space)', '›', on(b))];
+    },
+  };
+
   return {
     chord: (at) => start(chord, at), text: (at) => start(text, at), section: (at) => start(section, at),
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
+    fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
     lay: () => open?.lay(), get el() { return open?.el; },
   };
 }

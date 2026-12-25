@@ -3,7 +3,7 @@
    staff, and where to show the place he's at. A place is on one line of music, so what's asked
    about one takes that line (tune.js's line()) as its tune. */
 import { loadOSMD } from '/lesson/score.js';
-import { drawLines } from './lines.js';
+import { drawLines, isName } from './lines.js';
 import { starts, cap, evOf, count, CLEFS } from './tune.js';
 import { staves, staffOf } from './staves.js';
 
@@ -26,20 +26,22 @@ export async function sheet(host) {
   r.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
   // For each measure: { x, x2, sp (a staff space), begin (its first note's x), size (in ticks), cols: [[a time, the x of a
   // note there]], on: each staff's { y (the top line), top (which line that is), sp, rest (an empty measure's rest), line (its
-  // line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none) }) } }, as it was last drawn.
+  // line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none), names (the bottom of
+  // what the notes are called, or 0) }) } }, as it was last drawn.
   let boxes = [];
   // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
-  // sung: v, t and its verse), 'text' (words over a staff: v, t) or 'section' (its letter).
+  // sung: v, t and its verse), 'finger' (v, t), 'text' (words over a staff: v, t) or 'section' (its letter).
   let texts = [];
   let took = 0, tight = new Map(), wide = 0;
 
-  async function draw(tune) {
+  /* size: how big, 1 being as usual. */
+  async function draw(tune, size = 1) {
     let from = 0;
-    const width = host.clientWidth, parts = staves(tune);
+    const width = host.clientWidth / size, parts = staves(tune);
     if (width !== wide) { tight = new Map(); wide = width; }
     // A piano's brace is to the left of its staves.
     r.PageLeftMargin = parts.some((s) => s.brace) ? 2.4 : 1;
-    await drawLines(O, osmd, tune, perLine(width), { zoom: width < 560 ? 0.7 : width < 820 ? 0.85 : 1, tight, keepBlank: true, before: () => { from = performance.now(); } });
+    await drawLines(O, osmd, tune, perLine(width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: () => { from = performance.now(); } });
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];
@@ -47,7 +49,7 @@ export async function sheet(host) {
       for (const [k, gm] of row.entries()) {
         const line = gm?.ParentStaffLine;
         if (!line || !parts[k]) continue;
-        if (!lines.has(line)) lines.set(line, { words: [], low: (line.PositionAndShape.AbsolutePosition.y + Math.max(4, ...line.BottomLine) + 2.2) * u });
+        if (!lines.has(line)) lines.set(line, { words: [], names: 0, low: (line.PositionAndShape.AbsolutePosition.y + Math.max(4, ...line.BottomLine) + 2.2) * u });
         const text = (label, more) => {
           const { AbsolutePosition: { x, y }, BorderLeft, BorderRight, BorderTop, BorderBottom } = label.PositionAndShape;
           texts.push({ x: (x + BorderLeft) * u, x2: (x + BorderRight) * u, y: (y + BorderTop) * u, y2: (y + BorderBottom) * u, m, ...more });
@@ -61,10 +63,14 @@ export async function sheet(host) {
         let chord = 0;
         for (const e of gm.staffEntries) {
           for (const { GraphicalLabel } of e.graphicalChordContainers || []) text(GraphicalLabel, { is: 'chord', t: tune.measures[m]?.chords[chord++]?.t });
-          for (const { GraphicalLabel, LyricsEntry } of e.LyricsEntries) {
-            const verse = LyricsEntry.VerseNumber - 1;
-            // xml.js gives each staff of a part four voices' numbers.
-            lines.get(line).words[verse] = text(GraphicalLabel, { is: 'word', v: parts[k].v + (LyricsEntry.Parent.ParentVoice.VoiceId - 1) % 4, t: when(e), verse });
+          // xml.js gives each staff of a part four voices' numbers.
+          const at = (entry) => ({ v: parts[k].v + (entry.ParentVoice.VoiceId - 1) % 4, t: when(e) });
+          for (const x of e.FingeringEntries) text(x, { is: 'finger', ...at(x.sourceNote.ParentVoiceEntry) });
+          for (const x of e.LyricsEntries) {
+            const { GraphicalLabel, LyricsEntry } = x, verse = LyricsEntry.VerseNumber - 1, has = lines.get(line);
+            // The words go under the names, if it shows those.
+            if (isName(x)) { has.names = Math.max(has.names, GraphicalLabel.PositionAndShape.AbsolutePosition.y * u); has.low = Math.max(has.low, has.names + 2.5 * u); continue; }
+            has.words[verse] = text(GraphicalLabel, { is: 'word', ...at(LyricsEntry.Parent), verse });
           }
         }
       }
@@ -148,8 +154,8 @@ export async function sheet(host) {
   const textAt = (x, y) => texts.find((w) => x > w.x - 5 && x < w.x2 + 5 && y > w.y - 3 && y < w.y2 + 3);
   const textY = (is, m, t, v) => { const w = texts.find((q) => q.is === is && q.m === m && q.t === t && q.v === v); return w && (w.y + w.y2) / 2; };
 
-  /* From above a staff to below it, and as far as these pitches go. */
-  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
+  /* From above a staff to below it (and what its notes are called), and as far as these pitches go. */
+  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, s.line.names + 0.8 * s.sp, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
 
   /* A place on the page: x, the middle of what's there, and into, where a note written there goes
      (an empty measure's rest is in the middle of it, but its first note is at the beginning). */
