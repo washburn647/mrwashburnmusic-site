@@ -1,15 +1,16 @@
-/* The games' front page: draws each game's picture on its card, and shows the games Kyle has on
-   (options.js) once it knows which they are: one coming soon has its card, but no way in. */
+/* The games' front page, in two sections (Musical, Just for Fun): draws each game's picture on its
+   card, and shows the games Kyle has on (options.js) once it knows which they are: one coming soon
+   has its card, but no way in. A section with no games on isn't there, nor is the way to High
+   Scores (high-scores/) when no game has its leaderboards on. */
 import { mookie } from '/musician-maker/mookie.js';
 import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
 import { SPEAKER } from './name-that-tune/speaker.js';
-import { loadAll } from './options.js';
+import { GAMES, boardsOff, loadAll } from './options.js';
 import * as fresh from '/assets/fresh/fresh.js';
 
-const list = document.querySelector('.hub-games');
 loadAll().then((opts) => {
-  for (const li of list.querySelectorAll('[data-game]')) {
+  for (const li of document.querySelectorAll('.hub-games [data-game]')) {
     const o = opts[li.dataset.game];
     li.hidden = o?.on === false;
     if (!o?.soon) { if (!li.hidden) fresh.ready.then(() => fresh.tag(li, `game:${li.dataset.game}`)); continue; }
@@ -20,7 +21,12 @@ loadAll().then((opts) => {
     tag.textContent = 'Coming soon';
     li.append(tag);
   }
-  list.classList.add('ready');
+  for (const sec of document.querySelectorAll('.hub-section')) {
+    sec.hidden = !sec.querySelector('.hub-game:not([hidden])');
+    sec.querySelector('.hub-games').classList.add('ready');
+  }
+  const withBoards = GAMES.filter((g) => g.fields.some((f) => f.key === 'board'));
+  document.querySelector('.hub-scores').hidden = boardsOff(opts).length === withBoards.length;
 });
 
 const pic = (game) => document.querySelector(`[data-game="${game}"] .hub-pic`);

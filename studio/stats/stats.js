@@ -11,7 +11,7 @@ import { GAMES } from '/games/options.js';
 const app = document.getElementById('app');
 const RANGES = [['7', '7 days'], ['30', '30 days'], ['365', 'Year']];
 const PAGES = {
-  '/': 'Homepage', '/help/': 'Help', '/donate/': 'Donation Station', '/hall-of-fame/': 'Hall of Fame', '/games/': 'Games', '/library/': 'Music Library',
+  '/': 'Homepage', '/help/': 'Help', '/donate/': 'Donation Station', '/hall-of-fame/': 'Hall of Fame', '/games/': 'Games', '/games/high-scores/': 'High Scores', '/library/': 'Music Library',
   '/museum/': 'Instrument Museum', '/musician-maker/': 'Musician Maker', '/radio/': 'Radio', '/radio/kids/': 'Kids radio',
   '/notation/': 'Notation Station', '/tour/': 'Tour', '/videos/': 'Song Videos',
 };

@@ -2022,6 +2022,17 @@ export class Live extends DurableObject {
     return { today: shown(b.today), all: shown(b.all) };
   }
 
+  /* Every board that's on, as High Scores shows them. */
+  async lbShown(now = Date.now()) {
+    const got = await this.ctx.storage.get(['lboff', 'lbgames']);
+    if (got.get('lboff')) return { off: true };
+    const off = got.get('lbgames') || [];
+    const ids = Object.keys(BOARDS).filter((board) => !off.includes(BOARDS[board].gameId));
+    const boards = {};
+    await Promise.all(ids.map(async (board) => { boards[board] = await this.lbRead(board, now); }));
+    return { boards };
+  }
+
   async lbAdd(ip, board, { i, icon, s }, now = Date.now()) {
     if (await this.lbOff(board)) return { off: true };
     const who = await this.fbWho(ip);
@@ -2699,6 +2710,7 @@ export async function feedbackStudio(request, env, path) {
    GET    /api/scores/:board              { today, all } (best first, TOP each), or { off: true }
    POST   /api/scores/:board              { initials, icon, score } → { placed: { today, all } (1 is
                                           the top, 0 not on it), id, today, all }
+   GET    /api/scores/all                 { boards: { board: { today, all } } }, the boards that are on, or { off: true }
    GET    /studio/api/scores/all          { off, games (whose boards are off), boards: { board: { day, today, all } } }
    DELETE /studio/api/scores/:board/:id   remove one score (from both lists)
    DELETE /studio/api/scores/:board       clear a board
@@ -2731,6 +2743,7 @@ export async function scoresApi(request, env, studio, path) {
     }
     return reply({ error: 'not found' }, 404);
   }
+  if (path === 'all' && method === 'GET') return reply(await box.lbShown());
   if (!BOARDS[path]) return reply({ error: 'not found' }, 404);
   if (method === 'GET') return reply(await box.lbRead(path));
   if (method !== 'POST') return reply({ error: 'method not allowed' }, 405);

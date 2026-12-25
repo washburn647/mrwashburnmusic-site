@@ -1,0 +1,41 @@
+/* High Scores (/games/high-scores/): a card for each game, the top score of each of its boards. */
+.hs { max-width: 980px; margin: 0 auto; padding: 8px 16px 72px; display: grid; gap: 24px; }
+.g-switch button[aria-pressed="true"] { background: var(--gold); color: var(--forest); box-shadow: 0 3px 0 #a87a00; }
+.hs-game { padding: 16px 18px 20px; }
+.hs-game h2 { margin: 0 0 12px; font-size: 28px; font-weight: 600; line-height: 1.1; }
+.hs-game h2 a { text-decoration: none; }
+.hs-game h2 a:hover { text-decoration: underline; }
+.hs-game h3 { margin: 14px 0 6px; font-size: 19px; font-weight: 600; color: color-mix(in srgb, var(--c) 75%, #000); }
+.hs-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hs-top {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 14px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c) 12%, #fff);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 35%, #fff);
+  font-size: 22px;
+  text-align: left;
+  transition: transform .12s;
+}
+.hs-top:hover { transform: translateY(-2px); }
+.hs-level { grid-column: 1 / -1; font-size: 16px; color: var(--muted); }
+.hs-none { grid-column: 1 / -1; min-height: 32px; color: var(--muted); }
+.hs-top .g-icon img { height: 32px; margin: 0 auto; }
+.hs-top .g-kyle { font-size: 20px; white-space: nowrap; }
+.hs-say { display: grid; justify-items: center; gap: 14px; padding: 40px 0; font-size: 22px; text-align: center; }
+.hs-say p { margin: 0; }
+
+/* A phone: a line for each level. */
+@media (max-width: 719px) {
+  .hs { gap: 18px; padding-inline: 12px; }
+  .hs-game { padding: 14px 12px 16px; }
+  .hs-row { grid-template-columns: 1fr; gap: 8px; }
+  .hs-top { grid-template-columns: 62px 34px 1fr auto; padding: 8px 12px; }
+  .hs-top .g-kyle { font-size: 18px; }
+  .hs-level { grid-column: auto; font-size: 17px; }
+  .hs-none { grid-column: 2 / -1; padding-left: 12px; }
+}

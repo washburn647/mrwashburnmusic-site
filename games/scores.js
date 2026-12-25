@@ -100,6 +100,15 @@ export function cleanScore(board, body) {
 /** A score as a board shows it: Word Search's seconds as minutes and seconds (1:05). */
 export const scoreText = (board, s) => (BOARDS[board]?.time ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s));
 
+/* Kyle's own scores go in as MRW with the piano, and show as Mr. Washburn with his face
+   (lesson/faces/): the higher he is on the list, the happier. */
+const KYLE_FACES = ['excited', 'happy', 'calm'];
+/** Who an entry shows as, k places down its list (0 first): { name, icon } or, Kyle's, { name, face }. */
+export function shownAs(e, k) {
+  if (e.i === 'MRW' && e.icon === 'piano') return { name: 'Mr. Washburn', face: `/lesson/faces/${KYLE_FACES[k] || 'worried'}.webp` };
+  return { name: e.i, icon: ICONS[e.icon] || '' };
+}
+
 /** Whether a is a better score than b on this board (a tie goes to the one there first). */
 export const better = (board, a, b) => (BOARDS[board].order === 'low' ? a < b : a > b);
 

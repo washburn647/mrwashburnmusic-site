@@ -1,5 +1,23 @@
-/* The games' front page (/games/): a big card for each game. */
-.hub { max-width: 980px; margin: 0 auto; padding: 8px 16px 64px; }
+/* The games' front page (/games/): a section for each kind of game, with a big card for each game. */
+.hub { max-width: 980px; margin: 0 auto; padding: 8px 16px 64px; display: grid; gap: 40px; }
+.hub-section h2 { margin: 0 0 14px; font-size: clamp(24px, 4vw, 30px); font-weight: 600; line-height: 1.1; }
+.hub-section:has(.hub-games:not(.ready)) h2 { visibility: hidden; }
+.hub-scores {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: #FFE9A8;
+  box-shadow: 0 4px 0 var(--gold);
+  font-size: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform .15s;
+}
+.hub-scores:hover { transform: translateY(-2px); }
 .hub-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .hub-games:not(.ready) { visibility: hidden; }
 .hub-game {
@@ -20,6 +38,7 @@
   border-radius: 18px;
   background: color-mix(in srgb, var(--c) 14%, #fff);
   overflow: hidden;
+  container-type: inline-size;
 }
 .hub-pic svg { display: block; }
 .hub-link { font-size: 28px; font-weight: 600; text-decoration: none; }
@@ -65,7 +84,7 @@
 .hub-cards > span:nth-child(3) { left: 58%; transform: rotate(12deg); }
 .hub-cards svg { width: 84%; height: auto; }
 .hub-cards .back { background: repeating-linear-gradient(45deg, var(--c) 0 10px, color-mix(in srgb, var(--c) 70%, #fff) 10px 20px); }
-.hub-cards .back::after { content: "♪"; color: #fff; font-size: 44px; text-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
+.hub-cards .back::after { content: "♪"; color: #fff; font-size: min(44px, 16cqw); text-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
 
 /* Word Search: letters, HARP found, a harp. */
 .hub-search { display: flex; align-items: center; justify-content: center; gap: 4%; width: 92%; }
@@ -102,7 +121,7 @@
   background: #fff;
   box-shadow: 0 0 0 4px var(--c), 0 6px 0 4px color-mix(in srgb, var(--c) 60%, #000);
   color: var(--c);
-  font-size: clamp(48px, 9vw, 76px);
+  font-size: min(76px, 25cqw);
   font-weight: 600;
   line-height: 1;
 }
@@ -125,7 +144,7 @@
 .nt-speaker .box { fill: var(--forest); }
 .nt-speaker .ring { fill: #557062; }
 .nt-speaker .dust { fill: #1f3328; }
-.hub-waves { display: flex; align-items: center; gap: 10%; width: 46%; color: var(--c); font-size: clamp(30px, 5vw, 46px); font-weight: 600; line-height: 1; }
+.hub-waves { display: flex; align-items: center; gap: 10%; width: 46%; color: var(--c); font-size: min(46px, 16cqw); font-weight: 600; line-height: 1; }
 .hub-waves i { font-style: normal; }
 .hub-waves i:nth-child(2) { transform: translateY(-40%); }
 .hub-waves i:nth-child(3) { transform: translateY(20%); }
@@ -138,14 +157,26 @@
   border-radius: 22%;
   background: #fff;
   box-shadow: 0 4px 0 rgba(47, 74, 58, .18);
-  font-size: clamp(30px, 5.4vw, 48px);
+  font-size: min(48px, 16cqw);
   line-height: 1;
 }
 .hub-picks span.on { box-shadow: 0 0 0 4px var(--gold), 0 4px 0 4px color-mix(in srgb, var(--gold) 60%, #000); }
 /* Conductor: Mookie, baton up, and the music. */
 .hub-lead { position: relative; width: 72%; aspect-ratio: 7 / 5; }
 .hub-lead-cat { position: absolute; left: 12%; bottom: -6%; width: 62%; height: auto; }
-.hub-lead i { position: absolute; font-style: normal; font-weight: 600; line-height: 1; font-size: clamp(28px, 4.6vw, 42px); color: color-mix(in srgb, var(--c) 70%, #000); }
+.hub-lead i { position: absolute; font-style: normal; font-weight: 600; line-height: 1; font-size: min(42px, 15cqw); color: color-mix(in srgb, var(--c) 70%, #000); }
 .hub-lead i:nth-of-type(1) { left: 0; top: 30%; }
 .hub-lead i:nth-of-type(2) { right: 2%; top: 4%; }
 .hub-lead i:nth-of-type(3) { right: 0; top: 52%; }
+
+/* A phone: two cards across. */
+@media (max-width: 619px) {
+  .hub { gap: 30px; padding-inline: 12px; }
+  .hub-games { gap: 16px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-game { padding: 8px 8px 12px; border-radius: 20px; }
+  .hub-pic { border-radius: 13px; }
+  .hub-link { font-size: 19px; line-height: 1.15; text-align: center; }
+  .hub-link::after { border-radius: 17px; }
+  .hub-soon { top: 12px; left: 12px; padding: 3px 9px; border-radius: 9px; font-size: 14px; }
+  .hub-scores { padding: 6px 14px; font-size: 18px; }
+}
