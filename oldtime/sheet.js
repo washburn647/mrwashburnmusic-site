@@ -1,7 +1,7 @@
 /* The sheet music: Kyle's MusicXML, drawn by OpenSheetMusicDisplay (lesson/vendor, BSD
    licence), the measure being played lit. For whoever picks an instrument it has tab under it, or a
-   recorder's or a tin whistle's fingerings, and it opens in Notation Station, to print or to practice one
-   measure at a time. Those are drawn as they are there (notation/draw.js), and so is what Kyle wrote there.
+   recorder's or a tin whistle's fingerings, or it's written in a clarinet's key or whoever's it is (notation/readers.js),
+   and it opens in Notation Station, to print or to practice one measure at a time. Those are drawn as they are there (notation/draw.js), and so is what Kyle wrote there.
    Measures go by the count players use: a pickup isn't one, and a measure split in two (at a repeat) is one
    (timing.js scoreMap). */
 
@@ -9,10 +9,11 @@ import { loadOSMD, parseXML } from '/lesson/score.js';
 import { fromXML } from '/notation/read.js';
 import { full, beatOf } from '/notation/tune.js';
 import { sheet as station } from '/notation/draw.js';
-import { staves, setHoles } from '/notation/staves.js';
-import { TABS, usual, setTab } from '/notation/tab.js';
+import { TABS, usual, sayTab } from '/notation/tab.js';
 import { HOLES } from '/notation/holes.js';
-import { pack } from '/notation/link.js';
+import { READERS, PLAYS, NOTES, reading, readAt } from '/notation/readers.js';
+import { choices } from '/notation/parts.js';
+import { pack, forPlayer } from '/notation/link.js';
 
 /* Each of the score's measures (in its first part), by the number players give it. */
 export function playerNumbers(doc) {
@@ -56,8 +57,8 @@ async function drawn(paper, tune) {
   };
 }
 
-/** Draws it in host. tune: the one it's for (clean.js); as: which instrument they've picked, one of TABS or HOLES, or
-    '' for none; and picked(is) when they pick another. */
+/** Draws it in host. tune: the one it's for (clean.js); as: which instrument they've picked, one of TABS, HOLES or
+    READERS, or '' for none; and picked(is) when they pick another. */
 export async function sheet(host, xml, { tune: it = {}, as, picked = () => {} } = {}) {
   const doc = parseXML(xml), el = (tag, cls, more = {}) => Object.assign(document.createElement(tag), { className: cls, ...more });
   let tune = null;
@@ -67,27 +68,27 @@ export async function sheet(host, xml, { tune: it = {}, as, picked = () => {} } 
     // As fast as the recording.
     if (it.bpm) tune.tempo = Math.max(20, Math.min(300, Math.round(it.bpm * full(tune) / it.beats / beatOf(tune))));
   } catch (e) { /* only what's in the file, then */ }
-  const at = tune && (staves(tune).find((s) => s.tab || s.holes) || staves(tune)[0]), has = at?.tab?.is || at?.holes || '';
+  const at = tune && readAt(tune, { v: '' }), has = at?.tab?.is || at?.holes || '';
   const box = el('div', 'sheet-music'), paper = el('div', ''), lit = el('div', 'lit', { hidden: true }), bar = el('div', 'sheet-bar');
   box.append(paper, lit);
 
   let mine = tune, numbers = [], make = null, by = '';
   /* The tune for the instrument that's picked, with what Kyle chose for his own. */
   function fit() {
-    if (as === undefined || (as !== '' && !TABS[as] && !HOLES[as])) as = has;
-    mine = structuredClone(tune);
-    if (as === has) return;
-    if (HOLES[as]) setHoles(mine, at.v, as); else setTab(mine, at.v, as && usual(as, tune.key, tune.mode), true);
+    if (as === undefined || (as !== '' && !TABS[as] && !HOLES[as] && !READERS[as])) as = has;
+    mine = reading(tune, { v: '', is: as === has ? '' : TABS[as] ? sayTab(usual(as, tune.key, tune.mode)) : as || NOTES });
   }
   if (tune && !at.struck) {
     fit();
-    const group = (label, all, says) => { const g = el('optgroup', '', { label }); g.append(...Object.entries(all).map(([k, { name }]) => new Option(`${name} ${says}`, k, false, k === as))); return g; };
+    const named = (all, says) => Object.entries(all).map(([k, { name }]) => [k, `${name} ${says}`]);
     const pick = el('select', '', { onchange: () => { as = pick.value; picked(as); fit(); width = 0; draw(); } });
-    pick.setAttribute('aria-label', 'Tab or fingerings');
-    pick.append(new Option('No tab', '', false, !as), group('Tab', TABS, 'tab'), group('Fingerings', HOLES, 'fingerings'));
+    pick.setAttribute('aria-label', 'Your instrument');
+    pick.append(...choices([['', 'Just the notes'], ['Tab', named(TABS, 'tab')], ['Fingerings', named(HOLES, 'fingerings')], ...PLAYS], as));
     bar.append(pick);
   }
-  if (tune) bar.append(el('button', '', { type: 'button', textContent: 'Open in Notation Station', onclick: async () => { location.href = `/notation/#t=${await pack(mine)}`; } }));
+  /* The tune as it is, for whoever reads it in a key of their own; or with their tab. */
+  const link = async () => (READERS[as] ? `${await pack(tune)}${forPlayer({ v: '', is: as })}` : pack(mine));
+  if (tune) bar.append(el('button', '', { type: 'button', textContent: 'Open in Notation Station', onclick: async () => { location.href = `/notation/#t=${await link()}`; } }));
   if (tune) host.append(bar);
   host.append(box);
 

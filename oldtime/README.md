@@ -10,7 +10,7 @@ starts as the library's pick, or the homepage's side). Below, the tune's form an
 along, and its sheet music if Kyle added it, with the measure being played lit. Tapping a pass of
 the form or a measure goes there. Jam, Chords and Sheet music each turn on and off. Whoever's playing
 along can pick their instrument over the sheet music, for tab under it (or a recorder's or a tin whistle's
-fingerings), lit as it plays too; and it opens in Notation Station, to print it or go round one measure.
+fingerings), or to read it in a clarinet's key or a cello's clef, lit as it plays too; and it opens in Notation Station, to print it or go round one measure.
 What's shown is kept on the device; nothing else is kept or sent (only the site's counts, `assets/count.js`).
 
 - `oldtime.json`: the tunes (`clean.js` says what a tune holds, and checks it). The page reads

@@ -902,21 +902,28 @@ export function shift({ n, a }, steps, semis) {
   return Math.abs(as.a) <= 2 ? as : other.sort((x, y) => Math.abs(x.a) - Math.abs(y.a))[0];
 }
 
+/* The key each measure is in, and the one it will be in when the tune's in another; and steps(m, by), how many
+   letters it is to that, going by so many semitones. */
+function toKey(tune, key) {
+  const keys = tune.measures.map((M, m) => { const was = keyAt(tune, m), to = was === tune.key ? key : was + key - tune.key; return { was, to: to > 7 ? to - 12 : to < -7 ? to + 12 : to }; });
+  const letters = keys.map(({ was, to }) => ((4 * (to - was)) % 7 + 7) % 7);
+  return { keys, steps: (m, by) => letters[m] + 7 * Math.round((by * 7 / 12 - letters[m]) / 7) };
+}
 /** The whole tune in another key, chords too, and any keys it changes to: the nearer way, unless only
     the other keeps it near the staff (in treble clef, G3 to G6: a fiddle's). False when neither fits
     on the page. */
 export function transpose(tune, key) {
-  const f = key - tune.key;
-  if (!f) return true;
-  const keys = tune.measures.map((M, m) => { const was = keyAt(tune, m), to = was === tune.key ? key : was + f; return { was, to: to > 7 ? to - 12 : to < -7 ? to + 12 : to }; });
-  /* How many letters it is to a measure's new key, going by so many semitones. */
-  const letters = keys.map(({ was, to }) => ((4 * (to - was)) % 7 + 7) % 7);
-  const steps = (m, semis) => [-14, -7, 0, 7].map((k) => letters[m] + k).reduce((x, y) => (Math.abs(y - semis * 7 / 12) < Math.abs(x - semis * 7 / 12) ? y : x));
-  const up = ((7 * f) % 12 + 12) % 12, ways = [up, up - 12].sort((x, y) => Math.abs(x) - Math.abs(y));
+  if (key === tune.key) return true;
+  const { steps } = toKey(tune, key), up = ((7 * (key - tune.key)) % 12 + 12) % 12, ways = [up, up - 12].sort((x, y) => Math.abs(x) - Math.abs(y));
   const fits = (by, under, over) => pitched(tune).every((L) => { const [low, high] = range(L); return L.measures.every((M, m) => { const k = steps(m, by); return M.ev.every((e) => pitches(e).every(({ n }) => n + k >= low + under && n + k <= high - over)); }); });
   const by = ways.find((w) => fits(w, 1, 3)) ?? ways.find((w) => fits(w, 0, 0));
   if (by === undefined) return false;
-  const lines = pitched(tune);
+  moveTo(tune, key, by);
+  return true;
+}
+/** The same, by just so many semitones, which have to be the way to that key: 2 or 14 or -10 from C to D. */
+export function moveTo(tune, key, by) {
+  const { keys, steps } = toKey(tune, key), lines = pitched(tune);
   tune.measures.forEach((M, m) => {
     const k = steps(m, by), { to } = keys[m], mode = modeAt(tune, m);
     for (const L of lines) for (const e of L.measures[m].ev) repitched(e, (x) => shift(x, k, by));
@@ -933,7 +940,6 @@ export function transpose(tune, key) {
   tune.key = key;
   settle(tune);
   tidyAll(tune);
-  return true;
 }
 /** A semitone (midi) as a key would spell it: in C, C# Eb F# Ab Bb; in A minor G#; in D, F and C natural. */
 export function spell(m, key, mode = 'major') {

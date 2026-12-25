@@ -28,6 +28,7 @@
    around grace notes, _ a rest. f: the fingers of each event with notes, & between one pitch's and
    the next's, and a space between events. s: the strings the same way, of the notes he has put on one
    (1 the tab's top line, 0 for the others in the event).
+   After it there can be who it's opened for (forPlayer).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
 import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
@@ -254,4 +255,13 @@ export async function unpack(packed) {
   const bytes = Uint8Array.from(atob(body.slice(1).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const text = body[0] === 'z' ? await inflateRaw(bytes) : bytes;
   return text.length > MOST_SAID ? no() : fromText(new TextDecoder().decode(text));
+}
+
+/** What goes after a tune's text for a link that opens it as somebody reads it, as readers.js has that: what it's for (is),
+    and the first line of whose part it is (v). */
+export const forPlayer = ({ v, is }) => (is ? `&for=${is}` : '') + (v === '' ? '' : `&part=${v}`);
+/** What's after a link's #t= as the tune's text, and who it's for: [packed, { v, is }]. */
+export function split(text) {
+  const [packed, ...more] = text.split('&'), has = new URLSearchParams(more.join('&'));
+  return [packed, { is: has.get('for') || '', v: has.has('part') ? Number(has.get('part')) : '' }];
 }

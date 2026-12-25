@@ -90,16 +90,17 @@ async function fill(O, host, tune, size, code, head) {
   host.replaceChildren();
   const squares = code?.viewBox.baseVal.width, wide = code ? Math.max(22, squares * 0.35) * MM : 0, unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
-    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
+    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: !!tune.part, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
   });
   osmd.setCustomPageFormat(215.9, TALL / MM);
   const r = osmd.EngravingRules;
   r.PageLeftMargin = r.PageRightMargin = r.PageTopMargin = r.PageBottomMargin = EDGE / unit;
   r.TitleTopDistance = (EDGE + (head ? HEAD : 0)) / unit;
+  r.SheetAuthorHeight = 2.6;               // whose part it is
   r.TitleBottomDistance = tune.composer ? -2 : 0;
-  // The music starts under the code.
-  if (code) r.TitleBottomDistance = Math.max(r.TitleBottomDistance, (wide - EDGE) / unit - TITLE + GAP);
+  // The music starts under the code, and so does whose part it is.
+  if (code) r.TitleBottomDistance = Math.max(r.TitleBottomDistance, (wide - EDGE) / unit - TITLE + GAP * (tune.part ? 2 : 1));
   r.MinimumDistanceBetweenSystems = 6;
   r.MinSkyBottomDistBetweenSystems = 3.5;
   // One without a title keeps their place at the top: the drawer would write a title of its own.
@@ -114,9 +115,9 @@ async function fill(O, host, tune, size, code, head) {
     r.TitleBottomDistance += TITLE - r.SheetTitleHeight;
     await draw();
   }
-  // The chords' shapes are under the title and the code, and push down the music, or who it's by when that's higher.
+  // The chords' shapes are under the title and the code, and push down the music, or who it's by or for when that's higher.
   if (row) {
-    const { MusicPages: [{ MusicSystems: [music] }], Composer } = osmd.GraphicSheet, top = Math.min(...[music, Composer].filter(Boolean).map(({ PositionAndShape: p }) => p.AbsolutePosition.y + p.BorderTop));
+    const { MusicPages: [{ MusicSystems: [music] }], Composer, Lyricist } = osmd.GraphicSheet, top = Math.min(...[music, Composer, Lyricist].filter(Boolean).map(({ PositionAndShape: p }) => p.AbsolutePosition.y + p.BorderTop));
     const y = Math.max(r.TitleTopDistance + r.SheetTitleHeight + 1.5, code ? (EDGE + wide) / unit + 1 : 0);
     r.TitleBottomDistance += Math.max(0, y + row.height / 10 + 1 - top);
     await draw();

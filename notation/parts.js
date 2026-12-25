@@ -14,6 +14,10 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** What there is in a list to choose from: [[value, what it says]], or for a group of them [its name, [[value, …]]].
+    on: the one that's chosen. */
+export const choices = (list, on) => list.map(([k, says]) => (Array.isArray(says) ? h('optgroup', { label: k }, choices(says, on)) : h('option', { value: k, selected: String(k) === String(on) }, says)));
+
 /** The same for something that's drawn, with only what's set on it (has) and what's in it. */
 export function drawn(name, has, ...kids) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', name);

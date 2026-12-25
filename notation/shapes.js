@@ -6,7 +6,7 @@ import { soundCalled } from './sounds.js';
 import { drawn, keysOf, pickShape, readShape, shapeOf, ways, withShapes } from './chords.js';
 import { strum } from './play.js';
 
-/** { el, fill(size): when the tune or how big it's shown has changed, light(name): that chord (or none),
+/** { el, fill(size, none): when the tune or how big it's shown has changed (none: nothing to show for now), light(name): that chord (or none),
     pop: the menu that opens from one }. change(fn), in the editor, makes a change to the tune; say(text)
     tells him something. */
 export function chordRow(tune, change, say) {
@@ -15,8 +15,8 @@ export function chordRow(tune, change, say) {
   const play = (name, shape) => strum(keysOf(tune.shapes, name, shape), soundCalled(tune.shapes.is));
   const picture = ({ width, height, body }, size, from = 0) => { const s = svg(`0 ${from} ${width} ${height - from}`, body); s.setAttribute('width', width * size); s.setAttribute('height', (height - from) * size); return s; };
 
-  function fill(size = 1) {
-    const on = tune.shapes, names = withShapes(tune), now = names.length ? JSON.stringify([on, names, size]) : '';
+  function fill(size = 1, none = false) {
+    const on = tune.shapes, names = none ? [] : withShapes(tune), now = names.length ? JSON.stringify([on, names, size]) : '';
     if (now === was) return;
     was = now;
     pop.open = false;

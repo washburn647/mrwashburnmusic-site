@@ -23,6 +23,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   string and fret each one is on. `holes.js`: which holes a recorder or a tin whistle covers for it.
   `chords.js`: the shapes for its chords, and how they're drawn; `shapes.js`: the row of them over the
   music. `look.js`: the View menu, which has all of these.
+- `readers.js`: a tune as somebody reads it: one player's part, for what they play, or written for a clarinet
+  or anyone else in a band or an orchestra.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -70,7 +72,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
   to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
-  with it, for a room to scan. `view.js` is a tune someone shared: to read, play at any speed and print.
+  with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
+  speed and print.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
@@ -233,8 +236,9 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
 ## On paper
 
 **Print** opens a box with the pages as they'll come out. It has the whole tune, or what's selected; with
-more than one staff, every part or one player's (`partOf` in `staves.js`: a piano's two hands are one);
-the music as big as keeps it to the fewest pages, or a size he picks; and a **QR code** that opens the
+more than one staff, every part together, one player's (`partOf` in `staves.js`: a piano's two hands are one),
+or a page for each; as it's written, or for one of a band's or an orchestra's instruments, or a page for every one
+of them (below); the music as big as keeps it to the fewest pages, or a size he picks; and a **QR code** that opens the
 tune, where the link is short enough. Enter prints it, and the print window can save it as a PDF.
 
 **Worksheet** has a line for a name at the top, and something to fill in: a line under each note for its
@@ -288,7 +292,7 @@ ones. The staff sounds like that instrument then. A tab is the same notes, so it
 
 In a file a tab is a second staff of its part, as other programs have it, and theirs comes in as the
 tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
-without it. In a shared tune it's the reader's to choose.
+without it. In a shared tune it's the reader's to choose, under the name of what they play.
 
 ## Fingerings
 
@@ -298,6 +302,25 @@ the Baroque (English) ones, and `holes.js` has them all; a pinched thumb, or one
 half filled. A note that's held on has none, nor has one the instrument can't play. They're for the notes as
 they're written, as these sound an octave higher. A staff has these or a tab, sounds like a flute with them,
 and keeps them (`holes`) in the link and the file as it does a tab.
+
+## For a band and an orchestra
+
+A tune's notes are kept as they sound. In a shared tune's View menu, in Print, and over the sheet music in the Old Time
+Corner, it can be written for a flute, a clarinet, a saxophone, a trumpet, a horn, a trombone, a tuba, a violin, a viola
+or any of the others (`READERS` in `readers.js`), so that whoever plays it from that sounds right with everyone else.
+
+- **It's in their clef and their key**, chords and all, never with more than six sharps or flats, and in the octave
+  that has the fewest notes out of a student's reach. The reach is what sight-reading contests ask of a school band
+  (their level 4), and first position on strings. A double bass's is as it's written, which sounds an octave lower.
+- **What's only for another instrument isn't there**: tab, fingerings, chord shapes, a violin's fingers, a bow.
+- **Whose part**: with several staves, someone who picks what they play has that instrument's own part, by what the
+  staff is called or sounds like, or else the tune; and someone who picks a part has it as its player reads it, a
+  clarinet's in B♭. Either can be changed. It still all plays, and the band goes along their part.
+- **What they've picked is in the address** after the tune (`&for=clarinet&part=1`), a tab or fingerings too, so a link
+  copied from there opens the same way, and so does the QR code on a printed part. The tune, and a copy to edit, are as
+  they came.
+- **Print** has a page for every band or string instrument at once, or for each part, for its own player. A PDF of one
+  has the player in its name.
 
 ## Chord shapes
 
@@ -437,6 +460,6 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-chords`, `-arrange`, `-round`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
+`-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
 `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

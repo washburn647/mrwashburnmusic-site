@@ -11,7 +11,7 @@ import { newTune } from './tune.js';
 import { inShort, newRhythm } from './staves.js';
 import { begun, sized } from './task.js';
 import { store } from './store.js';
-import { unpack } from './link.js';
+import { unpack, split, forPlayer } from './link.js';
 import { openFiles, openPasted, welcome, KINDS } from './open.js';
 import { finds } from './find.js';
 import { paperBook } from './paper.js';
@@ -102,12 +102,13 @@ function edit(rec, fresh = false) {
   open = me;
 }
 
-function shared(tune) {
+/* from: who it's for, which the address goes on saying (link.js). */
+function shared(tune, packed, from) {
   document.body.classList.add('open');
   called(tune);
   const host = h('div');
   main.replaceChildren(host);
-  open = view(host, tune, { lead: [brand()], edit: () => keep(tune) });
+  open = view(host, tune, { lead: [brand()], edit: () => keep(tune), from, chose: (as) => history.replaceState(null, '', `#t=${packed}${forPlayer(as)}`) });
 }
 
 /* An activity, from its link's text: a copy to write in, or if some have been written on this device already,
@@ -128,9 +129,10 @@ async function route() {
   open = null;
   if (was) { was.destroy(); await was.save?.(); }
   if (at.startsWith('t=')) {
-    const tune = await unpack(at.slice(2)).catch(() => null), some = tune?.task ? (await tunes.all().catch(() => [])).filter((r) => r.from === at) : [];
+    const [packed, who] = split(at.slice(2)), from = `t=${packed}`, tune = await unpack(packed).catch(() => null);
+    const some = tune?.task ? (await tunes.all().catch(() => [])).filter((r) => r.from === from) : [];
     if (me !== turn) return;
-    if (tune) { if (tune.task) activity(tune, at, some); else shared(tune); return; }
+    if (tune) { if (tune.task) activity(tune, from, some); else shared(tune, packed, who); return; }
   }
   const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at);
   if (me !== turn) return;

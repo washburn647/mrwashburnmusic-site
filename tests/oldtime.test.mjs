@@ -441,7 +441,7 @@ test('the sheet music has tab or fingerings for whoever picks an instrument, sti
   await page.waitForSelector('#play:not([disabled])');
   await page.click('#v-sheet');
   await page.waitForSelector('#sheet .sheet-music svg', { timeout: 15000 });
-  const frets = () => page.locator('#sheet .vf-tabnote text').allTextContents(), pick = page.getByLabel('Tab or fingerings');
+  const frets = () => page.locator('#sheet .vf-tabnote text').allTextContents(), pick = page.getByLabel('Your instrument');
   assert.deepEqual([await frets(), await pick.inputValue()], [[], '']);
   await pick.selectOption('banjo');
   await page.waitForSelector('#sheet .vf-tabnote');
@@ -470,6 +470,18 @@ test('the sheet music has tab or fingerings for whoever picks an instrument, sti
   assert.deepEqual([title, tempo, tab.is], ['Test Tune', 120, 'mandolin']);
   await page.goBack();
   await page.waitForSelector('#sheet .vf-tabnote', { timeout: 15000 });
+  // A clarinet reads it a step higher, and has the tune as it is there, written for them.
+  const sharps = () => page.locator('#sheet .vf-keysignature').first().locator('path').count();
+  await pick.selectOption('');
+  await page.waitForFunction(() => !document.querySelector('#sheet .vf-tabnote') && document.querySelector('#sheet svg'));
+  const was = await sharps();
+  await pick.selectOption('clarinet');
+  await page.waitForFunction((n) => document.querySelector('#sheet .vf-keysignature')?.querySelectorAll('path').length > n, was);
+  assert.equal(await sharps(), was + 2);
+  await page.getByRole('button', { name: 'Open in Notation Station' }).click();
+  await page.waitForSelector('.ns-view[data-drawn]', { timeout: 15000 });
+  assert.match(await page.evaluate(() => location.hash), /&for=clarinet$/);
+  assert.equal(await page.locator('.ns-by').last().textContent(), 'Clarinet in B♭');
   await page.close();
   assert.deepEqual(errors, []);
 });

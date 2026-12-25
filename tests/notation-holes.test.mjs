@@ -93,11 +93,11 @@ test('fingerings under the notes: a picture for each one that’s struck, under 
     return [Math.abs(mid(holes) - mid(head)) < 4, at('.ns-name').bottom < at('.ns-holes').top + 4, at('.ns-holes').bottom < word.top + 6, at('.ns-holes').top > head.bottom];
   });
   assert.deepEqual(places, [true, true, true, true]);
-  await choose(p, 'Tab', 'whistle');
+  await choose(p, 'Your instrument', 'whistle');
   assert.deepEqual(await pictures(p), ['B4', 'A4', 'G4', 'B4', 'E5', 'C#5'].map((x) => holes('whistle', x)));
-  await choose(p, 'Tab', 'fiddle');
+  await choose(p, 'Your instrument', 'fiddle');
   assert.deepEqual([await pictures(p), await p.locator('.ns-paper .vf-tabnote text').allTextContents()], [[], ['1', '0', '3', '0', '1', '1', '0', '2']]);
-  await choose(p, 'Tab', '');
+  await choose(p, 'Your instrument', '');
   assert.deepEqual([await pictures(p), (await said(p)).length], [[], 8]);
   await web.done(p);
 });

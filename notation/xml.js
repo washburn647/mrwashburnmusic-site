@@ -265,8 +265,8 @@ const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`,
 const closes = (tune, m, { jump }) => (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
 /** The tune as MusicXML text. lines: also says which measures start a line of music, and has the
-    names and colors of the notes when the tune shows them (for the editor's own view and for
-    printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
+    names and colors of the notes when the tune shows them, and whose part it is when it's only one's, where
+    a page has who wrote the words (for the editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
     out. */
 export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {}) {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines), look = lines ? tune : {};
@@ -310,6 +310,6 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`
-    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
+    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}${lines && tune.part ? `<creator type="lyricist">${esc(tune.name)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
     + `<part-list>${names.join('')}</part-list>${music.map((x, p) => `<part id="P${p + 1}">${x}</part>`).join('')}</score-partwise>`;
 }

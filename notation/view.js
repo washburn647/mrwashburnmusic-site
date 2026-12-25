@@ -1,6 +1,6 @@
-/* A tune someone shared: its music to read, with names under the notes or not, hear at any speed with
-   any of it turned down, and print; and a copy of it to make one's own. A tap on a measure plays from
-   there; or with Loop on, plays that one again and again, and as many more as its handles are pulled
+/* A tune someone shared: its music to read, with names under the notes or not, for whatever they play
+   (readers.js), hear at any speed with any of it turned down, and print; and a copy of it to make one's own.
+   A tap on a measure plays from there; or with Loop on, plays that one again and again, and as many more as its handles are pulled
    over (dragging a mouse over some does it at once). */
 import { sheet } from './draw.js';
 import * as sound from './play.js';
@@ -8,17 +8,19 @@ import { paper as toPaper } from './paper.js';
 import { mixer, controls } from './mix.js';
 import { shareSound } from './share.js';
 import { looks } from './look.js';
+import { READERS, reading, dressed, picks } from './readers.js';
 import { chordRow } from './shapes.js';
 import { staves } from './staves.js';
 import { line } from './tune.js';
 import { h, menus, voices } from './parts.js';
 
-/** The tune on host. lead: what the page puts first; edit(): when they want a copy to change.
-    Returns { ready, destroy }. */
-export function view(host, tune, { lead = [], edit }) {
+/** The tune on host. lead: what the page puts first; edit(): when they want a copy to change; from: whose part they
+    read and what for (readers.js), as the address says it; chose(as): when they've picked another. Returns { ready, destroy }. */
+export function view(host, tune, { lead = [], edit, from, chose }) {
   let page = null, playing = null, starting = false, gone = false, here = 0;
   // Theirs to turn up and down, and to see another way; the tune, and a copy to edit, stay as they came.
-  const mine = structuredClone(tune);
+  const mine = structuredClone(tune), as = picks(mine, from);
+  let shown = mine;             // what's on the page: all of that, or somebody's part of it
 
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
   const playB = button('Play', () => (playing ? halt() : start(bars ? bars[0] : 0)), { class: 'primary ns-play' });
@@ -30,18 +32,18 @@ export function view(host, tune, { lead = [], edit }) {
   });
   const mix = mixer(mine, (fn, more, seen) => { fn(); playing?.mix(); if (seen) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, button('Save as MP3', () => { soundM.open = false; shareSound(mine, bars || undefined, how); }))));
-  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab || s.holes) || { v: 0 }).v, true);
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); chose(as); draw(); }, () => draw(), null, as);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
-  const status = h('p', { class: 'ns-status', role: 'status' });
+  const status = h('p', { class: 'ns-status', role: 'status' }), who = h('p', { class: 'ns-by', hidden: true });
 
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
   const area = h('div', { class: 'ns-sheet' }, marks, now, others, paper, tune.below && h('p', { class: 'ns-under' }, tune.below), grips);
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM));
   const root = h('div', { class: 'ns ns-view' },
-    h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
-      button('Edit a copy', edit), button('Print', () => toPaper(mine, bars || undefined))), chords.el, area, foot);
+    h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer), who,
+      button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as))), chords.el, area, foot);
   host.append(root);
 
   const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);
@@ -60,10 +62,12 @@ export function view(host, tune, { lead = [], edit }) {
   /* The band goes along with the music, one for each voice of a round, and the page turns to keep the next line in
      sight, of the first that's still singing. */
   function show(q) {
-    const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && page?.moment(mine, q, q.voice !== undefined);
+    const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && page?.moment(shown, q, q.voice !== undefined);
     if (!q.voice && !q.over) here = q.m;
-    el.hidden = !k;
-    if (!k) return;
+    // One player's part can have nothing new then, and there can be no other voices of a round in it.
+    if (!k && !q.over && page) return;
+    el.hidden = !k || (q.voice > 0 && !shown.round);
+    if (el.hidden) return;
     Object.assign(el.style, { left: `${k.x - 1.3 * k.sp}px`, top: `${k.top}px`, width: `${2.6 * k.sp}px`, height: `${k.bottom - k.top}px` });
     if (el !== [now, ...others].find((x) => !x.hidden)) return;
     const r = el.getBoundingClientRect();
@@ -72,12 +76,12 @@ export function view(host, tune, { lead = [], edit }) {
 
   /* What's looped, a box on each line of music it's on, down all of its staves, with a handle at each end. */
   function mark() {
-    const all = staves(mine), rows = [all[0], all.at(-1)].map(({ v }) => (bars && page ? page.around(line(mine, v), { m: bars[0], i: 0 }, { m: bars[1], i: line(mine, v).measures[bars[1]].ev.length - 1 }) : []));
+    const all = staves(shown), rows = [all[0], all.at(-1)].map(({ v }) => (bars && page ? page.around(line(shown, v), { m: bars[0], i: 0 }, { m: bars[1], i: line(shown, v).measures[bars[1]].ev.length - 1 }) : []));
     const list = rows[0].map((x, k) => ({ ...x, bottom: rows[1][k].bottom }));
     marks.replaceChildren(...list.map((x) => { const el = h('div'); Object.assign(el.style, { left: `${x.x}px`, top: `${x.top}px`, width: `${x.x2 - x.x}px`, height: `${x.bottom - x.top}px` }); return el; }));
     grips.forEach((g, k) => { g.hidden = !list.length; if (list.length) { const x = list.at(-k); Object.assign(g.style, { left: `${k ? x.x2 : x.x}px`, top: `${k ? x.bottom : x.top}px` }); } });
   }
-  const over = (e) => { const r = paper.getBoundingClientRect(); return page?.hit(e.clientX - r.left, e.clientY - r.top, mine)?.m; };
+  const over = (e) => { const r = paper.getBoundingClientRect(); return page?.hit(e.clientX - r.left, e.clientY - r.top, shown)?.m; };
   /* Loops these measures, playing them if go. */
   function round(a, b, go) {
     if (!how.again) loop.click();
@@ -128,11 +132,19 @@ export function view(host, tune, { lead = [], edit }) {
   let width = 0, busy = false, again = false;
   async function draw() {
     if (!page || gone) return;
-    chords.fill(look.size);
+    // Shapes are for the chords in the tune's own key.
+    chords.fill(look.size, Object.hasOwn(READERS, as.is));
     if (busy) { again = true; return; }
     busy = true;
     try {
-      do { again = false; await page.draw(mine, look.size); } while (again && !gone);
+      do {
+        again = false;
+        const next = reading(mine, as);
+        await page.draw(next, look.size);
+        shown = next;
+      } while (again && !gone);
+      who.hidden = !shown.part;
+      who.textContent = shown.part ? shown.name : '';
       mark();
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
     } catch (e) { console.error(e); status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }

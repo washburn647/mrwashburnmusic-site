@@ -289,12 +289,12 @@ test('whoever opens a shared tune can see it as tab for what they play, and a du
   await p.waitForSelector('.ns-view[data-drawn]');
   assert.deepEqual(await frets(p), []);
   await p.click('summary:text-is("View")');
-  await look(p, 'Tab').selectOption('dulcimer');
+  await look(p, 'Your instrument').selectOption('dulcimer');
   await settled(p);
   assert.deepEqual(await frets(p), ['0', '2', '6', '6+', '7']);
-  await look(p, 'Tab').selectOption('guitar');
-  await look(p, 'Tab: tuning').selectOption('dadgad');
-  await look(p, 'Tab: capo').selectOption('2');
+  await look(p, 'Your instrument').selectOption('guitar');
+  await look(p, 'Your instrument: tuning').selectOption('dadgad');
+  await look(p, 'Your instrument: capo').selectOption('2');
   await settled(p);
   assert.deepEqual(await frets(p), ['3', '2', '1', '2', '3']);
   // One that was shared with a tab has it from the start, in the copy too.
