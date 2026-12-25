@@ -53,22 +53,6 @@
    "tag": "alpha"
   },
   {
-   "id": "tools",
-   "name": "Music Tools",
-   "icon": "🎚️",
-   "about": "Tuner, metronome, chords and more.",
-   "href": "/music-tools/",
-   "tag": "alpha"
-  },
-  {
-   "id": "notation",
-   "name": "Notation Station",
-   "icon": "📝",
-   "about": "Write music, hear it, print it and share it.",
-   "href": "/notation/",
-   "tag": "alpha"
-  },
-  {
    "id": "oldtime",
    "name": "Old Time Corner",
    "icon": "🪕",
@@ -133,6 +117,22 @@
    "icon": "🫙",
    "about": "In case you'd like to contribute to my internet music website...",
    "href": "/donate/",
+   "tag": "alpha"
+  },
+  {
+   "id": "tools",
+   "name": "Music Tools",
+   "icon": "🎚️",
+   "about": "Tuner, metronome, chords and more.",
+   "href": "/music-tools/",
+   "tag": "alpha"
+  },
+  {
+   "id": "notation",
+   "name": "Notation Station",
+   "icon": "📝",
+   "about": "Write music, hear it, print it and share it.",
+   "href": "/notation/",
    "tag": "alpha"
   }
  ],
@@ -530,6 +530,22 @@
   {
    "file": "video-charlie.jpg",
    "y": 20
+  },
+  {
+   "file": "video-chop-chop.jpg",
+   "y": 45
+  },
+  {
+   "file": "video-grandmas-glasses.jpg",
+   "y": 5
+  },
+  {
+   "file": "video-green-hills.jpg",
+   "y": 20
+  },
+  {
+   "file": "80a24c96e572f839.jpg",
+   "y": 35
   }
  ],
  "shuffle": true,

@@ -1086,6 +1086,181 @@ function piano() {
   return s;
 }
 
+function harpsichord() {
+  // like the piano, from the same side: long and slim, on a turned stand, its painted lid up
+  // (centimetres)
+  const C = cam(-60, 22);
+  const A = 40 * DEG;
+  const TOP = 92;
+  const BOT = 70;
+  const X1 = 94;
+  const plan = [[0, 22], [X1, 22], ...sampled([[X1, 28], [X1, 62], [86, 92], [70, 124], [54, 160], [44, 196], [38, 224], [36, 230]], 6), [0, 230], [0, 22]];
+  const lid = (x, y) => [x * Math.cos(A), y, TOP + 1 + x * Math.sin(A)];
+  C.fit([...plan.map(([x, y]) => [x, y, 0]), ...plan.map(([x, y]) => lid(x, y)), [0, 0, 70], [X1, 0, 62]], [5, 7, 115, 112], { bottom: true });
+  const w = (n) => f(n * C.k);
+  let s = `<path d="${poly(plan.map(([x, y]) => C.P([x + 3, y + 2, 0])))}" fill="#000" opacity=".1"/>`;
+  // the stand: turned oak legs, and the stretcher joining them
+  const leg = (x, y) => {
+    const [tx, ty] = C.P([x, y, BOT]);
+    const [, by] = C.P([x, y, 1]);
+    const h = by - ty;
+    const r = 3.4 * C.k;
+    const prof = [[0, 1], [0.1, 1], [0.14, 0.55], [0.3, 1.15], [0.5, 0.62], [0.72, 0.6], [0.78, 1], [0.9, 1], [0.93, 0.6], [1, 0.95]];
+    const side = (k) => prof.map(([t, q]) => [tx + k * r * q, ty + h * t]);
+    return `<path d="${poly([...side(-1), ...side(1).reverse()])}" fill="url(#mapleC)" stroke="#4A2A10" stroke-width=".3"/>`;
+  };
+  const rail = (a, b) => `<path d="M${xy(C.P([...a, 10]))}L${xy(C.P([...b, 10]))}" stroke="#5E3611" stroke-width="${w(4)}"/><path d="M${xy(C.P([...a, 11]))}L${xy(C.P([...b, 11]))}" stroke="#B98350" stroke-width="${w(1.4)}"/>`;
+  s += leg(6, 218) + leg(32, 218) + rail([6, 218], [6, 28]) + rail([32, 218], [86, 72]);
+  // the case: green, with a gold band
+  for (let i = 0; i < plan.length - 1; i++) {
+    const [a, b] = [plan[i], plan[i + 1]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nn = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l, 0];
+    if (C.facing(nn) <= 0.02) continue;
+    const v = C.lit(nn);
+    const c = mixHex('#12291F', '#4F8A70', v * 0.95);
+    const strip = (z0, z1, col) => `<path d="${C.path([[a[0], a[1], z1], [b[0], b[1], z1], [b[0], b[1], z0], [a[0], a[1], z0]])}" fill="${col}" stroke="${col}" stroke-width=".25"/>`;
+    s += strip(BOT, TOP, c) + strip(BOT + 3, BOT + 4.4, mixHex('#8A6424', '#F0D080', v)) + strip(TOP - 4.4, TOP - 3, mixHex('#8A6424', '#F0D080', v));
+  }
+  // inside: the soundboard, its strings, bridge and rose
+  const rimTop = plan.map(([x, y]) => [x, y, TOP]);
+  s += `<defs><clipPath id="in"><path d="${C.path(rimTop)}"/></clipPath></defs><path d="${C.path(rimTop)}" fill="#3A2412"/>`;
+  s += `<g clip-path="url(#in)"><path d="${C.path(plan.map(([x, y]) => [46 + (x - 46) * 0.93, 120 + (y - 120) * 0.96, TOP - 6]))}" fill="#E9CD94"/>`;
+  s += `<path d="${C.path([[0, 24, TOP - 5], [X1, 24, TOP - 5], [X1, 44, TOP - 5], [0, 44, TOP - 5]])}" fill="#9A6636"/>`;
+  const rose = C.P([52, 82, TOP - 6]);
+  s += `<ellipse cx="${f(rose[0])}" cy="${f(rose[1])}" rx="${w(8)}" ry="${w(4)}" fill="#6A4810" stroke="#E9C46A" stroke-width="${w(1.6)}"/>`;
+  for (const [x, y, c] of [[70, 74, '#B8402E'], [28, 116, '#3F5F92'], [44, 140, '#B8402E'], [20, 170, '#D08A2C'], [58, 112, '#3F5F92']]) { const q = C.P([x, y, TOP - 6]); s += `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${w(2.4)}" fill="${c}"/>`; }
+  s += `<path d="${C.path(sampled([[84, 60], [70, 96], [52, 140], [34, 190], [8, 216]].map((p) => p), 5).map(([x, y]) => [x, y, TOP - 5]), false)}" fill="none" stroke="#6B3E1C" stroke-width="${w(1.8)}"/>`;
+  s += range(17, (i) => { const x = 8 + i * 4.8; return `<path d="M${xy(C.P([x, 34, TOP - 4]))}L${xy(C.P([x, 226 - i * 9.4, TOP - 4]))}" stroke="${i < 6 ? '#B98A3E' : '#8D8674'}" stroke-width="${w(0.35)}"/>`; }).join('');
+  s += `<path d="${C.path([[0, 48, TOP - 2], [X1, 48, TOP - 2], [X1, 53, TOP - 2], [0, 53, TOP - 2]])}" fill="#2F5F4C" stroke="#D9B25C" stroke-width="${w(0.5)}"/>`;
+  s += `</g><path d="${C.path(rimTop)}" fill="none" stroke="#D9B25C" stroke-width="${w(0.9)}"/>`;
+  // the keyboard: dark naturals, pale sharps
+  s += `<path d="${C.path([[0, 0, BOT], [X1, 0, BOT], [X1, 0, 77], [0, 0, 77]])}" fill="#1F4235"/><path d="${C.path([[4, 0, 78], [X1 - 4, 0, 78], [X1 - 4, 16, 79], [4, 16, 79]])}" fill="#2B211B"/>`;
+  const W = (X1 - 8) / 36;
+  s += range(35, (i) => `<path d="M${xy(C.P([4 + (i + 1) * W, 0, 79]))}L${xy(C.P([4 + (i + 1) * W, 16, 79]))}" stroke="#7A6656" stroke-width="${w(0.25)}"/>`).join('');
+  s += range(35, (i) => { if ([3, 0].includes((i + 1) % 7)) return ''; const x = 4 + (i + 1) * W; return `<path d="${C.path([[x - W * 0.3, 6, 80.5], [x + W * 0.3, 6, 80.5], [x + W * 0.3, 16, 80.5], [x - W * 0.3, 16, 80.5]])}" fill="#F3EAD3"/>`; }).join('');
+  s += `<path d="${C.path([[0, 16, 79], [X1, 16, 79], [X1, 22, 90], [0, 22, 90]])}" fill="#2F5F4C"/>`;
+  for (const x0 of [0, X1 - 4]) s += `<path d="${C.path([[x0, 0, BOT], [x0 + 4, 0, BOT], [x0 + 4, 0, 84], [x0, 0, 84]])}" fill="#28523F"/><path d="${C.path([[x0, 0, 84], [x0 + 4, 0, 84], [x0 + 4, 22, 84], [x0, 22, 84]])}" fill="#5F9A80"/>`;
+  s += `<path d="${C.path([[X1, 0, BOT], [X1, 22, BOT], [X1, 22, 84], [X1, 0, 84]])}" fill="#346350"/>`;
+  s += leg(6, 12) + leg(X1 - 6, 12) + rail([6, 12], [X1 - 6, 12]);
+  // the lid: painted inside, a pale panel in a gold frame
+  const lidPts = plan.map(([x, y]) => lid(x, y));
+  s += `<defs>${lin('lidP', [0, 1, 0.6, 0], [[0, '#B8573E'], [0.5, '#D07A52'], [1, '#E3A070']])}</defs>`;
+  s += `<path d="${C.path(lidPts)}" fill="url(#lidP)" stroke="#5A2412" stroke-width="${w(0.6)}"/>`;
+  s += `<path d="${C.path(plan.map(([x, y]) => lid(42 + (x - 42) * 0.84, 118 + (y - 118) * 0.92)))}" fill="none" stroke="#F0D080" stroke-width="${w(1.2)}"/>`;
+  s += `<path d="M${xy(C.P([82, 88, TOP]))}L${xy(C.P(lid(84, 88)))}" stroke="#4A2A10" stroke-width="${w(1.6)}"/>`;
+  s += `<path d="${C.path([[20, 28, TOP], [74, 28, TOP], [74, 34, TOP + 20], [20, 34, TOP + 20]])}" fill="#8A5A30" stroke="#4A2A10" stroke-width="${w(0.6)}"/>`;
+  return s;
+}
+
+// Hammered dulcimer: on its stand, tipped toward the player, the two hammers lying on the
+// strings (centimetres).
+function hammeredDulcimer() {
+  const C = cam(-14, 34);
+  const D = 46;
+  const Z = (y) => 66 + (y / D) * 16;       // it slopes up away from the player
+  const P = (x, y, up = 0) => [x, y, Z(y) + up];
+  const half = (y) => 55 - (y / D) * 17;
+  const H = 8;
+  const outer = [P(-half(0), 0), P(half(0), 0), P(half(D), D), P(-half(D), D)];
+  C.fit([...outer, ...outer.map(([x, y, z]) => [x, y, z - H]), [-40, -4, 0], [40, -4, 0], [-28, 44, 0], [28, 44, 0]], [6, 8, 114, 113], { bottom: true });
+  const w = (n) => f(n * C.k);
+  const line = (a, b, c, t, more = '') => `<path d="M${xy(C.P(a))}L${xy(C.P(b))}" stroke="${c}" stroke-width="${w(t)}"${more}/>`;
+  const wood3 = (a, b, t) => line(a, b, '#3A2008', t, ' stroke-linecap="round"') + line(a, b, '#94602A', t * 0.7, ' stroke-linecap="round"') + line(a, b, '#CF9555', t * 0.22, ' stroke-linecap="round"');
+  let s = '';
+  // the stand: crossed legs at each side, joined by a rail
+  for (const x of [28, -28]) s += wood3([x, 44, 0], [x, 4, 62], 3.6);
+  s += wood3([-28, 24, 31], [28, 24, 31], 2.8);
+  for (const x of [-38, 38]) s += wood3([x, -4, 0], [x * 0.82, 40, 70], 3.6);
+  // the box: its near side and the end that shows, then the soundboard in its frame
+  const face = (a, b, n) => `<path d="${C.path([a, b, [b[0], b[1], b[2] - H], [a[0], a[1], a[2] - H]])}" fill="${mixHex('#4A2008', '#B9703A', C.lit(n))}"/>`;
+  s += face(outer[0], outer[1], [0, -1, 0]) + (C.facing([1, 0.3, 0]) > 0 ? face(outer[1], outer[2], [1, 0.3, 0]) : face(outer[3], outer[0], [-1, 0.3, 0]));
+  s += `<path d="${C.path(outer)}" fill="#9A5A2C" stroke="#4A2008" stroke-width="${w(0.5)}"/>`;
+  const at = (f0, y) => { const h = half(y); return -h + 2 * h * f0; };
+  const quad = (f0, f1, y0, y1, up) => C.path([P(at(f0, y0), y0, up), P(at(f1, y0), y0, up), P(at(f1, y1), y1, up), P(at(f0, y1), y1, up)]);
+  s += `<path d="${quad(0.055, 0.945, 2.5, D - 2.5, 0)}" fill="#EBCB90" stroke="#6E4A1C" stroke-width="${w(0.35)}"/>`;
+  for (const [f0, y] of [[0.22, 32], [0.65, 32]]) { const q = C.P(P(at(f0, y), y)); s += `<ellipse cx="${f(q[0])}" cy="${f(q[1])}" rx="${w(4)}" ry="${w(2.7)}" fill="#2A170A" stroke="#8A5528" stroke-width="${w(0.9)}"/>`; }
+  s += range(18, (i) => { const y = 4 + i * 2.25; return line(P(at(0.03, y), y, 0.6), P(at(0.97, y), y, 0.6), i % 2 ? '#B98A3E' : '#7E868D', 0.4); }).join('');
+  for (const f0 of [0.4, 0.84]) {
+    s += line(P(at(f0, 3), 3, 0.5), P(at(f0, D - 3), D - 3, 0.5), '#3A1C0A', 2.2) + line(P(at(f0, 3), 3, 1.2), P(at(f0, D - 3), D - 3, 1.2), '#8A4A20', 1);
+  }
+  for (const f0 of [0.028, 0.972]) s += range(18, (i) => { const q = C.P(P(at(f0, 4 + i * 2.25), 4 + i * 2.25, 1)); return `<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${w(0.75)}" fill="#D9DEE2" stroke="#5E666C" stroke-width="${w(0.2)}"/>`; }).join('');
+  // the hammers
+  for (const [a, b] of [[[-10, 26], [-22, -3]], [[12, 30], [30, 0]]]) {
+    s += line(P(...a, 1), P(...b, 2), '#000', 1.6, ' opacity=".25"');
+    s += line(P(...a, 2.4), P(...b, 3.4), '#7A4A1C', 1.3, ' stroke-linecap="round"') + line(P(...a, 2.4), P(...b, 3.4), '#F2D29A', 0.7, ' stroke-linecap="round"');
+    const q = C.P(P(...a, 2.6));
+    s += `<ellipse cx="${f(q[0])}" cy="${f(q[1])}" rx="${w(1.5)}" ry="${w(2)}" fill="#F2D29A" stroke="#7A4A1C" stroke-width="${w(0.35)}"/>`;
+  }
+  return s;
+}
+
+// Mountain dulcimer, from above: an hourglass body the fretboard runs right along, heart-shaped
+// sound holes and a scrolled head (millimetres).
+function mountainDulcimer() {
+  return turned(42, () => {
+    const L = 700;
+    const right = [[24, 0], [38, 18], [66, 110], [72, 180], [62, 270], [52, 345], [64, 440], [84, 520], [80, 590], [50, 668], [24, L]];
+    const body = mirrored([right]);
+    const [sx, sy] = toLight(-10);
+    let s = `<path d="${body}" fill="#3A1708" transform="translate(${f(sx)} ${f(sy)})"/>`;
+    // the head: a hollow box for the pegs, ending in a scroll
+    s += `<path d="M-19 4L-15 -128Q-30 -150 -20 -172Q0 -192 20 -172Q30 -150 15 -128L19 4Z" fill="#5A2E14" stroke="#2A1206" stroke-width="2"/><path d="M-9 -20L-7 -112H7L9 -20Z" fill="#1A0A03"/><circle cx="0" cy="-156" r="13" fill="#8A4A20" stroke="#2A1206" stroke-width="2"/><circle cx="0" cy="-156" r="5" fill="#2A1206"/>`;
+    for (const [k, y] of [[-1, -40], [1, -58], [-1, -78], [1, -98]]) s += `<path d="M${k * 14} ${y}h${k * 24}" stroke="#1D120B" stroke-width="7" stroke-linecap="round"/><ellipse cx="${k * 46}" cy="${y}" rx="10" ry="13" fill="#1D120B" stroke="#000"/><ellipse cx="${k * 46 - 3}" cy="${y - 4}" rx="3" ry="5" fill="#8A7460" opacity=".7"/>`;
+    s += plate(body, L, 168, { base: '#A85A2A', light: '#EDA468', dark: '#6E3212', deep: '#3A1708', bind: '#E9C88E' });
+    const heart = (x, y, z) => `<path d="M${x} ${y + z}C${x - z * 1.5} ${y - z * 0.1} ${x - z * 0.75} ${y - z * 1.15} ${x} ${y - z * 0.4}C${x + z * 0.75} ${y - z * 1.15} ${x + z * 1.5} ${y - z * 0.1} ${x} ${y + z}Z" fill="#1A0A03" stroke="#E9C88E" stroke-width="1.6"/>`;
+    for (const k of [-1, 1]) s += heart(k * 45, 150, 13) + heart(k * 52, 530, 15);
+    // the fretboard, its frets, and the scooped hollow by the bridge
+    s += `<rect x="-19" y="2" width="42" height="${L - 4}" fill="#000" opacity=".3"/><rect x="-21" y="0" width="42" height="${L}" fill="#3E2210" stroke="#1E0E06" stroke-width="1.4"/><path d="M-19 2V${L - 2}" stroke="#A8764A" stroke-width="2"/>`;
+    s += [2, 4, 5, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 22, 24].map((n) => `<path d="M-21 ${f(16 + 640 * (1 - 2 ** (-n / 12)))}h42" stroke="#D7DEE3" stroke-width="3"/>`).join('');
+    s += `<rect x="-21" y="528" width="42" height="104" fill="#1E0E06" opacity=".7"/><rect x="-21" y="600" width="42" height="32" fill="#8A5A30" opacity=".45"/>`;
+    s += `<rect x="-21" y="12" width="42" height="6" fill="#F4EEDF"/><rect x="-21" y="653" width="42" height="6" fill="#F4EEDF"/>`;
+    for (const [x, wd, c] of [[-13, 2.2, '#D9B878'], [0, 1.6, '#EDF0F2'], [11, 1.3, '#EDF0F2'], [15.5, 1.3, '#EDF0F2']]) s += `<path d="M${f(x * 0.45)} -30L${x} 14V${L - 8}" stroke="${c}" stroke-width="${wd}" fill="none"/>`;
+    return place(s, { at: [60, 60], turn: 42, scale: 0.142, about: [0, 262] });
+  });
+}
+
+// Harmonica: from the front and a little above, its ten holes toward you (centimetres).
+function harmonica() {
+  const C = cam(-24, 28);
+  const L = 10.2;
+  const W = 2.7;
+  // from the bottom up: a cover, the comb between two brass plates, a cover
+  const cover = (up) => {
+    const z0 = up > 0 ? 1.45 : 0.75;
+    const prof = [[0.12, 0], [0.2, 0.32], [0.6, 0.62], [1.3, 0.72], [2.1, 0.6], [W, 0.34]];
+    return prof.map(([y, z]) => [y, z0 + up * z]);
+  };
+  const box = [[0, 0, 0], [L, 0, 0], [L, W, 0], [0, W, 0], [0, 0, 2.2], [L, 0, 2.2], [L, W, 2.2], [0, W, 2.2]];
+  C.fit(box, [5, 20, 115, 100]);
+  const w = (n) => f(n * C.k);
+  const quad = (a, b, c, d, fill, more = '') => `<path d="${C.path([a, b, c, d])}" fill="${fill}"${more}/>`;
+  let s = '';
+  // the lower cover, seen under the comb
+  const lo = cover(-1);
+  s += quad([0.35, lo[0][0], lo[0][1]], [L - 0.35, lo[0][0], lo[0][1]], [L - 0.35, lo[2][0], lo[2][1]], [0.35, lo[2][0], lo[2][1]], 'url(#chromeCY)', ` stroke="#3E4951" stroke-width="${w(0.03)}"`);
+  // the comb and its plates
+  s += box3(C, [0, 0, 0.75], [L, W, 0.82], { top: '#D2A23D', front: '#D2A23D', side: '#A97A22' });
+  s += box3(C, [0, 0, 0.82], [L, W, 1.38], { top: '#7A3A18', front: '#A85A2A', side: '#6E3212' });
+  s += box3(C, [0, 0, 1.38], [L, W, 1.45], { top: '#E9C46A', front: '#E9C46A', side: '#A97A22' });
+  s += range(10, (i) => {
+    const x = 0.95 + i * 0.83;
+    return quad([x, 0, 0.88], [x + 0.56, 0, 0.88], [x + 0.56, 0, 1.33], [x, 0, 1.33], '#140A05') + quad([x, 0, 0.88], [x + 0.56, 0, 0.88], [x + 0.56, 0, 0.92], [x, 0, 0.92], '#D28A52');
+  }).join('');
+  // the upper cover: strips of polished steel following its curve
+  const hi = cover(1);
+  const strips = ['#8E9AA2', '#F4F7F8', '#D3DBE0', '#AEB9C0', '#87939B'];
+  s += `<path d="${C.path([...hi.map(([y, z]) => [L - 0.35, y, z]), [L - 0.35, W, 1.45], [L - 0.35, 0.12, 1.45]])}" fill="#3A444B"/>`;
+  s += range(hi.length - 1, (i) => quad([0.35, ...hi[i]], [L - 0.35, ...hi[i]], [L - 0.35, ...hi[i + 1]], [0.35, ...hi[i + 1]], strips[i], ` stroke="${strips[i]}" stroke-width="${w(0.02)}"`)).join('');
+  s += `<path d="${C.path([[0.35, ...hi[0]], [L - 0.35, ...hi[0]], [L - 0.35, ...hi[5]], [0.35, ...hi[5]]])}" fill="none" stroke="#4C5861" stroke-width="${w(0.04)}"/>`;
+  // engraved on it: a panel with its key
+  const on = (x, t) => { const i = Math.min(4, Math.floor(t * 5)); const k = t * 5 - i; return [x, lerp(hi[i][0], hi[i + 1][0], k), lerp(hi[i][1], hi[i + 1][1], k)]; };
+  s += `<path d="${C.path([on(2.2, 0.5), on(7.9, 0.5), on(7.9, 0.86), on(2.2, 0.86)])}" fill="none" stroke="#66727B" stroke-width="${w(0.06)}"/>`;
+  s += range(7, (i) => `<path d="M${xy(C.P(on(2.9 + i * 0.7, 0.6)))}L${xy(C.P(on(3.25 + i * 0.7, 0.76)))}L${xy(C.P(on(3.6 + i * 0.7, 0.6)))}" fill="none" stroke="#66727B" stroke-width="${w(0.05)}"/>`).join('');
+  for (const x of [0.17, L - 0.17]) for (const y of [0.5, W - 0.5]) { const q = C.P([x, y, 1.46]); s += `<ellipse cx="${f(q[0])}" cy="${f(q[1])}" rx="${w(0.13)}" ry="${w(0.07)}" fill="#F4F7F8" stroke="#59646C" stroke-width="${w(0.03)}"/>`; }
+  return s;
+}
+
 // A box seen by the camera: the faces that face it, shaded by how they face the light.
 function box3(C, [x0, y0, z0], [x1, y1, z1], col, { edge = null, lit = true } = {}) {
   const faces = [
@@ -1830,6 +2005,7 @@ const ART = {
   'log-drum': logDrum,
   kalimba,
   piano,
+  harpsichord,
   organ,
   glockenspiel: () => mallets('glockenspiel'),
   xylophone: () => mallets('xylophone'),
@@ -1839,6 +2015,8 @@ const ART = {
   'electric-bass': electricBass,
   banjo,
   ukulele,
+  'mountain-dulcimer': mountainDulcimer,
+  'hammered-dulcimer': hammeredDulcimer,
   harp,
   violin,
   viola,
@@ -1853,6 +2031,7 @@ const ART = {
   oboe,
   saxophone,
   bassoon,
+  harmonica,
 };
 
 /* Where each drawing is painted in its 120 units, less its floor shadow, and how big that is for
@@ -1861,6 +2040,7 @@ const ART = {
    bass towers over a violin. The museum's tests measure the paint and check this table. */
 export const BOX = {
   piano: [7, 6, 113, 112, 150],
+  harpsichord: [5, 26.5, 115.5, 112, 230],
   organ: [12, 3, 108, 110, 250],
   violin: [15, 4, 108, 114, 60],
   viola: [14, 5, 104, 114, 66],
@@ -1871,12 +2051,15 @@ export const BOX = {
   'electric-bass': [9, 18, 102, 114.5, 86],
   banjo: [15, 17, 98, 109, 71],
   ukulele: [15, 19, 96, 109, 40],
+  'mountain-dulcimer': [15.5, 12, 103.5, 110, 90],
+  'hammered-dulcimer': [6, 8, 114, 113, 110],
   harp: [32, 4, 93, 114, 185],
   flute: [6, 8, 114, 112, 48],
   clarinet: [13, 10, 112, 115, 48],
   oboe: [6, 11, 117, 112, 49],
   saxophone: [27, 4, 100, 113, 80],
   bassoon: [38, 7, 90, 118, 134],
+  harmonica: [5, 37.5, 115, 82, 11],
   trumpet: [3, 33, 117, 80, 50],
   horn: [2, 20, 118, 95, 60],
   trombone: [3, 23, 119, 90, 120],

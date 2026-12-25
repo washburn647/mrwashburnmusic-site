@@ -272,7 +272,8 @@ test('animals or stick figures, and a tapped musician tells about the instrument
     assert.ok(a.name && a.facts.length >= 3, part);
     if (a.id) assert.ok(EXHIBITS.some((e) => e.id === a.id), part);
   }
-  assert.deepEqual(Object.keys(PARTS).filter((p) => p !== 'listener' && !about(p).id).sort(), ['conductor', 'gramophone', 'harmonica', 'singer']);
+  assert.deepEqual(Object.keys(PARTS).filter((p) => p !== 'listener' && !about(p).id).sort(), ['conductor', 'gramophone', 'singer']);
+  for (const p of ['harpsichord', 'harmonica']) assert.equal(about(p).id, p);   // its own exhibit, not a cousin's
   assert.equal(about('violin', { violin: { facts: ['Kyle’s own.'] } }).facts[0], 'Kyle’s own.');
 
   const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
