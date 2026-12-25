@@ -6,27 +6,30 @@ import * as K from './marks.js';
 import * as F from './form.js';
 import { TABS, strings, fretAt, putFret, otherString, place } from './tab.js';
 import { staves, staffOf } from './staves.js';
+import { fits } from './harmony.js';
+import { shown } from './arrange.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's, and pen, what writing frets needs of it. Returns { chord(at), text(at),
+    follow: the editor's, and pen, what writing frets needs of it; hear(m) plays a measure. Returns { chord(at), text(at),
     section(at), words(v, at, verse), fingers(v, at), fret(v, at, s), lay, el }, at being { m, t }, a time
     in a measure (and for text its staff's first line, v), and for words, fingers and frets a place in
-    the tune's line v. s: the string, 1 the top line. */
-export function boxes({ tune, area, page, change, say, follow, pen }) {
+    the tune's line v. s: the string, 1 the top line. chord(at, true) leaves an iPad's keyboard away until
+    he taps what's written: idle, till then, is what a key goes to and what closes it. */
+export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   let open = null;
   // A button in the box leaves the typing where it is.
   const button = (label, body, does) => h('button', { type: 'button', title: label, 'aria-label': label.replace(/ \(.*/, ''), onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: does }, body);
 
   /* kind: { name, attrs, get(at) → text, put(at, text) → false when it can't, bad(text) → why not,
      where(at) → [x, y], shown(), keys(b, e) → { key: does }, build(b) → what's in the box }. */
-  function start(kind, at) {
+  function start(kind, at, idle = false) {
     open?.keep(null, true);
     if (!page()?.boxes[at?.m]) return;
     const input = h('input', { 'aria-label': kind.name, autocomplete: 'off', autocapitalize: 'none', ...kind.attrs });
     for (const [k, v] of [['autocorrect', 'off'], ['spellcheck', 'false']]) input.setAttribute(k, v);
     const el = h('div', { class: 'ns-box' });
-    const b = open = { el, input, at, was: '',
+    const b = open = { el, input, at, was: '', idle,
       lay() {
         if (!page().boxes[b.at.m]) return;
         const [x, y] = kind.where(b.at) || [];
@@ -38,8 +41,7 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
         b.was = input.value = kind.get(to);
         kind.shown?.();
         b.lay();
-        input.focus({ preventScroll: true });
-        input.select();
+        if (!b.idle) { input.focus({ preventScroll: true }); input.select(); }
         follow();
       },
       /* Keeps what's typed, then goes on to another place, or closes. False when it can't be kept;
@@ -58,12 +60,13 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
       } };
     if (kind.class) el.classList.add(kind.class);
     el.append(...kind.build(b));
-    input.addEventListener('keydown', (e) => {
+    b.key = (e) => {
       // Escape is done typing, as in other notation programs: what's there stays, if it can.
       const does = { Enter: () => b.keep(), Escape: () => b.keep(null, true), ...kind.keys(b, e) }[e.key];
       if (does && !e.isComposing) { e.preventDefault(); does(); }
-      e.stopPropagation();
-    });
+    };
+    input.addEventListener('keydown', (e) => { b.key(e); e.stopPropagation(); });
+    input.addEventListener('focus', () => { if (b.idle) setTimeout(() => input.select()); b.idle = false; });
     input.addEventListener('input', () => el.classList.remove('bad'));
     input.addEventListener('blur', () => setTimeout(() => { if (!el.contains(document.activeElement) && document.hasFocus()) b.keep(null, true); }));
     area.append(el);
@@ -75,14 +78,24 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
 
   const bar = (at, k) => (tune.measures[at.m + k] ? { m: at.m + k, t: 0 } : null);
   const beat = (b) => () => b.keep(T.nextBeat(tune, b.at));
+  /* What fits there, the best first: one that's tapped is written and heard, and he can try the next. */
+  const ideas = h('span', { class: 'ns-fits' });
   const chord = {
-    name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' },
+    name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' }, class: 'ns-chording',
+    shown() {
+      const b = open, on = T.chordAt(tune, b.at);
+      ideas.replaceChildren(...fits(tune, b.at).map((name) => {
+        const one = button(name, shown(name), () => { b.input.value = name; b.keep(b.at); hear(b.at.m); });
+        one.setAttribute('aria-pressed', name === on);
+        return one;
+      }));
+    },
     get: (at) => T.chordAt(tune, at),
     put: (at, text) => T.setChord(tune, at, text),
     bad: (text) => `${text} isn’t a chord I know`,
     where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.on[0].y - 3.4 * b.sp]; },
     keys: (b, e) => ({ ' ': beat(b), Tab: () => b.keep(bar(b.at, e.shiftKey ? -1 : 1)) }),
-    build: (b) => [b.input, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
+    build: (b) => [b.input, ideas, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
   };
 
   /* ---- Text over a staff, and a section's name ---- */
@@ -264,10 +277,15 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
   };
 
   return {
-    chord: (at) => start(chord, at), text: (at) => start(text, at), section: (at) => start(section, at),
+    chord: (at, quiet) => start(chord, at, quiet), text: (at) => start(text, at), section: (at) => start(section, at),
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
     fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
     fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },
     lay: () => open?.lay(), get el() { return open?.el; },
+    /* The box, while it's open with nothing typed in it yet. */
+    get idle() {
+      const b = open;
+      return b?.idle ? { shut: () => b.keep(null, true), key(e) { b.idle = false; b.input.focus({ preventScroll: true }); b.input.select(); b.key(e); } } : null;
+    },
   };
 }

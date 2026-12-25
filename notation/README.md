@@ -23,6 +23,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   string and fret each one is on. `holes.js`: which holes a recorder or a tin whistle covers for it.
   `chords.js`: the shapes for its chords, and how they're drawn; `shapes.js`: the row of them over the
   music. `look.js`: the View menu, which has all of these.
+- `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
+  a harmony or a bordun. `arrange.js`: the Arrange menu, which has these.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -79,7 +81,7 @@ A to G write a note, near the last one and as the key signature reads; Shift add
 before. 2 to 7 are lengths, 32nd to whole (4 an eighth, as in MuseScore and Finale), for the next
 note, or for the one picked. As in Noteflight, `[` and `]` make the note just written shorter and
 longer, `.` dots it, `,` ties it on, K puts a chord over it (Space the next beat, Tab the next
-measure) and Space is a rest. T is a triplet, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
+measure), Shift with K suggests them all, and Space is a rest. T is a triplet, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
 Ctrl or ⌘ an octave), P plays from the start, or from the measure of the note picked.
 
 Typing over notes keeps their rhythm, unless he picks another length first, and what they carry
@@ -307,6 +309,25 @@ plays one.
 - They're on the printed page under the title, in a picture, and in the link. A file only has a note of
   them, for here. In a shared tune they're the reader's to choose.
 
+## Arranging
+
+The Arrange menu suggests chords for a tune and writes parts to go with it, for what's selected or for all
+of it. Each is one thing to undo.
+
+- **Chords** (Shift with K): the few of the key that most tunes need, or the others too. If his own stop well
+  before the end, it goes on from there. Every half measure (a whole one in 3/4, a beat in 2/4) is weighed
+  with each chord: how the notes fit it, where in its section it is, and which chords come before and
+  after. `harmony.js` has the weights, which were found by trying them on the chords that some thousand dance
+  tunes, and the songs everyone knows, are played with: the songs come out as they're usually played nine tenths
+  of the time. Try them on some again after changing any.
+- The chord box has the four that fit there best. A tap writes one and plays the measure, and the box stays for
+  another. On a touch screen the keyboard stays away till he taps the field.
+- **Parts** go on a staff of their own under the tune: roots and fifths for a bass; the chords, moving as
+  little as they can, for a piano's left hand; the tune's rhythm a third from it, or a sixth, a fourth or a
+  fifth where that's in the chord; or a drone on home and the fifth for a xylophone, together (a bordun) or in
+  turn. A bass line and a left hand need chords, and write them if there are none. One asked for again goes
+  over the one there was. When chords are suggested again they go by the tune, not by these.
+
 ## Rhythms and drums
 
 **New rhythm** beside New tune starts four measures on one line, with no key. Under Clefs in the Staff
@@ -394,6 +415,6 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
+`-tab`, `-holes`, `-chords`, `-arrange`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
 `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

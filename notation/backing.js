@@ -26,8 +26,8 @@ function shape(name, { bass, from }) {
   return { bass: bass ? (under ? [pcOf(under), pc] : [pc, pc + fifth]).map((x) => up(x, bass)) : [], strum };
 }
 
-/* Where the booms (true) and chucks (false) are in a whole measure like measure m: [[ticks, boom]]. */
-function grid(tune, m) {
+/** Where the booms (true) and chucks (false) are in a whole measure like measure m: [[ticks, boom]]. */
+export function grid(tune, m) {
   const [beats, unit] = timeAt(tune, m), out = [];
   if (compound(tune, m)) { for (let t = 0; t < full(tune, m); t += 72) out.push([t, true], [t + 48, false]); return out; }
   // Two to a beat in 2/4 and 2/2, one in the rest. They go in twos, with a three to end an odd number; 6/4 is two threes.
