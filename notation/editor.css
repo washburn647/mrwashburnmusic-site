@@ -106,6 +106,13 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-menu summary::-webkit-details-marker { display: none; }
 .ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
 .ns-menu > div button { justify-content: start; box-shadow: none; white-space: nowrap; font-size: 16px; }
+.ns-menu.on summary { background: var(--ink); color: #F6F1E4; }
+/* The marks he needs less often, most of them by name. */
+.ns-menu > .ns-less { grid-template-columns: repeat(2, auto); gap: 3px; padding: 8px; }
+.ns-tools.small .ns-less > button { grid-auto-flow: column; place-content: center start; gap: 8px; padding: 0 12px 0 6px; }
+.ns-less > button svg { width: 30px; }
+.ns-less span { grid-column: 1 / -1; display: flex; gap: 3px; }
+.ns-tools.small .ns-less span button { flex: 1; place-content: center; }
 .ns-menu.down summary { min-height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; }
 .ns-menu.down > div { top: 46px; bottom: auto; left: 0; right: auto; z-index: 4; }
 .ns-menu.down > div button { min-height: 44px; padding: 0 12px; text-align: left; }

@@ -132,8 +132,9 @@ const back = (p, xml) => p.evaluate(async (x) => { const { toXML } = await impor
 
 test('everything a note can carry is the same after MusicXML and back, and other programs’ ways are read too', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48', { title: 'All of it' });
-  Object.keys(K.MARKS).forEach((k, i) => { const q = T.places(t, at(0, 0), at(2, 3)).filter((x) => !T.isRest(T.at(t, x)))[i]; K.mark(t, q, q, k); });
+  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48 C5:48 D5:48 E5:48 F5:48 G5:48 A5:48 B5:48 C5:48 C5:48 D5:48 E5:48 F5:48', { title: 'All of it' });
+  const places = T.places(t, at(0, 0), at(5, 3)).filter((x) => !T.isRest(T.at(t, x)));
+  Object.keys(K.MARKS).forEach((k, i) => { if (k === 'arpeggiate') T.addPitch(t, places[i], n('E4')); assert.equal(K.mark(t, places[i], places[i], k), true, k); });
   K.mark(t, at(0, 0), at(0, 0), 'fermata');
   K.slur(t, at(0, 0), at(0, 2)); K.slur(t, at(0, 2), at(0, 4)); K.slur(t, at(0, 5), at(1, 1)); K.slur(t, at(2, 0), at(2, 3));
   K.dynamic(t, at(0, 0), 'pp'); K.dynamic(t, at(1, 2), 'ff');
@@ -155,9 +156,9 @@ test('everything a note can carry is the same after MusicXML and back, and other
 <direction><direction-type><wedge type="crescendo"/></direction-type><offset>4</offset></direction><direction><direction-type><dynamics><sfz/></dynamics></direction-type></direction>
 ${note('C', slur('start', 3) + '<lyric><text>Glo</text><elision> </elision><text>ri</text><syllabic>begin</syllabic></lyric>')}${note('D', slur('start', 1))}${note('E', '', '<grace/>')}${note('E', slur('stop', 1))}
 <direction><direction-type><wedge type="stop"/></direction-type></direction>${note('F', slur('stop', 3) + '<lyric number="2"><text>two</text></lyric>')}</measure></part></score-partwise>`);
-  assert.deepEqual(carried(other.tune), ['Glo ri-', '< slur', '< grace', '. two']);
+  assert.deepEqual(carried(other.tune), ['sfz Glo ri-', '< slur', '< grace', '. two']);
   assert.equal(other.tune.clef, 'bass');
-  assert.deepEqual(other.lost, ['some dynamics', 'slurs inside other slurs']);
+  assert.deepEqual(other.lost, ['slurs inside other slurs']);
   await done(p);
 });
 
@@ -165,7 +166,7 @@ test('the studio’s other tools take a tune with marks and words as they do a p
   const p = await page({ viewport: { width: 1200, height: 900 } });
   await p.goto(S.mock.base + '/studio/notation/');
   const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:96', { title: 'Marked' }), plain = toXML(t);
-  Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i]; K.mark(t, q, q, k); });
+  Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i % 8]; K.mark(t, q, q, k); });
   K.slur(t, at(0, 0), at(0, 3)); K.dynamic(t, at(0, 0), 'p'); K.hairpin(t, at(0, 0), at(1, 0), '<'); K.words(t, at(0, 0), 0, 'Oh Su-san-na don’t you cry'); K.grace(t, at(0, 4), n('F5'));
   const got = await p.evaluate(async (files) => {
     const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');

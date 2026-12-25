@@ -47,8 +47,8 @@ import { roundFrom } from './round.js';
 import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
 
 const VALUE = 'whqest', HEADS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;/|?$', BENT = { '!': -2, '-': -1, '=': 0, '+': 1, '*': 2 };
-/* What an event carries, by its character in r. */
-const LOUD = 'abcdgi', MARKED = '0123456789u', CARRY = {
+/* What an event carries, by its character in r: a dynamic or a mark has the one in its place here. */
+const LOUD = 'jabcdgiklmnop', MARKED = '0123456789uvxyzABCDFGI', CARRY = {
   '-': ['tie', true], '~': ['slur', true], '^': ['slur', 's'], '/': ['slide', true], '<': ['hair', '<'], '>': ['hair', '>'],
   ...Object.fromEntries(DYNAMICS.map((d, k) => [LOUD[k], ['dyn', d]])), ...Object.fromEntries(Object.keys(MARKS).map((x, k) => [MARKED[k], ['marks', x]])),
 };

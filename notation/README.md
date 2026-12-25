@@ -14,9 +14,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   and what changes notes takes that. What changes measures takes the tune, and changes every line.
 - `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
   staves and second voices. A second voice with nothing in it is let go when he leaves it.
-- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs, slides,
-  dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
-  barred again or played over.
+- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills, tremolos, breaths…), slurs,
+  slides, dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
+  barred again or played over. When a barline cuts the note, a breath stays where it ends and a tremolo is on all of it.
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
 - `names.js`: what the notes are called and their colors, worked out from the tune. `tab.js`: which
@@ -42,7 +42,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   word under a finger. `lines.js` keeps it to so many measures a line, four unless he says (fewer on a
   narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
   fit. A section, or a coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
-  tempos (`setSigns`, `untangle`), and draws the slides, and a tab's hammer-ons and pull-offs, itself (`drawJoins`).
+  tempos (`setSigns`, `untangle`), and draws the slides, a tremolo's strokes, breaths and caesuras, and a tab's hammer-ons
+  and pull-offs, itself (`drawJoins`).
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
@@ -98,8 +99,9 @@ Typing over notes keeps their rhythm, unless he picks another length first, and 
 S slurs the note just written to the one before (again after the next note, and it grows), the one
 picked to the next, or all that's selected; when that's slurred already, it takes it off, as every
 mark does. V and N are up and down bow, H a fermata, `<` and `>` hairpins, Shift with S, N, V, O and
-T staccato, tenuto, accent, strong accent and trill (as in MuseScore); the Marks row has them all,
-and the dynamics. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
+T staccato, tenuto, accent, strong accent and trill (as in MuseScore), Shift+R a tremolo or a drum roll, and `'` a breath
+after the note, or after all that's selected. The Marks row has the ones that are wanted most, and the dynamics; the
+others are in a menu at its end, **More**. A rolled chord takes two notes or more. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
 before the note he's on; `/` twice takes its grace notes off.
 
 `\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
@@ -216,12 +218,13 @@ links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of 
 in Share.
 
 - ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
-  a line or in the middle of one, quotes that are words or fingers and not chords, a `-` between two
+  a line or in the middle of one, quotes that are words, fingers or how loud and not chords, a `-` between two
   different notes for a slur. A reel, a jig or a waltz that doesn't say how fast it is goes at a usual
   speed for one. What a tune says of itself (source, book, notes, other titles) goes under the music.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
   knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`; a five in the time of
-  four is `(5:4:5`, since not everyone takes `(5` for that. Tab, swing, colors and volumes don't go along. It was checked
+  four is `(5:4:5`, since not everyone takes `(5` for that; and fp, sfp, sf and fz, which it has no signs for, are words
+  under the staff. Tab, swing, colors and volumes don't go along. It was checked
   with thousands of tunes there and back, and with another program's reader (abcjs), which is worth doing again after a
   change to it.
 
@@ -504,6 +507,10 @@ start with the first chord, change wherever the next one is written, and ring on
 
 Swing is for eighths in time signatures of quarters and halves. Triplets and the like stay even.
 
+Everybody waits a beat after a caesura, and a breath is taken out of the end of its note. A tremolo's strokes are as fast
+as it says, and three are as fast as hands go. fp and sfp drop at once, on what can (`swell`): a bowed, blown or sung note
+gets louder and softer as it's held, under a hairpin too.
+
 A slide glides at the end of its note, and what's slid or slurred into isn't plucked, bowed or tongued again: it comes
 in under the end of the one before (`flows` in `sounds.js` says how, `SOFT` in `play.js`). A piano, a harp or
 bars can't do either, so a slide there runs through the notes between.
@@ -517,7 +524,7 @@ apart starts as what sounds best: every measure is weighed with those that would
 - A number over the staff is where the first voice has got to when each one comes in: with a pickup, on theirs.
   In a file it's a number in a circle, and what the round is is in a field of our own.
 - Only the first staff is sung that way. The other staves, the chords and the clicks go along with it till the
-  last voice is done. Nothing is held at a fermata, or the voices would part.
+  last voice is done. Nothing is held at a fermata or stops at a caesura, or the voices would part.
 - Each voice has a band going along with it, in its number's color. The page follows the first that's still
   singing. What's selected plays by itself.
 

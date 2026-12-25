@@ -122,7 +122,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
     if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
-  const OF = [[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [6, 4], [9, 8], [7, 8]];
+  const OF = [[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [6, 4], [9, 8], [7, 8]], marks = Object.keys(K.MARKS);
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
   for (let r = 0; r < 100; r++) {
     // One staff and voice, or up to three staves, some with two.
@@ -137,7 +137,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => T.setEnding(all, m, 1 + R(4)), () => T.setTimes(all, m, 1 + R(5)), () => T.setChord(all, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
-        () => K.mark(t, a, b, Object.keys(K.MARKS)[R(11)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
+        () => K.mark(t, a, b, marks[R(marks.length)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(K.DYNAMICS.length)]),
         () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
         () => (m || !all.pickup) && T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
         () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),

@@ -3,7 +3,7 @@
    something else moves, and the key, when the file doesn't say. Pure, like tune.js. */
 import { Q, CLEFS, valueOf, midi, spell, keyAlter, pace, timeAt, keyAt, modeAt, full, cap, ownTime, drumAt } from './tune.js';
 import { beatsOf, settleOn, asWritten, lastBy } from './dictation.js';
-import { performance as perform, SWING } from './perform.js';
+import { performance as perform, steady, SWING } from './perform.js';
 import { staves, staffOf } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
 import { SOUNDS, HITS, LEVEL, soundFrom, soundCalled } from './sounds.js';
@@ -410,9 +410,8 @@ const PER = 480;                             // ticks in a quarter note, in a fi
 /** A tune as a MIDI file's bytes, as it plays: its repeats taken and its eighths swung, with a track for each staff, and one for whoever plays
     the chords (all of each at once: a strum is only something to hear). */
 export function toMidi(tune) {
-  const even = structuredClone(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
-  // A fermata is up to whoever plays it.
-  for (const M of even.measures) for (const e of [M.ev, ...(M.lines || [])].flat()) if (e.marks) e.marks = e.marks.filter((x) => x !== 'fermata');
+  // How long to hold a fermata is up to whoever plays it.
+  const even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
   const { notes, played = [{ m: 0, t: 0 }] } = perform(even), bars = [];
   let n = 0;
   for (const { m, t } of played) { bars.push({ m, t, n, rate: pace(tune, m) / pace(tune) }); n += cap(tune, m); }

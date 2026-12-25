@@ -141,8 +141,8 @@ function dressNames(osmd, tune) {
   });
 }
 
-/* Each note of the tune's lines with what's drawn for it, a staff or a tab at a time (which hasn't those that are only
-   held on): fn(e, note, its line of the page, which line of music it's in, how far along the page's line it is). Its
+/* Each note and rest of the tune's lines with what's drawn for it, a staff or a tab at a time (which hasn't the notes that
+   are only held on): fn(e, note, its line of the page, which line of music it's in, how far along the page's line it is). Its
    grace notes are part of it. */
 function eachNote(osmd, tune, fn) {
   const list = staves(tune), all = rows(tune);
@@ -151,11 +151,13 @@ function eachNote(osmd, tune, fn) {
       if (!note || entry.IsGrace || (all[j].tab && !note.positions)) continue;
       // xml.js gives each staff of a part four voices' numbers.
       const v = list[all[j].k].v + (entry.ParentVoice.VoiceId - 1) % 4, ev = evOf(tune.measures[m], v), e = ev[starts({ ev }).indexOf(Math.round(relInMeasureTimestamp.RealValue * 192))];
-      if (e?.p.length) fn(e, note, gm.ParentStaffLine, v, gm.PositionAndShape.RelativePosition.x + x);
+      if (e) fn(e, note, gm.ParentStaffLine, v, gm.PositionAndShape.RelativePosition.x + x);
     }
   }));
 }
 const scooped = (e) => !!e.marks?.includes('scoop'), SCOOP = 11;          // how much room a slide up into a note takes
+/* What comes after a note, and how much room that takes: a breath, or two strokes to stop at. */
+const AFTER = { 'breath-mark': 12, caesura: 16 }, afterOf = (e) => Object.keys(AFTER).find((k) => e.marks?.includes(k));
 const LETTERS = { slide: 'sl.', 'hammer-on': 'H', 'pull-off': 'P' }, OVER = 1.4;           // over a tab, and how far over it (in staff spaces)
 /* What joins the notes on its tabs, from one to the next: [{ e, f, by: [[one of LETTERS, which pitch of e's, of f's]] }]. */
 function onTabs(tune) {
@@ -168,13 +170,14 @@ function onTabs(tune) {
   }
   return [...out.values()];
 }
-/* Before it's drawn: room for a slide up into a note, over a tab for its letters, and over a repeat for how many times it's
-   played. Says where those go: how far under the top line, by measure (and that's less than nothing). */
+/* Before it's drawn: room for a slide up into a note and for a breath after one, over a tab for its letters, and over a repeat
+   for how many times it's played. Says where those go: how far under the top line, by measure (and that's less than nothing). */
 function makeRoom(osmd, tune) {
   eachNote(osmd, tune, (e, note) => {
-    if (!scooped(e) || e.grace || note.positions) return;
+    const left = scooped(e) && !e.grace ? SCOOP : 0, right = AFTER[afterOf(e)] || 0;
+    if (!(left || right) || note.positions) return;
     const usual = note.calcExtraPx;
-    note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += SCOOP; };
+    note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += left; this.extraRightPx += right; };
     note.calcExtraPx();
   });
   const list = onTabs(tune), times = new Map(tune.measures.flatMap((M, m) => (M.x ? [[m, 0]] : [])));
@@ -208,21 +211,35 @@ function drawTimes(osmd, tune, times) {
     osmd.container.querySelector('svg').append(drawn('text', { class: 'ns-times', x: (x + width) * 10 - 1, y: (y + high) * 10, 'text-anchor': 'end', 'font-family': 'Times New Roman, Times, serif', 'font-weight': 700, 'font-size': 18 }, timesText(tune.measures[m].x)));
   }
 }
-/* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs. */
+/* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs; breaths; and a tremolo's strokes. */
 function drawJoins(osmd, tune) {
   const tabs = new Map(staves(tune).filter((s) => s.tab).map(({ v }) => [v, tabOf(tune, v).at]));
-  const onStaff = new Map(), onTab = new Map();       // by event: { note, on (its line of the page), x and x2 (where it begins, with its accidentals but not its grace notes, and ends), ys (how high each pitch is), graces }
+  const onStaff = new Map(), onTab = new Map(), rests = new Map();       // by event: { note, on (its line of the page), x and x2 (where it begins, with its accidentals but not its grace notes, and ends), ys (how high each pitch is), graces }; and where each rest is
   eachNote(osmd, tune, (e, note, on, v) => {
+    if (!e.p.length) { rests.set(e, note.getAbsoluteX()); return; }
     const graces = note.modifiers.find((x) => x.grace_notes)?.grace_notes, tab = !!note.positions && tabs.get(headOf(tune, v)), string = (x) => x && note.getStave().getYForLine(x.s);
     if (tab) { onTab.set(e, { note, on, x: note.getTieLeftX(), x2: note.getTieRightX(), ys: tab.get(e).map(string), graces, led: string(tab.get(e.grace?.at(-1))) }); return; }
-    const { modLeftPx, modRightPx } = note.getMetrics();
-    onStaff.set(e, { note, on, x: note.getAbsoluteX() - modLeftPx + (note.modifiers.find((x) => x.grace_notes)?.getWidth() || 0), x2: note.getNoteHeadEndX() + modRightPx, ys: [...note.getYs()].sort((a, b) => b - a), graces, led: graces?.at(-1).getYs()[0] });
+    const { modLeftPx, modRightPx } = note.getMetrics(), from = note.getAbsoluteX() - modLeftPx;
+    onStaff.set(e, { note, on, from, x: from + (note.modifiers.find((x) => x.grace_notes)?.getWidth() || 0), x2: note.getNoteHeadEndX() + modRightPx, ys: [...note.getYs()].sort((a, b) => b - a), graces, led: graces?.at(-1).getYs()[0] });
   });
   const put = (note, name, has, ...kids) => note.getAttribute('el').parentNode.append(drawn(name, { class: 'ns-join', ...has }, ...kids));
   const stroke = (note, x, y, x2, y2) => put(note, 'path', { d: `M${x} ${y}L${x2} ${y2}`, stroke: '#000', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
   /* Up or down (1 or -1) from one place to another, clear of what's at each of them and never flat. */
   const slide = (note, up, steep, x, y, x2, y2) => stroke(note, x + 3, y + up * steep, Math.max(x + 6, x2 - 3), y2 - up * steep);
   const rises = (p, q) => (midi(p) < midi(q) ? 1 : -1);
+  /* As many as it says, on the stem between the note and its flag or beam; or when it hasn't one, where that would be. */
+  function strokes({ note, ys }, e, many) {
+    const way = -note.getStemDirection(), head = way < 0 ? ys.at(-1) : ys[0], stem = note.hasStem(), beams = e.d < 48 ? Math.log2(48 / e.d) : 0;
+    const x = stem ? note.getStemX() : (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2, from = head + 8 * way, to = stem ? note.getStemExtents().topY - way * (beams ? 7 * beams + 2 : 3) : from + 26 * way;
+    const tall = 6.5 * (many - 1), y = Math.abs(to - from) > tall ? (from + to) / 2 : from + way * tall / 2;
+    for (let k = 0; k < many; k++) { const at = y - tall / 2 + 6.5 * k; put(note, 'path', { d: `M${x - 6} ${at + 0.2}L${x + 6} ${at - 3.8}v3.6L${x - 6} ${at + 3.8}z` }); }
+  }
+  /* A breath, or a caesura, between a note and what's next to it: another in its measure, or the barline. */
+  function after({ note, x2 }, f, is) {
+    const stave = note.getStave(), g = onStaff.get(f), to = g ? g.from : rests.get(f) ?? stave.getX() + stave.getWidth(), one = stave.getYForLine(0), x = Math.max((x2 + to) / 2, to - AFTER[is] + 4);
+    if (is === 'caesura') for (const k of [0, 6]) put(note, 'path', { d: `M${x - 6 + k} ${one + 9}L${x + k} ${one - 9}`, stroke: '#000', 'stroke-width': 1.8, 'stroke-linecap': 'round' });
+    else put(note, 'path', { d: `M${x} ${one - 8}c-1.9 0-3.1-1.3-3.1-2.9 0-1.7 1.3-2.9 3-2.9 2.1 0 3.4 1.6 3.4 4 0 3.3-2.2 6.1-5.4 7.4l-.4-.8c2-1.1 3.2-2.8 3.3-4.8z` });
+  }
   /* From one note to another; over the end of a line of music, half of it goes there, and the rest comes before the note
      on the next one. go(note, x, y, x2, y2) draws a part of it. */
   function across(a, j, b, k, go) {
@@ -232,9 +249,11 @@ function drawJoins(osmd, tune) {
     go(b.note, b.x - 20, b.ys[k] - half, b.x, b.ys[k]);
   }
   for (let v = 0; v < count(tune); v++) {
-    const list = line(tune, v).measures.flatMap((M) => M.ev);
-    list.forEach((e, i) => {
-      const f = list[i + 1], here = onStaff.get(e);
+    const list = line(tune, v).measures.flatMap((M) => M.ev.map((e, i) => [e, M.ev[i + 1]]));
+    list.forEach(([e, beside], i) => {
+      const f = list[i + 1]?.[0], here = onStaff.get(e), roll = here && e.marks?.find((k) => k.startsWith('tremolo'));
+      if (roll) strokes(here, e, Number(roll.at(-1)));
+      if (here && afterOf(e)) after(here, beside, afterOf(e));
       if (scooped(e)) {
         for (const at of [here, onTab.get(e)]) {
           if (!at) continue;

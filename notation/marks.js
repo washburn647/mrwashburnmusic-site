@@ -4,8 +4,9 @@
 import { at, next, prev, places, before, isRest, tidy, into, onDrums } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
-    in. A note has one from each group. A link has them by their order, so a new one goes last. A scoop
-    slides up into the note, from its grace note if it has one. */
+    in. A note has one from each group. A link has them by a letter (MARKED in link.js). A scoop
+    slides up into the note, from its grace note if it has one; a tremolo has so many strokes, and
+    what's at the end of a note (AT_END in tune.js) comes last. */
 export const MARKS = {
   staccato: { name: 'Staccato', in: 'articulations', group: 'short' }, tenuto: { name: 'Tenuto', in: 'articulations', group: 'short' },
   accent: { name: 'Accent', in: 'articulations', group: 'strong' }, 'strong-accent': { name: 'Strong accent', in: 'articulations', group: 'strong' },
@@ -13,22 +14,42 @@ export const MARKS = {
   'trill-mark': { name: 'Trill', in: 'ornaments', group: 'turn' }, mordent: { name: 'Mordent', in: 'ornaments', group: 'turn' }, turn: { name: 'Turn', in: 'ornaments', group: 'turn' },
   fermata: { name: 'Fermata', group: 'fermata' },
   scoop: { name: 'Slide in', in: 'articulations', group: 'scoop' },
+  staccatissimo: { name: 'Staccatissimo', in: 'articulations', group: 'short' }, 'detached-legato': { name: 'Portato', in: 'articulations', group: 'short' },
+  'inverted-mordent': { name: 'Inverted mordent', in: 'ornaments', group: 'turn' }, 'inverted-turn': { name: 'Inverted turn', in: 'ornaments', group: 'turn' },
+  harmonic: { name: 'Harmonic', in: 'technical', group: 'harmonic' }, arpeggiate: { name: 'Rolled chord', group: 'arpeggiate' },
+  'tremolo-1': { name: 'Tremolo, one stroke', in: 'ornaments', group: 'tremolo' }, 'tremolo-2': { name: 'Tremolo, two strokes', in: 'ornaments', group: 'tremolo' }, 'tremolo-3': { name: 'Tremolo or roll', in: 'ornaments', group: 'tremolo' },
+  'breath-mark': { name: 'Breath', in: 'articulations', group: 'breath' }, caesura: { name: 'Caesura', in: 'articulations', group: 'breath' },
 };
-export const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+/** A note's marks from their names, in order: a dot and a line together are one, a portato. */
+export function marksFrom(names) {
+  const has = new Set(names), both = has.has('staccato') && has.has('tenuto');
+  if (both) has.add('detached-legato');
+  return Object.keys(MARKS).filter((k) => has.has(k) && !(both && MARKS[k].group === 'short' && k !== 'detached-legato'));
+}
+/** How loud, from soft to loud; and those that are for the start of a note, and what comes after it. */
+export const DYNAMICS = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'fp', 'sfp', 'sf', 'sfz', 'fz'];
 
 /* Is a note played here? Not a rest, or one that's only held on from the note before. */
 const struck = (tune, q) => { const p = prev(tune, q); return !isRest(at(tune, q)) && !(p && at(tune, p).tie); };
 /* The notes from a to b; one that's only held on has nothing to mark unless there's no other. */
 function notes(tune, a, b) {
   const list = places(tune, a, b).filter((q) => !isRest(at(tune, q))), played = list.filter((q) => struck(tune, q));
-  return (played.length ? played : list).map((q) => at(tune, q));
+  return played.length ? played : list;
+}
+/* What a mark goes on, of those: chords, to be rolled; the end of the last of them, for a breath; and all of a note that's
+   held over a barline, for a tremolo. */
+function marked(tune, a, b, { group }) {
+  const list = notes(tune, a, b), held = (q) => (at(tune, q).tie ? [q, ...held(next(tune, q))] : [q]);
+  if (group === 'arpeggiate') return list.filter((q) => at(tune, q).p.length > 1);
+  if (group === 'breath') return list.slice(-1).flatMap((q) => held(q).slice(-1));
+  return group === 'tremolo' ? list.flatMap(held) : list;
 }
 const set = (e, key, value) => { if (value === undefined || (Array.isArray(value) && !value.some(Boolean))) delete e[key]; else e[key] = value; };
 
-/** Puts a mark on every note from a to b, or takes it off when they all have it. False when there
-    are no notes. */
+/** Puts a mark on every note from a to b that can have it, or takes it off when they all do. False when there
+    are none. */
 export function mark(tune, a, b, name) {
-  const list = notes(tune, a, b), off = list.every((e) => e.marks?.includes(name));
+  const list = marked(tune, a, b, MARKS[name]).map((q) => at(tune, q)), off = list.every((e) => e.marks?.includes(name));
   for (const e of list) set(e, 'marks', Object.keys(MARKS).filter((x) => (x === name ? !off : e.marks?.includes(x) && MARKS[x].group !== MARKS[name].group)));
   return list.length > 0;
 }

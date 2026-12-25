@@ -1,7 +1,7 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
 import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
-import { MARKS, DYNAMICS } from './marks.js';
+import { MARKS, DYNAMICS, marksFrom } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, usualSound } from './staves.js';
 import { TABS, tabLike, strings, putOn } from './tab.js';
@@ -19,9 +19,17 @@ const acc = (v) => (v > 0 ? '#' : v < 0 ? 'b' : '');
 const cant = (number, what) => new Error(`Measure ${number} has ${what}`);
 const RHYTHM = 'a rhythm that can’t be written here yet';
 
+/* The marks a <note> has. A tremolo from one note to another isn't one. */
+const single = (x) => !/^(start|stop)$/.test(x.getAttribute('type'));
+function marksOf(x) {
+  return marksFrom([...x.querySelectorAll('notations *')].map((y) => {
+    if (y.nodeName === 'tremolo') return single(y) && `tremolo-${Math.min(3, Number(y.textContent) || 3)}`;
+    return y.nodeName === 'spiccato' ? 'staccatissimo' : y.nodeName;
+  }));
+}
 /* The note a <note> has, but for its time and pitch: its marks, words and how it's written. */
 function written(x) {
-  const e = {}, marks = Object.keys(MARKS).filter((k) => x.querySelector(`notations ${k}`)), ly = [];
+  const e = {}, marks = marksOf(x), ly = [];
   if (marks.length) e.marks = marks;
   for (const w of x.querySelectorAll('lyric')) {
     const v = Math.max(0, Math.min(7, (parseInt(w.getAttribute('number'), 10) || 1) - 1));
@@ -35,8 +43,8 @@ function written(x) {
 }
 /* A finger, on its pitch till the note has all of them; something longer isn't one. */
 const fingerOf = (x) => { const f = text(x, 'notations fingering').replace(/[\s&]/g, ''); return f.length > 3 ? '' : f; };
-/* A mark on a note there's no place for, in a part with a tab or without. */
-const strange = (x, tab) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && !/^(accidental-mark|hammer-on|pull-off)$/.test(x.nodeName) && !(tab && /^(string|fret)$/.test(x.nodeName)));
+/* A mark on a note there's no place for, in a part with a tab or without. A wavy line only says how long a trill is. */
+const strange = (x, tab) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : x.nodeName === 'tremolo' ? !single(x) : !MARKS[x.nodeName] && !/^(spiccato|wavy-line|accidental-mark|hammer-on|pull-off)$/.test(x.nodeName) && !(tab && /^(string|fret)$/.test(x.nodeName)));
 const TAB = 'tab';           // as a clef
 const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'step')), a: Math.round(num(el, 'alter')) || 0 });
 /* One that's struck: where it is on the staff, whether it has an ordinary head, and which of its part's

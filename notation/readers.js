@@ -59,7 +59,7 @@ export function writtenFor(tune, is, own = '') {
   for (const e of all) {
     delete e.str;
     if (!same) delete e.fing;
-    if (to.family !== 'Strings' && e.marks) { e.marks = e.marks.filter((x) => !/bow$/.test(x)); if (!e.marks.length) delete e.marks; }
+    if (to.family !== 'Strings' && e.marks) { e.marks = e.marks.filter((x) => !/bow$|^harmonic$/.test(x)); if (!e.marks.length) delete e.marks; }
   }
   // The octave with the fewest notes out of reach; another one has to be a good deal better than where it's heard.
   const far = (k) => notes.filter((x) => x + to.up + 12 * k < to.low || x + to.up + 12 * k > to.high).length / Math.max(1, notes.length) + 0.05 * Math.abs(k);

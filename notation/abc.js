@@ -3,7 +3,7 @@
    Pure, like tune.js. */
 import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums, timesOf, group, groupStarts, ratio, canGroup } from './tune.js';
 import { jumpFrom, signFrom, jumpText, endingFrom } from './form.js';
-import { MARKS, DYNAMICS } from './marks.js';
+import { DYNAMICS, marksFrom } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
 import { staves, keyless, nothing } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
@@ -87,6 +87,8 @@ function voiceFrom(text, lost) {
 const MARK = {
   accent: 'accent', '>': 'accent', emphasis: 'accent', marcato: 'strong-accent', '^': 'strong-accent', staccato: 'staccato', tenuto: 'tenuto', upbow: 'up-bow', downbow: 'down-bow',
   trill: 'trill-mark', mordent: 'mordent', lowermordent: 'mordent', turn: 'turn', turnx: 'turn', roll: 'turn', fermata: 'fermata', invertedfermata: 'fermata', slide: 'scoop',
+  uppermordent: 'inverted-mordent', pralltriller: 'inverted-mordent', invertedturn: 'inverted-turn', invertedturnx: 'inverted-turn', wedge: 'staccatissimo', open: 'harmonic', arpeggio: 'arpeggiate',
+  '/': 'tremolo-1', '//': 'tremolo-2', '///': 'tremolo-3', breath: 'breath-mark', caesura: 'caesura',
 };
 const SHORT = { '.': 'staccato', '~': 'roll', H: 'fermata', L: 'accent', M: 'lowermordent', O: 'coda', P: 'uppermordent', S: 'segno', T: 'trill', u: 'upbow', v: 'downbow', J: 'slide', R: 'roll' };
 const JUMP = { 'D.C.': 'dc', dacapo: 'dc', 'D.S.': 'ds', fine: 'fine', dacoda: 'to' };
@@ -247,7 +249,7 @@ export function fromABC(text, long = null) {
   function decorate(name) {
     const { more, bar } = v, wedge = /^(.+)([()])$/.exec(name), way = wedge && WEDGE[wedge[1]];
     const jump = JUMP[name] || jumpFrom(name.replace(/al(coda|fine)$/i, ' al $1'));
-    if (MARK[name]) more.marks = Object.keys(MARKS).filter((k) => k === MARK[name] || more.marks?.includes(k));
+    if (MARK[name]) more.marks = marksFrom([...(more.marks || []), MARK[name]]);
     else if (/^[0-5]$/.test(name) || name === 'thumb') (more.fingers ||= []).push(name === 'thumb' ? 'T' : name);
     else if (DYNAMICS.includes(name)) v.loud.push({ bar, t: bar.t, how: name });
     // It slides to the next note, which has the end of it.
@@ -258,9 +260,11 @@ export function fromABC(text, long = null) {
       else { v.closing = v.wedges.findLast((x) => x.way === way && !x.to); if (v.closing) v.closing.to = { bar, t: bar.t }; }
     } else if (jump) bar.jump = jump; else if (signFrom(name)) sign(signFrom(name)); else lost.add(/^[pfsmz]+$/.test(name) ? 'some dynamics' : 'some marks on notes');
   }
-  /* Something in quotes: a chord symbol, a finger, or words over the staff. */
+  /* Something in quotes: how loud (an f is that, and an F the chord), a chord symbol, a finger, or words over the staff. */
   function quoted(text) {
-    const { bar } = v, words = plain(text.replace(/^(?:[\^_<>]|@-?[\d.]+,-?[\d.]+)/, '').replace(/\\n/g, ' ')), chord = !/^[\^_<>@]/.test(text) && chordFrom(words, lost);
+    const { bar } = v, words = plain(text.replace(/^(?:[\^_<>]|@-?[\d.]+,-?[\d.]+)/, '').replace(/\\n/g, ' '));
+    if (DYNAMICS.includes(words)) { decorate(words); return; }
+    const chord = !/^[\^_<>@]/.test(text) && chordFrom(words, lost);
     if (chord) bar.chords.push({ t: Math.round(bar.t), name: chord });
     else if (/^[0-5]$/.test(words)) (v.more.fingers ||= []).push(words);
     else if (jumpFrom(words)) bar.jump = jumpFrom(words);
@@ -523,7 +527,10 @@ export function tunesIn(all) {
 
 /* ---- A tune as ABC ---- */
 
-const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H', scoop: '!slide!' };
+const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H', scoop: '!slide!',
+  staccatissimo: '!wedge!', 'detached-legato': '.!tenuto!', 'inverted-mordent': 'P', 'inverted-turn': '!invertedturn!', harmonic: '!open!', arpeggiate: '!arpeggio!', 'tremolo-1': '!/!', 'tremolo-2': '!//!', 'tremolo-3': '!///!', 'breath-mark': '!breath!', caesura: '!caesura!' };
+/* The dynamics that ABC has no sign for are words under the staff, which everyone shows. */
+const UNSAID = ['fp', 'sfp', 'sf', 'fz'];
 const BENT = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }, TAP = 'B';           // TAP: the one line of a rhythm
 
 const words = (s) => String(s).replace(/[\\%]/g, '\\$&').replace(/\s+/g, ' '), inQuotes = (s) => `"${words(s).replace(/"/g, '”')}"`;
@@ -569,7 +576,7 @@ function writer(tune, { unit, up, first, over }) {
         const inside = M.ev.slice(i, group(M, i)[1] + 1);
         x += e.tup === 's' && inside.length === 3 && inside.every((y) => y.len === e.len) ? '(3' : `(${ratio(e).join(':')}:${inside.length}`;
       }
-      if (e.dyn) x += `!${e.dyn}!`;
+      if (e.dyn) x += UNSAID.includes(e.dyn) ? `"_${e.dyn}"` : `!${e.dyn}!`;
       if (e.hair && before?.hair !== e.hair) x += `!${e.hair}(!`;
       if (e.hair && following?.hair !== e.hair) x += `!${e.hair})!`;
       if (before?.slide && !rhythm) x += '!~)!';

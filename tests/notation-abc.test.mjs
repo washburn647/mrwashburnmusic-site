@@ -130,7 +130,7 @@ test('barlines that were left out, at the end of a line or in the middle of one;
 
 test('what’s left out is said, and what can’t be opened says why', () => {
   const lost = (abc) => fromABC(`X:1\nM:4/4\nL:1/4\nK:C\n${abc}`).lost;
-  assert.deepEqual([lost('!breath!C4|'), lost('"Cadd9#11"C4|'), lost('|:C4|1 D4:|10 E4|'), lost('!sfz!C4|')], [['some marks on notes'], ['added notes in chord symbols'], ['endings after the ninth'], ['some dynamics']]);
+  assert.deepEqual([lost('!snap!C4|'), lost('"Cadd9#11"C4|'), lost('|:C4|1 D4:|10 E4|'), lost('!pppp!C4|')], [['some marks on notes'], ['added notes in chord symbols'], ['endings after the ninth'], ['some dynamics']]);
   assert.throws(() => fromABC('X:1\nM:4/4\nL:1/4\nK:C\nCDEF|(3:20CDE z|'), { message: 'Measure 2 has 3 notes in the time of 20, which can’t be written here yet' });
   assert.throws(() => fromABC('X:1\nM:4/4\nL:1/4\nK:C\nCDEF|(3CD|EFG2|'), { message: 'Measure 2 has a triplet that isn’t whole' });
   assert.throws(() => fromABC('X:1\nT:Nothing\nK:C\n'), { message: 'There’s no music in it' });

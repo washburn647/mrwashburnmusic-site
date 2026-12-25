@@ -61,11 +61,14 @@ function harmony(c, offset) {
   return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${x.kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
 }
 
-/* A note's marks, and its finger, inside its <notations>. */
+/* A note's marks, and its finger, inside its <notations>. A portato is a dot and a line, since everybody draws those. */
+const markXML = (x) => ({ 'detached-legato': '<staccato/><tenuto/>', 'breath-mark': '<breath-mark>comma</breath-mark>' })[x] || (x.startsWith('tremolo') ? `<tremolo type="single">${x.at(-1)}</tremolo>` : `<${x}/>`);
 function marksXML(marks = [], finger = '') {
-  const list = (where) => marks.filter((x) => MARKS[x].in === where).map((x) => `<${x}/>`).join('') + (where === 'technical' ? finger : '');
-  return ['ornaments', 'technical', 'articulations'].map((where) => (list(where) ? `<${where}>${list(where)}</${where}>` : '')).join('') + (marks.includes('fermata') ? '<fermata/>' : '');
+  const list = (where) => marks.filter((x) => MARKS[x].in === where).map(markXML).join('');
+  return ['ornaments', 'technical', 'articulations'].map((where) => { const all = list(where) + (where === 'technical' ? finger : ''); return all && `<${where}>${all}</${where}>`; }).join('') + list();
 }
+/* The marks that lines.js draws. */
+const OURS = /^(scoop|tremolo-\d|breath-mark|caesura)$/;
 /* Its words: a syllable is the start, middle or end of a word by what the one before it does. */
 function wordsXML(e, joined) {
   return (e.ly || []).map((w, v) => {
@@ -135,8 +138,8 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
    with the chord symbols; over: with the words over its staff, by that staff's first line; numbers: and
    where each voice of a round comes in (round.js); below: its fingers go under it; struck: 'rhythm', or
    'drums' (its part's number then says which is which); look: with what's only for reading it, { names,
-   colors, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides, which
-   lines.js draws; by: how many times finer than ours its file's time is. Returns (m, { acc, stem, last }) → XML. */
+   colors, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides and the marks
+   that lines.js draws; by: how many times finer than ours its file's time is. Returns (m, { acc, stem, last }) → XML. */
 function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, by }) {
   const joined = [], on = staff ? `<staff>${staff}</staff>` : '';
   const color = (q) => { const head = struck === 'drums' ? inKit(q)?.head : '', tint = look.colors && struck !== 'drums' ? ` color="${colorOf(q)}"` : ''; return head || tint ? `<notehead${tint}>${head || 'normal'}</notehead>` : ''; };
@@ -183,13 +186,13 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
       if (led) arriving.set(e.p.length - 1, led);
       const leaving = new Map((e.slide && sliding ? into(e, following) : []).map(([j, to]) => [j, { to, number: nextSlide() }]));
       coming = new Map([...leaving.values()].map(({ to, number }) => [to, number]));
-      const own = (e.marks || []).filter((y) => y !== 'scoop' || !(drawn || led));
+      const own = (e.marks || []).filter((y) => (drawn ? !OURS.test(y) : y !== 'scoop' || !led));
       x += graceXML(e.grace, led);
       (struck === 'rhythm' ? e.p.slice(-1) : e.p).forEach((q, j) => {
         const id = midi(q), stop = held.has(id), start = !!e.tie && !!following?.p.some((y) => midi(y) === id);
         const finger = !struck && e.fing?.[j] ? `<fingering${below ? ' placement="below"' : ''}>${esc(e.fing[j])}</fingering>` : '';
         const slid = (arriving.has(j) ? slideXML('stop', arriving.get(j)) : '') + (leaving.has(j) ? slideXML('start', leaving.get(j).number) : '');
-        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${slid}${marksXML(j ? [] : own, finger)}`;
+        const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${slid}${marksXML(j ? own.filter((y) => y === 'arpeggiate') : own, finger)}`;
         x += note(`${j ? '<chord/>' : ''}${place(q)}<duration>${long}</duration>${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}${which(q)}`, type + (acc.get(q) || '') + tup,
           `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : naming(names[i] || [], k % 2) + (holes ? holesXML(holes, e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined)}`, color(q));
       });

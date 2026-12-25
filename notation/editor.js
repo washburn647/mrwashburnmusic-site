@@ -32,7 +32,7 @@ import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } fr
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -49,7 +49,7 @@ const HELP = [[
   ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
 ], [
   ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
-  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
+  ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['Shift+R', 'Tremolo, roll'], ["'", 'Breath'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
   ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
@@ -330,7 +330,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* The first and last note a mark goes on: what he selected, or the note he's on. */
   const marking = () => (sel ? span() : target() && [target(), target()]);
   function putOn(fn) { if (marking()) change(() => fn(...marking())); else say('Pick a note first'); }
-  const putMark = (name) => putOn((a, b) => K.mark(own(), a, b, name));
+  const putMark = (name) => putOn((a, b) => K.mark(own(), a, b, name) || void say(name === 'arpeggiate' ? 'A rolled chord has two notes or more' : 'Pick a note first'));
   const putLoud = (how) => putOn((a) => K.dynamic(own(), a, how));
   const putHair = (way) => putOn((a, b) => K.hairpin(own(), a, b, way));
   /* What a slur goes over: what he selected; or the note he just wrote and the one before, so it
@@ -582,9 +582,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     })) say('This measure can’t be that long');
   };
   const icon = (body) => svg('0 0 32 24', body);
-  const MARK_KEY = { staccato: 'Shift+S', tenuto: 'Shift+N', accent: 'Shift+V', 'strong-accent': 'Shift+O', 'down-bow': 'N', 'up-bow': 'V', 'trill-mark': 'Shift+T', fermata: 'H', scoop: '|' };
-  const markB = Object.keys(K.MARKS).map((k) => [k, btn(K.MARKS[k].name, icon(MARK[k]), () => putMark(k), { key: MARK_KEY[k], id: k })]);
-  const loudB = K.DYNAMICS.map((k) => [k, btn(k, icon(LOUD[k]), () => putLoud(k), { id: k })]);
+  const MARK_KEY = { staccato: 'Shift+S', tenuto: 'Shift+N', accent: 'Shift+V', 'strong-accent': 'Shift+O', 'down-bow': 'N', 'up-bow': 'V', 'trill-mark': 'Shift+T', fermata: 'H', scoop: '|', 'tremolo-3': 'Shift+R', 'breath-mark': "'" };
+  // Those that aren't wanted as often are in a menu at the end of the row, most of them by name.
+  const LESS = ['breath-mark', 'caesura', 'staccatissimo', 'detached-legato', 'inverted-mordent', 'inverted-turn', 'harmonic', 'arpeggiate'];
+  const markB = Object.entries(K.MARKS).map(([k, { name }]) => [k, btn(name, LESS.includes(k) ? [icon(MARK[k]), name] : icon(MARK[k]), () => putMark(k), { key: MARK_KEY[k], id: k })]);
+  const loudB = K.DYNAMICS.map((k) => [k, btn(k, icon(word(k)), () => putLoud(k), { id: k })]);
   const hairB = [['<', 'Louder'], ['>', 'Softer']].map(([k, name]) => [k, btn(name, icon(HAIR[k]), () => putHair(k), { key: k, id: name.toLowerCase() })]);
   const slideB = btn('Slide', icon(SLIDE), slide, { key: '\\', id: 'slide' });
   const tupB = btn('Tuplet', icon(TUPLET), (e) => openTuplet(e), { key: ';', id: 'tuplet' });
@@ -609,7 +611,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     show();
     return b;
   }
-  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6, -1), ['grace', graceB], ['tuplet', tupB]], [['slide', slideB], markB.at(-1)], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
+  const inRow = Object.fromEntries([...markB, ...loudB, ...hairB, ['fingers', fingersB], ['grace', graceB], ['tuplet', tupB], ['slide', slideB]]);
+  const ofRow = (names) => h('span', {}, names.split(' ').map((k) => inRow[k]));
+  const marksM = h('details', { class: 'ns-menu' }, h('summary', { 'aria-label': 'More marks' }, 'More'),
+    h('div', { class: 'ns-less' }, LESS.map((k) => inRow[k]), ofRow('tremolo-1 tremolo-2 tremolo-3'), ofRow('ppp fff fp sfp sf sfz fz')));
+  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' },
+    ['staccato tenuto accent strong-accent', 'down-bow up-bow fingers', 'trill-mark mordent turn fermata grace tuplet', 'slide scoop', 'pp p mp mf f ff', '< >'].map(ofRow), marksM);
 
   /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
 
@@ -1065,6 +1072,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     markB.forEach(([k, b]) => on(b, notes.length && notes.every((x) => x.marks?.includes(k))));
     loudB.forEach(([k, b]) => on(b, list[0]?.dyn === k));
     hairB.forEach(([k, b]) => on(b, list.length && list.every((x) => x.hair === k)));
+    marksM.classList.toggle('on', !!marksM.querySelector('[aria-pressed="true"]'));
     on(slurB, slurred && T.places(own(), ...slurred).slice(0, -1).every((x) => ev(x).slur));
     on(slideB, slurred && K.slid(own(), ...slurred));
     on(graceB, waiting());
@@ -1435,7 +1443,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       const first = { m: 0, i: 0 };
       // A letter is by its key, whether or not Caps Lock is on.
       const name = /^[a-z]$/i.test(k) ? (e.shiftKey ? 'Shift+' : '') + k.toUpperCase() : k;
-      does = { ' ': () => enter([]), R: sameAgain, 'Shift+R': sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
+      does = { ' ': () => enter([]), R: sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
@@ -1452,7 +1460,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   document.addEventListener('keydown', keys);
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ns-box')) box.idle?.shut(); }, true);
   letGoOf(root);
-  const shutMenus = menus(root, [menu, hereM, transposeM, arrangeM, staffM, soundM, viewM, chords.pop], [soundM, viewM]);
+  const shutMenus = menus(root, [menu, hereM, marksM, transposeM, arrangeM, staffM, soundM, viewM, chords.pop], [soundM, viewM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; tall(); paint(); } });
 

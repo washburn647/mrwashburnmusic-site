@@ -317,7 +317,15 @@ const CARRIED = ['marks', 'slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing',
 const ONTO = ['tie', 'slur', 'slide'];
 const alike = (p, q) => p.length === q.length && p.every((x, j) => midi(x) === midi(q[j]));
 export const carried = (e, p = e.p) => structuredClone(Object.fromEntries(CARRIED.filter((k) => e[k] && (!(k in EACH) || alike(p, e.p))).map((k) => [k, e[k]])));
-export const onward = (e) => ({ ...(e.slur ? { slur: true } : {}), ...(e.hair ? { hair: e.hair } : {}) });
+/* Its marks that are where it ends, and those that go on for as long as it does. */
+const AT_END = (mark) => mark === 'breath-mark' || mark === 'caesura', ALONG = (mark) => mark.startsWith('tremolo');
+const having = (marks) => (marks?.length ? { marks } : {});
+export const onward = (e) => ({ ...having(e.marks?.filter(ALONG)), ...(e.slur ? { slur: true } : {}), ...(e.hair ? { hair: e.hair } : {}) });
+/* What each note has of what one carries, when a barline cuts it into several: first and last say which it is. */
+function shared({ marks, ...more }, first, last) {
+  if (first) return { ...having(last ? marks : marks?.filter((x) => !AT_END(x))), ...more };
+  return { ...onward(more), ...having(marks?.filter((x) => ALONG(x) || (last && AT_END(x)))) };
+}
 
 /** Which pitches of a note go on to which of the next one's, when it slides or is slurred into it: [[j, k], …]. Each
     goes to the one in its place, or the top one to the top one when there are more of either; not those that stay. */
@@ -328,8 +336,8 @@ export function into(e, f) {
 }
 
 /* A note is tied only into the same pitch, and slides only into another one, from where it ends if it's
-   tied. A slur goes from one note to a later one, a rest has nothing to sing or play, and there are no
-   more fingers or strings than pitches. */
+   tied. A slur goes from one note to a later one, a rest has nothing to sing or play, a chord that's rolled is two
+   notes or more, and there are no more fingers or strings than pitches. */
 export function tidy(tune) {
   const list = [];
   tune.measures.forEach((M, m) => M.ev.forEach((e, i) => {
@@ -340,6 +348,7 @@ export function tidy(tune) {
       if (e.tie || onDrums(tune) || !into(e, f).length) delete e.slide;
     }
     if (isRest(e)) for (const k of ['marks', 'ly', 'grace']) delete e[k];
+    if (e.p.length < 2 && e.marks?.includes('arpeggiate')) { e.marks = e.marks.filter((x) => x !== 'arpeggiate'); if (!e.marks.length) delete e.marks; }
     for (const k in EACH) if (e[k]) { e[k].length = Math.min(e[k].length, e.p.length); while (e[k].length && !e[k].at(-1)) e[k].pop(); if (!e[k].length) delete e[k]; }
     list.push(e);
   }));
@@ -394,7 +403,7 @@ function lay(tune, pos, { d, dots = 0, p, ...more }, over) {
     const bits = v ? [{ len: take, ...v }] : restsFor(tune, m, phase(tune, m) + t, take);
     left -= take;
     const list = bits.map((x, k) => ({ len: x.len, d: x.d, dots: x.dots, p: heads.map((y) => ({ ...y })),
-      ...(heads.length && (left > 0 || k < bits.length - 1) ? { tie: true } : {}), ...(end || k ? onward(more) : more) }));
+      ...(heads.length && (left > 0 || k < bits.length - 1) ? { tie: true } : {}), ...shared(more, !end && !k, !left && k === bits.length - 1) }));
     put(tune, m, t, t + take, list);
     end = { m, t: t + take };
     m++; t = 0;
@@ -655,7 +664,7 @@ export function cut(tune, m, t) {
   const M = tune.measures[m], i = indexAt(M, t), from = starts(M)[i], e = M.ev[i];
   if (from === t) return;
   const bits = [[from, t - from], [t, from + e.len - t]].flatMap(([a, len]) => restsFor(tune, m, phase(tune, m) + a, len));
-  M.ev.splice(i, 1, ...bits.map((b, k) => ({ ...b, p: e.p.map((x) => ({ ...x })), ...(!isRest(e) && (e.tie || k < bits.length - 1) ? { tie: true } : {}), ...(k ? onward(e) : carried(e)) })));
+  M.ev.splice(i, 1, ...bits.map((b, k) => ({ ...b, p: e.p.map((x) => ({ ...x })), ...(!isRest(e) && (e.tie || k < bits.length - 1) ? { tie: true } : {}), ...shared(carried(e), !k, k === bits.length - 1) })));
 }
 
 /** Splits a measure in two before an event of a line, for a repeat in the middle of it (its repeat
@@ -839,9 +848,10 @@ const piece = (tune, from, to) => ({ ...(tune.lines ? { lines: tune.lines } : {}
 function inARow(measures) {
   const out = [];
   measures.forEach((M) => M.ev.forEach((e, i) => {
-    const last = out.at(-1), { slide, ...has } = carried(e), cut = !i && last?.tie && !last.tup && !e.tup && String(last.p.map(midi)) === String(e.p.map(midi)) && JSON.stringify(has) === JSON.stringify(onward(last));
+    const last = out.at(-1), { slide, marks, ...has } = carried(e), ends = marks?.filter(AT_END) || [], same = { ...having(marks?.filter((x) => !AT_END(x))), ...has };
+    const cut = !i && last?.tie && !last.tup && !e.tup && String(last.p.map(midi)) === String(e.p.map(midi)) && JSON.stringify(same) === JSON.stringify(onward(last));
     const v = cut && valueOf(last.len + e.len);
-    if (v) out[out.length - 1] = { ...last, ...v, len: last.len + e.len, tie: e.tie, slide }; else out.push(e);
+    if (v) out[out.length - 1] = { ...last, ...having([...(last.marks || []), ...ends]), ...v, len: last.len + e.len, tie: e.tie, slide }; else out.push(e);
   }));
   return out;
 }
