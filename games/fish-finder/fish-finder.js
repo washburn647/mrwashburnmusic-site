@@ -4,7 +4,8 @@
    Up is always higher: how far the sub goes is how far apart the notes are, and it hums its way from
    one to the other. The note of a fish that's caught is where the sub is, so it sings that one next.
    The fish he's caught swim along behind him; eight are a school, and they sing the tune he caught
-   them in. Then it's a bubble of air back, a new place, and notes closer together. A wrong answer
+   them in. Then it's a bubble of air back (the first four times), a new place, notes closer together
+   and less time to answer, for as long as he lasts. A wrong answer
    costs a bubble of air, and so does taking too long: the ring round the ? runs down while he
    chooses (not while the notes play), and then the fish swims off. Now and then a golden seahorse turns up, which darts off twice before he has
    it: it's worth three, and if it gets away that costs nothing. The score is the fish caught: the best is kept on this device, and a good one can go on the leaderboard (board.js).
@@ -23,7 +24,7 @@ import * as board from '../board.js';
 import { use, g, sin, cos, abs, min, max, clamp, smooth, lerp, pick, calm, TAU, PI, line, circle, glow, star, INK } from '../cat-on-a-wire/draw.js';
 import * as sound from '../cat-on-a-wire/sound.js';
 import { wake } from '../cat-on-a-wire/sound.js';
-import { LEVELS, HIGH, LOW, MIDDLE, SCHOOL, nextNote, waitOf } from './levels.js';
+import { LEVELS, HIGH, LOW, MIDDLE, SCHOOL, nextNote, waitOf, AIR_BACK } from './levels.js';
 import * as cast from './cast.js';
 import * as places from './sea.js';
 import * as music from './music.js';
@@ -336,7 +337,7 @@ function singing() {
     G.songs++;
     G.school = [];
     schoolNow();
-    if (G.air < opt.air) { G.air++; airNow(); }
+    if (G.air < opt.air && G.songs <= AIR_BACK) { G.air++; airNow(); }
     G.move = { t: 0, to: places.PLACES[(places.PLACES.indexOf(G.place) + 1) % places.PLACES.length] };
     G.mood = '';
     sound.load(music.playersOf(G.move.to));
