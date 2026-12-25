@@ -88,6 +88,25 @@ def keep_new_places(data):
         print(f'home: kept {pid}, not published yet')
 
 
+def keep_new_games(data):
+    """A game (or an option of one) added in the repo that the live options haven't been published
+    with yet keeps the repo's in games/options.json, which has every game (games/options.js)."""
+    try:
+        repo = json.load(open(os.path.join(ROOT, 'games', 'options.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return data
+    for gid, options in repo.items():
+        if gid not in data:
+            print(f'game options: kept {gid}, not published yet')
+        mine = data.setdefault(gid, {})
+        for key, value in options.items():
+            if isinstance(value, dict) and isinstance(mine.get(key), dict):
+                mine[key] = {**value, **mine[key]}
+            else:
+                mine.setdefault(key, value)
+    return {gid: data[gid] for gid in [*repo, *(g for g in data if g not in repo)]}
+
+
 def main():
     base = (sys.argv[1] if len(sys.argv) > 1 else 'https://mrwashburnmusic.com').rstrip('/')
 
@@ -114,8 +133,9 @@ def main():
 
     options = get(base, '/api/live/game-options.json')
     if options:
+        options = keep_new_games(json.loads(options))
         with open(os.path.join(ROOT, 'games', 'options.json'), 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(json.loads(options), f, indent=1, ensure_ascii=False)
+            json.dump(options, f, indent=1, ensure_ascii=False)
             f.write('\n')
         print('game options: games/options.json')
     else:

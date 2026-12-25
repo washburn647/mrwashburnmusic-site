@@ -1,10 +1,10 @@
 /* The games (/games/): the leaderboards in Node (games/scores.js, the Worker's scoresApi and Live's
    lb* methods), Copy Cat's songs and drum rhythms, Music Memory's decks, the word games' words,
-   Word Search's grids, Guess the Word's words and band, Trivia's questions, Name That Tune's songs
-   and rounds, and what Kyle publishes (game options, Name That Tune's songs) through the Worker;
+   Word Search's grids, Guess the Word's words and band, Cat on a Wire's notes and tunes, Trivia's
+   questions, Name That Tune's songs and rounds, and what Kyle publishes (game options, Name That Tune's songs) through the Worker;
    and in Chromium with the site's headers the games page, a Copy Cat Marathon and a game of Drums,
-   a Music Memory game of each deck, a game of Word Search, Guess the Word, Trivia and Name That
-   Tune, the word games on a phone and a tablet, the games playing by the options, coming soon, and
+   a Music Memory game of each deck, a game of Word Search, Guess the Word, Cat on a Wire (its
+   lesson too), Trivia and Name That Tune, the word games on a phone and a tablet, the games playing by the options, coming soon, and
    the studio's Game options, Leaderboards and Name That Tune tools. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +25,7 @@ const WD = await import('../games/words.js');
 const WS = await import('../games/word-search/grid.js');
 const GV = await import('../games/groove.js');
 const GL = await import('../games/guess/levels.js');
+const CW = await import('../games/cat-on-a-wire/notes.js');
 const TV = await import('../games/trivia/questions.js');
 const O = await import('../games/options.js');
 const NT = await import('../games/name-that-tune/tunes.js');
@@ -435,6 +436,37 @@ test('Guess the Word: a level’s own words first, then the level below’s, non
   assert.deepEqual(GV.check(null), []);
 });
 
+test('Cat on a Wire: every section’s notes have a tune, in tune and in time; the lesson goes line, space, the same line', () => {
+  for (const s of CW.SONGS) {
+    // Its chords are whole bars, and its notes fill them.
+    const beats = s.notes.reduce((a, [, b]) => a + b, 0);
+    assert.equal(s.chords.length % 4, 0, s.name);
+    assert.ok(Math.abs(beats - s.pick - s.chords.length * s.pulse) < 1e-9, s.name);
+  }
+  for (const [id, L] of Object.entries(CW.LEVELS)) {
+    for (const [clef, { top, bottom }] of Object.entries(CW.STAFF)) {
+      for (const set of L[clef]) {
+        const at = `${id} ${clef} ${set.map(CW.nameOf).join('')}`;
+        assert.ok(set.every((d) => d >= bottom - 2 && d <= top + 2), `${at}: no more than a ledger line off the staff`);
+        const can = CW.SONGS.filter((s) => CW.fits(s, set).length);
+        assert.ok(can.length, `${at}: a tune`);
+        for (const s of can) {
+          for (const low of CW.fits(s, set)) {
+            const doh = CW.midi(low + s.base);
+            for (const [n] of s.notes) assert.ok([0, 2, 4, 5, 7, 9, 11].includes((CW.midi(low + n) - doh + 24) % 12), `${at}: ${s.name} in its key`);
+          }
+        }
+      }
+      assert.ok(S.BOARDS[`cat-on-a-wire-${L.grand ? id : `${clef}-${id}`}`]?.order === 'high', `${id} ${clef}: a board`);
+    }
+  }
+  assert.deepEqual([CW.midi(28), CW.nameOf(28), CW.midi(32), CW.nameOf(32)], [60, 'C', 67, 'G']);
+  for (const birds of Object.values(CW.LESSON)) {
+    assert.deepEqual(birds.map((b) => CW.onLine(b.d, b.staff)), [true, false, true]);
+    assert.deepEqual(birds[2], birds[0]);
+  }
+});
+
 test('Trivia: each round asks its level’s questions, the right answer always among the choices, with its sounds and pictures', () => {
   const random = seeded(9);
   const titles = new Set(WD.WORDS.filter((x) => x.kind === 'song').map((x) => x.song));
@@ -581,7 +613,7 @@ test('the studio publishes Name That Tune’s songs (signed in only), and the si
 test('game options: every game, all it has, the defaults in the repo, and nothing wrong kept', () => {
   const ids = (o) => Object.keys(o);
   const f = (game, key) => O.GAMES.find((g) => g.id === game).fields.find((x) => x.key === key);
-  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'trivia', 'name-that-tune', 'conductor']);
+  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'trivia', 'name-that-tune', 'conductor']);
   // Each names just what its game has.
   assert.deepEqual(ids(f('copy-cat', 'keyboards').items), Object.keys(KEYBOARDS));
   assert.deepEqual(ids(f('copy-cat', 'glow').items), Object.keys(KEYBOARDS));
@@ -594,6 +626,9 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.deepEqual(ids(f('word-search', 'sizes').items), Object.keys(WS.SIZES));
   assert.deepEqual(ids(f('guess', 'levels').items), Object.keys(GL.LEVELS));
   assert.deepEqual(ids(f('guess', 'kinds').items), Object.keys(WD.KINDS));
+  assert.deepEqual(ids(f('cat-on-a-wire', 'levels').items), Object.keys(CW.LEVELS));
+  assert.deepEqual(ids(f('cat-on-a-wire', 'clefs').items), Object.keys(CW.STAFF));
+  assert.deepEqual(ids(f('cat-on-a-wire', 'songs').items), CW.SONGS.map((x) => x.id));
   assert.deepEqual(ids(f('trivia', 'levels').items), Object.keys(TV.LEVELS));
   assert.deepEqual(ids(f('trivia', 'types').items), TV.TYPES);
   assert.deepEqual(ids(f('name-that-tune', 'levels').items), Object.keys(NT.LEVELS));
@@ -607,7 +642,7 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.ok(O.GAMES.every((g) => d[g.id].on));
   // Name That Tune starts as coming soon, and the Conductor isn't ready: coming soon or off, never to play.
   assert.deepEqual(O.GAMES.filter((g) => d[g.id].soon).map((g) => g.id), ['name-that-tune', 'conductor']);
-  assert.deepEqual(O.GAMES.filter((g) => O.playable(d[g.id])).map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'trivia']);
+  assert.deepEqual(O.GAMES.filter((g) => O.playable(d[g.id])).map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'trivia']);
   const later = O.complete({ 'name-that-tune': { soon: false }, conductor: { on: true, soon: false }, guess: { soon: true } });
   assert.deepEqual([later['name-that-tune'], later.conductor, later.guess.soon].map((x) => (typeof x === 'object' ? O.playable(x) : x)), [true, false, true]);
   assert.deepEqual(O.complete({ conductor: { on: false } }).conductor, { on: false, soon: true });
@@ -761,8 +796,8 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   const { ctx, page } = await open('/games/');
   await page.waitForSelector('.hub-pic svg');
   assert.deepEqual(await page.locator('.hub-link').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')])),
-    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Trivia', 'trivia/'],
-      ['Name That Tune', null], ['Conductor', null]]);
+    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Cat on a Wire', 'cat-on-a-wire/'],
+      ['Trivia', 'trivia/'], ['Name That Tune', null], ['Conductor', null]]);
   // Coming soon: the card, with no way in.
   assert.deepEqual(await page.locator('.hub-game.soon').evaluateAll((li) => li.map((x) => [x.dataset.game, x.querySelector('.hub-soon').textContent])),
     [['name-that-tune', 'Coming soon'], ['conductor', 'Coming soon']]);
@@ -771,6 +806,7 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   assert.equal(await page.locator('[data-game="memory"] .hub-cards svg').count(), 2);
   assert.equal(await page.locator('[data-game="word-search"] .hub-grid text.on').count(), 4);
   assert.equal(await page.locator('[data-game="guess"] .hub-band svg').count(), 3);
+  assert.equal(await page.locator('[data-game="cat-on-a-wire"] .hub-wire-cat').count(), 1);
   assert.equal(await page.locator('[data-game="trivia"] .hub-ask-cat').count(), 1);
   await ctx.close();
   assert.deepEqual(errors, []);
@@ -1180,6 +1216,126 @@ test('Guess the Word: Finish ends the game with the words solved so far, for the
   assert.deepEqual(errors, []);
 });
 
+/* Cat on a Wire's frames, each a twentieth of a second on from the last: as fast as it can draw them. */
+const FRAMES = [() => {
+  const frame = window.requestAnimationFrame.bind(window);
+  let ms = 0;
+  window.requestAnimationFrame = (fn) => frame(() => fn(ms += 50));
+}];
+const wire = (page) => ({
+  phase: (p) => page.waitForFunction((x) => document.body.dataset.phase === x, p),
+  letters: () => page.locator('.cw-keys button:visible').allTextContents(),
+  tap: (l) => page.dispatchEvent(`.cw-keys [data-k="${l}"]`, 'pointerdown'),
+  says: (text) => page.waitForFunction((x) => !document.querySelector('.cw-say').hidden && document.querySelector('.cw-say').textContent === x, text),
+});
+
+test('Cat on a Wire: the first game starts with a lesson, which waits for each letter and costs nothing; after that, only when asked for', async () => {
+  const { ctx, page } = await open('/games/cat-on-a-wire/', { viewport: { width: 390, height: 700 }, init: FRAMES });
+  const w = wire(page);
+  await page.click('.cw-go');
+  await w.phase('lesson');
+  // One letter at a time; Mookie's paw shows the first at once.
+  await w.says('Tap the bird’s letter!');
+  assert.deepEqual(await w.letters(), ['G']);
+  await page.waitForSelector('.cw-keys [data-k="G"] .cw-paw');
+  await w.tap('G');
+  await w.says('Now one in a space!');
+  assert.deepEqual(await w.letters(), ['A', 'G']);
+  // A wrong letter fades, and he goes on waiting: the paw shows the right one.
+  await w.tap('G');
+  await page.waitForSelector('.cw-keys [data-k="G"].out');
+  await page.waitForSelector('.cw-keys [data-k="A"] .cw-paw');
+  await page.waitForTimeout(700);
+  await w.tap('A');
+  await w.says('Same line, same letter!');
+  await w.tap('G');
+  await w.phase('notes');
+  assert.deepEqual(await w.letters(), ['A', 'B', 'G']);
+  assert.equal(await page.locator('.cw-fish span:not(.gone)').count(), 3);
+  assert.equal(await page.textContent('.cw-score'), '0');
+  // Not again, except from the ?, and then it can be skipped.
+  await page.click('[aria-label="Pause"]');
+  await page.click('.g-panel button:has-text("Menu")');
+  await page.click('.cw-go');
+  assert.equal(await page.getAttribute('body', 'data-phase'), 'notes');
+  await page.keyboard.press('Escape');
+  await page.click('.g-panel button:has-text("Menu")');
+  await page.click('#bar [aria-label="How to play"]');
+  await w.phase('lesson');
+  await page.click('.cw-skip');
+  await w.phase('notes');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Cat on a Wire: right letters bring on a tune, then new notes; three birds missed end it, and initials go on the board', async () => {
+  const { ctx, page, env } = await open('/games/cat-on-a-wire/', { viewport: { width: 390, height: 700 }, init: FRAMES });
+  await page.evaluate(() => localStorage.setItem('cat-on-a-wire', JSON.stringify({ taught: true })));
+  await page.reload();
+  const w = wire(page);
+  await page.click('.cw-go');
+  assert.equal(await page.getAttribute('body', 'data-phase'), 'notes');
+  assert.deepEqual(await w.letters(), ['A', 'B', 'G']);
+  // Each bird's letter as soon as it's in sight, until the tune's over.
+  await page.evaluate(() => {
+    window.phases = [];
+    new MutationObserver(() => window.phases.push(document.body.dataset.phase)).observe(document.body, { attributeFilter: ['data-phase'] });
+    window.player = setInterval(() => {
+      const l = document.querySelector('.cw-stage').dataset.next;
+      if (l) document.querySelector(`.cw-keys [data-k="${l}"]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    }, 20);
+  });
+  await page.waitForFunction(() => window.phases.includes('bow'), null, { timeout: 90000 });
+  await page.evaluate(() => clearInterval(window.player));
+  await w.phase('notes');
+  assert.deepEqual(await page.evaluate(() => window.phases), ['clear', 'tune', 'bow', 'notes']);
+  assert.deepEqual(await w.letters(), ['A', 'B', 'C', 'D', 'G'], 'two more notes after a tune');
+  await page.waitForSelector('.g-end .g-ask');
+  const score = await page.textContent('.cw-score');
+  assert.ok(Number(score) > CW.LEVELS.easy.need, score);
+  assert.equal(await page.textContent('.g-final-n'), score);
+  assert.equal(await page.textContent('.cw-tunes'), '1 tune');
+  for (const L of ['K', 'A', 'Y']) await page.click(`.g-letters button:text-is("${L}")`);
+  await page.click('.g-icons [data-icon="cat"]');
+  await page.click('.g-go');
+  await page.waitForSelector('.g-board-list li.lit');
+  assert.deepEqual((await env.LIVE.get().lbRead('cat-on-a-wire-treble-easy')).all.map(({ i, icon, s }) => [i, icon, s]), [['KAY', 'cat', Number(score)]]);
+  // Back at the menu: the best on this device, for this clef and level.
+  await page.click('.g-end-buttons button:has-text("Menu")');
+  assert.equal(await page.textContent('.cw-best'), `👑 ${score}`);
+  await page.click('.cw-menu [data-clef="bass"]');
+  assert.equal(await page.textContent('.cw-best'), '');
+  await page.click('.cw-menu [data-level="super"]');
+  assert.deepEqual(await page.locator('.cw-clef [aria-checked="true"]').allTextContents(), ['Treble', 'Bass']);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Cat on a Wire fits a phone, a tablet and a phone on its side', async () => {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 1180, height: 820 }, { width: 844, height: 390 }]) {
+    const { ctx, page } = await open('/games/cat-on-a-wire/', { viewport, init: FRAMES });
+    const off = (sel) => page.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.offsetParent).filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+    }).map((e) => e.className || e.textContent), sel);
+    await page.waitForSelector('.cw-menu');
+    await page.click('.cw-menu [data-level="super"]');
+    assert.deepEqual(await off('#bar > *, .cw-menu h1, .cw-seg, .cw-go'), [], `${viewport.width}: the menu`);
+    await page.click('.cw-go');
+    await wire(page).says('Tap the bird’s letter!');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await off('.cw-say, .cw-skip, .cw-hud .g-round, .cw-keys button'), [], `${viewport.width}: the lesson`);
+    const [say, skip] = await Promise.all(['.cw-say', '.cw-skip'].map((x) => page.locator(x).boundingBox()));
+    assert.ok(say.y >= skip.y + skip.height || say.x + say.width <= skip.x, `${viewport.width}: Skip is clear of what he says (${JSON.stringify([say, skip])})`);
+    await page.click('.cw-skip');
+    await wire(page).phase('notes');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await off('.cw-fish, .cw-meter, .cw-hud .g-round, .cw-keys button'), [], `${viewport.width}: the game`);
+    await ctx.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('Trivia: a round to the end, each missed question back until it’s right, and the stars kept', async () => {
   const { ctx, page } = await open('/games/trivia/');
   await page.waitForSelector('.tv-pick');
@@ -1350,6 +1506,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
     'copy-cat': { keyboards: { easy: false }, modes: { songs: false, drums: false }, fish: 5, speed: 'faster', glow: { medium: false }, board: false },
     'word-search': { kinds: { song: false }, sizes: { hard: false } },
     guess: { levels: { easy: false }, kinds: { instrument: false, term: false }, tries: 9, board: false },
+    'cat-on-a-wire': { levels: { easy: false, super: false }, clefs: { treble: false }, places: { city: false, sea: false, snow: false }, fish: 1, board: false },
     trivia: { levels: { medium: false, hard: false }, types: Object.fromEntries(TV.TYPES.map((t) => [t, t === 'ear'])), count: { easy: 4 } },
   });
   await made.live.putText('game-options', JSON.stringify(mine));
@@ -1359,7 +1516,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   // The games page without Music Memory; its own page goes back there.
   let { ctx, page } = await open('/games/', { env });
   await page.waitForSelector('.hub-games.ready');
-  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Trivia', 'Name That Tune', 'Conductor']);
+  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Cat on a Wire', 'Trivia', 'Name That Tune', 'Conductor']);
   await page.goto(mock.base + '/games/memory/');
   await page.waitForURL(/\/games\/$/);
   await page.waitForSelector('.hub-games.ready');
@@ -1408,6 +1565,19 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   await page.waitForSelector('.gw-slot');
   assert.equal(await page.locator('.gw-lives i').count(), 9);
   assert.match(await page.textContent('.gw-kind'), /Song/);
+  await ctx.close();
+
+  // Cat on a Wire: Medium and Hard in the bass clef, one fish, no leaderboard; no choice of the one clef or the one place.
+  ({ ctx, page } = await open('/games/cat-on-a-wire/', { env, viewport: { width: 390, height: 700 }, init: FRAMES }));
+  await page.waitForSelector('.cw-menu');
+  assert.deepEqual(await page.locator('.cw-menu [role="radio"]').evaluateAll((b) => b.map((x) => x.dataset.level)), ['medium', 'hard']);
+  assert.equal(await page.locator('#bar [aria-label="Leaderboard"]').count(), 0);
+  await page.click('.cw-go');
+  await page.click('.cw-skip');
+  assert.equal(await page.locator('.cw-fish span').count(), 1);
+  await page.waitForSelector('.g-end');
+  assert.equal(await page.textContent('.g-final-n'), '0');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cat-on-a-wire')).clef), 'bass');
   await ctx.close();
 
   // Trivia: Easy only, four questions, every one by ear.
@@ -1668,7 +1838,7 @@ test('the studio’s Leaderboards tool lists the boards, removes a score and tur
   });
   await page.goto(mock.base + '/studio/scores/');
   await page.waitForSelector('.lb-game');
-  assert.deepEqual(await page.locator('.lb-game h2').evaluateAll((hs) => hs.map((x) => x.firstChild.textContent)), ['Copy Cat', 'Music Memory', 'Word Search', 'Guess the Word']);
+  assert.deepEqual(await page.locator('.lb-game h2').evaluateAll((hs) => hs.map((x) => x.firstChild.textContent)), ['Copy Cat', 'Music Memory', 'Word Search', 'Guess the Word', 'Cat on a Wire']);
   // Guess the Word's are off in Game options.
   assert.deepEqual(await page.locator('.lb-game h2 a.lb-state.off').evaluateAll((a) => a.map((x) => [x.parentElement.firstChild.textContent, x.getAttribute('href')])),
     [['Guess the Word', '/studio/game-options/']]);

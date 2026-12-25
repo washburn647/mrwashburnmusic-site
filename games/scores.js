@@ -4,9 +4,11 @@
 
    BOARDS: every board, its game (and the game's id, as in options.js), which way is better
    (high: Copy Cat's longest pattern, on a keyboard or the drums, Guess the Word's words in a
-   row; low: Music Memory's fewest turns, Word Search's fewest seconds)
+   row, Cat on a Wire's birds caught; low: Music Memory's fewest turns, Word Search's fewest seconds)
    and the scores it takes (anything else is turned away).
    Each board keeps TOP scores for today (Kyle's time zone, DAY_ZONE) and TOP of all time. */
+
+import { CLEFS } from './cat-on-a-wire/notes.js';
 
 export const TOP = 10;
 export const DAY_ZONE = 'America/New_York';
@@ -40,6 +42,13 @@ for (const [kind, kindName] of Object.entries(KIND_NAMES)) {
 for (const [level, name] of Object.entries(SIZE_NAMES)) {
   BOARDS[`guess-${level}`] = { game: 'Guess the Word', gameId: 'guess', name, order: 'high', min: 1, max: 500 };
 }
+
+for (const [clef, clefName] of Object.entries(CLEFS)) {
+  for (const [level, name] of Object.entries(SIZE_NAMES)) {
+    BOARDS[`cat-on-a-wire-${clef}-${level}`] = { game: 'Cat on a Wire', gameId: 'cat-on-a-wire', name: `${clefName}, ${name}`, order: 'high', min: 1, max: 9999 };
+  }
+}
+BOARDS['cat-on-a-wire-super'] = { game: 'Cat on a Wire', gameId: 'cat-on-a-wire', name: 'Super Hard', order: 'high', min: 1, max: 9999 };
 
 /* The icons a player can pick for their score. */
 export const ICONS = {

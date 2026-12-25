@@ -371,9 +371,9 @@ phone, tablet or computer, opened as an app, per (New York) day.
 ## Games (`games/`)
 
 Kyle's music games for kids (K–2 first): the games page, Copy Cat (with its Drums), Music Memory,
-the word games (Word Search, Guess the Word, Trivia), which share `games/words.js`, and Name That
-Tune (coming soon; Kyle adds its songs from MusicXML at `/studio/tunes/`). Read
-`games/README.md` first.
+the word games (Word Search, Guess the Word, Trivia), which share `games/words.js`, Cat on a Wire
+(note names on the staff, on a canvas) and Name That Tune (coming soon; Kyle adds its songs from
+MusicXML at `/studio/tunes/`). Read `games/README.md` first.
 
 - Leaderboards ask for three initials (letters, never one of `games/scores.js`'s rude words) and
   an icon, nothing else. The Worker keeps no IP: a sender is a keyed hash, used only to slow a
@@ -383,7 +383,8 @@ Tune (coming soon; Kyle adds its songs from MusicXML at `/studio/tunes/`). Read
 - Mookie is `musician-maker/rig.js`'s; the instrument drawings are the museum's (`museum/art.js`).
   Guess the Word plays Kyle's Groove Lab grooves (`games/groove.js`, live first).
 - Word Search's letters never spell a blocked word by chance (`blocked` in `games/scores.js`).
-- Name That Tune's songs are only ones that are traditional or out of copyright (the site is public).
+- Name That Tune's songs and Cat on a Wire's tunes are only ones that are traditional or out of
+  copyright (the site is public).
 - Kyle sets each game On, Coming soon or Off and tunes it at `/studio/game-options/`
   (`games/options.js`, published to `/api/live/game-options.json`; `games/options.json` is the
   repo's copy). A game reads them before it starts (`options` in `games/common.js`); one that's
