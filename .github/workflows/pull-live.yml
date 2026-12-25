@@ -28,7 +28,10 @@ jobs:
           python-version: '3.12'
       - name: Pull from the live site
         run: python tools/pull_live.py
+      # Each part of the backup stands alone (see PARTS in tools/pull_live.py): when one fails, the
+      # job still fails and says which, but what the other parts pulled is committed.
       - name: Commit what changed
+        if: ${{ !cancelled() }}
         run: |
           git add -A
           if git diff --cached --quiet; then

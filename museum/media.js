@@ -18,7 +18,8 @@
    license: as it should read, e.g. 'CC BY-SA 4.0' or 'public domain'. source: the web page the
    file came from, which the credit links to.
 
-   Each file is changed from its source. The photos are cropped to a square and made smaller.
+   Each file is changed from its source. The photos are cropped to a square (or
+   their plain background carried on to make one) and made smaller.
    The recordings are cut to their first three minutes or so (faded out where cut) and set to
    one loudness; the records from 1916 to 1924 also lose some of the hiss of the disc. The hall
    is its first two seconds, as heard at two places side by side in the audience (one for each
@@ -27,6 +28,8 @@
 export const PHOTOS = {
   piano: { file: 'piano.webp', alt: 'A black Steinway concert grand piano with its lid raised',
     by: 'Steinway & Sons', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:Steinway_%26_Sons_concert_grand_piano,_model_D-274,_manufactured_at_Steinway%27s_factory_in_Hamburg,_Germany.png' },
+  harpsichord: { file: 'harpsichord.webp', alt: 'A harpsichord with a painted lid, its case and legs carved and gilded',
+    by: 'The Metropolitan Museum of Art', license: 'CC0 1.0', source: 'https://commons.wikimedia.org/wiki/File:Harpsichord_MET_DP227668.jpg' },
   organ: { file: 'organ.webp', alt: 'The great pipe organ of St. Bavo’s Church in Haarlem, its pipes in a carved and gilded case',
     by: 'Arend041', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:Sint_bavo_haarlem_orgel_front_1010116.jpg' },
   violin: { file: 'violin.webp', alt: 'A violin seen from the front and from the side',
@@ -47,6 +50,10 @@ export const PHOTOS = {
     by: 'Arent', license: 'CC BY-SA 4.0', source: 'https://commons.wikimedia.org/wiki/File:Bluegrass_banjo.png' },
   ukulele: { file: 'ukulele.webp', alt: 'A wooden ukulele',
     by: 'Wemba', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:Ukulele1_HiRes.jpg' },
+  'mountain-dulcimer': { file: 'mountain-dulcimer.webp', alt: 'A mountain dulcimer lying flat: a long, curvy body with four heart-shaped holes',
+    by: 'Eihpossophie', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:Appalachian_dulcimer.JPG' },
+  'hammered-dulcimer': { file: 'hammered-dulcimer.webp', alt: 'A hammered dulcimer seen from above, its strings crossing two long bridges',
+    by: 'Marc Serra Torres', license: 'CC BY-SA 4.0', source: 'https://commons.wikimedia.org/wiki/File:Dizzi_Signature_Dulcimer.jpg' },
   harp: { file: 'harp.webp', alt: 'A tall pedal harp with a gilded column, made by Lyon & Healy in Chicago in the 1890s',
     by: 'The Metropolitan Museum of Art', license: 'CC0 1.0', source: 'https://www.metmuseum.org/art/collection/search/503991' },
   flute: { file: 'flute.webp', alt: 'A silver flute in its case, taken apart into its three pieces',
@@ -59,6 +66,8 @@ export const PHOTOS = {
     by: 'Nabokov', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:KeilwerthAltoSax.JPG' },
   bassoon: { file: 'bassoon.webp', alt: 'A bassoon made by Frédéric Triebert in France in 1870',
     by: 'The Metropolitan Museum of Art', license: 'CC0 1.0', source: 'https://www.metmuseum.org/art/collection/search/503616' },
+  harmonica: { file: 'harmonica.webp', alt: 'A metal harmonica with a wooden comb, made by Ch. Weiss in Germany around 1895',
+    by: 'The Metropolitan Museum of Art', license: 'CC0 1.0', source: 'https://www.metmuseum.org/art/collection/search/501241' },
   trumpet: { file: 'trumpet.webp', alt: 'A brass B♭ trumpet with three piston valves',
     by: 'PJ', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:Trumpet_1.jpg' },
   horn: { file: 'horn.webp', alt: 'A brass horn in F, made by Ignaz Lorenz in Austria around 1860',
@@ -117,6 +126,9 @@ export const PIECES = {
   piano: { file: 'piano.mp3', title: 'Étude in C minor, Op. 25 No. 12 (“Ocean”)', composer: 'Frédéric Chopin',
     played: 'Martha Goldstein',
     by: 'Martha Goldstein', license: 'CC BY-SA 2.0', source: 'https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_Opus_25_-_Twelve_Grand_Etudes_-_c_minor.ogg' },
+  harpsichord: { file: 'harpsichord.mp3', title: 'Italian Concerto: III. Presto', composer: 'Johann Sebastian Bach',
+    played: 'Martha Goldstein',
+    by: 'Martha Goldstein', license: 'CC BY-SA 2.0', source: 'https://commons.wikimedia.org/wiki/File:Johann_Sebastian_Bach_-_Italian_Concerto_-_F_Major_-_Presto.ogg' },
   organ: { file: 'organ.mp3', title: 'Improvisation in E minor', composer: 'Made up on the spot by the organist',
     played: 'Metzner, on the organ of St. George’s Minster in Dinkelsbühl',
     by: 'Metzner', license: 'CC BY-SA 3.0', source: 'https://commons.wikimedia.org/wiki/File:06_Auszug_e.ogg' },
@@ -141,6 +153,12 @@ export const PIECES = {
   ukulele: { file: 'ukulele.mp3', title: 'Fascinating Rhythm', composer: 'George Gershwin',
     played: 'Cliff Edwards (“Ukulele Ike”), who sings and plays',
     by: 'Perfect Records, 1924', license: 'public domain', source: 'https://archive.org/details/78_fascinating-rhythm_cliff-edwards-ukelele-ike-gershwin_gbia0341984b' },
+  'mountain-dulcimer': { file: 'mountain-dulcimer.mp3', title: 'Mountain Dulcimer Sample One', composer: 'Made up by the player',
+    played: 'gurdonark',
+    by: 'gurdonark', license: 'CC BY 3.0', source: 'https://freesound.org/s/31414/' },
+  'hammered-dulcimer': { file: 'hammered-dulcimer.mp3', title: 'Panama Pacific Drag', composer: 'Joseph Moskowitz',
+    played: 'Joseph Moskowitz, on a cimbalom, the big hammered dulcimer of Eastern Europe',
+    by: 'Victor Records, 1916', license: 'public domain', source: 'https://archive.org/details/Joseph_Moskowitz-Panama_Pacific_Drag' },
   harp: { file: 'harp.mp3', title: 'Concerto for Flute and Harp: II. Andantino', composer: 'Wolfgang Amadeus Mozart',
     played: 'Ann Yeung (harp) and Alexander Murray (flute), with the University of Illinois Sinfonia da Camera',
     by: 'The University of Illinois Sinfonia da Camera', license: 'CC BY-SA 2.0', source: 'https://commons.wikimedia.org/wiki/File:Mozart_-_Concerto_for_Flute_and_Harp_-_2._Andantino.ogg' },
@@ -159,6 +177,9 @@ export const PIECES = {
   bassoon: { file: 'bassoon.mp3', title: 'Bassoon Concerto in B♭ major: III. Rondo', composer: 'Wolfgang Amadeus Mozart',
     played: 'Arthur Grossman, with the 7th Army Symphony Orchestra',
     by: 'The 7th Army Symphony Orchestra, 1957', license: 'CC BY-SA 2.0', source: 'https://commons.wikimedia.org/wiki/File:Mozart_-_Bassoon_Concerto_in_Bb_major_-_Rondo_Tempo_di_Menuetto.ogg' },
+  harmonica: { file: 'harmonica.mp3', title: 'Arkansas Traveler', composer: 'Traditional',
+    played: 'the Blue Ridge Duo: George Reneau (harmonica and guitar) and Gene Austin',
+    by: 'Edison Records, 1924', license: 'public domain', source: 'https://archive.org/details/78_arkansas-traveler-breakdown_the-blue-ridge-duo-gene-austin-and-george-reneau_gbia0189597a' },
   trumpet: { file: 'trumpet.mp3', title: 'The Debutante', composer: 'Herbert L. Clarke',
     played: 'Edna White',
     by: 'Edison Records, 1920', license: 'public domain', source: 'https://archive.org/details/edison-80650_01_7682' },

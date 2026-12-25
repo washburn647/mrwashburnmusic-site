@@ -9,11 +9,11 @@
 
 export const ROOMS = [
   { id: 'keyboard', name: 'Keyboards', hue: '#C9824A',
-    intro: 'Every instrument in this room has keys. When you press one, something happens inside. In a piano a little hammer strikes a string, and in an organ air flows through a pipe.' },
+    intro: 'Every instrument in this room has keys. When you press one, something happens inside. In a piano a little hammer strikes a string, in a harpsichord a quill plucks it, and in an organ air flows through a pipe.' },
   { id: 'strings', name: 'Strings', hue: '#B5653A',
-    intro: 'These instruments sing when you bow, pluck or strum their strings. Long, thick strings play low notes, and short, thin ones play high notes. Try the violin, and then try the double bass!' },
+    intro: 'These instruments sing when you bow, pluck, strum or even hammer their strings. Long, thick strings play low notes, and short, thin ones play high notes. Try the violin, and then try the double bass!' },
   { id: 'woodwinds', name: 'Woodwinds', hue: '#5E7D4F',
-    intro: 'When you blow into a woodwind, the air inside the tube starts to shake. Covering holes with your fingers makes the tube longer and the note lower. Every one of them has a reed except the flute.' },
+    intro: 'When you blow into a woodwind, the air inside the tube starts to shake. Covering holes with your fingers makes the tube longer and the note lower. Every one of them has a reed except the flute. The harmonica’s are little strips of brass, and it doesn’t need a tube at all.' },
   { id: 'brass', name: 'Brass', hue: '#C99A2E',
     intro: 'Brass players buzz their lips into a little cup-shaped mouthpiece. Valves or a slide make the tube longer for low notes, and tighter lips make the high ones.' },
   { id: 'percussion', name: 'Percussion', hue: '#4F6E8A',
@@ -35,6 +35,19 @@ export const EXHIBITS = [
       'Bartolomeo Cristofori built the very first piano in Italy, around the year 1700.',
     ],
     range: [21, 108],
+  },
+  {
+    id: 'harpsichord', name: 'Harpsichord', room: 'keyboard', play: 'keys',
+    size: [230, 'long'],
+    opts: { sound: 'harpsichord', lute: 'harpsichord-lute', lo: 29, hi: 89, look: 'harpsichord', start: 48 },
+    clef: 'grand',
+    facts: [
+      'It looks like a piano, but nothing strikes the strings. A tiny quill plucks each one, like a guitar pick.',
+      'Every note comes out equally loud, no matter how hard you press the key.',
+      'On many harpsichords the colors of the keys are swapped, with dark naturals and pale sharps.',
+      'Bach and Handel wrote music for it in the 1700s, before the piano took its place.',
+    ],
+    range: [29, 89],
   },
   {
     id: 'organ', name: 'Organ', room: 'keyboard', play: 'keys',
@@ -165,6 +178,39 @@ export const EXHIBITS = [
     range: [60, 81],
   },
   {
+    id: 'mountain-dulcimer', name: 'Mountain dulcimer', room: 'strings', play: 'mountain-dulcimer',
+    size: [90, 'long'],
+    opts: { sound: 'mountain-dulcimer', strings: [50, 57, 62] },
+    clef: 'treble',
+    facts: [
+      'It comes from the Appalachian Mountains, where people have made and played it since the 1800s.',
+      'You lay it flat across your lap, press the strings with one hand and strum with the other.',
+      'You usually play the tune on one side while the other strings hum along. Those humming notes are called drones.',
+      'Its frets skip some notes, so it’s easy to find a tune without hitting a wrong one.',
+    ],
+    range: [50, 86],
+  },
+  {
+    id: 'hammered-dulcimer', name: 'Hammered dulcimer', room: 'strings', play: 'hammered-dulcimer',
+    size: [110, 'wide'],
+    // twelve treble courses (as they sound right of their bridge; a fifth higher on the left)
+    // and eleven bass; a scale starts at each marked one
+    opts: {
+      sound: 'hammered-dulcimer',
+      treble: [61, 62, 64, 66, 67, 69, 71, 72, 74, 76, 77, 79],
+      bass: [55, 57, 59, 60, 62, 64, 65, 67, 69, 70, 72],
+      marked: [55, 60, 62, 67, 72, 77],
+    },
+    clef: 'treble',
+    facts: [
+      'You don’t pluck this one. You strike its strings with two light wooden hammers.',
+      'It shares a name with the mountain dulcimer, but the two are built and played in very different ways.',
+      'A bridge splits the long strings in two, so each one plays a different note on either side.',
+      'It has cousins all over the world, like the santur in Iran, the yangqin in China and the cimbalom in Hungary.',
+    ],
+    range: [55, 86],
+  },
+  {
     id: 'harp', name: 'Harp', room: 'strings', play: 'harp',
     size: [185, 'tall'],
     opts: { sound: 'harp', low: 36, strings: 33 },
@@ -240,6 +286,23 @@ export const EXHIBITS = [
       'Bassoonists press lots of keys on the back with both thumbs.',
     ],
     range: [34, 75],
+  },
+  {
+    id: 'harmonica', name: 'Harmonica', room: 'woodwinds', play: 'harmonica',
+    size: [10, 'long'],
+    opts: {
+      sound: 'harmonica', vibrato: { cents: 7, amp: 0.08 },
+      blow: [60, 64, 67, 72, 76, 79, 84, 88, 91, 96],
+      draw: [62, 67, 71, 74, 77, 81, 83, 86, 89, 93],
+    },
+    clef: 'treble',
+    facts: [
+      'You can play it breathing out or breathing in, and each way gives you a different note.',
+      'Inside are twenty little brass reeds, two for each hole.',
+      'You hear it in blues, folk and country music. Some players call it a harp.',
+      'It was one of the first instruments played in space! Astronaut Wally Schirra played “Jingle Bells” on one in 1965.',
+    ],
+    range: [60, 96],
   },
   {
     id: 'trumpet', name: 'Trumpet', room: 'brass', play: 'brass',
@@ -525,13 +588,13 @@ export const byId = Object.fromEntries(EXHIBITS.map((e) => [e.id, e]));
 export const GROUPS = [
   { id: 'violins', name: 'The violin family', short: 'Violin family', members: ['violin', 'viola', 'cello', 'bass'],
     about: 'These four are built the same way, just in different sizes. The bigger the instrument, the longer and thicker its strings, and the lower it plays.' },
-  { id: 'plucked', name: 'Plucked strings', short: 'Plucked strings', members: ['ukulele', 'banjo', 'guitar', 'electric-guitar', 'electric-bass', 'harp'],
-    about: 'You pluck these strings with a finger or a pick. Most of them ring out from a hollow wooden body. The banjo rings from a drumhead, and the electric ones play through an amplifier.' },
-  { id: 'woodwinds', name: 'Woodwinds', short: 'Woodwinds', members: ['flute', 'oboe', 'clarinet', 'saxophone', 'bassoon'],
-    about: 'Each one is a tube of air. It rings when you blow across an edge, like on the flute, or through a reed, like all the others. The longer the tube, the lower it plays.' },
+  { id: 'plucked', name: 'Plucked and struck strings', short: 'Plucked and struck', members: ['ukulele', 'hammered-dulcimer', 'mountain-dulcimer', 'banjo', 'guitar', 'electric-guitar', 'electric-bass', 'harp'],
+    about: 'You pluck these strings with a finger or a pick, except on the hammered dulcimer, where you strike them. Most of them ring out from a hollow wooden body. The banjo rings from a drumhead, and the electric ones play through an amplifier.' },
+  { id: 'woodwinds', name: 'Woodwinds', short: 'Woodwinds', members: ['harmonica', 'flute', 'oboe', 'clarinet', 'saxophone', 'bassoon'],
+    about: 'Most of these are a tube of air. It rings when you blow across an edge, like on the flute, or through a reed. The longer the tube, the lower it plays. The harmonica is the odd one out: it has no tube, just twenty little brass reeds.' },
   { id: 'brass', name: 'Brass', short: 'Brass', members: ['trumpet', 'horn', 'trombone', 'tuba'],
     about: 'Each one is really a single long tube, coiled up, and your buzzing lips make it ring. If you unrolled them, the tuba’s tube would be nearly four times as long as the trumpet’s!' },
-  { id: 'keys', name: 'Keys and bars', short: 'Keys and bars', members: ['kalimba', 'glockenspiel', 'xylophone', 'marimba', 'piano', 'organ'],
+  { id: 'keys', name: 'Keys and bars', short: 'Keys and bars', members: ['kalimba', 'glockenspiel', 'xylophone', 'marimba', 'piano', 'harpsichord', 'organ'],
     about: 'Every note has its own key, bar or tine, lined up in a row from low to high. Strike it, press it or pluck it, and out comes the note.' },
   { id: 'drums', name: 'Drums', short: 'Drums', members: ['bongos', 'snare', 'congas', 'timpani', 'bassdrum', 'drums', 'log-drum'],
     about: 'A drum is a skin stretched over a shell, played with a stick or your hand. The bigger and looser the skin, the lower the drum. The log drum has no skin at all. Its wooden tongues ring instead.' },

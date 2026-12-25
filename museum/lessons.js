@@ -44,6 +44,21 @@ export const LESSONS = {
       ['Play the C major scale from middle C, up and back down, on the white keys.', 'notes:C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4'],
     ],
   },
+  harpsichord: {
+    home: 'C4',
+    tune: {
+      name: 'Minuet in G', by: 'Christian Petzold, around 1725, from the notebook Bach made for his wife Anna Magdalena', bpm: 116,
+      voices: [
+        'D5 G4/ A4/ B4/ C5/ D5 G4 G4 E5 C5/ D5/ E5/ F#5/ G5 G4 G4 C5 D5/ C5/ B4/ A4/ B4 C5/ B4/ A4/ G4/ F#4 G4/ A4/ B4/ G4/ A4-- D5 G4/ A4/ B4/ C5/ D5 G4 G4 E5 C5/ D5/ E5/ F#5/ G5 G4 G4 C5 D5/ C5/ B4/ A4/ B4 C5/ B4/ A4/ G4/ A4 B4/ A4/ G4/ F#4/ G4--',
+        'G3- A3 B3-- C4-- B3-- A3-- G3-- D4 B3 G3 D4 D3/ C4/ B3/ A3/ B3- A3 G3 B3 G3 C4-- B3 C4/ B3/ A3/ G3/ A3- F#3 G3- B3 C4 D4 D3 G3--',
+      ],
+    },
+    tasks: [
+      ['Press middle C softly, then hard, then softly. It’s always just as loud!', 'notes:C4 C4 C4'],
+      ['Turn on the Lute stop, then play C E G C.', 'notes:C4 E4 G4 C5'],
+      ['Play the start of the Minuet: D, G A B C, D G G.', 'notes:D5 G4 A4 B4 C5 D5 G4 G4'],
+    ],
+  },
   organ: {
     home: 'C4',
     tune: {
@@ -211,6 +226,30 @@ export const LESSONS = {
       ['Strum the island song’s chords: C, Am, F, G7.', 'chords:C Am F G7'],
     ],
   },
+  'mountain-dulcimer': {
+    home: 'D4',
+    tune: {
+      name: 'Go Tell Aunt Rhody', by: 'An old American folk song, with the drones humming under it', bpm: 126,
+      voices: 'F#4- F#4 E4 D4- D4- E4- E4 G4 F#4 E4 D4- A4- A4 G4 F#4- F#4- E4 D4 E4 F#4 D4---',
+    },
+    tasks: [
+      ['Pluck the strings near the bridge, from the thickest: D A D.', 'notes:D3 A3 D4'],
+      ['Play a scale on the melody string: open, then frets 1, 2, 3, 4, 5, 6½ and 7.', 'notes:D4 E4 F#4 G4 A4 B4 C#5 D5'],
+      ['Start Go Tell Aunt Rhody: frets 2, 2, 1, then open, open.', 'notes:F#4 F#4 E4 D4 D4'],
+    ],
+  },
+  'hammered-dulcimer': {
+    home: 'D4',
+    tune: {
+      name: 'Soldier’s Joy', by: 'A fiddle tune from the 1700s, still played at dances', bpm: 100,
+      voices: 'D5/ B4/ A4/ F#4/ D4/ F#4/ A4/ F#4/ D4/ F#4/ A4 D5 D5 C#5/ B4/ A4/ F#4/ D4/ F#4/ A4/ F#4/ D4/ F#4/ G4 E4 E4 D5/ B4/ A4/ F#4/ D4/ F#4/ A4/ F#4/ D4/ F#4/ A4 D5 D5 D5/ E5/ F#5/ D5/ F#5/ A5/ G5/ E5/ C#5/ E5/ D5 D5 D5-',
+    },
+    tasks: [
+      ['Slide a finger down the strings: 8 notes or more in one quick run.', 'gliss:8'],
+      ['Play a scale: D E F♯ G beside the middle bridge, then A B C♯ D on its left side.', 'notes:D4 E4 F#4 G4 A4 B4 C#5 D5'],
+      ['Play the start of Soldier’s Joy: D B A F♯ D F♯ A F♯ D F♯ A.', 'notes:D5 B4 A4 F#4 D4 F#4 A4 F#4 D4 F#4 A4'],
+    ],
+  },
   harp: {
     home: 'C4',
     tune: {
@@ -273,6 +312,18 @@ export const LESSONS = {
       ['Play a G: press the left hand’s three keys.', 'notes:G4'],
       ['Play an octave: G, then the same fingers with the octave key.', 'notes:G4 G5'],
       ['Play the blues notes: G B♭ C C♯ D, then back to G.', 'notes:G4 Bb4 C5 C#5 D5 G4'],
+    ],
+  },
+  harmonica: {
+    home: 'C5',
+    tune: {
+      name: 'Camptown Races', by: 'Stephen Foster, 1850', bpm: 108,
+      voices: 'G5/ G5/ E5/ G5/ A5/ G5/ E5 r/ E5/ D5- r/ E5/ D5- r/ G5/ G5/ E5/ G5/ A5/ G5/ E5 D5 E5/ D5/ C5- C5/. C5// E5/ G5/ C6- A5/. A5// C6/ A5/ G5- G5// G5// E5/ E5/ G5/ G5/ A5/ G5/ E5 D5/ E5// F5// E5/ D5/ C5-',
+    },
+    tasks: [
+      ['Blow hole 4, then draw it: C, then D.', 'notes:C5 D5'],
+      ['Play the scale on holes 4 to 7: blow, draw, blow, draw, blow, draw, then draw and blow.', 'notes:C5 D5 E5 F5 G5 A5 B5 C6'],
+      ['Play the start of Camptown Races: G G E G A G E.', 'notes:G5 G5 E5 G5 A5 G5 E5'],
     ],
   },
   bassoon: {

@@ -100,6 +100,50 @@ test('a flood from one address is turned away', async () => {
   assert.equal(storage.m.get(`st:${today()}`).v['/'], 2);
 });
 
+test('notes go to the counts in batches, so a busy address can’t use up the day’s Durable Object calls', async () => {
+  const { env, live, storage } = makeEnv();
+  const calls = [];
+  const addAll = live.stAddAll.bind(live);
+  live.stAddAll = (notes) => { calls.push(notes.length); return addAll(notes); };
+  let gets = 0, puts = 0;
+  const [get, put] = [storage.get, storage.put];
+  storage.get = (...a) => { gets++; return get(...a); };
+  storage.put = (...a) => { puts++; return put(...a); };
+  const waits = [];
+  const ctx = { waitUntil: (p) => waits.push(p) };
+  const post = (body) => W.countPost(new Request('https://mrwashburnmusic.com/api/count', { method: 'POST',
+    headers: { Origin: 'https://mrwashburnmusic.com', 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify(body) }), env, undefined, ctx, 30);
+  for (let i = 0; i < 50; i++) assert.equal((await post({ kind: 'v', page: '/', device: 'phone', fresh: i < 10 })).status, 200);
+  assert.deepEqual(calls, [], 'nothing sent until the batch is due');
+  assert.equal(waits.length, 1);
+  await Promise.all(waits);
+  assert.deepEqual(calls, [50], 'fifty notes, one call');
+  assert.equal(puts, 1, 'one write for the day');
+  assert.ok(gets <= 2, `${gets} reads`);
+  const d = storage.m.get(`st:${today()}`);
+  assert.equal(d.v['/'], 50);
+  assert.equal(d.new, 10);
+  assert.doesNotMatch(JSON.stringify([...storage.m]), /203\.0\.113|"at"/);
+  // The next note starts a new batch.
+  await post({ kind: 'done', page: '/games/memory/' });
+  await Promise.all(waits);
+  assert.deepEqual(calls, [50, 1]);
+});
+
+test('a batch sent just after midnight puts each note in its own day', async () => {
+  const { live, storage } = makeEnv();
+  const before = Date.parse('2026-03-02T04:59:50Z'), after = Date.parse('2026-03-02T05:00:10Z');   // midnight in New York
+  await live.stAddAll([{ kind: 'v', path: '/', device: 'phone', at: before }, { kind: 'v', path: '/', device: 'phone', at: after }]);
+  assert.equal(storage.m.get(`st:${today(before)}`).v['/'], 1);
+  assert.equal(storage.m.get(`st:${today(after)}`).v['/'], 1);
+  assert.notEqual(today(before), today(after));
+});
+
+test('the counts’ limit per address is lower, now that a class fits under it', () => {
+  const limit = Number(/"COUNT_LIMIT".*?"limit": (\d+)/.exec(fs.readFileSync(new URL('wrangler.jsonc', ROOT), 'utf8'))[1]);
+  assert.ok(limit >= 100 && limit <= 150, String(limit));
+});
+
 test('a day can hold only so many pages, so made-up ones can’t fill it', async () => {
   const { live, storage } = makeEnv();
   for (let i = 0; i < 405; i++) await live.stAdd({ kind: 'v', path: `/p${i}/`, device: 'computer' });

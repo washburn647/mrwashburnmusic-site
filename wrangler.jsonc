@@ -58,7 +58,16 @@
     // Leaderboard scores: a first check per address before the boards' own limit (see scoresApi).
     { "name": "SCORES_LIMIT", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
     // Site counts: a whole class on one school network opening pages at once still counts (see countPost).
-    { "name": "COUNT_LIMIT", "namespace_id": "1005", "simple": { "limit": 300, "period": 60 } }
+    { "name": "COUNT_LIMIT", "namespace_id": "1005", "simple": { "limit": 120, "period": 60 } },
+    // Lesson students' pages: opening one is a handful of tries a minute per address, so a code
+    // can't be guessed by trying one after another (see boxApi). Results, one by one as they
+    // practise, have room of their own.
+    { "name": "LESSON_LIMIT", "namespace_id": "1006", "simple": { "limit": 15, "period": 60 } },
+    { "name": "LESSON_SEND_LIMIT", "namespace_id": "1007", "simple": { "limit": 60, "period": 60 } },
+    // The radio's lookups fetch other sites for whoever asks: what's on (only when it isn't
+    // cached) and finding a station from a link (see radioNowApi, /api/radio/find).
+    { "name": "RADIO_LIMIT", "namespace_id": "1008", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RADIO_FIND_LIMIT", "namespace_id": "1009", "simple": { "limit": 10, "period": 60 } }
   ],
   // Lesson students' locked boxes: one Durable Object each, holding only encrypted data.
   // LIVE: what Kyle publishes from the studio (grooves, game options, voice takes), one Durable Object,

@@ -284,6 +284,71 @@ const DIAGRAMS = {
     return s + waves(176, 61, 90, { r: 8, step: 7, dur: D, when: [[0.12, 1], [0.31, 0.7], [0.5, 0.45]], life: 0.17 });
   },
 
+  /* A harpsichord's jack from the front, its string seen end on: the key pushes the jack up,
+     its quill lifts the string and slips off, and when the key is let go the jack drops and its
+     felt stops the string. */
+  quill: () => {
+    const D = 3.2;
+    const go = [[0, 0], [0.06, 0], [0.1, 0.32], [0.14, 1], [0.66, 1], [0.76, 0], [1, 0]];
+    const g = id('q');
+    let s = `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0D2A0"/><stop offset="1" stop-color="#C08C50"/></linearGradient></defs>`;
+    // the board the jacks slide through, and the soundboard beyond
+    s += `<rect x="10" y="78" width="220" height="10" fill="#8A5A30"/><rect x="10" y="78" width="220" height="2.4" fill="#B98350"/>`;
+    const jack = (x, moving) => {
+      const m = moving ? anim('transform:translate', go.map(([t, k]) => [t, `${x} ${f(-22 * k)}`]), D) : '';
+      return `<rect x="${x - 10}" y="77" width="20" height="12" fill="#2A1A10"/><g transform="translate(${x} ${moving ? -22 : 0})">${m}<rect x="-7" y="42" width="14" height="76" rx="1.5" fill="url(#${g})" stroke="#8E6438" stroke-width=".9"/><rect x="-2.6" y="56" width="5.2" height="22" fill="#A8743E" stroke="#7A4F26" stroke-width=".6"/>`
+        + `<path d="M-2 64L-21 62.6V65L-2 67.4Z" fill="#FFFDF4" stroke="#8A8478" stroke-width=".7"/><path d="M-7 43H-20V51H-7Z" fill="#B23A30"/></g>`;
+    };
+    // neighbours, at rest: the felt on each string
+    for (const x of [54, 208]) s += jack(x, false) + `<circle cx="${x - 16}" cy="54" r="3" fill="${BRASS}" stroke="${BRASS_DK}"/>`;
+    // the string: lifted by the quill, let go, ringing, stopped
+    const at = (a) => f(54 + 6.5 * a);
+    const fr = swing(at, D, { hit: 0.115, end: 0.7, keep: 0.4, first: 1, lead: [[0, at(0)], [0.085, at(0)], [0.115, at(-1.1)]] });
+    fr.splice(fr.length - 2, 2, [0.74, at(0.2)], [0.755, at(0)], [1, at(0)]);
+    s += jack(132, true);
+    s += `<circle cx="116" cy="${at(0.6)}" r="3.6" fill="${BRASS}" stroke="${BRASS_DK}">${anim('cy', fr, D)}</circle>`;
+    // the key's end, lifting it
+    s += `<g transform="translate(0 -22)">${anim('transform:translate', go.map(([t, k]) => [t, `0 ${f(-22 * k)}`]), D)}<rect x="112" y="118" width="40" height="13" rx="2" fill="#E3C79B" stroke="#A88A5C"/></g>`;
+    for (const x of [54, 208]) s += `<rect x="${x - 20}" y="118" width="40" height="13" rx="2" fill="#E3C79B" stroke="#A88A5C"/>`;
+    return s + waves(104, 40, 235, { r: 8, step: 8, dur: D, when: [[0.12, 1], [0.32, 0.65], [0.5, 0.4]], life: 0.17 });
+  },
+
+  /* A hammered dulcimer from the side: a string over its bridge, the soundboard and the hollow
+     box under it, and a hammer that flicks down and bounces off. */
+  hammers: () => {
+    const D = 2.4;
+    let s = `<path d="M14 84H226V132H14Z" fill="${WOOD}" stroke="${WOOD_DK}" stroke-width="2"/><rect x="24" y="94" width="192" height="30" fill="#3A1E0E"/>`;
+    s += `<rect x="14" y="84" width="212" height="8" fill="#EED9A8" stroke="#C9AE74" stroke-width=".8"/>`;
+    for (const x of [22, 218]) s += `<rect x="${x - 4}" y="56" width="8" height="30" rx="2" fill="${STEEL}" stroke="${STEEL_DK}"/>`;
+    s += `<path d="M88 84L93 58H101L106 84Z" fill="#6B3E1C"/><rect x="91" y="53" width="12" height="6" rx="2" fill="#F4EEDF" stroke="#A99F88" stroke-width=".7"/>`;
+    const str = (a) => `M97 53Q157 ${f(56 + 9 * a)} 218 59`;
+    s += `<path d="M22 59L97 53" stroke="#8C949B" stroke-width="2" fill="none"/>`;
+    s += `<path d="${str(0.7)}" fill="none" stroke="#8C949B" stroke-width="2">${anim('d', swing(str, D, { hit: 0.14, end: 0.96, keep: 0.06, first: 1 }), D)}</path>`;
+    // the hammer, turning about the fingers that hold it
+    s += `<g transform="rotate(8 226 24)">${anim('transform:rotate', [[0, '34 226 24'], [0.08, '34 226 24'], [0.14, '0 226 24'], [0.24, '24 226 24'], [0.8, '34 226 24'], [1, '34 226 24']], D)}`
+      + `<path d="M142 42L226 22" stroke="${WOOD_DK}" stroke-width="6" stroke-linecap="round"/><path d="M142 42L226 22" stroke="${WOOD_LT}" stroke-width="4" stroke-linecap="round"/>`
+      + `<path d="M130 40Q140 34 151 38Q150 50 139 53Q130 51 130 40Z" fill="${WOOD_LT}" stroke="${WOOD_DK}" stroke-width="1.2"/>`
+      + `<g transform="translate(212 23) rotate(24)">${fingertip(14, 40)}</g></g>`;
+    return s + waves(60, 78, 270, { r: 9, step: 8, dur: D, when: [[0.14, 1], [0.44, 0.6], [0.7, 0.3]], life: 0.22 });
+  },
+
+  /* One hole of a harmonica, cut open from the side: a brass reed fixed at one end over its
+     slot, its loose end swinging through as the breath rushes past. */
+  'free-reed': () => {
+    const D = 1.2;
+    let s = `<rect x="70" y="10" width="164" height="16" rx="3" fill="${WOOD}" stroke="${WOOD_DK}" stroke-width="1.4"/><rect x="218" y="24" width="16" height="50" fill="${WOOD}" stroke="${WOOD_DK}" stroke-width="1.4"/>`;
+    s += `<rect x="70" y="26" width="148" height="44" fill="#2A170C" opacity=".14"/>`;
+    s += lips(66, 48);
+    // the plate, cut by the slot, and the cover curving away under it
+    s += `<rect x="70" y="70" width="30" height="8" fill="${BRASS}" stroke="${BRASS_DK}"/><rect x="198" y="70" width="36" height="8" fill="${BRASS}" stroke="${BRASS_DK}"/>`;
+    s += `<path d="M74 82C80 122 120 132 176 128" fill="none" stroke="${STEEL_DK}" stroke-width="6" stroke-linecap="round"/><path d="M74 82C80 122 120 132 176 128" fill="none" stroke="${STEEL}" stroke-width="3.4" stroke-linecap="round"/>`;
+    s += air('M68 46C120 40 178 42 184 62S182 96 200 118', { dur: 0.6, w: 3 }) + air('M68 52C110 52 160 50 172 66S170 98 184 116', { dur: 0.7 });
+    const reed = (a) => `M206 66.5L160 ${f(67 + 6 * a)}L104 ${f(68 + 15 * a)}L104 ${f(71 + 15 * a)}L160 ${f(70.5 + 6 * a)}L206 70Z`;
+    s += `<path d="${reed(0.7)}" fill="#F0C964" stroke="${BRASS_DK}" stroke-width="1">${anim('d', swing(reed, D, { steady: true, hz: 6 }), D)}</path>`;
+    s += `<circle cx="207" cy="67" r="4.2" fill="${BRASS}" stroke="${BRASS_DK}"/>`;
+    return s + waves(204, 104, 20, { r: 9, step: 8 });
+  },
+
   /* An organ pipe from the side, with its mouth: air from the windchest comes up the foot and
      out of a slit at the bottom of the mouth, and flutters in and out at the sharp lip above
      it; the air inside rings. Behind it stand a shorter, higher pipe and a longer, lower one. */
@@ -518,6 +583,16 @@ export const KINDS = {
     'The hammer bounces straight off, and the strings ring.',
     'A wooden soundboard under the strings makes them loud. Let go of the key, and a felt damper stops them.',
   ] },
+  quill: { name: 'String plucked by a key', diagram: 'quill', steps: [
+    'Pressing a key pushes up a thin strip of wood called a jack.',
+    'A tiny quill sticking out of the jack catches the string and plucks it on the way past.',
+    'When you let go, the jack drops, and its bit of felt lands on the string and stops it.',
+  ] },
+  hammers: { name: 'String struck by hand', diagram: 'hammers', steps: [
+    'You flick a light wooden hammer at a pair of strings, and it bounces straight off.',
+    'The strings shake, and the bridge passes their shaking down into the soundboard.',
+    'The big hollow box rings with them. A shorter string sounds higher.',
+  ] },
   pipe: { name: 'Pipe', diagram: 'pipe', steps: [
     'A key opens a valve, and air from a fan rushes into the foot of a pipe.',
     'The air hits a sharp edge at the pipe’s mouth and flutters in and out.',
@@ -537,6 +612,11 @@ export const KINDS = {
     'Two thin blades of cane are tied together, with a tiny gap between them.',
     'Blowing makes the blades buzz against each other, opening and closing the gap.',
     'The buzz sets the air in the tube ringing. Keys and holes change how long it is.',
+  ] },
+  'free-reed': { name: 'Free reed', diagram: 'free-reed', steps: [
+    'Your breath rushes through a narrow slot with a thin brass reed fixed over it.',
+    'The air pushes the reed’s loose end through the slot, and it springs back, again and again.',
+    'Each swing lets out a puff of air, and that’s the note. A shorter reed swings faster and sounds higher.',
   ] },
   lips: { name: 'Buzzing lips', diagram: 'lips', steps: [
     'You press your lips into the cup of the mouthpiece and buzz them.',
@@ -581,6 +661,7 @@ export const KINDS = {
 /* Each instrument: its way of making sound, and one thing about it in particular. */
 export const HOW = {
   piano: ['hammer', 'Each key has its own hammer, and most notes have two or three strings tuned together, to ring louder.'],
+  harpsichord: ['quill', 'The quill was once cut from a bird’s feather. Today it is usually plastic.'],
   organ: ['pipe', 'A big organ has a pipe for every note of every stop. Electric organs copy the sound with spinning metal wheels instead of pipes.'],
   violin: ['bow', 'Its strings are short and thin, so they shake fast: 196 times a second on the lowest, G, and 659 on E.'],
   viola: ['bow', 'Its strings are a little longer and thicker than a violin’s, so they shake more slowly: 131 times a second on its lowest C.'],
@@ -591,12 +672,15 @@ export const HOW = {
   'electric-bass': ['pickup', 'Its four long, heavy strings play the same notes as a double bass, through an amplifier.'],
   banjo: ['pluck', 'Its top is a drumhead, not wood, so its notes snap bright and die away quickly.'],
   ukulele: ['pluck', 'Its short nylon strings and small body make a bright, high voice.'],
+  'mountain-dulcimer': ['pluck', 'The low strings ring on under the tune, always on the same notes. That steady hum is the drone.'],
+  'hammered-dulcimer': ['hammers', 'It has no dampers, so every note keeps ringing and they all blend together.'],
   harp: ['pluck', 'Each string plays one note. Pedals at its foot turn little discs that grip the strings and shorten them, for sharps.'],
   flute: ['edge', 'It has no reed at all. The edge of the hole does the reed’s job.'],
   clarinet: ['reed', 'Its tube is the same width all the way down, which lets it play very low for its size.'],
   oboe: ['double-reed', 'Oboists make their own reeds, carving the cane with a knife.'],
   saxophone: ['reed', 'It is made of brass, but it has a reed like a clarinet’s, so it counts as a woodwind.'],
   bassoon: ['double-reed', 'Its tube is about two and a half meters long, folded in two so a player can hold it.'],
+  harmonica: ['free-reed', 'Each hole has two reeds. One sounds when you blow and the other when you breathe in.'],
   trumpet: ['lips', 'Its three valves send the air round extra loops of tube, to play lower notes.'],
   horn: ['lips', 'Its tube is coiled round and round: unwound, it would be nearly 4 meters long.'],
   trombone: ['lips', 'Its slide makes the tube longer or shorter: out for low notes, in for high ones.'],
