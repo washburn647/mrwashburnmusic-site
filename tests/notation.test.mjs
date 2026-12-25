@@ -239,8 +239,13 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   assert.deepEqual(await kept(p), before);
   await type(p, 'Control+Shift+z');
   assert.notDeepEqual(await kept(p), before);
+  // A tune doesn't begin with an ending.
+  await type(p, 'Home');
+  await p.click('[data-id="end-1"]');
+  assert.equal(await p.textContent('.ns-status'), 'The first measure can’t be an ending');
+  assert.equal((await kept(p)).measures[0].end, undefined);
   // Chords: Tab to the next measure, Space to the next beat; one it can't read stays open.
-  await type(p, 'Home k');
+  await type(p, 'k');
   await p.keyboard.press('Tab');
   await p.keyboard.type('d'); await p.keyboard.press('Space');
   await p.keyboard.type('A7/C#'); await p.keyboard.press('Space');

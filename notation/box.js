@@ -31,6 +31,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
     const el = h('div', { class: 'ns-box' });
     const b = open = { el, input, at, was: '', idle,
       lay() {
+        if (!still(b.at)) { shut(); return; }
         if (!page().boxes[b.at.m]) return;
         const [x, y] = kind.where(b.at) || [];
         if (y === undefined) { shut(); return; }
@@ -48,6 +49,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
          on leaving, that's let go. */
       keep(to = null, leaving = false) {
         if (open !== b) return true;
+        if (!still(b.at)) { shut(); return true; }
         const text = input.value.trim();
         if (text !== b.was && change(() => kind.put(b.at, text)) === false && !leaving) {
           el.classList.add('bad');
@@ -73,6 +75,8 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
     b.go(at);
   }
   function shut() { const b = open; open = null; b?.el.remove(); }
+  /* Is there still a place there? The music can be changed under a box, from another device. */
+  const still = ({ m, t = 0, i, v: on = 0 }) => !!tune.measures[m] && t < T.cap(tune, m) && on < T.count(tune) && (i === undefined || (v < T.count(tune) && !!line().measures[m].ev[i]));
 
   /* ---- Chords ---- */
 

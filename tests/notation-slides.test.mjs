@@ -127,6 +127,10 @@ test('a slide glides at the end of its note, and what’s slid or slurred into i
   T.at(held, at(1, 1)).grace = [n('F#4')];
   K.mark(held, at(1, 1), at(1, 1), 'scoop');
   assert.deepEqual(plays(as(held, 'guitar')), [[0, 4, 69, '3.708:0 4:2'], [4, 2, 71, 'soft'], [6, 0.125, 66, '0.042:0 0.125:1'], [6.125, 1.875, 67, 'soft']]);
+  // From a trill, it's the last of that which slides.
+  const trill = tuneOf('A4/B4', { len: 48 });
+  K.mark(trill, at(0, 0), at(0, 0), 'trill-mark');
+  for (const sound of ['violin', 'piano']) assert.ok(perform(as(trill, sound)).notes.every((x) => x.dur > 0.01 && x.t + x.dur <= 2.001), sound);
   // Only to the note that's played next: not back at a repeat, or out of what's selected.
   const again = tuneOf('A4 B4 C5 D5/E5 r r r');
   again.measures[0].re = true;

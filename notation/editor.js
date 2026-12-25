@@ -364,11 +364,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* To another line of music, at the same time in it. A second voice he leaves with nothing in it goes. */
   function turn(w) {
     if (w === v || job) return;
-    const t = T.starts(own().measures[c.m])[c.i];
+    const M = own().measures[c.m], [t, from] = [c.i, T.group(M, c.i)?.[0] ?? c.i].map((i) => T.starts(M)[i]);
     typed = sel = gracing = fretted = null; chose = false;
     v = S.letGo(tune, w);
-    // A second voice begins under the note he was on.
-    if (v !== T.headOf(tune, v) && S.nothing(own().measures[c.m].ev)) T.cut(own(), c.m, t);
+    // A second voice begins under the note he was on, or the triplet that's in.
+    if (v !== T.headOf(tune, v) && S.nothing(own().measures[c.m].ev)) T.cut(own(), c.m, from);
     c = { m: c.m, i: T.indexAt(own().measures[c.m], t) };
   }
   function voice(second) {
@@ -498,7 +498,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const putSign = (sign) => change(() => F.toggle(tune, startBar(), 'sign', sign));
   const putJump = (jump) => change(() => F.putJump(tune, bars()[1], jump));
   /* Puts them in an ending, or if they're all in it, out of it. */
-  const ending = (n) => change(() => { const all = each((m) => tune.measures[m].end === n); each((m) => { if ((tune.measures[m].end === n) === all) T.setEnding(tune, m, n); }); });
+  function ending(n) {
+    if (!bars()[0] && tune.measures[0].end !== n) { say('The first measure can’t be an ending'); return; }
+    change(() => { const all = each((m) => tune.measures[m].end === n); each((m) => { if ((tune.measures[m].end === n) === all) T.setEnding(tune, m, n); }); });
+  }
 
   /* ---- The page ---- */
 

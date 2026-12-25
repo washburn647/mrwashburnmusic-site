@@ -135,8 +135,8 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
       const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v }) && notes.at(-1);
       const ev = evOf(M, v), on = starts({ ev }), { rhythm, struck, sound: is } = staffAt(v), flow = flows(is);
       /* The end of a note (h, of pitch x) slides on to y, the next one; on a piano and the like, through the notes between. */
-      const slideOn = (h, x, y, long, i) => {
-        const by = midi(y) - midi(x), len = glide(long, by) / Q, end = h.t + h.dur;
+      const slideOn = (h, x, y, i) => {
+        const by = midi(y) - h.midi, len = glide(h.dur * Q, by) / Q, end = h.t + h.dur;
         if (flow) { (h.bend ||= []).push([h.dur - len, 0], [h.dur, by]); return; }
         const run = between(keyAt(whole, m), x, y);
         if (run.length) h.dur -= len;
@@ -174,7 +174,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
           }
           if (e.tie) now.set(midi(x), h);
           const to = e.slide && onto.find(([j]) => j === k);
-          if (to) slideOn(h, x, next.p[to[1]], long - lead, i);
+          if (to) slideOn(h, x, next.p[to[1]], i);
         });
         held.set(v, now);
         joined.set(v, flow ? onto.map(([, k]) => k) : []);

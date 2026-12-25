@@ -207,6 +207,15 @@ test('by keyboard: a left hand, the staves above and below, a second voice under
   await done(p);
 });
 
+test('a second voice begun under the middle of a triplet begins where that does', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 } });
+  await type(p, '5 d 4 t e f g 5 a ArrowLeft ArrowLeft');
+  assert.equal(await where(p), '0: 0,3');
+  await type(p, 'l 5 b');
+  assert.deepEqual(lines(await kept(p)).map((x) => x.split(' | ')[0]), ['D5:48 E5:163 F#5:163 G5:163 A5:48 r:48', 'r:48 B4:48 r:96']);
+  await done(p);
+});
+
 test('the mouse writes on the staff it’s over and picks a note of either voice; a drag stays on its own staff', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
   await type(p, '6 d g');
