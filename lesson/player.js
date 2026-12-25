@@ -15,6 +15,7 @@ import { letterName, solfege } from './names.js';
 import { keyboard } from './keyboard.js';
 import * as snd from './sound.js';
 import { activeClock } from './active.js';
+import { strikes } from '../notation/sounds.js';
 
 const BOOMWHACKER = ['#E5243B', '#F47B20', '#F5C400', '#7DC242', '#11A38B', '#7F4FA3', '#E0569B', '#2F4A3A'];
 const PIANO = /piano|keyboard|organ|harpsichord|celest|clavi/i;
@@ -34,8 +35,18 @@ function el(tag, props = {}, ...kids) {
 
 /* ---------- The music as a list of timed events ---------- */
 
+/* The staves that are only struck (drums, rhythms), whose notes have no pitch: those with a percussion clef. */
+const PERCUSSION = 3;                      // as OpenSheetMusicDisplay numbers clefs
+const struckStaves = (osmd) => new Set((osmd.Sheet.SourceMeasures[0]?.FirstInstructionsStaffEntries || []).flatMap((se, si) => (se?.Instructions?.some((x) => x.ClefType === PERCUSSION) ? [si] : [])));
+/* What one of their notes sounds like, by which of its part's instruments it's on. */
+function hitOf(n) {
+  const ins = n.ParentStaff.ParentInstrument, all = ins.SubInstruments || [], on = all.find((x) => x.idString === n.PlaybackInstrumentId) || all[0];
+  return strikes(on?.fixedKey > 0 ? on.fixedKey - 1 : 0, ins.Name || '', all.length > 1);          // a file counts MIDI's drums from 1
+}
+
 function buildTimeline(osmd) {
   const it = osmd.Sheet.MusicPartManager.getIterator();
+  const struck = struckStaves(osmd);
   const steps = [];
   const notes = [];
   const measures = [];
@@ -60,7 +71,8 @@ function buildTimeline(osmd) {
         const tie = n.NoteTie;
         if (tie && tie.StartNote !== n) continue;
         const ins = n.ParentStaff.ParentInstrument;
-        const ev = { t, dur: tie ? tie.Duration.RealValue : n.Length.RealValue, midi: n.halfTone + 12 + (ins.PlaybackTranspose || 0), staff: n.ParentStaff.idInMusicSheet };
+        const staff = n.ParentStaff.idInMusicSheet;
+        const ev = { t, dur: tie ? tie.Duration.RealValue : n.Length.RealValue, midi: n.halfTone + 12 + (ins.PlaybackTranspose || 0), staff, hit: struck.has(staff) ? hitOf(n) : null };
         notes.push(ev);
         step.notes.push(ev);
       }
@@ -231,6 +243,13 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     return buses[id];
   };
   const voice = (midi, t, dur, opts) => (piano ? piano.note(midi, t, dur, opts) : snd.note(midi, t, dur, opts));
+  /* A note of the piece: its pitch on the piano, or what it's struck on. */
+  const hits = new Map();
+  const sound = (e, t, dur, opts) => {
+    if (!e.hit) return voice(e.midi + st.transpose, t, dur, opts);
+    const on = hits.get(e.hit.file);
+    return on ? on.hit(t, { ...opts, vol: opts.vol * 4 * e.hit.level, rate: e.hit.rate }) : snd.block(t, opts.vol * 2, opts.dest);
+  };
 
   // Key signature (as written) for each measure and staff, for solfege.
   const keys = [];
@@ -245,14 +264,16 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     });
   }
 
+  const struck = struckStaves(osmd);
   const tl = buildTimeline(osmd);
+  for (const file of new Set(tl.notes.map((n) => n.hit?.file).filter(Boolean))) snd.instrument(file).then((on) => { if (on) hits.set(file, on); });
   const startBpm = tl.tempo[0]?.bpm || 100;
 
   /* The keyboard that lights up: the piece's range, at least two octaves. */
   let kbd = null;
   function makeKeys() {
     if (!kbdBox) return;
-    const ms = tl.notes.map((n) => n.midi + st.transpose);
+    const ms = tl.notes.filter((n) => !n.hit).map((n) => n.midi + st.transpose);
     let lo = ms.length ? Math.min(...ms) : 60;
     let hi = ms.length ? Math.max(...ms) : 72;
     while (hi - lo < 24) { lo--; if (hi - lo < 24) hi++; }
@@ -274,6 +295,8 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     roomForNames();
     osmd.setOptions({ coloringEnabled: st.colors, coloringMode: st.colors ? O.ColoringModes.CustomColorSet : O.ColoringModes.XML, coloringSetCustom: BOOMWHACKER, colorStemsLikeNoteheads: st.colors });
     osmd.updateGraphic();
+    // What's only struck has no color.
+    if (st.colors && struck.size) for (const row of osmd.GraphicSheet.MeasureList) for (const gm of row) if (gm && struck.has(gm.ParentStaff.idInMusicSheet)) for (const se of gm.staffEntries) for (const gve of se.graphicalVoiceEntries) gve.color = () => {};
     osmd.render();
     osmd.cursor.show();
     seekT(pos, true);
@@ -537,7 +560,7 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     boxes.forEach((b, mi) => {
       if (!b) return;
       b.gms.forEach((gm, si) => {
-        if (!gm || !gm.ParentStaff?.isVisible?.()) return;
+        if (!gm || !gm.ParentStaff?.isVisible?.() || struck.has(si)) return;
         const fifths = keys[mi]?.[si] ?? 0;
         const y = o.y + (low.get(gm.ParentStaffLine) ?? gm.PositionAndShape.AbsolutePosition.y + 4) * u + 3;
         for (const se of gm.staffEntries) {
@@ -754,7 +777,7 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
       if (nextNote && nextNote.t === nextT) {
         const d = secAt(tl, Math.min(nextNote.t + nextNote.dur, tl.end)) - secAt(tl, nextNote.t);
         const len = Math.max(0.08, d / sp() - 0.02);
-        voices.push({ when, end: when + len, midi: nextNote.midi + st.transpose, staff: nextNote.staff, stop: voice(nextNote.midi + st.transpose, Math.max(when, snd.now()), len, { vol: 0.22, dest: busFor(nextNote.staff) }) });
+        voices.push({ when, end: when + len, midi: nextNote.hit ? null : nextNote.midi + st.transpose, staff: nextNote.staff, stop: sound(nextNote, Math.max(when, snd.now()), len, { vol: 0.22, dest: busFor(nextNote.staff) }) });
         ni++;
       } else {
         snd.click(Math.max(when, snd.now()), nextClick.accent);
@@ -779,7 +802,7 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
     if (kbd) {
       const n = snd.now();
       const lit = new Map();
-      for (const v of voices) if (v.when <= n && v.end > n && !st.muted.has(v.staff)) lit.set(v.midi, litClass(v.staff));
+      for (const v of voices) if (v.midi !== null && v.when <= n && v.end > n && !st.muted.has(v.staff)) lit.set(v.midi, litClass(v.staff));
       kbd.light(lit);
     }
     raf = requestAnimationFrame(frame);
@@ -885,8 +908,8 @@ export async function openPlayer(host, { xml, title = '', setup = {}, mode = 'te
         const n = snd.now() + 0.02;
         tl.steps[i].notes.forEach((e) => {
           if (st.muted.has(e.staff)) return;
-          voice(e.midi + st.transpose, n, 0.5, { vol: 0.2 });
-          kbd?.flash(e.midi + st.transpose, litClass(e.staff), 500);
+          sound(e, n, 0.5, { vol: 0.2 });
+          if (!e.hit) kbd?.flash(e.midi + st.transpose, litClass(e.staff), 500);
         });
       }
     });

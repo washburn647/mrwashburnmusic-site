@@ -72,6 +72,14 @@ export function hitFrom(xml, key, name) {
   return same || (key >= TAPS[0][0] ? TAPS.findLast(([from]) => from <= key)[1] : hitCalled(name)) || STICKS;
 }
 
+/** What plays one of MIDI's drums (0: it isn't said) for a part called this, on a drum set or by itself: { file (in
+    assets/sounds), level, rate? }. */
+export function strikes(key, name, set) {
+  if (set) return kitFrom(key);
+  const file = hitFrom('', key, name);
+  return { file, level: HITS[file].level };
+}
+
 /** A drum set: each thing in it, from the top of the staff: { n (its line or space, as tune.js has them), a (1:
     the other way to play what's there), name, file (in assets/sounds), rate (how much faster it's played,
     when it's another's recording), level, key (MIDI's), others (MIDI's near it), head (what its note looks

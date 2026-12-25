@@ -26,7 +26,7 @@ async function ready(name, keys) {
 }
 function strike(name, key, t, dur, vol, dest, ring) {
   const hit = struck(name, key), inst = loaded.get(hit ? hit.file : name)?.inst;
-  if (hit) return inst ? inst.hit(t, { vol: vol * 4 * hit.level, dest, rate: hit.rate, dur: ring, release: 0.03 }) : snd.block(t, vol * 2) || (() => {});
+  if (hit) return inst ? inst.hit(t, { vol: vol * 4 * hit.level, dest, rate: hit.rate, dur: ring, release: 0.03 }) : snd.block(t, vol * 2, dest);
   return inst ? inst.note(key, t, dur, { vol: vol * SOUNDS[name].level, dest }) : snd.note(key, t, dur, { vol, dest });
 }
 

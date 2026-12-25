@@ -91,8 +91,8 @@ export function click(t, accent = false, vol = 0.35) {
   o.stop(t + 0.06);
 }
 
-/* Woodblock, for rhythms. */
-export function block(t, vol = 0.7) {
+/* Woodblock, for rhythms. Returns a function that does nothing: it's over at once. */
+export function block(t, vol = 0.7, dest) {
   ac();
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -103,9 +103,10 @@ export function block(t, vol = 0.7) {
   g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
   o.connect(g);
-  g.connect(out);
+  g.connect(dest || out);
   o.start(t);
   o.stop(t + 0.16);
+  return () => {};
 }
 
 export function yes() {
