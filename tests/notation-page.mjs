@@ -7,9 +7,13 @@ import { startMock } from './mock-server.mjs';
 import * as T from '../notation/tune.js';
 
 const NAMES = 'CDEFGAB';
-const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '') + (e.tup ? '3' : '');
-/** Each measure as text: 'D5:24 F#5:24~ r:48' (a length in ticks, ~ tied, a 3 after it in a triplet). */
-export const music = (tune) => tune.measures.map((M) => M.ev.map(say).join(' '));
+const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '');
+/** Each measure as text: 'D5:24 F#5:24~ r:48' (a length in ticks, ~ tied, a 3 after it in a triplet, and 5:4[ ] round
+    five in the time of four). */
+export const music = (tune) => tune.measures.map((M) => {
+  const groups = T.groupsIn(M).map((g) => g?.of.join(':'));
+  return M.ev.map((e, i) => { const is = groups[i], three = is === '3:2'; return `${is && !three && T.groupStarts(e) ? `${is}[` : ''}${say(e)}${three ? '3' : ''}${is && !three && e.tup === 'e' ? ']' : ''}`; }).join(' ');
+});
 /** Each measure's chords: '0D 48A'. */
 export const chords = (tune) => tune.measures.map((M) => M.chords.map((c) => c.t + c.name).join(' '));
 /** 'F#5' as a pitch. */
@@ -58,3 +62,12 @@ export const kept = async (p) => {
 };
 /** Once it's drawn as it is now. */
 export const settled = async (p) => { for (let was = null; ;) { const now = await p.getAttribute('.ns', 'data-drawn'); if (now === was) return; was = now; await p.waitForTimeout(250); } };
+/** Prints it: opens the box, does what's asked there and presses Print, but no print window opens. A PDF would be called what it gives back. */
+export async function printed(p, does = () => {}, open = () => p.click('.ns-head button:text-is("Print")')) {
+  await p.evaluate(() => { window.sent = ''; window.print = () => { window.sent = document.title; dispatchEvent(new Event('afterprint')); }; });
+  await open();
+  await does();
+  await p.click('.ns-printing button:text-is("Print")');
+  await p.waitForFunction(() => window.sent);
+  return p.evaluate(() => window.sent);
+}

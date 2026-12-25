@@ -132,8 +132,9 @@ const back = (p, xml) => p.evaluate(async (x) => { const { toXML } = await impor
 
 test('everything a note can carry is the same after MusicXML and back, and other programs’ ways are read too', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48', { title: 'All of it' });
-  Object.keys(K.MARKS).forEach((k, i) => { const q = T.places(t, at(0, 0), at(2, 3)).filter((x) => !T.isRest(T.at(t, x)))[i]; K.mark(t, q, q, k); });
+  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48 C5:48 D5:48 E5:48 F5:48 G5:48 A5:48 B5:48 C5:48 C5:48 D5:48 E5:48 F5:48', { title: 'All of it' });
+  const places = T.places(t, at(0, 0), at(5, 3)).filter((x) => !T.isRest(T.at(t, x)));
+  Object.keys(K.MARKS).forEach((k, i) => { if (k === 'arpeggiate') T.addPitch(t, places[i], n('E4')); assert.equal(K.mark(t, places[i], places[i], k), true, k); });
   K.mark(t, at(0, 0), at(0, 0), 'fermata');
   K.slur(t, at(0, 0), at(0, 2)); K.slur(t, at(0, 2), at(0, 4)); K.slur(t, at(0, 5), at(1, 1)); K.slur(t, at(2, 0), at(2, 3));
   K.dynamic(t, at(0, 0), 'pp'); K.dynamic(t, at(1, 2), 'ff');
@@ -155,9 +156,9 @@ test('everything a note can carry is the same after MusicXML and back, and other
 <direction><direction-type><wedge type="crescendo"/></direction-type><offset>4</offset></direction><direction><direction-type><dynamics><sfz/></dynamics></direction-type></direction>
 ${note('C', slur('start', 3) + '<lyric><text>Glo</text><elision> </elision><text>ri</text><syllabic>begin</syllabic></lyric>')}${note('D', slur('start', 1))}${note('E', '', '<grace/>')}${note('E', slur('stop', 1))}
 <direction><direction-type><wedge type="stop"/></direction-type></direction>${note('F', slur('stop', 3) + '<lyric number="2"><text>two</text></lyric>')}</measure></part></score-partwise>`);
-  assert.deepEqual(carried(other.tune), ['Glo ri-', '< slur', '< grace', '. two']);
+  assert.deepEqual(carried(other.tune), ['sfz Glo ri-', '< slur', '< grace', '. two']);
   assert.equal(other.tune.clef, 'bass');
-  assert.deepEqual(other.lost, ['some dynamics', 'slurs inside other slurs']);
+  assert.deepEqual(other.lost, ['slurs inside other slurs']);
   await done(p);
 });
 
@@ -165,7 +166,7 @@ test('the studio’s other tools take a tune with marks and words as they do a p
   const p = await page({ viewport: { width: 1200, height: 900 } });
   await p.goto(S.mock.base + '/studio/notation/');
   const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:96', { title: 'Marked' }), plain = toXML(t);
-  Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i]; K.mark(t, q, q, k); });
+  Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i % 8]; K.mark(t, q, q, k); });
   K.slur(t, at(0, 0), at(0, 3)); K.dynamic(t, at(0, 0), 'p'); K.hairpin(t, at(0, 0), at(1, 0), '<'); K.words(t, at(0, 0), 0, 'Oh Su-san-na don’t you cry'); K.grace(t, at(0, 4), n('F5'));
   const got = await p.evaluate(async (files) => {
     const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');
@@ -232,7 +233,7 @@ test('words are typed under the notes: on with Space or a hyphen, back, another 
   await type(p, 'x Escape');
   assert.deepEqual([carried(await kept(p))[6], await p.locator(box).count()], ['. x', 0]);
   await type(p, 'Home k h Enter');
-  assert.equal(await p.getAttribute('.ns-box', 'class'), 'ns-box bad');
+  assert.equal(await p.locator('.ns-box.bad').count(), 1);
   await type(p, 'Escape');
   assert.deepEqual([(await kept(p)).measures[0].chords, await p.locator(box).count()], [[], 0]);
   // The box is where the words are drawn, and stays there as they spread the notes out.
@@ -253,8 +254,14 @@ test('a word or a chord on the page opens with a click or a tap', async () => {
     await p.keyboard.type('one two three');
     await type(p, 'Enter');
     await settled(p);
-    const on = async (words) => { const b = await p.locator('.ns-paper text', { hasText: words }).boundingBox(); await press(p, b.x + b.width / 2, b.y + b.height / 2); await p.waitForSelector('.ns-box input:focus'); return p.inputValue('.ns-box input'); };
-    assert.deepEqual([await on(/^two$/), await on(/^three$/), await on(/^G7$/)], ['two', 'three', 'G7']);
+    const on = async (word) => {
+      const b = await p.locator('.ns-paper text', { hasText: new RegExp(`^${word}$`) }).boundingBox();
+      await press(p, b.x + b.width / 2, b.y + b.height / 2);
+      await p.waitForFunction((w) => document.querySelector('.ns-box input')?.value === w, word);
+      return p.evaluate(() => document.activeElement.matches('.ns-box input'));
+    };
+    // An iPad's keyboard comes for words; a chord has some to tap first.
+    assert.deepEqual([await on('two'), await on('three'), await on('G7')], [true, true, !opts.hasTouch]);
     await p.fill('.ns-box input', 'C');
     await type(p, 'Enter');
     const t = await kept(p);

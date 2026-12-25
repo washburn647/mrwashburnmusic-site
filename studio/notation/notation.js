@@ -1,13 +1,19 @@
 /* Notation Station in the studio: Kyle's tunes, kept on this device as he writes them
    (notation/store.js) and in step with his other devices (sync.js), and the editor
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
-   it before (versions.js). Open MusicXML makes a new tune from a file and says what it couldn't
-   keep. */
+   it before (versions.js). Open and Paste make new tunes from files and from what's copied, and
+   say what couldn't be kept (notation/open.js). */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
-import { newTune, keyName } from '/notation/tune.js';
-import { readTune, KINDS } from '/notation/open.js';
+import { newTune } from '/notation/tune.js';
+import { newRhythm } from '/notation/staves.js';
+import { abouts } from '/notation/found.js';
+import { pickStart, copyOf } from '/notation/starts.js';
+import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
+import { finds } from '/notation/find.js';
+import { mini } from '/notation/mini.js';
+import { paperBook } from '/notation/paper.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
@@ -23,30 +29,37 @@ async function start(tune) {
   location.hash = rec.id;
 }
 
-async function addFile(file) {
-  if (!file) return;
+/* Tunes from files or the clipboard: one is opened, and more go on the list. */
+async function add(got) {
   try {
-    const got = await readTune(file);
-    ({ news } = got);
-    await start(got.tune);
-  } catch (e) {
-    news = e.message;
-    route();
-  }
+    const { tunes: added, news: said } = await got;
+    if (!added.length) return;
+    news = said;
+    if (added.length === 1) { await start(added[0]); return; }
+    for (const tune of added.reverse()) await tunes.put({ id: crypto.randomUUID(), tune, created: Date.now() });
+  } catch (e) { news = e.message; }
+  if (location.hash.length > 1) location.hash = ''; else route();
 }
 
 function list(all) {
   document.body.classList.remove('editing');
   document.title = 'Notation Station · Studio';
-  const file = h('input', { type: 'file', accept: KINDS, hidden: true, onchange: (e) => { addFile(e.target.files[0]); e.target.value = ''; } });
+  const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
+  const ul = h('ul', { class: 'nt-list' }), says = abouts(all.map((r) => r.tune));
+  const row = ({ r, at }) => h('li', { dataset: { id: r.id } },
+    h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled'), at.from ? mini(r.tune, at) : '', h('small', {}, says(r.tune))),
+    h('button', { 'aria-label': `Make a copy of ${r.tune.title || 'Untitled'}`, onclick: () => start(copyOf(r.tune)) }, 'Copy'),
+    confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
-      h('button', { onclick: () => file.click() }, 'Open MusicXML'), file,
+      h('button', { onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file,
+      h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
+      all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
+      h('button', { onclick: async () => { const got = await pickStart(all.map((r) => r.tune)); if (got) start(got.tune); } }, 'New score'),
+      h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),
-    h('ul', { class: 'nt-list' }, all.sort((a, b) => b.updated - a.updated).map((r) => h('li', { dataset: { id: r.id } },
-      h('a', { href: `#${r.id}` }, r.tune.title || 'Untitled', h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`)),
-      confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); })))));
+    finds(all.sort((a, b) => b.updated - a.updated), (some) => ul.replaceChildren(...some.map(row))), ul);
   news = '';
 }
 
@@ -105,6 +118,7 @@ async function freshen() {
   route();
 }
 
+welcome(add, () => !open);
 beforeSync(() => open?.save());
 sync.onPulled(freshen);
 addEventListener('hashchange', route);

@@ -7,8 +7,9 @@
 import { h } from '../dom.js';
 import * as tunes from '/notation/store.js';
 import { toXML } from '/notation/xml.js';
-import { keyName } from '/notation/tune.js';
+import { inShort } from '/notation/staves.js';
 import { sameTune } from '/notation/from.js';
+import { finder } from '/notation/search.js';
 import { sync } from './sync.js';
 
 let list = null;                  // Kyle's tunes, the last one changed first
@@ -31,7 +32,7 @@ const begin = () => (begun ||= load().then(() => {
 
 const fromOf = (r) => `${r.id}.${r.u}`;
 const find = (from) => list?.find((r) => sameTune(fromOf(r), from));
-const fileOf = (r) => Object.assign(new File([toXML(r.tune)], `${r.tune.title || 'Untitled'}.musicxml`, { type: 'application/vnd.recordare.musicxml+xml' }), { from: fromOf(r), tune: r.tune });
+const fileOf = (r) => Object.assign(new File([toXML(r.tune, { tabs: false })], `${r.tune.title || 'Untitled'}.musicxml`, { type: 'application/vnd.recordare.musicxml+xml' }), { from: fromOf(r), tune: r.tune });
 
 /** Asks which tune. Resolves with its file, or null. */
 export async function pickTune() {
@@ -44,11 +45,11 @@ export async function pickTune() {
     const dlg = h('dialog', { class: 'pickdlg', 'aria-label': 'Notation Station', onclose: () => { dlg.remove(); refill = () => {}; resolve(got); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } },
       h('div', { class: 'bar' }, name, search, h('button', { onclick: () => dlg.close() }, 'Cancel')), ul);
     refill = () => {
-      const q = search.value.trim().toLowerCase();
+      const found = finder(search.value);
       name.hidden = !(search.hidden = list.length < 9);
-      ul.replaceChildren(...(list.length ? list.filter((r) => r.tune.title.toLowerCase().includes(q)).map((r) => h('li', {},
+      ul.replaceChildren(...(list.length ? list.filter((r) => found(r.tune)).map((r) => h('li', {},
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); got = fileOf(r); dlg.close(); } },
-          h('span', {}, r.tune.title || 'Untitled'), h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`.replaceAll(' ', '\u00a0')))))
+          h('span', {}, r.tune.title || 'Untitled'), h('small', {}, inShort(r.tune).replaceAll(' ', '\u00a0')))))
         : [h('li', {}, sync.getStatus() === 'syncing' ? 'Loading…' : h('a', { href: '/studio/notation/' }, 'No tunes yet'))]));
     };
     refill();

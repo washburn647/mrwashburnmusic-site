@@ -63,16 +63,22 @@ function onset(buffer) {
   return 0;
 }
 
-/* Play a loaded buffer at time t. rate changes speed and pitch together. */
-function play(s, t, { vol = 1, dest, rate = 1, dur = null, release = 0.05 } = {}) {
-  const c = context();
+/* Play a loaded buffer at time t. rate changes speed and pitch together. dest can be on another
+   audio context (an OfflineAudioContext, to make a file), and it's played there. attack: how long
+   it takes to come in; skip: how much of the start of it to leave out; bend: [[seconds from t, by
+   how many half steps]], for a pitch that slides from each of those to the next; swell: the same for
+   how loud it is, as so many times vol. */
+function play(s, t, { vol = 1, dest, rate = 1, dur = null, release = 0.05, attack = 0.001, skip = 0, bend = [], swell = [] } = {}) {
+  const c = dest && dest.context !== ctx ? dest.context : context();
   const src = c.createBufferSource();
   const g = c.createGain();
   src.buffer = s.buffer;
   src.playbackRate.value = rate;
+  bend.forEach(([at, by], k) => src.playbackRate[k ? 'exponentialRampToValueAtTime' : 'setValueAtTime'](rate * 2 ** (by / 12), t + at));
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol, t + 0.001);
-  const length = (s.buffer.duration - s.start) / rate;
+  g.gain.linearRampToValueAtTime(vol, t + attack);
+  for (const [at, by] of swell) if (at > attack) g.gain.linearRampToValueAtTime(vol * by, t + Math.min(at, dur ?? at));
+  const length = (s.buffer.duration - s.start - skip) / rate;
   let end = t + length;
   if (dur != null && dur < length) {
     g.gain.setTargetAtTime(0, t + dur, release / 3);
@@ -80,7 +86,7 @@ function play(s, t, { vol = 1, dest, rate = 1, dur = null, release = 0.05 } = {}
   }
   src.connect(g);
   g.connect(dest || out);
-  src.start(t, s.start);
+  src.start(t, s.start + skip);
   src.stop(end + 0.05);
   return () => {
     const n = c.currentTime;
@@ -112,7 +118,7 @@ export async function instrument(name, { lo = 0, hi = 127 } = {}) {
   return {
     name,
     label: spec.label,
-    note(midi, t, dur, { vol = 0.25, dest } = {}) {
+    note(midi, t, dur, { vol = 0.25, dest, attack, skip, bend, swell } = {}) {
       let z = nearest(spec.zones, midi);
       if (!loaded.has(z)) {
         load(z.file).then((s) => loaded.set(z, s));
@@ -120,7 +126,7 @@ export async function instrument(name, { lo = 0, hi = 127 } = {}) {
       }
       const rate = 2 ** ((midi - z.midi - (z.tune || 0) / 100) / 12);
       // Same loudness scale as sound.js, where 0.25 is a normal note.
-      return play(loaded.get(z), t, { vol: vol * 3, dest, rate, dur, release: spec.release });
+      return play(loaded.get(z), t, { vol: vol * 3, dest, rate, dur, release: spec.release, attack, skip, bend, swell });
     },
   };
 }

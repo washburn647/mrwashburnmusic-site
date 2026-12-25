@@ -1,5 +1,6 @@
 /* What a staff can sound like: the site's recorded instruments (assets/sounds), and how other
-   programs know them, to write and read in a MusicXML file. Pure, like tune.js. */
+   programs know them, to write and read in a MusicXML file; what a rhythm can be tapped on; and a drum
+   set. Pure, like tune.js. */
 
 /* Each group's sounds, by their names in assets/sounds: what it's called; its General MIDI number
    (from 1) and MusicXML's name for it; and what evens it out, as some were recorded louder. */
@@ -23,6 +24,13 @@ const GROUPS = {
 /** Every sound, by its name in assets/sounds: { name, group, program, xml, level }. */
 export const SOUNDS = Object.fromEntries(Object.entries(GROUPS).flatMap(([group, list]) => Object.entries(list).map(([k, [name, program, xml, level]]) => [k, { name, group, program, xml, level }])));
 
+/** How a sound goes on to the next note without being struck again: 'held', by a bow or a breath; 'plucked', on the
+    same string; or '', when it has to be, as on a piano. */
+export function flows(name) {
+  const { group } = SOUNDS[name] || {};
+  return name === 'pizzicato' || (group === 'Plucked' && name !== 'harp') ? 'plucked' : ['Strings', 'Winds', 'Brass'].includes(group) ? 'held' : '';
+}
+
 /** How loud a staff is unless it says: out of 100, as other programs have it. */
 export const LEVEL = 80;
 
@@ -33,7 +41,7 @@ const PLAYS = [[1, 'piano'], [5, 'electric-piano'], [7, 'piano'], [9, 'glockensp
   [81, 'clarinet'], [89, 'violins'], [97, 'electric-piano'], [105, 'banjo'], [109, 'kalimba'], [110, 'oboe'], [111, 'violin'], [112, 'oboe'], [113, 'piano']];
 /* And what a staff's name says, when nothing else does. */
 const SAYS = [[/piano/i, 'piano'], [/\buke|ukulele/i, 'ukulele'], [/banjo/i, 'banjo'], [/mandolin|dulcimer|guitar/i, 'guitar'], [/fiddle|violin/i, 'violin'], [/viola/i, 'violas'], [/cello/i, 'cello'], [/bassoon/i, 'bassoon'],
-  [/\bbass\b/i, 'bass-pizz'], [/flute|recorder|whistle|piccolo/i, 'flute'], [/clarinet/i, 'clarinet'], [/oboe/i, 'oboe'], [/sax/i, 'tenor-sax'], [/trumpet|cornet/i, 'trumpet'], [/trombone/i, 'trombone'],
+  [/\b(contra)?bass\b/i, 'bass-pizz'], [/flute|recorder|whistle|piccolo/i, 'flute'], [/clarinet/i, 'clarinet'], [/oboe/i, 'oboe'], [/sax/i, 'tenor-sax'], [/trumpet|cornet/i, 'trumpet'], [/trombone/i, 'trombone'],
   [/tuba/i, 'tuba'], [/horn/i, 'horn'], [/xylophone/i, 'xylophone'], [/marimba/i, 'marimba'], [/glock/i, 'glockenspiel'], [/harp\b/i, 'harp'], [/organ/i, 'organ']];
 /** The sound of the instrument a staff is called by, if it's one of these. */
 export const soundCalled = (name) => SAYS.find(([says]) => says.test(name))?.[1];
@@ -43,3 +51,63 @@ export function soundFrom(xml, program, name) {
   const same = Object.keys(SOUNDS).find((k) => SOUNDS[k].xml === xml);
   return same || (program ? PLAYS.findLast(([from]) => from <= program)?.[1] : soundCalled(name)) || 'piano';
 }
+
+/* ---- Drums and the like, which have no notes: only when they're struck ---- */
+
+const TAPPED = {
+  claves: ['Rhythm sticks', 75, 'wood.claves', 0.87], 'log-drum-high': ['Wood block', 76, 'wood.wood-block', 0.44], conga: ['Hand drum', 63, 'drum.hand-drum', 0.41], 'bongo-high': ['Bongo', 60, 'drum.bongo', 0.52],
+  snare: ['Snare drum', 38, 'drum.snare-drum', 0.6], 'bass-drum': ['Bass drum', 36, 'drum.bass-drum', 0.42], tambourine: ['Tambourine', 54, 'drum.tambourine', 0.45], triangle: ['Triangle', 81, 'metal.triangle', 0.45],
+  'finger-cymbals': ['Finger cymbals', 80, 'metal.cymbal.finger', 0.54], 'sleigh-bells': ['Jingle bells', 83, 'metal.bells.sleigh-bells', 0.43], cowbell: ['Cowbell', 56, 'metal.bells.cowbell', 0.68], agogo: ['Agogo bells', 67, 'metal.bells.agogo', 0.59],
+  shaker: ['Shaker', 82, 'rattle.shaker', 0.69], cabasa: ['Cabasa', 69, 'rattle.cabasa', 0.39], guiro: ['Guiro', 73, 'wood.guiro', 0.65], cymbal: ['Cymbals', 49, 'metal.cymbal.clash', 0.47], gong: ['Gong', 52, 'metal.gong', 0.41],
+};
+/** What a rhythm can be tapped on, by its name in assets/sounds: { name, key (its number among MIDI's
+    drums), xml, level }. */
+export const HITS = Object.fromEntries(Object.entries(TAPPED).map(([k, [name, key, xml, level]]) => [k, { name, key, xml, level }]));
+/** What it's tapped on unless the tune says. */
+export const STICKS = 'claves';
+/* What's nearest to each of MIDI's drums (the last that isn't after it), and to what a part's called. */
+const TAPS = [[35, 'bass-drum'], [37, 'claves'], [38, 'snare'], [39, 'claves'], [40, 'snare'], [41, 'conga'], [42, 'shaker'], [43, 'conga'], [44, 'shaker'], [45, 'conga'], [46, 'shaker'], [47, 'conga'], [49, 'cymbal'], [50, 'conga'],
+  [51, 'cymbal'], [54, 'tambourine'], [55, 'cymbal'], [56, 'cowbell'], [57, 'cymbal'], [60, 'bongo-high'], [62, 'conga'], [65, 'snare'], [67, 'agogo'], [69, 'cabasa'], [70, 'shaker'], [73, 'guiro'], [75, 'claves'], [76, 'log-drum-high'], [80, 'triangle'],
+  [82, 'shaker'], [83, 'sleigh-bells'], [85, 'claves'], [86, 'conga']];
+const TAPS_SAY = [[/sticks|clave|castanet/i, 'claves'], [/block|log drum/i, 'log-drum-high'], [/bongo/i, 'bongo-high'], [/snare|side drum/i, 'snare'], [/bass drum|gran cassa/i, 'bass-drum'], [/tambourine/i, 'tambourine'], [/triangle/i, 'triangle'],
+  [/finger cymbal/i, 'finger-cymbals'], [/jingle|sleigh/i, 'sleigh-bells'], [/cowbell/i, 'cowbell'], [/agogo/i, 'agogo'], [/shaker|maraca|egg/i, 'shaker'], [/cabasa/i, 'cabasa'], [/guiro/i, 'guiro'], [/cymbal/i, 'cymbal'], [/gong|tam.?tam/i, 'gong'], [/drum|conga|djembe/i, 'conga']];
+/** The one a staff is called by, if it's one of these; and the nearest to what a file says of a part:
+    MusicXML's name for it, its number among MIDI's drums (0 when there's none) and what it's called. */
+export const hitCalled = (name) => TAPS_SAY.find(([says]) => says.test(name))?.[1];
+export function hitFrom(xml, key, name) {
+  const all = Object.keys(HITS), same = all.find((k) => HITS[k].xml === xml) || all.find((k) => HITS[k].key === key);
+  return same || (key >= TAPS[0][0] ? TAPS.findLast(([from]) => from <= key)[1] : hitCalled(name)) || STICKS;
+}
+
+/** What plays one of MIDI's drums (0: it isn't said) for a part called this, on a drum set or by itself: { file (in
+    assets/sounds), level, rate? }. */
+export function strikes(key, name, set) {
+  if (set) return kitFrom(key);
+  const file = hitFrom('', key, name);
+  return { file, level: HITS[file].level };
+}
+
+/** A drum set: each thing in it, from the top of the staff: { n (its line or space, as tune.js has them), a (1:
+    the other way to play what's there), name, file (in assets/sounds), rate (how much faster it's played,
+    when it's another's recording), level, key (MIDI's), others (MIDI's near it), head (what its note looks
+    like), letter (what writes it) }. */
+export const KIT = [
+  { n: 41, a: 0, name: 'Splash', file: 'kit-splash', level: 0.31, key: 55, others: [52], head: 'x' },
+  { n: 40, a: 0, name: 'Crash', file: 'kit-crash', level: 0.43, key: 49, others: [57], head: 'x', letter: 'B' },
+  { n: 39, a: 0, name: 'Hi-hat', file: 'kit-hihat-closed', level: 0.23, key: 42, others: [54, 69, 70, 82], head: 'x', letter: 'G' },
+  { n: 39, a: 1, name: 'Open hi-hat', file: 'kit-hihat-open', level: 0.34, key: 46, others: [], head: 'circle-x' },
+  { n: 38, a: 0, name: 'Ride', file: 'kit-ride', level: 0.41, key: 51, others: [59], head: 'x' },
+  { n: 38, a: 1, name: 'Ride bell', file: 'kit-ride-bell', level: 0.31, key: 53, others: [56, 67, 68, 80, 81], head: 'diamond' },
+  { n: 37, a: 0, name: 'High tom', file: 'kit-tom-high', level: 0.34, key: 50, others: [48, 60, 62, 65], head: '', letter: 'E' },
+  { n: 36, a: 0, name: 'Middle tom', file: 'kit-tom-high', rate: 0.82, level: 0.36, key: 47, others: [45, 61, 63, 66], head: '', letter: 'D' },
+  { n: 35, a: 0, name: 'Snare', file: 'kit-snare', level: 0.71, key: 38, others: [40, 39], head: '', letter: 'C' },
+  { n: 35, a: 1, name: 'Rim', file: 'kit-cross-stick', level: 0.65, key: 37, others: [31, 75, 76, 77], head: 'x' },
+  { n: 33, a: 0, name: 'Low tom', file: 'kit-tom-low', level: 0.54, key: 43, others: [41, 58, 64], head: '', letter: 'A' },
+  { n: 31, a: 0, name: 'Bass drum', file: 'kit-kick', level: 0.63, key: 36, others: [35], head: '', letter: 'F' },
+  { n: 29, a: 0, name: 'Hi-hat pedal', file: 'kit-hihat-pedal', level: 0.16, key: 44, others: [], head: 'x' },
+];
+/** The one a note is (undefined when there's none there), the nearest to one of MIDI's drums, and which
+    of them some events have. */
+export const inKit = ({ n, a }) => KIT.find((x) => x.n === n && x.a === a);
+export const kitFrom = (key) => KIT.find((x) => x.key === key || x.others.includes(key)) || KIT.find((x) => x.name === 'Snare');
+export const drumsIn = (events) => { const all = new Set(events.flatMap((e) => [...e.p, ...(e.grace || [])]).map(inKit)); return KIT.filter((x) => all.has(x)); };

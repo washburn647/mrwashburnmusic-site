@@ -5,6 +5,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { register, createRequire } from 'node:module';
 import { startMock, fixed } from './mock-server.mjs';
+import { newTune } from '../notation/tune.js';
+import { pack } from '../notation/link.js';
+import { fill } from './notation-page.mjs';
 
 register('./cf-loader.mjs', import.meta.url);
 const W = await import('../worker/index.js');
@@ -40,6 +43,14 @@ test('a step says what it still needs', () => {
     { type: 'mic', check: 'notes', notes: '' }, { type: 'mic', check: 'notes', notes: 'H2' }, { type: 'mic', check: 'chord' }, { type: 'page', link: '/studio/' }, { type: 'page', link: 'https://example.com/' },
     { type: 'question', text: 'Q', answers: [{ text: 'a' }, { text: 'b' }] }, { type: 'question', text: 'Q', answers: [{ text: 'a', right: true }] }];
   for (const s of bad) assert.notEqual(C.stepProblem(s), '', JSON.stringify(s));
+});
+
+test('a music step keeps a tune, which one it was, and what to play along on', async () => {
+  const text = await pack(newTune({ title: 'T' })), step = (s) => C.cleanCourses({ courses: [{ id: 'g', name: 'G', branches: [], tiles: [{ id: 'a', title: 'A', x: 0, y: 0, w: 2, steps: [{ type: 'music', ...s }] }] }] });
+  const kept = (s) => step(s).courses[0].tiles[0].steps[0];
+  assert.deepEqual(kept({ title: 'T', text: 'Slowly', tune: text, from: 'r1.12', on: 'own', wait: true, extra: 1 }), { type: 'music', title: 'T', text: 'Slowly', tune: text, from: 'r1.12', on: 'own', wait: true });
+  assert.deepEqual(kept({ tune: text, from: '../x', on: 'kazoo', wait: true }), { type: 'music', tune: text }, 'nothing to wait on');
+  for (const tune of [undefined, '', 'https://example.com', `${text}<b>`]) assert.match(step({ tune }), /Pick a tune/);
 });
 
 test('notes and what comes next', () => {
@@ -211,6 +222,39 @@ test('the studio: rename, drag, widen, join, add, delete, Undo', async () => {
   await p.click('button:text("+ Branch")');
   await p.keyboard.type('Theory');
   assert.equal((await draftOf(p)).courses[0].branches.length, 5);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+test('a tune in a lesson: it’s there to play along with, waits, and is gone once they go on', async () => {
+  const tune = Object.assign(newTune({ title: 'Buns', key: 0, measures: 2 }), { tab: { is: 'guitar', tuning: 'standard', capo: 0 } });
+  fill(tune, 'E4:48 D4:48 C4:96');
+  const music = { type: 'music', title: 'Hot Cross Buns', text: 'On the thin strings', tune: await pack(tune), on: 'own', wait: true };
+  const draft = { courses: [{ id: 'guitar', name: 'Guitar', icon: '', branches: [], tiles: [{ id: 'buns', title: 'Buns', kind: 'song', x: 0, y: 0, w: 2, next: [], steps: [music, { ...music, tune: `${music.tune.slice(0, -1)}_` }, { type: 'words', text: 'Well done' }] }] }] };
+  const p = await openPage('/courses/');
+  await p.evaluate((d) => localStorage.setItem('studio-courses-draft', JSON.stringify(d)), draft);
+  await p.goto(mock.base + '/courses/?preview#/guitar/buns');
+  await p.waitForSelector('.ns[data-drawn] .ns-now:not([hidden])');
+  assert.deepEqual([await p.locator('.step h2').innerText(), await p.locator('.ask').innerText()], ['Hot Cross Buns', 'On the thin strings']);
+  assert.equal(await p.locator('.ns h1, .ns button:text-is("Edit a copy")').count(), 0);
+  assert.equal(await p.getAttribute('button:text-is("Wait for me")', 'aria-pressed'), 'true');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
+  const next = () => p.getAttribute('.ns-neck .next', 'aria-label'), play = (at) => p.dispatchEvent(`.ns-neck [aria-label="${at}"]`, 'pointerdown', { pointerId: 1, button: 0 });
+  assert.equal(await next(), 'String 4, fret 2');
+  await play('String 4, fret 3');
+  assert.equal(await next(), 'String 4, fret 2', 'not that one');
+  await play('String 4, fret 2');
+  assert.equal(await next(), 'String 4, open');
+  // The next one's tune lost some of its text on the way.
+  await p.click('.foot .go');
+  assert.equal(await p.locator('.ns').count(), 0);
+  await p.waitForSelector('.tune .result:has-text("couldn’t be loaded")');
+  await p.click('.foot button:text-is("Back")');
+  await p.waitForSelector('.ns[data-drawn]');
+  await p.click('.ns-play');
+  await p.waitForSelector('.ns-play:text-is("Stop")');
+  await p.goBack();
+  await p.waitForSelector('.step', { state: 'detached' });
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

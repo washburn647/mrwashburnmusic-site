@@ -166,7 +166,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
   assert.equal(await p.inputValue('.ns-title'), 'From a file');
   await p.click('text=My tunes');
   await p.waitForSelector('.tile');
-  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'From a file', 'Untitled']);
+  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'New rhythm', 'New score', 'From a file', 'Untitled']);
   await p.setInputFiles('input[type=file]', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await p.waitForSelector('.news:has-text("Couldn’t open x.txt")');
   assert.equal((await mine(p)).length, 2);
@@ -176,7 +176,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
 test('only the first tools are out, till More; and the piano has its letters', async () => {
   const p = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
   const seen = () => p.locator('.ns-tools button:visible, .ns-set :is(button, select, summary):visible').evaluateAll((l) => l.map((b) => b.dataset.id || b.getAttribute('aria-label') || b.textContent));
-  assert.deepEqual(await seen(), ['Key', 'Time signature', 'Sound', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
+  assert.deepEqual(await seen(), ['Key', 'Time signature', 'Sound', 'View', 'len-192', 'len-96', 'len-48', 'len-24', 'len-12', 'dot', 'rest', 'flat', 'natural', 'sharp', 'down', 'up', 'erase', 'undo', 'redo', 'More', 'Play']);
   assert.match(await p.locator('.ns-piano').innerText(), /^G\s+A\s+B\s+C\s+D/);
   // All on one line, with nothing off the side of the page.
   assert.equal(new Set(await p.locator('.ns-tools button:visible').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)))).size, 1);
@@ -184,6 +184,7 @@ test('only the first tools are out, till More; and the piano has its letters', a
   await p.tap('.ns-piano [aria-label="C4"]'); await p.tap('.ns-piano [aria-label="F4 sharp"]');
   await p.click('button:text-is("More")');
   for (const id of ['triplet', 'slur', 'chord', 'lyrics', 'rs', 'Transpose', 'Pickup', 'Staff']) assert.ok((await seen()).includes(id), id);
+  assert.ok((await p.locator('.ns-under').boundingBox()).height > 36, 'room to write under the music');
   await saved(p);
   assert.equal(music((await mine(p))[0])[0], 'C4:48 F#4:48 r:96');
   await p.reload();
@@ -240,12 +241,12 @@ test('a shared tune plays from the measure that’s pressed, faster or slower, a
   assert.ok(await where() > heads[1], 'from the second measure');
   // Slower and slower, and it's still going long after it would have ended.
   for (let k = 0; k < 6; k++) await p.click('[aria-label="Slower"]');
-  assert.equal(await p.locator('.ns-rate').innerText(), '40%');
+  assert.equal(await p.locator('[aria-label^="Speed:"]').innerText(), '40%');
   assert.ok(await p.locator('[aria-label="Slower"]').isDisabled());
   await p.waitForTimeout(1300);
   assert.equal(await p.locator('.ns-play').innerText(), 'Stop');
-  await p.click('.ns-rate');
-  assert.equal(await p.locator('.ns-rate').innerText(), '100%');
+  await p.click('[aria-label^="Speed:"]');
+  assert.equal(await p.locator('[aria-label^="Speed:"]').innerText(), '100%');
   await p.waitForSelector('.ns-play:text-is("Play")');
   // Again and again, till it's let go.
   await p.click('button:text-is("Loop")');
@@ -260,8 +261,7 @@ test('a link that’s cut short says so, over the visitor’s own tunes', async 
   const p = await at.page(), link = await pack(everything());
   await p.goto(`${at.mock.base}/notation/#t=${link.slice(0, -30)}`);
   await p.waitForSelector('.news:has-text("That link can’t be opened")');
-  assert.ok(await p.locator('.tile.new').isVisible());
-  await p.click('.tile.new');
+  await p.click('.tile.new:has-text("New tune")');
   await p.waitForSelector('.ns[data-drawn]');
   await at.done(p);
 });

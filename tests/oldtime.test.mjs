@@ -436,6 +436,56 @@ test('what is shown: animals, chords, sheet music (its measure lit), kept on the
   assert.deepEqual(errors, []);
 });
 
+test('the sheet music has tab or fingerings for whoever picks an instrument, still lit as it plays, and opens in Notation Station', async () => {
+  const page = await open('/oldtime/#test-tune');
+  await page.waitForSelector('#play:not([disabled])');
+  await page.click('#v-sheet');
+  await page.waitForSelector('#sheet .sheet-music svg', { timeout: 15000 });
+  const frets = () => page.locator('#sheet .vf-tabnote text').allTextContents(), pick = page.getByLabel('Your instrument');
+  assert.deepEqual([await frets(), await pick.inputValue()], [[], '']);
+  await pick.selectOption('banjo');
+  await page.waitForSelector('#sheet .vf-tabnote');
+  // An open G banjo: D, then G B D B and C E D.
+  assert.deepEqual((await frets()).slice(0, 8), ['0', '0', '0', '0', '0', '1', '2', '0']);
+  // The light goes on both staves of the measure that's playing: the sixth is on the second line.
+  const lit = async () => { await page.waitForTimeout(300); return page.locator('#sheet .lit').boundingBox(); };
+  await page.getByRole('button', { name: 'B 2, C' }).click();
+  await page.waitForSelector('#sheet .lit:visible');
+  const box = await lit(), inside = (all) => all.filter((r) => r.x > box.x && r.x + r.width < box.x + box.width && r.y > box.y && r.y + r.height < box.y + box.height).length;
+  const where = (sel) => page.locator(sel).evaluateAll((l) => l.map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; }));
+  assert.deepEqual([inside(await where('#sheet .vf-notehead')), inside(await where('#sheet .vf-tabnote text'))], [4, 4]);
+  // It's what they play next time too. Fingerings instead, or neither.
+  await page.reload();
+  await page.waitForSelector('#sheet .vf-tabnote', { timeout: 15000 });
+  assert.equal(await pick.inputValue(), 'banjo');
+  await pick.selectOption('whistle');
+  await page.waitForFunction(() => !document.querySelector('#sheet .vf-tabnote') && document.querySelector('#sheet svg'));
+  await pick.selectOption('');
+  await pick.selectOption('mandolin');
+  await page.waitForSelector('#sheet .vf-tabnote');
+  // In Notation Station it's the same, as fast as the recording.
+  await page.getByRole('button', { name: 'Open in Notation Station' }).click();
+  await page.waitForSelector('.ns-view[data-drawn] .vf-tabnote', { timeout: 15000 });
+  const { title, tempo, tab } = await page.evaluate(async () => (await import('/notation/link.js')).unpack(location.hash.slice(3)));
+  assert.deepEqual([title, tempo, tab.is], ['Test Tune', 120, 'mandolin']);
+  await page.goBack();
+  await page.waitForSelector('#sheet .vf-tabnote', { timeout: 15000 });
+  // A clarinet reads it a step higher, and has the tune as it is there, written for them.
+  const sharps = () => page.locator('#sheet .vf-keysignature').first().locator('path').count();
+  await pick.selectOption('');
+  await page.waitForFunction(() => !document.querySelector('#sheet .vf-tabnote') && document.querySelector('#sheet svg'));
+  const was = await sharps();
+  await pick.selectOption('clarinet');
+  await page.waitForFunction((n) => document.querySelector('#sheet .vf-keysignature')?.querySelectorAll('path').length > n, was);
+  assert.equal(await sharps(), was + 2);
+  await page.getByRole('button', { name: 'Open in Notation Station' }).click();
+  await page.waitForSelector('.ns-view[data-drawn]', { timeout: 15000 });
+  assert.match(await page.evaluate(() => location.hash), /&for=clarinet$/);
+  assert.equal(await page.locator('.ns-by').last().textContent(), 'Clarinet in B♭');
+  await page.close();
+  assert.deepEqual(errors, []);
+});
+
 test('slower and faster: the speed, the time and the chords go by at it, and back to as recorded', async () => {
   const page = await open('/oldtime/#soldiers-joy');
   await page.waitForSelector('#play:not([disabled])');

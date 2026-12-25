@@ -52,6 +52,20 @@ test('the Old Time Corner’s parts, chords and form are read from a tune', () =
   const endings = tune({ measures: 9, time: [4, 4] }, { 0: 'G', '2.144': 'D7', 3: 'G', 4: 'C' }, (t) => { T.setEnding(t, 3, 1); T.setEnding(t, 4, 2); t.measures[5].rs = true; t.measures[8].re = true; });
   assert.deepEqual(said(endings), ['A G | G | G / / D7 | G', 'A2 G | G | G / / D7 | C (1-3, 5)', 'B C | C | C | C']);
   assert.equal(partsOf(endings).form.join(' '), 'A A2 B B');
+  // A third is one more, and so is an ending for several times; a repeat played four times is that many in the form.
+  const more = tune({ measures: 8, time: [4, 4] }, { 0: 'G', 5: 'C' }, (t) => { T.setEnding(t, 2, 1); T.setEnding(t, 3, 2); T.setEnding(t, 4, 3); t.measures[5].rs = true; T.setTimes(t, 7, 4); });
+  assert.deepEqual([partsOf(more).form.join(' '), partsOf(more).parts.map((x) => `${x.name} ${x.score || '-'}`)], ['A A2 A3 B B B B', ['A -', 'A2 1-2, 4', 'A3 1-2, 5', 'B -']]);
+  assert.equal(partsOf(tune({ measures: 4 }, { 0: 'G' }, (t) => { T.setEnding(t, 2, 1); T.setEnding(t, 2, 2); T.setEnding(t, 3, 3); })).form.join(' '), 'A A A2');
+
+  // A section he marked is a part by that letter, and so is a coda; one with a name gets a letter of its own.
+  const marked = (more) => tune({ measures: 12, time: [4, 4] }, { 0: 'D', 4: 'G', 8: 'A' }, (t) => { for (const [m, x] of Object.entries(more)) Object.assign(t.measures[m], x); });
+  const form = (more) => { const { parts, form: f } = partsOf(marked(more)); return [f.join(' '), ...parts.map((p) => `${p.name} ${p.chords.length}${p.score && ` (${p.score})`}`)]; };
+  assert.deepEqual(form({}), ['A', 'A 12']);
+  assert.deepEqual(form({ 0: { sec: 'A' }, 4: { sec: 'B' }, 8: { sec: 'Tag' } }), ['A B C', 'A 4', 'B 4', 'C 4']);
+  assert.deepEqual(form({ 0: { sec: 'Verse' }, 4: { sec: 'A' }, 8: { sec: 'D' } }), ['B A D', 'B 4', 'A 4', 'D 4']);
+  assert.deepEqual(form({ 0: { sec: 'A' }, 2: { jump: 'to' }, 4: { sec: 'B' }, 7: { jump: 'dc' }, 8: { sign: 'coda' } }), ['A B A2 C', 'A 4', 'B 4', 'A2 3 (1-3)', 'C 4']);
+  // A stretch in another time says so, a measure at a time.
+  assert.deepEqual(said(tune({ measures: 4, time: [4, 4] }, { 0: 'D', 2: 'G' }, (t) => T.setTime(t, [3, 4], 2))).join(), 'A D | D | 3/4 G | 3/4 G | 3/4 G');
 
   // Beats: a waltz's three, a jig's two, 7/8's own; a measure of its own length says so.
   assert.equal(partsOf(tune({ time: [3, 4] })).beats, 3);
@@ -90,7 +104,8 @@ test('any tune’s chords read back as they are, last as long as its measures, a
       for (let j = R(4); j--;) any().re = true;
       for (let j = R(3); j--;) any().rs = true;
       const m = R(x.measures.length);
-      if (!R(3) && m + 1 < x.measures.length) { T.setEnding(x, m, 1); T.setEnding(x, m + 1, 2); }
+      if (!R(3) && m + 1 < x.measures.length) { T.setEnding(x, m, 1); T.setEnding(x, m + 1, 2); if (R(2) && m + 2 < x.measures.length) T.setEnding(x, m + 2, 3); }
+      if (!R(4)) T.setTimes(x, R(x.measures.length), 1 + R(4));
       if (!R(4) && x.measures[m].ev.length > 1) T.split(x, { m, i: 1 });
       if (!R(5)) T.resize(x, R(x.measures.length), [48, 72, 144, 240][R(4)]);
     });
@@ -241,12 +256,14 @@ test('the Hall of Fame and Lesson pages: a tune comes in, and Update brings it i
   await p.fill('[aria-label="Tune 1 title"]', 'Rabbit');
   await p.press('[aria-label="Tune 1 title"]', 'Tab');
   assert.equal(await p.inputValue('[aria-label="Tune 1 bars"]'), '4');
-  await change(p, 'r1', tune({ title: 'Rabit', measures: 3 }));
+  await change(p, 'r1', tune({ title: 'Rabit', measures: 3 }, {}, (t) => { t.tab = { is: 'guitar' }; }));
   await update(p);
   assert.equal(await p.inputValue('[aria-label="Tune 1 title"]'), 'Rabbit');
   assert.deepEqual([await p.inputValue('[aria-label="Tune 1 bars"]'), await p.getAttribute('[aria-label="Tune 1 bars"]', 'max')], ['3', '3']);
   const [music] = await p.evaluate(() => JSON.parse(localStorage.getItem('studio-fame-draft')).classes[0].inductees[0].music);
   assert.match(music.from, /^r1\.\d+$/);
+  assert.match(music.xml, /<measure number="3">/);
+  assert.doesNotMatch(music.xml, /TAB|<fret>/, 'the music, without its tab');
 
   await p.goto(mock.base + '/studio/lessons/#/library');
   await pick(p, 'button:text-is("From Notation Station")', 'Rabit');
@@ -266,6 +283,31 @@ test('the Hall of Fame and Lesson pages: a tune comes in, and Update brings it i
   await pick(p, '.pickdlg button:text-is("From Notation Station")', 'Rabit');
   await p.waitForSelector('.piecebox .chip:has-text("My rabbit")');
   assert.equal((await pieces()).length, 1);
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});
+
+test('the Courses: a tune is a step of a lesson, on its own instrument when it has tab, and Update brings it in again', async () => {
+  const p = await open('/studio/courses/', { r1: { ...RABBIT, tab: { is: 'guitar', tuning: 'standard', capo: 0 } }, r2: OTHERS.o1 });
+  const step = () => p.evaluate(async () => {
+    const { unpack } = await import('/notation/link.js'), { tune, ...s } = JSON.parse(localStorage.getItem('studio-courses-draft')).courses[0].tiles.find((t) => t.id === 'welcome').steps.at(-1);
+    const { title, measures } = await unpack(tune);
+    return { ...s, from: s.from.split('.')[0], tune: [title, measures.length] };
+  });
+  await p.click('[data-id="welcome"]');
+  await p.click('.adds button:has-text("Music")');
+  assert.equal(await p.locator('.step-card.bad .why:text-is("Pick a tune")').count(), 1);
+  await pick(p, '.step-card button:text-is("From Notation Station")', 'Rabit');
+  await p.waitForSelector('.glance:has-text("Rabit") svg');
+  assert.deepEqual(await step(), { type: 'music', title: 'Rabit', from: 'r1', on: 'own', tune: ['Rabit', 8] });
+  await p.check('label:has-text("Waits for each note") input');
+  await p.fill('.step-card >> nth=-1 >> [aria-label="Title"]', 'Play it');
+  await change(p, 'r1', tune({ title: 'Rabbit', measures: 5 }));
+  await update(p);
+  assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r1', on: 'own', wait: true, tune: ['Rabbit', 5] });
+  await pick(p, '.step-card button:text-is("Another tune")', 'Other 1');
+  await p.selectOption('[aria-label="Play along"]', '');
+  assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r2', tune: ['Other 1', 2] });
   await p.context().close();
   assert.deepEqual(errors.splice(0), []);
 });

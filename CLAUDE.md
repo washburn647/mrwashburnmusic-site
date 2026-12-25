@@ -264,7 +264,7 @@ homepage shows this month at a glance). Read `donate/README.md` first.
 Kyle's old-time tunes to play along with: his recording of each instrument (fiddle, guitar, banjo,
 bass, dulcimer) with its own volume slider, at any speed (`oldtime/stretch.js`, pitch kept), a jam
 of Musician Maker animals or the Music Library's stick figures (each as big as its slider), and the
-form, chords and sheet music following along. Read `oldtime/README.md` first.
+form, chords and sheet music (with tab for the visitor's own instrument) following along. Read `oldtime/README.md` first.
 
 - Kyle adds tunes at `/studio/oldtime/` (recordings, parts and chords, form, timing, MusicXML) and
   publishes them; uploads are kept in the LIVE namespace's object (`otfile`).
@@ -274,7 +274,7 @@ form, chords and sheet music following along. Read `oldtime/README.md` first.
 ## Courses (`courses/`, `studio/courses/`)
 
 Kyle's online lessons, starting with guitar: each course is a map of lessons that branches and
-comes back together, and a lesson is a run of steps (videos, words, questions, places to find on
+comes back together, and a lesson is a run of steps (videos, words, questions, tunes from Notation Station, places to find on
 the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` first.
 
 - Kyle makes the maps his own at `/studio/courses/` and publishes them (`/api/live/courses.json`,
@@ -287,18 +287,23 @@ the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` fi
 
 ## Notation Station (`notation/`, `studio/notation/`)
 
-Kyle's own notation editor: tunes on one staff or several, with chords, words, bowings and other
-marks, repeats and playback, written with the computer keyboard, the mouse or an iPad, as MusicXML.
+Kyle's own notation editor: tunes on one staff or several, rhythms on a line and drums, with chords and
+their shapes, words, bowings and other marks, tab, repeats and playback, written with the computer
+keyboard, the mouse or an iPad, as MusicXML (and ABC and MIDI files, in and out).
 In the studio, and for everyone at `/notation/`, with fewer tools out to begin with. Read
 `notation/README.md` first.
 
 - The editor (`notation/`) knows nothing of the studio: it never imports from `/studio/` (which is
   behind sign-in). The studio's page adds Kyle's list of tunes.
-- Anything a tune can hold goes in `tune.js` (or `marks.js`), the writer (`xml.js`), the reader
-  (`read.js`), a link (`link.js`), playback (`perform.js`) and the tests together, so nothing is
-  lost on the way through.
+- Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`, `tab.js`, `chords.js`), the writer
+  (`xml.js`), the reader (`read.js`), ABC (`abc.js`), a link (`link.js`), playback (`perform.js`) and the
+  tests together, so nothing is lost on the way through.
 - A visitor's tunes stay on their device, and a shared tune is all in its link, after the `#`: never
   send one to the site. What a link's text means can be added to, never changed, so old links open.
+- An activity is a tune given out with only some notes and rhythms to write with: `rules` in `task.js` has the
+  last word on every change in someone's copy. What students write stays on their device.
+- Wait for me hears them play (`ear.js`, through `musician-maker/mic.js`) under the echo videos' mic rules: measured in
+  memory only, never recorded, kept or sent (`tests/notation-mic.test.mjs` checks its code too).
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).

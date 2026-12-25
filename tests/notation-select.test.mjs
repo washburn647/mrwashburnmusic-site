@@ -176,7 +176,7 @@ test('the keyboard selects by the note and the measure; copy, cut, paste, clear,
   await type(p, 'Control+ArrowRight Control+ArrowRight ArrowRight ArrowRight Control+v');
   assert.equal(music(await kept(p))[2], 'D5:48 F#5:48 D5:48 F#5:48');
   // A letter goes where it starts; what only one note can do says so.
-  await type(p, 'Control+a t');
+  await type(p, 'Control+a ,');
   assert.equal(await says(p), 'Pick one note for that');
   await type(p, 'Backspace');
   assert.ok((await kept(p)).measures.every(T.isBlank));

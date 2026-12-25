@@ -10,10 +10,13 @@
    same file tools/pull_live.py writes to courses/courses.json. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanCourses, stepProblem, KINDS, MIC, COLS, ROWS, MAX } from '/courses/clean.js';
+import { cleanCourses, stepProblem, KINDS, MIC, ALONG, COLS, ROWS, MAX } from '/courses/clean.js';
 import { drawMap, across, down, ROW, TALL } from '/courses/map.js';
 import { makeNeck } from '/courses/neck.js';
 import { uploadPicture } from '../pics.js';
+import { pickTune, origin } from '../notation/from.js';
+import { pack, unpack } from '/notation/link.js';
+import { mini } from '/notation/mini.js';
 import { place, add, remove, toggle, addBranch } from './edit.js';
 
 const app = document.getElementById('app');
@@ -21,7 +24,8 @@ const DRAFT_KEY = 'studio-courses-draft';   // /courses/?preview reads this too
 const TAB_KEY = 'studio-courses-tab';
 const KIND_NAMES = { lesson: 'Lesson', song: 'Song', label: 'Branch name' };
 const MIC_NAMES = { tune: 'Tune up', notes: 'Notes', strum: 'Strum on the beat', chord: 'Chord' };
-const STEP_NAMES = { video: '🎬 Video', words: '📝 Words', question: '❓ Question', neck: '🎸 Find it on the neck', mic: '🎤 Mic check', page: '🔗 Site page' };
+const STEP_NAMES = { video: '🎬 Video', words: '📝 Words', question: '❓ Question', neck: '🎸 Find it on the neck', music: '🎼 Music', mic: '🎤 Mic check', page: '🔗 Site page' };
+const ALONG_NAMES = { own: 'Play along: its instrument', piano: 'Play along: piano', bars: 'Play along: bars' };
 const PAGES = ['/museum/', '/oldtime/', '/library/', '/videos/', '/games/', '/radio/', '/help/'];
 const COLORS = ['#5E7D4F', '#C4552D', '#3F78B0', '#8A4F9E', '#B98512', '#2F8A82', '#C2487A', '#7A6552'];
 
@@ -357,7 +361,7 @@ function tilePanel(c, t) {
   ];
 }
 
-const newStep = (type) => ({ type, ...{ question: { text: '', answers: [{ text: '', right: true }, { text: '' }] }, neck: { text: '', shape: 'xxxxxx' }, mic: { check: 'notes', notes: '' } }[type] });
+const newStep = (type) => ({ type, ...{ question: { text: '', answers: [{ text: '', right: true }, { text: '' }] }, neck: { text: '', shape: 'xxxxxx' }, music: { tune: '' }, mic: { check: 'notes', notes: '' } }[type] });
 
 function stepCard(t, s, i) {
   const why = h('small', { class: 'why' });
@@ -375,6 +379,10 @@ function stepCard(t, s, i) {
         s.answers.length > 2 ? h('button', { class: 'icon', 'aria-label': `Delete answer ${n + 1}`, onclick: () => edit(() => { s.answers.splice(n, 1); }) }, '✕') : null)),
       s.answers.length < MAX.answers ? h('button', { onclick: () => edit(() => { s.answers.push({ text: '' }); }) }, '+ Answer') : null],
     neck: () => [f('title', 'Title'), f('text', 'What to find'), neck()],
+    music: () => [f('title', 'Title'), f('text', 'What to do'), s.tune ? glance(s.tune) : null,
+      h('div', { class: 'row' }, h('button', { onclick: async () => takeTune(s, await pickTune()) }, s.tune ? 'Another tune' : 'From Notation Station'), s.from ? origin(s.from, (file) => takeTune(s, file)) : null),
+      s.tune ? choose(s.on || '', [['', 'Just the music'], ...ALONG.map((k) => [k, ALONG_NAMES[k]])], 'Play along', (v) => { if (v) s.on = v; else { delete s.on; delete s.wait; } }) : null,
+      s.on ? check(s.wait === true, 'Waits for each note they play', (on) => { if (on) s.wait = true; else delete s.wait; }) : null],
     mic: () => [f('title', 'Title'), choose(s.check, MIC.map((m) => [m, MIC_NAMES[m]]), 'Listen for', (v) => { s.check = v; if (v === 'chord') s.shape ||= 'xxxxxx'; if (v === 'strum') s.bpm ||= 80; }),
       f('text', 'What to say'),
       s.check === 'notes' ? f('notes', 'Notes', { placeholder: 'E2 A2 D3' }) : null,
@@ -390,6 +398,19 @@ function stepCard(t, s, i) {
     parts(), why);
   look();
   return card;
+}
+
+/* One of Kyle's tunes for a step: with its own instrument to play along on, when it has tab or fingerings. */
+async function takeTune(s, file) {
+  if (!file) return;
+  const { tune, from } = file, text = await pack(tune);
+  edit(() => { if (!s.tune && (tune.tab || tune.holes)) s.on = 'own'; Object.assign(s, { tune: text, from, title: s.title || tune.title }); });
+}
+/* What a tune's text holds. */
+function glance(text) {
+  const el = h('div', { class: 'glance' });
+  unpack(text).then((tune) => el.append(mini(tune), tune.title || 'Untitled'), () => {});
+  return el;
 }
 
 function pickPicture(s) {

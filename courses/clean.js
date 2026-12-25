@@ -12,13 +12,18 @@
    - steps: what the lesson goes through, in order (STEPS below).
    A lesson's id never changes once it's published: a student's stars are kept by it. */
 import { readLink, readPic, PRIVATE } from '../videos/links.js';
+import { cleanFrom } from '../notation/from.js';
 
 export const KINDS = ['lesson', 'song', 'label'];
-export const STEPS = ['video', 'words', 'question', 'neck', 'mic', 'page'];
+export const STEPS = ['video', 'words', 'question', 'neck', 'music', 'mic', 'page'];
 export const MIC = ['tune', 'notes', 'strum', 'chord'];
 export const COLS = 16;   // half columns
 export const ROWS = 80;
 export const MAX = { courses: 12, tiles: 200, branches: 12, steps: 30, answers: 6, next: 12 };
+/* A tune, as the text of its link (notation/link.js), and what a student plays along on (notation/along.js): 'own' is
+   whatever it has tab or fingerings for. */
+const TUNE = /^[az][\w-]{8,24000}$/;
+export const ALONG = ['own', 'piano', 'bars'];
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const NOTES = 200;   // characters of notes
@@ -79,6 +84,7 @@ export function stepProblem(s) {
     const at = readShape(s.shape);
     if (!at || at.every((f) => f < 0)) return 'Tap the right places on the neck';
   }
+  if (s.type === 'music' && !TUNE.test(s.tune)) return 'Pick a tune';
   if (s.type === 'mic') {
     if (!MIC.includes(s.check)) return 'Pick what to listen for';
     const n = readNotes(s.notes);
@@ -107,6 +113,12 @@ function cleanStep(s) {
     });
   }
   if (s.type === 'neck') { put('text', str(s.text, 300)); o.shape = s.shape; }
+  if (s.type === 'music') {
+    put('text', str(s.text, 300));
+    o.tune = s.tune;
+    put('from', cleanFrom(s.from));
+    if (ALONG.includes(s.on)) { o.on = s.on; if (s.wait === true) o.wait = true; }
+  }
   if (s.type === 'mic') {
     o.check = s.check;
     put('text', str(s.text, 300));

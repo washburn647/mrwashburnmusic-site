@@ -6,7 +6,7 @@ import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
-import { music, chords, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, chords, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /** Each line of a tune, as text. */
@@ -32,8 +32,8 @@ function trio() {
 test('a staff goes under his, a second voice on it, and each keeps its own clef, name and notes when another goes', () => {
   const t = trio();
   assert.deepEqual(St.staves(t), [
-    { v: 0, clef: 'treble', name: 'Fiddle', brace: false, two: false, sound: 'violin', level: 80 }, { v: 1, clef: 'treble', name: 'Piano', brace: false, two: true, sound: 'piano', level: 80 },
-    { v: 3, clef: 'bass', name: '', brace: true, two: false, sound: 'piano', level: 80 }]);
+    { v: 0, clef: 'treble', name: 'Fiddle', rhythm: false, struck: false, brace: false, two: false, sound: 'violin', level: 80, tab: null, holes: null }, { v: 1, clef: 'treble', name: 'Piano', rhythm: false, struck: false, brace: false, two: true, sound: 'piano', level: 80, tab: null, holes: null },
+    { v: 3, clef: 'bass', name: '', rhythm: false, struck: false, brace: true, two: false, sound: 'piano', level: 80, tab: null, holes: null }]);
   assert.deepEqual([0, 1, 2, 3].map((v) => St.staffOf(t, v)), [0, 1, 1, 2]);
   assert.equal(St.addStaff(t, 0, { clef: 'alto' }), 1);
   assert.deepEqual(lines(t).map((x) => x.split(' ')[0]), ['C5:48', 'r:192', 'E5:96', 'C4:96', 'C3:96']);
@@ -157,11 +157,11 @@ ${part('P0', 2, treble, '<transpose><diatonic>-1</diatonic><chromatic>-2</chroma
 ${part('P1', 0, '', '', '<note><unpitched/><duration>4</duration></note>')}
 ${part('P2', 0, `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>`, '',
     note('C5', 1, { s: 1 }) + note('E5', 1, { s: 1, more: '<chord/>' }) + note('D5', 1, { s: 1, of: ' print-object="no"' }) + note('E5', 2, { s: 1 }) + back(4) + '<forward><duration>2</duration></forward>' + note('A4', 2, { v: 2, s: 1 }) + back(2) + note('F4', 1, { v: 3, s: 1 })
-    + back(3) + note('C3', 1, { v: 5, s: 2 }) + note('B3', 1, { v: 5, s: 2, more: '<cue/>' }) + note('G2', 2, { v: 5, s: 2 }))}
+    + back(3) + note('C3', 1, { v: 5, s: 2 }) + note('B3', 1, { v: 5, s: 2, more: '<cue/>' }) + note('G2', 2, { v: 5, s: 2 }) + note('G#2', 2, { v: 5, s: 2, more: '<chord/>' }))}
 ${part('P3', 0, treble, '<transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>', note('E4', 4))}</score-partwise>`);
-  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2:96', 'E3:192']);
-  assert.deepEqual([other.tune.key, other.tune.name, other.tune.lines], [0, 'Clarinet', [{ name: 'Piano' }, { voice: 2 }, { clef: 'bass', brace: true }, { clef: 'treble8', name: 'Guitar', sound: 'guitar' }]]);
-  assert.deepEqual(other.lost.sort(), ['a third voice on a staff', 'cue notes', 'the drums', 'the instrument’s transposition']);
+  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'B4:192', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2+Ab2:96', 'E3:192'], 'and two notes on one line of a chord are on two');
+  assert.deepEqual([other.tune.key, other.tune.name, other.tune.lines], [0, 'Clarinet', [{ name: 'Drums', rhythm: true, hit: 'conga' }, { name: 'Piano' }, { voice: 2 }, { clef: 'bass', brace: true }, { clef: 'treble8', name: 'Guitar', sound: 'guitar' }]]);
+  assert.deepEqual(other.lost.sort(), ['a third voice on a staff', 'cue notes', 'the instrument’s transposition']);
   await done(p);
 });
 
@@ -204,6 +204,15 @@ test('by keyboard: a left hand, the staves above and below, a second voice under
   assert.match(await where(p), /^1: /);
   await type(p, '6 b');
   assert.equal(lines(await kept(p)).length, 2);
+  await done(p);
+});
+
+test('a second voice begun under the middle of a triplet begins where that does', async () => {
+  const p = await fresh({ viewport: { width: 1280, height: 900 } });
+  await type(p, '5 d 4 t e f g 5 a ArrowLeft ArrowLeft');
+  assert.equal(await where(p), '0: 0,3');
+  await type(p, 'l 5 b');
+  assert.deepEqual(lines(await kept(p)).map((x) => x.split(' | ')[0]), ['D5:48 E5:163 F#5:163 G5:163 A5:48 r:48', 'r:48 B4:48 r:96']);
   await done(p);
 });
 
@@ -340,9 +349,7 @@ test('Print has every staff, by name; the studio’s tools take the first as the
   const t = trio();
   await p.setInputFiles('input[type="file"]', { name: 'trio.musicxml', mimeType: 'application/xml', buffer: Buffer.from(toXML(t)) });
   await p.waitForSelector('.ns[data-drawn]');
-  await p.evaluate(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
-  await p.click('button:text-is("Print")');
-  await p.waitForSelector('body[data-printed]');
+  await printed(p);
   const names = await p.$$eval('.ns-print text', (l) => l.map((x) => x.textContent));
   assert.deepEqual(['Trio', 'Fiddle', 'Piano'].filter((x) => !names.includes(x)), []);
   assert.equal(await p.locator('.ns-print .staffline').count(), 3);

@@ -1,31 +1,55 @@
 /* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
-   slurs, how loud, the words, and grace notes. Pure, like tune.js, which tidies up after a change. */
-import { at, next, prev, places, before, isRest, tidy } from './tune.js';
+   slurs, slides, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up
+   after a change. */
+import { at, next, prev, places, before, isRest, tidy, into, onDrums } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
-    in. A note has one from each group. */
+    in. A note has one from each group. A link has them by a letter (MARKED in link.js). A scoop
+    slides up into the note, from its grace note if it has one; a tremolo has so many strokes, and
+    what's at the end of a note (AT_END in tune.js) comes last. */
 export const MARKS = {
   staccato: { name: 'Staccato', in: 'articulations', group: 'short' }, tenuto: { name: 'Tenuto', in: 'articulations', group: 'short' },
   accent: { name: 'Accent', in: 'articulations', group: 'strong' }, 'strong-accent': { name: 'Strong accent', in: 'articulations', group: 'strong' },
   'down-bow': { name: 'Down bow', in: 'technical', group: 'bow' }, 'up-bow': { name: 'Up bow', in: 'technical', group: 'bow' },
   'trill-mark': { name: 'Trill', in: 'ornaments', group: 'turn' }, mordent: { name: 'Mordent', in: 'ornaments', group: 'turn' }, turn: { name: 'Turn', in: 'ornaments', group: 'turn' },
   fermata: { name: 'Fermata', group: 'fermata' },
+  scoop: { name: 'Slide in', in: 'articulations', group: 'scoop' },
+  staccatissimo: { name: 'Staccatissimo', in: 'articulations', group: 'short' }, 'detached-legato': { name: 'Portato', in: 'articulations', group: 'short' },
+  'inverted-mordent': { name: 'Inverted mordent', in: 'ornaments', group: 'turn' }, 'inverted-turn': { name: 'Inverted turn', in: 'ornaments', group: 'turn' },
+  harmonic: { name: 'Harmonic', in: 'technical', group: 'harmonic' }, arpeggiate: { name: 'Rolled chord', group: 'arpeggiate' },
+  'tremolo-1': { name: 'Tremolo, one stroke', in: 'ornaments', group: 'tremolo' }, 'tremolo-2': { name: 'Tremolo, two strokes', in: 'ornaments', group: 'tremolo' }, 'tremolo-3': { name: 'Tremolo or roll', in: 'ornaments', group: 'tremolo' },
+  'breath-mark': { name: 'Breath', in: 'articulations', group: 'breath' }, caesura: { name: 'Caesura', in: 'articulations', group: 'breath' },
 };
-export const DYNAMICS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+/** A note's marks from their names, in order: a dot and a line together are one, a portato. */
+export function marksFrom(names) {
+  const has = new Set(names), both = has.has('staccato') && has.has('tenuto');
+  if (both) has.add('detached-legato');
+  return Object.keys(MARKS).filter((k) => has.has(k) && !(both && MARKS[k].group === 'short' && k !== 'detached-legato'));
+}
+/** How loud, from soft to loud; and those that are for the start of a note, and what comes after it. */
+export const DYNAMICS = ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'fp', 'sfp', 'sf', 'sfz', 'fz'];
 
 /* Is a note played here? Not a rest, or one that's only held on from the note before. */
 const struck = (tune, q) => { const p = prev(tune, q); return !isRest(at(tune, q)) && !(p && at(tune, p).tie); };
 /* The notes from a to b; one that's only held on has nothing to mark unless there's no other. */
 function notes(tune, a, b) {
   const list = places(tune, a, b).filter((q) => !isRest(at(tune, q))), played = list.filter((q) => struck(tune, q));
-  return (played.length ? played : list).map((q) => at(tune, q));
+  return played.length ? played : list;
+}
+/* What a mark goes on, of those: chords, to be rolled; the end of the last of them, for a breath; and all of a note that's
+   held over a barline, for a tremolo. */
+function marked(tune, a, b, { group }) {
+  const list = notes(tune, a, b), held = (q) => (at(tune, q).tie ? [q, ...held(next(tune, q))] : [q]);
+  if (group === 'arpeggiate') return list.filter((q) => at(tune, q).p.length > 1);
+  if (group === 'breath') return list.slice(-1).flatMap((q) => held(q).slice(-1));
+  return group === 'tremolo' ? list.flatMap(held) : list;
 }
 const set = (e, key, value) => { if (value === undefined || (Array.isArray(value) && !value.some(Boolean))) delete e[key]; else e[key] = value; };
 
-/** Puts a mark on every note from a to b, or takes it off when they all have it. False when there
-    are no notes. */
+/** Puts a mark on every note from a to b that can have it, or takes it off when they all do. False when there
+    are none. */
 export function mark(tune, a, b, name) {
-  const list = notes(tune, a, b), off = list.every((e) => e.marks?.includes(name));
+  const list = marked(tune, a, b, MARKS[name]).map((q) => at(tune, q)), off = list.every((e) => e.marks?.includes(name));
   for (const e of list) set(e, 'marks', Object.keys(MARKS).filter((x) => (x === name ? !off : e.marks?.includes(x) && MARKS[x].group !== MARKS[name].group)));
   return list.length > 0;
 }
@@ -45,6 +69,21 @@ export function slur(tune, a, b, on = false) {
   return true;
 }
 
+/* The notes from a to b that can slide into the next one, before b. One that's tied slides from where it ends. */
+function slippery(tune, a, b) {
+  const list = onDrums(tune) || tune.rhythm ? [] : places(tune, a, b).slice(0, -1);
+  return list.filter((q) => !at(tune, q).tie && into(at(tune, q), at(tune, next(tune, q))).length).map((q) => at(tune, q));
+}
+/** Do they all? */
+export const slid = (tune, a, b) => { const list = slippery(tune, a, b); return list.length > 0 && list.every((e) => e.slide); };
+/** Each note from a to b slides into the next one; or none of them does, if they all did. False when there's
+    nowhere to slide to. */
+export function slide(tune, a, b) {
+  const list = slippery(tune, a, b), off = slid(tune, a, b);
+  for (const e of list) set(e, 'slide', off ? undefined : true);
+  return list.length > 0;
+}
+
 /** How loud from a note on; the same again takes it off. */
 export function dynamic(tune, pos, how) {
   const e = at(tune, pos);
@@ -60,6 +99,27 @@ export function hairpin(tune, a, b, way) {
 export function grace(tune, pos, x) {
   const e = at(tune, pos);
   set(e, 'grace', x ? [...(e.grace || []), { n: x.n, a: x.a }] : undefined);
+}
+
+/* ---- Fingers ----
+   As they're typed, from the lowest pitch: 0 (an open string) to 5, a thumb (T), a guitar's right hand
+   (p i m a), a finger moved low or high (L2, H3), or - for a pitch with none. */
+
+const FINGER = /[LH]?[0-5]|[TPIMA]|-/gi;
+/** What some typing says: a finger for each pitch, or null when it's something else (or an L, still
+    waiting for its number). */
+export function fingers(text) {
+  const said = text.replace(/\s+/g, ''), list = said.match(FINGER) || [];
+  return list.join('') !== said ? null : list.map((x) => (x === '-' ? '' : /^[pima]$/i.test(x) ? x.toLowerCase() : x.toUpperCase()));
+}
+export const fingersAt = (tune, pos) => { const list = at(tune, pos).fing || []; return list.map((x) => x || '-').join(''); };
+/** Puts them on a note ('' takes them off). False when that's not what they are. */
+export function finger(tune, pos, text) {
+  const e = at(tune, pos), list = fingers(text);
+  if (!list) return false;
+  set(e, 'fing', list.slice(0, e.p.length));
+  tidy(tune);
+  return true;
 }
 
 /* ---- Words ---- */

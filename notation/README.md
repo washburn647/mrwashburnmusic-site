@@ -1,8 +1,10 @@
 # Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
-needs one, with chord symbols, words, slurs, bowings and other marks, dynamics, repeats, first and
-second endings and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
+marks, dynamics, repeats, endings, sections, D.C., D.S. and codas, another key, time
+signature, tempo or clef along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
+the site's other tools (and Noteflight, MuseScore), as ABC, the text that tune sites use, and as MIDI files.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -12,9 +14,19 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   and what changes notes takes that. What changes measures takes the tune, and changes every line.
 - `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
   staves and second voices. A second voice with nothing in it is let go when he leaves it.
-- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills…), slurs,
-  dynamics and hairpins, grace notes and words. It goes with the note when it's moved, copied,
-  barred again or played over.
+- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills, tremolos, breaths…), slurs,
+  slides, dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
+  barred again or played over. When a barline cuts the note, a breath stays where it ends and a tremolo is on all of it.
+- `form.js`: the shape of a tune: where its sections start, the signs and words that send players
+  back and on, double bars, words over a staff, and the order its measures are played in.
+- `names.js`: what the notes are called and their colors, worked out from the tune. `tab.js`: which
+  string and fret each one is on. `holes.js`: which holes a recorder or a tin whistle covers for it.
+  `chords.js`: the shapes for its chords, and how they're drawn; `shapes.js`: the row of them over the
+  music. `look.js`: the View menu, which has all of these.
+- `readers.js`: a tune as somebody reads it: one player's part, for what they play, or written for a clarinet
+  or anyone else in a band or an orchestra.
+- `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
+  a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -22,31 +34,55 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `read.js`: a MusicXML file as a tune (`fromXML`), with what it couldn't keep, in words. It takes
   what other programs write: several parts, two voices on a staff, clefs that change, and instruments
   written higher or lower than they sound, which come in as they sound.
+- `abc.js`: ABC as a tune (`fromABC`, by way of `read.js`), a tune as ABC (`toABC`), and which tunes are
+  in a text (`tunesIn`).
+- `midifile.js`: a MIDI file as a tune (`fromMidi`), all of it or some of its parts (`midiParts`), and a tune as a
+  MIDI file (`toMidi`). `smf.js` has the bytes of one.
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
-  word under a finger. `lines.js` keeps it to four measures a line (fewer on a narrow screen), so the
-  lines stay put while he types, and cuts a line in half when that's too much to fit.
+  word under a finger. `lines.js` keeps it to so many measures a line, four unless he says (fewer on a
+  narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
+  fit. A section, or a coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
+  tempos (`setSigns`, `untangle`), and draws the slides, a tremolo's strokes, breaths and caesuras, and a tab's hammer-ons
+  and pull-offs, itself (`drawJoins`). What every page that draws music needs put right is in `loadOSMD`
+  (`lesson/score.js`): key signatures in modes, endings, and chords that come in while a note's held.
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords and words are typed in, over the music.
+- `box.js`: the box that chords, words, fingers and frets are typed in, over the music, and the ones for another clef, key, time
+  signature or tempo. `piano.js`: the keys along the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
+  and whole rhythms, a drum set's drums, or the few notes of an activity.
+- `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
+  copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
+  `found.js`: how much is right, on the music and in words.
+- `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
+  what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
-  how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
+  how loud, slurs, slides and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
   tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
 - `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
-  out so that none drowns another, and which is nearest to what another program's file asks for.
+  out so that none drowns another, and which is nearest to what another program's file asks for; what a
+  rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
-- `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
-  pages. The print window can save them as a PDF.
+- `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
+  a QR code that opens the tune if that's asked for; and worksheets. `cards.js`: measures as cards to cut out.
+  `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
+- `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
+  which the Recorder uses too).
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
   not Safari, so not an iPad). The button isn't there where it can't.
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
-- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link, its QR code
-  and the MusicXML file. `view.js` is a tune someone shared: to read, play at any speed and print.
-- `page.js`, `page.css`, `mini.js`, `open.js`: the public page, its tiles, and opening a file.
+- `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
+  to copy or send, a picture, an MP3, the MusicXML and MIDI files and the ABC. A press on the code fills the screen
+  with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
+  speed and print. `along.js` is what they can play along on, under it, and `ear.js` hears what they play of their own. `big.js` puts it all over the whole
+  screen, and `cover.js` covers up measures there.
+- `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
+  copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
+  `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -55,7 +91,7 @@ A to G write a note, near the last one and as the key signature reads; Shift add
 before. 2 to 7 are lengths, 32nd to whole (4 an eighth, as in MuseScore and Finale), for the next
 note, or for the one picked. As in Noteflight, `[` and `]` make the note just written shorter and
 longer, `.` dots it, `,` ties it on, K puts a chord over it (Space the next beat, Tab the next
-measure) and Space is a rest. T is a triplet, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
+measure), Shift with K suggests them all, and Space is a rest. T is a triplet, `;` any other group like one, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
 Ctrl or ⌘ an octave), P plays from the start, or from the measure of the note picked.
 
 Typing over notes keeps their rhythm, unless he picks another length first, and what they carry
@@ -64,17 +100,24 @@ Typing over notes keeps their rhythm, unless he picks another length first, and 
 S slurs the note just written to the one before (again after the next note, and it grows), the one
 picked to the next, or all that's selected; when that's slurred already, it takes it off, as every
 mark does. V and N are up and down bow, H a fermata, `<` and `>` hairpins, Shift with S, N, V, O and
-T staccato, tenuto, accent, strong accent and trill (as in MuseScore); the Marks row has them all,
-and the dynamics. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
+T staccato, tenuto, accent, strong accent and trill (as in MuseScore), Shift+R a tremolo or a drum roll, and `'` a breath
+after the note, or after all that's selected. The Marks row has the ones that are wanted most, and the dynamics; the
+others are in a menu at its end, **More**. A rolled chord takes two notes or more. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
 before the note he's on; `/` twice takes its grace notes off.
+
+`\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
+slides up into the note, from its grace note if it has one, or else from nowhere. Both are in the Marks row.
 
 Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
 goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
-syllable to a note (`Oh Su-san-na`). A click or a tap on a word or a chord opens it.
+syllable to a note (`Oh Su-san-na`). I types fingers over them, and goes on by itself once a note has
+one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a, L2 and H3 (a low second finger, a high
+third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
 
 L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
 Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
-and picks a note of either voice. The Staff menu has these, and the staff's name and clef, another
+and picks a note of either voice. The Staff menu has these, and the staff's name and clef (a guitar's treble
+and a bass's bass clef are an octave down, with a little 8 under them, since what's written is what's heard), another
 staff under it, a left hand (a bass staff joined to it) and taking it out. Copying, transposing by an
 octave and playing what's selected are for the line he's on; Transpose to a key is for all of them.
 
@@ -87,16 +130,382 @@ the start of a measure whole measures take the place of whole measures, with the
 With the mouse, dragging along the music selects, a double click takes the measure, and Shift and
 a click selects up to there (on the note he's on, it adds a note to it). A finger does the same,
 or is held down for the measure, and the round grips change what's selected. Two piano keys
-pressed together, there or on a MIDI keyboard, are a double stop.
+pressed together, there or on a MIDI keyboard, are a double stop, and Shift with a click on one adds
+it to the note before.
 
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
 
+## Triplets, fives and the rest
+
+T starts a triplet of the length that's picked (or the next shorter one there's room for) with the note he's on as its
+first, and in one it lets it go. When notes are selected it's of those: three eighths, or a quarter and an eighth; six
+eighths are two; five alike are a five.
+
+- **`;`** opens a box for the others, as does the bracket in the Marks row or a press on the number over one: 5, 6, 7 and 9,
+  and where the beat's in threes, 2 and 4. Any other can be typed: `5`, or `7:8` for seven in the time of eight (when that
+  isn't said, `usual` in `tune.js` has what musicians take it to be). In one already, it changes how many there are in the
+  same time.
+- **What's in one** is as long as the rest of it, unless he picks a length first or changes a note's: a quarter and an
+  eighth, a dotted eighth. Whatever there's room for before it ends.
+- They come and go whole, so one that a barline would cut is let go. Letting go keeps every note there's room for, over
+  rests that come after it too.
+- An event a group starts on has `tup: 's'` for a triplet, or `'5:4'`. Its notes are written `d` long and `len` ticks to the
+  nearest one; `moments` has when they really start, for playing and for files. A group inside another can't be written, and a
+  file with one says so.
+
+## Playing it in
+
+**Play it in** (Shift with P), or **Tap it in** on a rhythm or a drum set, counts a measure and then
+writes what he plays: on the piano, the neck, the drums or a MIDI keyboard, by the letters, or by tapping a
+rhythm on Space or the pad (on a melody, that's the last note again, to put the right letters over
+afterwards, which keeps the rhythm). It starts at the line, or the note he picked, and goes over what's
+there as far as he plays; with something selected it stops at the end of that. The chords and the other
+staves play along, as slowly as the Sound menu says. Two measures of nothing and it stops by itself. It's
+all one thing to undo.
+
+- **Nobody plays exactly on the beat** (`dictation.js`), so for each beat how far off his notes would be
+  from a rhythm is weighed against how usual that rhythm is. Playing that's always early or late, as it
+  is with a wireless speaker, is found and taken off. A quick tap is a beat, with rests after it; a note
+  that's held is as long as it's held. Eighths that swing are written even, and turn on the tune's swing
+  if it's the first music in it.
+- Afterwards, until he does something else, a row says whether there are sixteenths or triplets in it. A press
+  on either writes it again from what he played, with those or without. **Try again** goes back to before it.
+- It was tuned with thousands of rhythms played unsteadily by a program: with every note 15 ms off, about
+  what a good player is, nearly all measures come out as they were meant; at 30 ms, easy ones do. Do that
+  again after changing what's usual there.
+
+## The shape of a tune
+
+The Form row has these. What starts a measure goes on the one the next note is in; what ends one, on
+the one just written; with something picked, both are for that.
+
+- **Section** (M) starts one, with the next letter; the letters after it move along, and close up
+  when one is taken off. A click on a letter calls it something else ("Chorus"). In the Old Time Corner
+  a section is a part.
+- **Text** (W) is over the note he's on: "rit.", "Gently". Typing "Fine", "D.C. al Fine" or "Coda" there
+  puts on the sign for it, so it's played.
+- **𝄋, 𝄌, D.C., D.S., Fine, To 𝄌** and a double bar. A D.C. says "al Fine" or "al Coda" by itself, once
+  there's one to go to. It's played as musicians do: back once, with the repeats left out (the last
+  ending, if there are endings), to the Fine, or from To Coda to the coda.
+- **3., 4.** are more endings, after the 1. and 2. beside the repeats, and **1×** is how many times through a repeat
+  goes, up to nine: more than two is written over it ("3×"). A measure pressed into two endings is in one for
+  both ("1.2."). Each ending goes back until the last time, by itself. The engraver reads only the first number of an
+  ending, and plays any repeat twice, so `loadOSMD` in `lesson/score.js` puts that right for every page that
+  draws music.
+- **New line** (Enter) starts a line of music there. The View menu has how many measures go on a line,
+  4 unless he picks another (`per`): fewer when that's too many to fit, and on a narrow screen.
+- **From here** has the key, time signature and tempo from that measure to the next change, and the clef from the
+  note he's on, or only for what he selected, with the one it was in after that. Another
+  time signature bars the notes again up to there. The row over the music has what the tune starts in.
+- **A click or a tap on a clef, a key, a time signature or a tempo** in the music opens a box to change it, right there:
+  from that measure (or note) on, as in From here. What it was before that takes the change off. A time signature can
+  be typed too, any there is (`11/8`, or just `34`).
+- A change of clef (a measure's `clefs`) is for a staff, both voices of it, from a time on. The notes stay as they sound,
+  or go octaves when they'd be off the new clef's page. It's drawn, and written in a file, in front of the next note, so one in the middle
+  of a held note waits for the end of it. A drum set is all of a staff.
+- **Start one here**, under Measure, puts a barline before the note he's on and bars what comes after again, for a MIDI
+  file, or something played in, with its barlines a beat off. What's before it stays as it was; when that's less than a
+  measure, it's the pickup.
+
+Sections, text and changes go along when measures are added and taken out, and are kept in the file
+and the link. A file that has another time signature for a measure or three has crooked measures, not
+changes.
+
+## Under the music
+
+There's a place for more verses, or where a tune is from, under the last line of music. It's on the
+printed page (in two columns when the lines are short) and in a shared tune, and in the file, the ABC
+and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 characters at most.
+
+## ABC
+
+**Open MusicXML, MIDI or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
+of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC or
+links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is
+in Share.
+
+- ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
+  a line or in the middle of one, quotes that are words, fingers or how loud and not chords, a `-` between two
+  different notes for a slur. A reel, a jig or a waltz that doesn't say how fast it is goes at a usual
+  speed for one. What a tune says of itself (source, book, notes, other titles) goes under the music.
+- What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
+  knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`; a five in the time of
+  four is `(5:4:5`, since not everyone takes `(5` for that; and fp, sfp, sf and fz, which it has no signs for, are words
+  under the staff. Tab, swing, colors and volumes don't go along. It was checked
+  with thousands of tunes there and back, and with another program's reader (abcjs), which is worth doing again after a
+  change to it.
+
+## MIDI files
+
+A MIDI file only says when each key goes down and comes up, so how that's written has to be worked out (`midifile.js`).
+When one has more than two parts, a box lists them, each with a button to hear it: they tap the ones they want, eight at
+most, or open them all. **MIDI**, in Share, is the tune as it plays: repeats taken, eighths swung, a track for each staff.
+
+- **When and how long** are each the likeliest of the places there are (`dictation.js` has where a note begins, as for what's
+  played in; `measured` has where it ends). Files that programs make are read to the letter. In ones somebody played, notes a
+  little early or late go where they were meant to, and fingers that let go early or late don't make rests or ties.
+- **What a file doesn't say** comes from the notes: a pickup, the key when there's none (or only C, which some programs always
+  say), what each note is called, the clef, a pianist's two hands, a second voice where something's held, swing, staccato
+  and grace notes.
+- **What can't be kept is said**: a tempo that never settles, words with no notes to go under, staves after the eighth, and rhythms
+  that weren't played to a click, which are only roughly right. The barlines are where the file has them (Start one here,
+  under Measure, moves them).
+- It was checked by sending thousands of tunes and several hundred whole scores out and back, as they're written and as
+  though they'd been played by hand, and with two hundred files from other places. Do it again after a change to it: 99 in 100
+  measures came back just as they were, and 96 in 100 of those played by hand (12 thousandths of a second off, give or take).
+
+## A new score
+
+**New score**, beside New tune and New rhythm, has the staves ready for a piano, a guitar with its tab, a
+choir, Orff instruments, a band and others (`STARTS`), each with its clef, name and sound. At `/notation/` each
+has an address (`#new-orff`). When some of their own tunes are for other players than those, they come first:
+"Like Winter Song" has the same staves, key, time and tempo, with nothing on them. A tune can be copied whole,
+too, from its place on the list.
+
+## Finding a tune
+
+With more than eight tunes, a box over the list finds them by their title, who wrote them, their words,
+or their key and time signature ("dorian", "6/8"). Two or more notes find the tunes with those in a row,
+wherever they are, and show them there, in blue: letters (D F# A; just F is sharp or not), do re mi, or
+how a rhythm is said (du du-de du, ta ti-ti ta). Barlines don't stop them, a note that's tied over is
+one, and a rest stops only a rhythm. The box that the studio's other tools pick a tune in looks the same way.
+
+## For teaching
+
+The View menu shows, under every note, its letter, do re mi (do is the key's), how its rhythm is said
+(du de, or ta ti-ti) or how it's counted, one of those at a time, and colors the notes as Boomwhackers
+are. They're never typed: they follow the notes. They're the tune's own, so they're in its link and on
+its printed page, but a file's music has none of them, only a note of which were on. In a shared tune
+they're the reader's to change. The size of the music is there too, and stays with the device.
+
+Share has **Picture**, the music alone for a slide: with something selected, only those measures, which
+the buttons over a selection have as well. Print has a page with a QR code, to hear and slow down at
+home, and cards.
+
+**Present**, in the editor and on a shared tune, is for a projector: the music, as it's shown, with nothing else
+round it. On a computer it takes the whole screen (F leaves that and goes back to it, Escape closes it), and
+the screen stays awake.
+
+- **It's as big as fits** (`fit` in `view.js`): all of the tune and the words under it; or the tune alone, with a full
+  line of it on two if need be. When that would be too small to read across a room there are pages, with at
+  least two lines on each. The arrows, Page Up and Page Down, or a clicker turn them, and as it plays they turn
+  by themselves. The size in the View menu is only for that time; a press on it has it as big as fits again.
+- **Cover** hides what's tapped, a measure or the title, for a class to sing it from memory. One more covers another
+  one anywhere, All covers them all, and then the arrows or a clicker show them one after another. As it plays
+  covers each one as the music gets to it, so they read ahead.
+
+## Playing along
+
+**Play along**, on a shared tune and on the big screen, has an instrument out under the music (`along.js`): a piano, as
+much of one as the tune takes; bars, like a xylophone with only the tune's notes on it, colored and named as the
+notes are; or what they've said they play in View, its neck or its fingerings, big. A drum set has its pads. Just the
+music leaves it more room. What sounds is lit as it plays, a piano's left hand in green, and what comes next has a ring on it.
+
+- They can play it too: by a tap, by the letters on a computer (the nearest one with that name; on the big screen F is
+  for the full screen), or with a MIDI keyboard or drums.
+- **Wait for me** has the music stay where it is until they've played what's next, however long that takes. All of a chord
+  has to be played, in any order. What isn't it does no harm. A tap on a measure waits there, Loop keeps to those
+  measures, and Play lets them hear it from there.
+- **Mic**, beside it, listens to a real instrument or a voice, in any octave, and one of a chord's notes is enough.
+  The button fills with how loud it is, and has the name of a note that isn't the one (as a clarinet or a horn reads
+  it). For a recorder, or with just the music, Wait for me turns it on by itself.
+- **It's measured in memory only, on the device: never recorded, kept or sent.** The microphone closes when the button,
+  Wait for me or Play along is turned off, when the big screen comes up and when they go to something else.
+- `ear.js` has Musician Maker's listener (`musician-maker/mic.js`) for the pitch and for when a sound begins. A note
+  that's still ringing isn't the same one again: that takes a new beginning, a drop in the sound and a rise, or that note
+  swelling. When there's no one pitch, as with a glockenspiel or a class, what got louder as something began is the note.
+  Tried on the site's own recordings, tongued, bowed and plucked, it follows a tenth of a second after each note begins, and
+  misses about one in a hundred. It can go one early when a long note swells and the same one is next.
+- The address has what's out (`&on=bars`), so a link can come with it. Otherwise it's as they last had it, on that device.
+
+## Activities
+
+**Make an activity**, in Share, gives a tune out to be written in, with only what's picked for it: what to
+do, in words; the notes (do re mi and the like where the key has them, the tune's own, or any, pressed on a
+small piano or the drums); the rhythms, which are whole figures for a rhythm; what's written already that
+stays (the measures with something in them, only their rhythm, or none of it); and how many measures, to 32
+or as many as they like. It has a link and a QR code of its own. Try it opens it as they'll have it.
+
+- **Whoever opens it writes in a copy**, on `/notation/`, with only those notes and rhythms out: a bar for
+  each note, as on a xylophone with the others taken off, and colored and named as the View menu has the
+  tune. A letter, a press on the staff and a note that's pulled go to the nearest there is. There's room
+  for what fits in a measure, and nothing ties over into the next.
+- **Their copy stays on their device**, with what it can be written with (`task`, `kept`). The link opened there
+  again has the ones already begun, by the name they put on each, and a new one. Theirs is shared as any
+  tune is, and that link is a plain tune.
+- **`rules` in `task.js` has the last word.** The editor asks it where the next note goes and what fits, but
+  whatever a change was made with, one that breaks a rule is taken back, and it says why (`wrong`).
+- How it's set up is kept with the tune (`task`), for the next time, and goes to Kyle's other devices with
+  it, but isn't in the tune's own link, a file or ABC.
+- **By ear**, the first thing the box asks, has them write down the tune itself: all of it; its notes, with its
+  rhythm there on one line; or its rhythm, on one line in whole figures. The notes and rhythms that takes are always
+  out, and he can add more. He picks the measures they're shown: the first, to begin with, when there are more
+  than four. One they'd have no way to write (notes together, a note held over a barline, a triplet or the like)
+  is always shown.
+  **Listen** (L) plays the tune, **Measure 3** (M) the measure the next note's for, or those that are selected,
+  and **Play mine** (P) what they have. The band's on the whole measure as it plays, so it doesn't give the rhythm away.
+  **Check** (Enter) marks each measure that has something in it: right when it sounds the same, however it's written, or
+  only its rhythm, or its notes. A mark goes when its measure is changed. The answer is in their copy's `task`, not its
+  music.
+- **The link to what they wrote by ear says how much of it is right** (`found`), as the box they share it from tells them.
+  Pasting in a class's links lists each student's, and **Copy results** has them all to paste in a spreadsheet. Opened, theirs
+  has the marks on the music until it's changed. They aren't on the big screen, where a room would see them.
+- **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
+  or all of them, or print them as a book without keeping any.
+
+## On paper
+
+**Print** opens a box with the pages as they'll come out. It has the whole tune, or what's selected; with
+more than one staff, every part together, one player's (`partOf` in `staves.js`: a piano's two hands are one),
+or a page for each; as it's written, or for one of a band's or an orchestra's instruments, or a page for every one
+of them (below); the music as big as keeps it to the fewest pages, or a size he picks; and a **QR code** that opens the
+tune, where the link is short enough. Enter prints it, and the print window can save it as a PDF.
+
+**Worksheet** has a line for a name at the top, and something to fill in: a line under each note for its
+letter, do re mi, how its rhythm is said or how it's counted; a recorder's or a whistle's holes to color;
+or the notes themselves, to be written on the empty staff from their names. Everything else the tune shows
+is there too, so a recorder's fingerings with blank letters are a worksheet as well. **Answers** adds the
+same page filled in.
+
+**Cards** are its measures to cut out, one, two or four to a card and up to 16 cards to a page: only the
+notes, each measure once, without the empty ones. A rhythm has no line. **Backs** puts the same card on
+the other side of the paper with what its notes are called, or a recorder's fingerings, for printing on
+both sides (turned over like the page of a book, "long edge").
+
+**Print a book**, over the list in the studio and under it at `/notation/`, takes several tunes, in the
+order they're picked (All takes the rest, from A to Z, or those the search finds). As many go on a page as
+fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it, and who
+each is by.
+
+## Tab
+
+The View menu puts a tab under the staff he's on, for a guitar, banjo, ukulele, mandolin, fiddle, bass
+or mountain dulcimer, with its tuning and a capo, which are written over it when they aren't the usual
+ones. The staff sounds like that instrument then. A tab is the same notes, so it follows them.
+
+- **Where a note goes is worked out** (`places` in `tab.js`): low on the neck, open strings first, the
+  hand moving no more than it has to, and one that's held on stays where it was. A note that's put on
+  a string stays on that one (`str`, as fingers are kept). That counts only for the instrument and tuning
+  it was done for (the staff's `strung`), and is there again when the tab goes back to those.
+- **A banjo is tuned for the key** as old-time players do it, when its tab is chosen and when the tune
+  goes to another key: open G for G and A, double C for C and D, sawmill for the modal tunes in G and A,
+  with a capo on 2 for A and D. One that he has tuned or put notes on stays as it is.
+- **Typing on it**: a click or a tap on a string opens a box there. A digit is written at once, as long
+  as the length that's picked, and the next digit goes to the next note; after a 1 it can be the rest of
+  10 to 19 (Space first, for a new note). ↑ ↓ go to another string of the same note, for a chord; ← →
+  and Space go along; Ctrl or ⌘ with ↑ ↓ puts the note on another string that has it; W H Q E S T
+  are the lengths, `[` `]` `.` `,` as ever, and on a dulcimer `+` is the half fret (6+). Slides go in as they're
+  read, `2/4` and `/5`, and a capital H or P between two frets hammers on or pulls off (`joining` in `box.js`).
+- **Notes that are joined are on one string**: a slide, with a finger down all the way if there's room (so not from or
+  to an open string), and a slur, which is a hammer-on or a pull-off (`joins`). A fiddle's slurs are bowed, so they
+  aren't. Nor are the slurs in a tune written without a tab, or for a fiddle, when someone reads it as tab for a guitar
+  (`bowed`).
+- **Neck** has the instrument along the bottom, with its strings in the tab's order and its frets
+  numbered as the tab has them. A tap writes that note on that string, two at once are played together,
+  and Shift with a click adds to the note before. It lights the note he's on, and what's playing.
+- **A fiddle's tab** has fingers: 0 to 4, with L or H for one that's lower or higher than it usually goes
+  (L2 and H3, as people type them). Which finger goes by the note's letter, so G♯ on the D string is H3 and
+  A♭ is L4. A finger that's typed goes where the key has it (2 on the A string is C♯ in D, and L2 in G);
+  then `+` and `-`, or ±, move it. What's above first position isn't on it.
+- **A dulcimer's frets** skip notes, and are said as its players count them. A note there's no fret for
+  (or that's below the lowest string of anything) isn't on the tab.
+
+In a file a tab is a second staff of its part, as other programs have it, and theirs comes in as the
+tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
+without it. In a shared tune it's the reader's to choose, under the name of what they play.
+
+## Fingerings
+
+In the same list as the tabs are a recorder's fingerings (soprano or alto), and a tin whistle's (in D): a
+picture under each note of the holes it covers, below its name if that's shown and above the words. They're
+the Baroque (English) ones, and `holes.js` has them all; a pinched thumb, or one of the two little holes, is
+half filled. A note that's held on has none, nor has one the instrument can't play. They're for the notes as
+they're written, as these sound an octave higher. A staff has these or a tab, sounds like a flute with them,
+and keeps them (`holes`) in the link and the file as it does a tab.
+
+## For a band and an orchestra
+
+A tune's notes are kept as they sound. In a shared tune's View menu, in Print, and over the sheet music in the Old Time
+Corner, it can be written for a flute, a clarinet, a saxophone, a trumpet, a horn, a trombone, a tuba, a violin, a viola
+or any of the others (`READERS` in `readers.js`), so that whoever plays it from that sounds right with everyone else.
+
+- **It's in their clef and their key**, chords and all, never with more than six sharps or flats, and in the octave
+  that has the fewest notes out of a student's reach. The reach is what sight-reading contests ask of a school band
+  (their level 4), and first position on strings. A double bass's sounds an octave lower than it's written, as always.
+- **What's only for another instrument isn't there**: tab, fingerings, chord shapes, a violin's fingers, a bow.
+- **Whose part**: with several staves, someone who picks what they play has that instrument's own part, by what the
+  staff is called or sounds like, or else the tune; and someone who picks a part has it as its player reads it, a
+  clarinet's in B♭. Either can be changed. It still all plays, and the band goes along their part.
+- **What they've picked is in the address** after the tune (`&for=clarinet&part=1`), a tab or fingerings too, so a link
+  copied from there opens the same way, and so does the QR code on a printed part. The tune, and a copy to edit, are as
+  they came.
+- **Print** has a page for every band or string instrument at once, or for each part, for its own player. A PDF of one
+  has the player in its name.
+
+## Chord shapes
+
+The View menu shows a shape for each of the tune's chords over the music, for a guitar, ukulele, banjo,
+mandolin or piano, with a tuning and a capo. As the tune plays, the chord it's on is lit, and a tap
+plays one.
+
+- **The usual one comes first**, found by `music-tools/shapes.js`, which the Chord Finder uses too: in
+  standard tuning the one in every chord book, and in any other the easiest to play. With a capo they're
+  the shapes to play from it, under the chords' own names. D/F♯ has the F♯ at the bottom, where the
+  instrument has a bass.
+- A tap in the editor opens the others there are for that chord, and a place to type one: a fret, or x,
+  for each string from the lowest (x32010, or 10 12 12 11 10 10). One he picks is kept with the tune
+  (`own`); the rest are found again each time.
+- They begin with the tuning and capo of the tab for the same instrument, if there is one. A banjo's
+  are for the key, and go with it as its tab does.
+- They're on the printed page under the title, in a picture, and in the link. A file only has a note of
+  them, for here. In a shared tune they're the reader's to choose.
+
+## Arranging
+
+The Arrange menu suggests chords for a tune and writes parts to go with it, for what's selected or for all
+of it. Each is one thing to undo.
+
+- **Chords** (Shift with K): the few of the key that most tunes need, or the others too. If his own stop well
+  before the end, it goes on from there. Every half measure (a whole one in 3/4, a beat in 2/4) is weighed
+  with each chord: how the notes fit it, where in its section it is, and which chords come before and
+  after. `harmony.js` has the weights, which were found by trying them on the chords that some thousand dance
+  tunes, and the songs everyone knows, are played with: the songs come out as they're usually played nine tenths
+  of the time. Try them on some again after changing any.
+- The chord box has the four that fit there best. A tap writes one and plays the measure, and the box stays for
+  another. On a touch screen the keyboard stays away till he taps the field.
+- **Parts** go on a staff of their own under the tune: roots and fifths for a bass, as low as one plays; the chords, moving as
+  little as they can, for a piano's left hand; the tune's rhythm a third from it, or a sixth, a fourth or a
+  fifth where that's in the chord; or a drone on home and the fifth for a xylophone, together (a bordun) or in
+  turn. A bass line and a left hand need chords, and write them if there are none. One asked for again goes
+  over the one there was. When chords are suggested again they go by the tune, not by these.
+
+## Rhythms and drums
+
+**New rhythm** beside New tune starts four measures on one line, with no key. Under Clefs in the Staff
+menu, **Rhythm** shows any staff that way: only what its rhythm is, tapped on rhythm sticks, or another
+of the things in the Sound menu. Its notes keep their pitches, so pressed again it's a melody again.
+
+- Along the bottom are whole figures to tap in, the ones there are in that time signature, about in the
+  order they're learned, with what each is said like when the View menu shows that. One goes in at the red
+  line, in one step to undo. On a computer Q writes a quarter, and E H W S an eighth, half, whole and
+  sixteenth; with Shift, a rest.
+- **Drum set** is a clef. A note there is one of `KIT`'s, where most books and programs have it, and
+  nothing else can be written. The pads are along the bottom, and those pressed together are struck
+  together. By letter, F is the bass drum, C the snare, G the hi-hat, B the crash and E D A the toms;
+  `#` is the other way to play one (an open hi-hat), ↑ ↓ go from one drum to another. An open hi-hat
+  rings till the next hi-hat. Another clef's notes become the drums nearest to them.
+- A key has nothing to do with either, so transposing leaves them alone, and music with only those has
+  none to set.
+- In a file they're unpitched notes, as other programs have them, with each thing struck named by its
+  MIDI drum. Another program's part for drums comes in as a drum set, or as a rhythm when it's all on
+  one thing. In ABC they're `clef=perc` with a `drummap`. A file or ABC has only a rhythm's rhythm.
+
 ## Sound
 
 The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
-guitar, a piano, a ukulele or nobody); swing; and how it's played back: slower or faster, on a loop,
-with clicks, and a measure of them first. The first three are the tune's own, kept in its file (as
+guitar, a piano, a ukulele or nobody); swing; a round; and how it's played back: slower or faster, on a loop,
+with clicks, and a measure of them first. All but the last are the tune's own, kept in its file (as
 other programs have them, apart from who plays the chords) and its link, and undone like anything
 else. A staff that's named Fiddle sounds like one, unless it has had another sound picked for it.
 
@@ -104,10 +513,40 @@ The chords go boom-chuck, as the time signature does: the bass has the root and 
 what's under the slash, then the root), two to the measure in 4/4, and a strum comes after each. They
 start with the first chord, change wherever the next one is written, and ring on the tune's last note.
 
-Swing is for eighths in time signatures of quarters and halves. Triplets stay even.
+Swing is for eighths in time signatures of quarters and halves. Triplets and the like stay even.
+
+Everybody waits a beat after a caesura, and a breath is taken out of the end of its note. A tremolo's strokes are as fast
+as it says, and three are as fast as hands go. fp and sfp drop at once, on what can (`swell`): a bowed, blown or sung note
+gets louder and softer as it's held, under a hairpin too.
+
+A slide glides at the end of its note, and what's slid or slurred into isn't plucked, bowed or tongued again: it comes
+in under the end of the one before (`flows` in `sounds.js` says how, `SOFT` in `play.js`). A piano, a harp or
+bars can't do either, so a slide there runs through the notes between.
 
 In a shared tune the menu is the listener's: turning the tune down to play it over the chords
 changes nothing for anybody else, nor in a copy they make.
+
+**A round** has two, three or four voices, so many measures apart, each going through it so many times. How far
+apart starts as what sounds best: every measure is weighed with those that would be sung with it.
+
+- A number over the staff is where the first voice has got to when each one comes in: with a pickup, on theirs.
+  In a file it's a number in a circle, and what the round is is in a field of our own.
+- Only the first staff is sung that way. The other staves, the chords and the clicks go along with it till the
+  last voice is done. Nothing is held at a fermata or stops at a caesura, or the voices would part.
+- Each voice has a band going along with it, in its number's color. The page follows the first that's still
+  singing. What's selected plays by itself.
+
+**Loop** goes round the tune. In the editor it's what's selected that plays, and goes round: whole
+measures with the chords and the other staves, and anything less by itself. In a shared tune, with Loop
+on, a press on a measure goes round that one. Handles at its ends take in more (or a mouse dragged over
+some does), and a press somewhere else takes it there, as long as it was. **Faster each time** goes round
+5% faster every time, up to full speed.
+
+**An MP3** is in Share (of what's selected, when something is) and in a shared tune's Sound menu (of
+what's looped). It's as the tune sounds just then, at the speed it's playing and with the same clicks;
+the box it opens in can change those, and has it up to six times through. It's made on the device, a
+good deal faster than it plays (`render` in `play.js`), and has its title and composer in it for a
+music app to show.
 
 ## For everyone
 
@@ -141,9 +580,13 @@ there's something in it; after that, on their tunes.
   Lesson pages have From Notation Station beside their file button. It gives them the tune as a
   MusicXML file, and `from` (`<id>.<version>`) to keep with it, so they can link back to the tune
   and show Update once it has changed. Update keeps what's set in the tool (a name, a picture).
+- **A step of a lesson** in the Courses takes the tune itself, as a link has it (`courses/steps.js` shows it with
+  `view.js`), so it has its tab and fingerings, and playing along.
 - **The Old Time Corner's chords** (`studio/oldtime/tune.js`): the title, key, parts, chords and form
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-public`,
-`-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-slides`, `-tuplets`, `-staves`, `-rhythm`, `-form`,
+`-teach`, `-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-along`, `-ear`, `-mic`, `-abc`, `-midi`, `-search`,
+`-starts`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
+`tests/notation-page.mjs` is what they share.

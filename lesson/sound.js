@@ -1,22 +1,29 @@
 /* Sounds for the lesson pages, scheduled on the audio clock so rhythms stay
    steady. Recorded instruments (assets/sounds) share this context; when they
-   can't load, the tones made here stand in. */
+   can't load, the tones made here stand in. A sound sent to a dest on another
+   context (an OfflineAudioContext, to make a file) is made on that one. */
 
 import * as samples from '/assets/sounds/samples.js';
 
 let ctx = null;
 let out = null;
 
+/* What every sound goes through on its way out of an audio context. */
+export function way(c) {
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -12;
+  comp.ratio.value = 4;
+  const g = c.createGain();
+  g.gain.value = 0.8;
+  g.connect(comp);
+  comp.connect(c.destination);
+  return g;
+}
+
 export function ac() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12;
-    comp.ratio.value = 4;
-    out = ctx.createGain();
-    out.gain.value = 0.8;
-    out.connect(comp);
-    comp.connect(ctx.destination);
+    out = way(ctx);
   }
   // An iPad calls it interrupted after a call, or once it has been locked.
   if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume();
@@ -26,11 +33,11 @@ export function ac() {
 export const now = () => ac().currentTime;
 
 /* A gain node to group voices (one per part), so parts can be muted and mixed. */
-export function bus(level = 1) {
+export function bus(level = 1, dest) {
   ac();
-  const g = ctx.createGain();
+  const g = (dest || out).context.createGain();
   g.gain.value = level;
-  g.connect(out);
+  g.connect(dest || out);
   return g;
 }
 
@@ -39,9 +46,10 @@ export const midiFreq = (m) => 440 * 2 ** ((m - 69) / 12);
 /* A plucked, piano-like tone. Returns a function that stops it early. */
 export function note(midi, t, dur, { vol = 0.25, dest } = {}) {
   ac();
+  const c = (dest || out).context;
   const f = midiFreq(midi);
-  const g = ctx.createGain();
-  const lp = ctx.createBiquadFilter();
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.setValueAtTime(Math.min(f * 8, 12000), t);
   lp.frequency.exponentialRampToValueAtTime(Math.min(f * 3, 8000), t + 0.4);
@@ -54,8 +62,8 @@ export function note(midi, t, dur, { vol = 0.25, dest } = {}) {
   g.gain.exponentialRampToValueAtTime(vol * 0.12, t + ring);
   g.gain.setTargetAtTime(0.0001, Math.max(t + 0.05, end - 0.12), 0.03);
   const oscs = [['triangle', 1, 1], ['sine', 2, 0.35], ['sine', 3, 0.12]].map(([type, mult, level]) => {
-    const o = ctx.createOscillator();
-    const og = ctx.createGain();
+    const o = c.createOscillator();
+    const og = c.createGain();
     o.type = type;
     o.frequency.value = f * mult;
     og.gain.value = level;
@@ -68,7 +76,7 @@ export function note(midi, t, dur, { vol = 0.25, dest } = {}) {
   lp.connect(g);
   g.connect(dest || out);
   return () => {
-    const n = ctx.currentTime;
+    const n = c.currentTime;
     g.gain.cancelScheduledValues(n);
     g.gain.setTargetAtTime(0.0001, n, 0.02);
     oscs.forEach((o) => { try { o.stop(n + 0.1); } catch { /* already stopped */ } });
@@ -76,26 +84,28 @@ export function note(midi, t, dur, { vol = 0.25, dest } = {}) {
 }
 
 /* Metronome click. */
-export function click(t, accent = false, vol = 0.35) {
+export function click(t, accent = false, vol = 0.35, dest) {
   ac();
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
+  const c = (dest || out).context;
+  const o = c.createOscillator();
+  const g = c.createGain();
   o.type = 'square';
   o.frequency.setValueAtTime(accent ? 2000 : 1500, t);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol * (accent ? 1 : 0.6), t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
   o.connect(g);
-  g.connect(out);
+  g.connect(dest || out);
   o.start(t);
   o.stop(t + 0.06);
 }
 
-/* Woodblock, for rhythms. */
-export function block(t, vol = 0.7) {
+/* Woodblock, for rhythms. Returns a function that does nothing: it's over at once. */
+export function block(t, vol = 0.7, dest) {
   ac();
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
+  const c = (dest || out).context;
+  const o = c.createOscillator();
+  const g = c.createGain();
   o.type = 'sine';
   o.frequency.setValueAtTime(1150, t);
   o.frequency.exponentialRampToValueAtTime(720, t + 0.05);
@@ -103,9 +113,10 @@ export function block(t, vol = 0.7) {
   g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
   o.connect(g);
-  g.connect(out);
+  g.connect(dest || out);
   o.start(t);
   o.stop(t + 0.16);
+  return () => {};
 }
 
 export function yes() {

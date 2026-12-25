@@ -8,8 +8,8 @@
 .ns-composer { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; border: 0; border-radius: 10px; padding: 9px 8px; background: transparent; text-align: right; }
 .ns-title:hover, .ns-title:focus, .ns-composer:hover, .ns-composer:focus { background: #fff; outline: none; }
 .ns-set { margin: 8px 0 12px; }
-.ns-set select, .ns-set input { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 7px 10px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-height: 40px; box-sizing: border-box; }
-.ns-set select:focus-visible, .ns-set input:focus-visible { outline: 2px solid var(--ink); }
+.ns-set select, .ns-set input, .ns-along-by select { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 7px 10px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-height: 40px; box-sizing: border-box; }
+.ns-set select:focus-visible, .ns-set input:focus-visible, .ns-along-by select:focus-visible { outline: 2px solid var(--ink); }
 .ns-set select[aria-label="Key"] { width: 142px; }
 .ns-set select[aria-label="Pickup"] { width: 148px; }
 .ns-set button { min-height: 40px; }
@@ -22,14 +22,46 @@
 .ns-paper { position: relative; margin: 0 10px; min-height: 200px; pointer-events: none; }
 .ns-paper * { pointer-events: none; }
 .ns-paper svg { display: block; }
-.ns-band, .ns-line, .ns-now, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
+.ns:not([data-drawn]) .ns-paper::after { content: 'Opening…'; position: absolute; inset: 80px 0 auto; text-align: center; opacity: 0; animation: ns-opening .3s .4s forwards; }
+@keyframes ns-opening { to { opacity: 1; } }
+/* The chords' shapes, over the music (shapes.js): the top of the same page. */
+.ns-chords { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 12px 14px 0; border-radius: 18px 18px 0 0; background: #fff; color: #000; }
+.ns-chords:not([hidden]) + .ns-sheet { border-radius: 0 0 18px 18px; }
+.ns-chords p { margin: 0 10px 0 6px; font: 17px "Times New Roman", Times, serif; }
+.ns-chords svg { display: block; fill: currentColor; }
+.ns-chords > button { padding: 5px 4px; border-radius: 10px; background: none; box-shadow: none; color: inherit; }
+.ns-chords > button.on { background: #CFE0F2; }
+.ns-chords > .ns-menu { position: static; }
+.ns-chords > .ns-menu > .ns-ways { grid-template-columns: repeat(4, auto); justify-content: start; width: max-content; padding: 8px; }
+.ns-chords > .ns-menu > .ns-ways button { padding: 4px 6px; background: #F6F1E4; }
+.ns-chords > .ns-menu > .ns-ways button[aria-pressed="true"] { background: var(--ink); }
+.ns-ways input { grid-column: 1 / -1; min-width: 0; min-height: 44px; border: 0; border-radius: 10px; font: inherit; color: inherit; text-align: center; letter-spacing: .12em; background: #fff; }
+/* What to do, in an activity (task.js). */
+.ns-ask { margin: 0 0 10px; padding: 10px 16px; border-radius: 14px; background: #CFE0F2; color: #22384E; font-size: 18px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* What's under the music. */
+.ns-under { display: block; box-sizing: border-box; width: calc(100% - 16px); margin: 14px 8px 0; padding: 8px 12px; border: 0; border-radius: 10px; font: 17px/1.45 "Times New Roman", Times, serif; color: #000; background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; overflow: hidden; cursor: text; user-select: text; -webkit-user-select: text; }
+textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline: none; }
+.ns.few .ns-under:placeholder-shown { display: none; }
+/* The tools would cover the line being typed. */
+.ns:has(textarea.ns-under:focus) .ns-foot { position: static; }
+.ns-band, .ns-line, .ns-now, .ns-voice, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
 .ns-marks div { margin: 0; background: #CFE0F2; border-radius: 8px; }
-.ns-grip { position: absolute; z-index: 1; width: 44px; height: 44px; margin: -12px 0 0 -12px; border-radius: 50%; background: radial-gradient(circle, var(--blue) 8px, transparent 9px); touch-action: none; cursor: ew-resize; }
+/* What stays as it is in an activity. */
+.ns-stays div { background: #ECE8DC; }
+/* How the measures they wrote by ear are. */
+.ns-found div { background: #FADFBF; }
+.ns-found .right { background: #CDE6CB; }
+.ns-found span { position: absolute; top: calc(100% + 2px); left: 0; right: 0; font-size: 15px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; color: #8A5A1C; }
+.ns-found .right span { color: #2F6B36; }
+.ns-grip { position: absolute; z-index: 1; width: 44px; height: 44px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50%; background: radial-gradient(circle, var(--blue) 8px, transparent 9px); box-shadow: none; touch-action: none; cursor: ew-resize; }
 .ns-band { background: #CFE0F2; border-radius: 8px; pointer-events: auto; touch-action: none; cursor: ns-resize; }
 .ns-line { background: #C46A5A; border-radius: 3px; animation: ns-blink 1.1s steps(1) infinite; }
 .ns.second .ns-line { background: #4E8A54; }
 .ns.second .ns-band { background: #CDE6CB; }
-.ns-now { background: #F6DFA6; border-radius: 8px; }
+.ns-now, .ns-voice { background: #F6DFA6; border-radius: 8px; }
+.ns-voice.v2 { background: #C6E3C4; }
+.ns-voice.v3 { background: #F6CDD6; }
+.ns-voice.v4 { background: #D7D1F2; }
 @keyframes ns-blink { 60% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .ns-line { animation: none; } }
 .ns-ghost, .ns-quick { border-radius: 50%; background: var(--blue); opacity: .55; transform: translate(-50%, -50%) rotate(-20deg); }
@@ -38,14 +70,35 @@
 .ns-callout button { height: 42px; padding: 0 14px; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; white-space: nowrap; }
 .ns-box { position: absolute; z-index: 3; margin: 10px 0 0 10px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); cursor: default; }
 .ns-box input { width: 66px; font: 600 17px "Fredoka", system-ui, sans-serif; border: 0; border-radius: 9px; padding: 5px 8px; color: var(--ink); background: #fff; outline: none; }
+.ns-box input.long { width: 190px; }
+.ns-box input.short { box-sizing: border-box; width: 50px; text-align: center; }
 .ns-box.bad input { background: #F8D9D2; }
+/* The chords that fit, to tap. */
+.ns-fits { display: flex; gap: 2px; }
+.ns-fits button { width: auto; min-width: 42px; padding: 0 8px; font-size: 17px; font-weight: 600; background: #46614F; }
+.ns-box .ns-fits button[aria-pressed="true"] { background: #CFE0F2; color: var(--ink); }
+/* On a string of a tab, as big as what it covers, and its buttons under the strings. */
+.ns-frets { padding: 0; background: none; }
+.ns-frets input { box-sizing: border-box; width: 34px; height: 24px; padding: 0; border-radius: 6px; font-size: 16px; text-align: center; box-shadow: 0 0 0 2px var(--ink); }
+.ns-frets span { position: absolute; top: var(--down); left: 17px; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); }
+.ns-frets button { height: 36px; }
 .ns-box button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
+/* Another clef, key or time signature, under the one that was pressed on. */
+.ns-signs { box-sizing: border-box; display: grid; grid-template-columns: repeat(var(--across), 1fr); width: 316px; max-width: calc(100% - 20px); }
+.ns-signs.clefs { --across: 4; }
+.ns-signs.keys { --across: 7; }
+.ns-signs.times { --across: 6; }
+.ns-signs > .ns-fits { display: contents; }
+.ns-signs .ns-fits button { width: auto; min-width: 0; height: 42px; padding: 0 6px; font-size: 16px; white-space: nowrap; }
+.ns-signs.clefs button:nth-child(n+5), .ns-signs > div { grid-column: 1 / -1; }
+.ns-signs > div button { flex: auto; }
+.ns-signs input.short { width: 100%; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
 /* What he's told shows over the bottom of the music, and takes no room when there's nothing to say. */
 .ns-status { position: absolute; bottom: calc(100% + 8px); left: 16px; max-width: calc(100% - 64px); margin: 0; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: #F6F1E4; pointer-events: none; }
 .ns-status:empty { display: none; }
 .ns-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; }
-.ns-tools + .ns-tools { margin-top: 6px; }
+.ns-tools:not([hidden]) ~ .ns-tools { margin-top: 6px; }
 .ns-tools > span { display: inline-flex; gap: 3px; }
 .ns-tools > .ns-go { margin-left: auto; }
 .ns-tools button, .ns-tools summary { min-width: 38px; height: 44px; padding: 0 5px; border-radius: 10px; display: inline-grid; place-items: center; font-size: 19px; line-height: 1; touch-action: manipulation; }
@@ -54,50 +107,127 @@
 .ns-tools .ns-play { min-width: 56px; }
 .ns-tools.small { column-gap: 10px; }
 .ns-tools.small button { min-width: 37px; padding: 0 3px; }
+.ns-tools.small button:is([data-id="section"], [data-id="text"], [data-id="line"]) { font-size: 16px; padding: 0 9px; }
+.ns-tools > span > select { appearance: none; -webkit-appearance: none; width: 37px; height: 44px; margin: 0; padding: 0 0 0 9px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-tools > span > select:disabled { opacity: .35; }
+.ns-tools button:is([data-id="dc"], [data-id="ds"], [data-id="fine"], [data-id="to"]) { grid-auto-flow: column; font: italic 700 18px "Times New Roman", Times, serif; padding: 0 7px; }
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-menu summary::-webkit-details-marker { display: none; }
-.ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
+.ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
 .ns-menu > div button { justify-content: start; box-shadow: none; white-space: nowrap; font-size: 16px; }
+.ns-menu.on summary { background: var(--ink); color: #F6F1E4; }
+/* The marks he needs less often, most of them by name. */
+.ns-menu > .ns-less { grid-template-columns: repeat(2, auto); gap: 3px; padding: 8px; }
+.ns-tools.small .ns-less > button { grid-auto-flow: column; place-content: center start; gap: 8px; padding: 0 12px 0 6px; }
+.ns-less > button svg { width: 30px; }
+.ns-less span { grid-column: 1 / -1; display: flex; gap: 3px; }
+.ns-tools.small .ns-less span button { flex: 1; place-content: center; }
 .ns-menu.down summary { min-height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; }
 .ns-menu.down > div { top: 46px; bottom: auto; left: 0; right: auto; z-index: 4; }
 .ns-menu.down > div button { min-height: 44px; padding: 0 12px; text-align: left; }
 .ns-menu.down > div input { box-shadow: inset 0 0 0 1px #CFC7B2; margin-bottom: 4px; }
 .ns-clefs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-bottom: 4px; }
-.ns-clefs button:last-child { grid-column: 1 / -1; }
+.ns-clefs button:nth-child(5), .ns-clefs button:nth-child(6) { grid-column: 1 / -1; }
+.ns-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-top: 4px; }
+.ns-menu.down > div .ns-parts button { background: #F6F1E4; }
 .ns-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 .ns-menu.down .ns-keys button { min-width: 52px; text-align: center; font-weight: 600; }
 /* What it sounds like (mix.js): a line for each staff and the chords, and how it's played back. */
 .ns-menu > .ns-sound { gap: 8px; width: max-content; padding: 12px; }
-.ns-mix { display: grid; grid-template-columns: 170px 120px; gap: 8px 12px; align-items: center; }
-.ns-mix.many { grid-template-columns: auto 170px 120px; }
+.ns-mix { display: grid; grid-template-columns: minmax(170px, 1fr) 120px; gap: 8px 12px; align-items: center; }
+.ns-mix.many { grid-template-columns: auto minmax(170px, 1fr) 120px; }
 .ns-mix span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-mix select { min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
+.ns-mix select, .ns-look select, .ns-here select, .ns-here input { box-sizing: border-box; min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
 .ns-menu > div .ns-mix input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; accent-color: var(--ink); }
-.ns-mix .ns-swing { grid-column: 1 / -1; }
+.ns-mix .ns-wide { grid-column: 1 / -1; }
+.ns-round { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
+/* Another key, time or tempo from a measure on. */
+.ns-menu > .ns-here { gap: 6px; width: max-content; padding: 10px; }
+.ns-here .ns-tempo input { flex: 1; }
 .ns-how { display: flex; flex-wrap: wrap; gap: 6px; }
 .ns-how span { flex: 1 0 100%; display: flex; gap: 6px; }
-.ns-menu > div .ns-how button { flex: 1; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
+.ns-menu > div .ns-how button { flex: 1 0 auto; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
 .ns-menu > div .ns-how button[aria-pressed="true"] { background: var(--ink); }
-.ns-how .ns-rate { font-variant-numeric: tabular-nums; }
+.ns-rate { font-variant-numeric: tabular-nums; }
+/* What's shown with the notes, and how big it all is (look.js). */
+.ns-menu > .ns-look { grid-template-columns: repeat(2, 1fr); gap: 5px; width: max-content; padding: 10px; }
+.ns-menu > div.ns-look button { min-width: 88px; height: 44px; padding: 0 8px; justify-content: center; text-align: center; background: #F6F1E4; }
+.ns-menu > div.ns-look button[aria-pressed="true"] { background: var(--ink); }
+.ns-look select { grid-column: 1 / -1; width: 100%; }
+.ns-look span { grid-column: 1 / -1; display: flex; gap: 5px; }
+.ns-menu > div.ns-look span button { flex: 1; min-width: 0; }
 .ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ns-piano span { position: relative; flex: 1 0 38px; }
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
 .ns-piano .b { position: absolute; z-index: 1; top: 0; right: -30%; width: 60%; height: 62px; padding: 0; border-radius: 0 0 6px 6px; background: #26302A; }
-.ns-piano button:active { background: #CFE0F2; }
+.ns-piano button:active, .ns-piano .on { background: #CFE0F2; }
+.ns-piano .b.on { background: var(--blue); }
 .ns-piano i { font-style: normal; }
 .ns-piano .w { grid-auto-flow: column; justify-content: center; }
-.ns:not(.few) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
+.ns:not(.few, .ns-view) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
+/* A neck (neck.js): its strings from the top as on a tab, the open ones to the left of the nut. */
+.ns-neck { --row: 32px; display: grid; grid-template-rows: repeat(var(--strings), var(--row)) 20px; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-neck .board { grid-area: 1 / 2 / calc(var(--strings) + 1) / -1; border-left: 5px solid #E2D6BC; border-radius: 0 8px 8px 0; background: #6B4630; }
+.ns-neck .dot { grid-row: 1 / calc(var(--strings) + 1); place-self: center; width: 13px; height: 13px; border-radius: 50%; background: #E9DFC8; opacity: .45; }
+.ns-neck .dot.two { box-shadow: 0 calc(var(--row) * 1.1) #E9DFC8, 0 calc(var(--row) * -1.1) #E9DFC8; background: none; }
+.ns-neck button { position: relative; min-width: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; border-right: 2px solid #CDBFA2; touch-action: manipulation; }
+.ns-neck button::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - var(--thick) / 2); height: var(--thick); background: #C9B98F; }
+.ns-neck button::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--row) * .75); height: calc(var(--row) * .75); translate: -50% -50%; border-radius: 50%; background: #E9B44C; box-shadow: 0 0 0 2px #fff; opacity: 0; }
+.ns-neck button:active::after { opacity: .6; }
+.ns-neck button.on::after { opacity: 1; }
+.ns-neck .open { border: 0; }
+.ns-neck b { position: relative; z-index: 1; display: inline-grid; place-items: center; width: calc(var(--row) * .82); height: calc(var(--row) * .82); border-radius: 50%; background: #F6F1E4; font-size: calc(var(--row) * .47); font-weight: 600; }
+.ns-neck .open.on b { background: #E9B44C; }
+.ns-neck .open::after { display: none; }
+.ns-neck .late { justify-self: end; width: calc(100% - 46px); padding-right: 12px; text-align: right; background: #F6F1E4; border-radius: 0 12px 0 0; }
+.ns-neck .late::before { display: none; }
+.ns-neck small { justify-self: center; align-self: end; font-size: 13px; line-height: 16px; color: var(--soft); }
+@media (hover: hover) { .ns-neck button:hover::after { opacity: .4; } .ns-neck .on:hover::after { opacity: 1; } }
+/* Whole rhythms for a staff that's only one, and a drum set's drums (blocks.js). */
+.ns-blocks, .ns-pads { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-blocks button, .ns-pads button { flex: 1 0 auto; max-width: 150px; height: 58px; padding: 0 8px; border-radius: 10px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-blocks button { min-width: 52px; display: grid; place-items: center; }
+.ns-blocks svg { display: block; height: 46px; overflow: visible; fill: currentColor; font-family: inherit; }
+.ns-blocks:has(text[y="46"]) button { height: 74px; }
+.ns-blocks:has(text[y="46"]) svg { height: 63px; }
+.ns-pads button { min-width: 96px; font-size: 16px; }
+.ns-pads i { margin-left: 7px; font-style: normal; font-size: 13px; color: var(--soft); }
+.ns-blocks button:active, .ns-pads button:active, .ns-pads .on { background: #CFE0F2; }
+/* The few notes an activity has: a xylophone with only those bars on it. */
+.ns-bars { display: flex; justify-content: center; align-items: center; gap: 8px; height: 132px; margin-top: 2px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-bars button { --high: calc(100% - var(--k) * 34%); flex: 0 1 96px; min-width: 0; height: var(--high); padding: 0; border-radius: 12px; background: var(--bar, #35618E); color: #fff; font-size: 22px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.18); touch-action: manipulation; }
+.ns-bars b { font-weight: 600; }
+.ns-bars button:active, .ns-bars .on { box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 0 0 4px #E9B44C; }
+.ns.struck :is([data-id="flat"], [data-id="natural"], [data-id="sharp"], [data-id="fingers"]), .ns.rhythm :is([data-id="down"], [data-id="up"]), .ns.few.rhythm .ns-bend { display: none; }
+/* As he plays it in (playin.js): the beats and Stop where the tools were, and something to tap. */
+.ns-take { display: flex; align-items: center; justify-content: end; gap: 12px; margin-bottom: 6px; }
+.ns.taking .ns-take { justify-content: center; min-height: 58px; margin: 0; }
+.ns.taking .ns-tools { display: none; }
+.ns.taking :is(.ns-head, .ns-set) { opacity: .4; pointer-events: none; }
+.ns-take > span { display: flex; gap: 6px; }
+.ns-take button { height: 44px; min-width: 48px; padding: 0 12px; display: inline-grid; place-items: center; }
+.ns-take svg { height: 28px; overflow: visible; fill: currentColor; font-family: inherit; }
+.ns-beats i { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 600; font-style: normal; background: #fff; color: var(--soft); }
+.ns-beats i.on { background: var(--ink); color: #F6F1E4; }
+.ns-beats.count i.on { background: #E9B44C; color: #26302A; }
+.ns-pad { display: block; box-sizing: border-box; width: 100%; height: 118px; margin-top: 8px; border-radius: 18px; font-size: 20px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-pad:active { background: #CFE0F2; }
+.ns.taking :is(.ns-piano, .ns-neck, .ns-pads) { touch-action: none; }
 
 /* Only the first tools (the public page, until More): bigger, on one line, and the piano with its letters. */
-.ns.few .ns-more { display: none !important; }
+.ns.few .ns-more, .ns.few:not(.struck) .ns-in { display: none !important; }
 .ns.few .ns-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; }
 .ns.few .ns-tools { margin: 0; }
+.ns.few .ns-tools:has(.ns-play) { margin-left: auto; }
 .ns.few .ns-tools > span { gap: 4px; }
+.ns.few .ns-tools > span:not(:has(> :not(.ns-more))) { display: none; }
+.ns.doing :is(.ns-blocks, .ns-pads) { justify-content: center; }
 .ns.few .ns-tools button { min-width: 46px; height: 50px; }
 .ns.few .ns-tools svg { height: 31px; max-width: 34px; }
 .ns.few .ns-tools .ns-play { min-width: 76px; }
-.ns.few .ns-piano { flex: 1 0 100%; margin-top: 2px; }
+.ns-ears button { white-space: nowrap; }
+.ns.few .ns-piano, .ns.few .ns-neck, .ns.few .ns-blocks, .ns.few .ns-pads, .ns.few .ns-bars { flex: 1 0 100%; margin-top: 2px; }
 .ns.few .ns-piano .w { height: 126px; font-size: 18px; font-weight: 600; }
 .ns.few .ns-piano .b { height: 76px; }
 
@@ -107,21 +237,210 @@
 .ns-view .ns-head { margin-bottom: 12px; }
 .ns-view .ns-sheet { cursor: pointer; }
 .ns-view .ns-tools { justify-content: center; }
-.ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; }
+.ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; white-space: nowrap; }
 .ns-view .ns-tools .ns-play { min-width: 120px; }
-.ns-view .ns-tools .ns-rate { min-width: 76px; font-variant-numeric: tabular-nums; }
+.ns-view .ns-tools > span .ns-rate { min-width: 76px; }
+/* As a step of a lesson (courses/steps.js). */
+.ns-step { min-height: 0; }
+.ns-step .ns-head { margin: 0; }
+
+/* What they play along on (along.js): what sounds, and a ring on what comes next. */
+.ns-along { margin-bottom: 10px; }
+.ns-along-by { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.ns-along-by select { min-width: 0; max-width: 200px; }
+.ns-along-by button { flex: none; white-space: nowrap; }
+@media (max-width: 480px) { .ns .ns-along-by button { padding-inline: 11px; } }
+/* How loud it hears them, and what they play that isn't it. */
+.ns .ns-along-by .ns-mic[aria-pressed="true"] { background: linear-gradient(90deg, #5E8F72 calc(var(--level, 0) * 100%), var(--ink) 0); }
+.ns-mic[aria-pressed="true"] b { display: inline-block; min-width: 26px; margin: 0 -6px 0 8px; border-radius: 8px; color: #7A4A12; }
+.ns-mic b:not(:empty) { background: #FADFBF; }
+.ns-along .ns-piano { justify-content: safe center; margin: 0; padding-bottom: 3px; scrollbar-width: none; }
+.ns-along .ns-piano span { flex: 1 0 26px; max-width: max(62px, var(--tall, 0px) * .46); }
+.ns-along .ns-piano .w { height: var(--tall, 116px); font-size: 17px; font-weight: 600; }
+.ns-along .ns-piano .b { height: calc(var(--tall, 116px) * .6); display: grid; place-items: end center; padding-bottom: 5px; font-size: 12px; color: #fff; }
+.ns-along .ns-piano .b:not(.held, .hit, .miss, .on) { background: #26302A; }
+.ns-along .ns-piano .held { background: #CFE0F2; }
+.ns-along .ns-piano .b.held { background: #5B7C9C; }
+.ns-along .ns-piano .miss { background: #C9C2B2; }
+.ns-along .ns-piano .b.miss { background: #7A7468; }
+.ns-along .ns-piano :is(.on, .hit) { background: var(--lit, var(--blue)); color: #fff; }
+.ns-along .ns-piano .left.on { background: var(--lit, #3E8E5A); }
+.ns-along .ns-piano .next { box-shadow: inset 0 0 0 4px #E9B44C; }
+.ns-along .ns-bars { gap: clamp(3px, 0.8vw, 10px); height: var(--tall, 132px); margin: 0; }
+.ns-along .ns-bars button { font-size: clamp(12px, calc(70vw / var(--many)), 26px); }
+.ns-along .ns-bars button:active { box-shadow: inset 0 -5px 0 rgba(0,0,0,.18); }
+.ns-along .ns-bars .held { filter: brightness(1.12); }
+.ns-along .ns-bars .miss { filter: brightness(.65); }
+.ns-along .ns-bars :is(.on, .hit) { transform: scale(1.06); filter: brightness(1.12); box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 0 0 4px var(--ink); }
+.ns-along .ns-bars .next:not(.on, .hit) { box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 0 0 4px #E9B44C; }
+.ns-along .ns-pads { justify-content: center; margin: 0; }
+.ns-along .ns-pads .miss { background: #C9C2B2; }
+.ns-along .ns-pads :is(.on, .hit), .ns-along .ns-pads :is(.on, .hit) i { background: var(--blue); color: #fff; }
+.ns-along .ns-pads .next:not(.on, .hit) { box-shadow: inset 0 0 0 3px #E9B44C; }
+.ns-along .ns-neck { margin: 0; }
+.ns-along .ns-neck button:is(.on, .hit)::after { opacity: 1; background: var(--lit, #E9B44C); }
+.ns-along .ns-neck .open:is(.on, .hit) b { background: var(--lit, #E9B44C); }
+.ns-along .ns-neck .miss::after { opacity: 1; background: #A89B87; }
+.ns-along .ns-neck .open.miss b { background: #C9C2B2; }
+.ns-along .ns-neck .next:not(.on, .hit, .miss)::after { opacity: 1; background: none; box-shadow: inset 0 0 0 3px #E9B44C; }
+.ns-along .ns-neck .open.next:not(.on, .hit) b { box-shadow: 0 0 0 3px #E9B44C; }
+.ns-blown { display: flex; justify-content: center; align-items: center; gap: 28px; min-height: 190px; }
+.ns-blown div { display: grid; justify-items: center; gap: 2px; min-width: 70px; }
+.ns-blown svg { height: var(--tall, 150px); }
+.ns-blown b { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.ns-blown .next { opacity: .4; scale: .7; }
+/* The big screen's are to be seen across a room; one that isn't tall keeps some of itself for the music. */
+.ns-big .ns-along { --tall: clamp(116px, 19vh, 260px); }
+.ns-big .ns-along .ns-neck { --row: clamp(32px, 4.4vh, 60px); }
+.ns-big .ns-along .ns-piano .w { font-size: max(17px, 2.2vh); }
+.ns-big .ns-along .ns-bars button { font-size: clamp(14px, calc(60vw / var(--many)), 2.4vw); }
+.ns-big .ns-along .ns-pads button { flex: 0 1 220px; max-width: none; height: clamp(58px, 11vh, 130px); font-size: max(16px, 2.4vh); }
+.ns-big .ns-blown { --tall: clamp(150px, 26vh, 340px); }
+.ns-big .ns-blown b { font-size: max(26px, 3.4vh); }
+@media (max-height: 520px) {
+  .ns-along { --tall: 78px; margin-bottom: 6px; }
+  .ns-along-by { margin-bottom: 4px; }
+  .ns-along .ns-neck { --row: 22px; }
+  .ns-blown { --tall: 96px; min-height: 0; }
+  .ns-blown b { font-size: 18px; }
+}
+
+/* The big screen (big.js): over everything, and white, for a projector. */
+.ns-stage { position: fixed; inset: 0; z-index: 2147483600; overflow: auto; scrollbar-width: none; background: #fff; color: #2F4A3A; }
+.ns-stage::-webkit-scrollbar { display: none; }
+body:has(> .ns-stage) { overflow: hidden; }
+.ns-stage .ns.ns-big { box-sizing: border-box; min-height: 100%; padding: 0 max(20px, 2vw); }
+.ns-big .ns-head.ns-head { justify-content: center; gap: 8px 24px; margin: 0; padding: 12px 56px 0; }
+.ns-big .ns-head h1 { flex: none; max-width: 100%; order: 0; padding: 0 16px; border-radius: 14px; font-size: clamp(26px, 3vw, 60px); line-height: 1.2; }
+.ns-big .ns-head .ns-by { margin: 0; font-size: clamp(16px, 1.6vw, 32px); }
+.ns-big .ns-x { position: absolute; top: 10px; right: 12px; width: 48px; height: 48px; padding: 0; border-radius: 50%; box-shadow: none; font-size: clamp(28px, 2.4vw, 46px); line-height: 1; }
+.ns-big .ns-sheet, .ns-big .ns-chords { background: none; box-shadow: none; }
+.ns-big .ns-sheet { padding-bottom: 0; }
+.ns-big .ns-paper { overflow: hidden; }
+.ns-big .ns-chords { justify-content: center; }
+.ns-big .ns-under { width: auto; margin: 1.6vw 12px 0; padding: 0; font-size: clamp(20px, 2vw, 40px); }
+.ns-big .ns-foot { margin: 0; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; }
+.ns-big :is(.ns-tools, .ns-along-by) :is(button, summary, select) { background: #F6F1E4; box-shadow: none; }
+.ns-big .ns-tools .ns-play, .ns-big :is(.ns-tools, .ns-along-by) button[aria-pressed="true"] { background: var(--ink); }
+.ns-big :is(.ns-tools, .ns-along-by) :is(button, summary):is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
+.ns-big .ns-menu > div { background: #fff; }
+.ns-covers div { position: absolute; margin: 10px 0 0 10px; border-radius: 12px; background: #E6DDC8; }
+.ns-big h1.covered { color: transparent; background: #E6DDC8; }
+.ns-big .ns-sheet:has(+ .ns-foot .ns-covering [aria-pressed="true"]) { cursor: pointer; }
+/* Nobody has a projector on a phone. */
+@media (max-width: 620px) { .ns-presents { display: none; } }
+
+/* The box over a list of tunes (find.js). */
+.finds { margin: 0 0 16px; }
+.finds .find { box-sizing: border-box; width: 100%; max-width: 420px; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: #2F4A3A; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.finds .find:focus { outline: 2px solid #2F4A3A; }
+.finds p { margin: 14px 0 0; color: #5B6B5F; }
+.finds p:empty { display: none; }
 
 /* The box to share it from (share.js). */
-.ns-share { box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); border: 0; border-radius: 22px; padding: 22px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
+.ns-share { box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); border: 0; border-radius: 22px; padding: 52px 22px 22px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
 .ns-share[open] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }
 .ns-share::backdrop { background: rgba(47,74,58,.35); }
-.ns-qr { width: 320px; max-width: 100%; aspect-ratio: 1; padding: 6px; border-radius: 14px; background: #fff; }
-.ns-qr[hidden] { display: none; }
+.ns-share .ns-qr { box-sizing: border-box; width: 320px; max-width: 100%; aspect-ratio: 1; padding: 6px; border-radius: 14px; background: #fff; cursor: zoom-in; }
+.ns-share .ns-qr[hidden] { display: none; }
+.ns-share .ns-qr.big { position: fixed; z-index: 2; inset: 0; margin: auto; width: min(100vw, 100dvh); max-width: none; border-radius: 0; box-shadow: 0 0 0 100vmax #fff; cursor: zoom-out; }
 .ns-qr svg { display: block; width: 100%; fill: #000; }
+.ns-picture { box-sizing: border-box; width: 320px; max-width: min(720px, 100vw - 68px); min-height: 120px; max-height: 60vh; padding: 6px; overflow: auto; border-radius: 14px; background: #fff; }
+.ns-picture img { display: block; width: 100%; }
+.ns-heard-as { display: grid; gap: 14px; width: 320px; max-width: 100%; }
+.ns-heard { display: grid; align-items: center; height: 54px; }
+.ns-heard > * { width: 100%; }
+.ns-heard progress { accent-color: #2F4A3A; }
+.ns-heard-as .ns-how :is(button, select) { flex: 1 1 0; height: 44px; min-width: 0; padding: 0 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #fff; text-align: center; }
+.ns-heard-as .ns-how button[aria-pressed="true"] { background: #2F4A3A; color: #fff; }
 .ns-share-by { display: grid; gap: 10px; width: 220px; }
 .ns-share-by button:not(.ns-x) { min-height: 48px; font-size: 17px; }
+.ns-share button:disabled { opacity: .35; cursor: default; }
 .ns-share-by p { margin: 4px 0 0; font-size: 15px; color: #5B6B5F; }
 .ns-share .ns-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
+/* The box to print from (paper.js), with its pages as they'll be. */
+.ns-share .ns-pages { box-sizing: border-box; width: min(420px, 100vw - 68px); height: min(560px, 100dvh - 98px); padding: 14px; overflow: auto; border-radius: 14px; background: #E3DCCB; -webkit-overflow-scrolling: touch; }
+.ns-pages svg { display: block; width: 100%; height: auto; background: #fff; border-radius: 3px; box-shadow: 0 1px 4px rgba(47,74,58,.25); }
+.ns-pages svg + svg { margin-top: 14px; }
+.ns-pages svg svg { background: none; border-radius: 0; box-shadow: none; }
+.ns-pages.wait { opacity: .5; }
+.ns-printing .ns-share-by { width: 250px; }
+.ns-printing .ns-share-by > span { display: flex; gap: 6px; }
+.ns-printing .ns-share-by > span button { flex: 1 0 auto; padding: 0 9px; }
+.ns-printing .ns-share-by select { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-printing .ns-share-by [hidden] { display: none; }
+.ns-printing .ns-share-by button[aria-pressed="true"] { background: #CFE0F2; }
+.ns-printing .ns-share-by .primary { margin-top: 10px; }
+.ns-printing .ns-share-by input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-printing .ns-share-by :is(input, select):focus { outline: 2px solid #2F4A3A; }
+/* The tunes there are for a book, and the order of those that are in it. */
+.ns-printing:has(.ns-tunes) .ns-share-by { width: 308px; }
+.ns-tunes { display: grid; gap: 6px; }
+.ns-tunes > span { display: flex; justify-content: end; gap: 6px; }
+.ns-tunes > span button { flex: none; min-width: 58px; }
+.ns-tunes ul { list-style: none; margin: 0; padding: 4px; height: min(208px, 30vh); overflow: auto; border-radius: 14px; background: #fff; -webkit-overflow-scrolling: touch; }
+.ns-tunes label { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border-radius: 10px; cursor: pointer; }
+.ns-tunes label:has(:checked) { background: #CFE0F2; }
+.ns-tunes label:has(:focus-visible) { outline: 2px solid #2F4A3A; }
+.ns-tunes label input { position: absolute; opacity: 0; }
+.ns-tunes label span { flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px #C9C2AE; font-size: 14px; line-height: 24px; text-align: center; }
+.ns-tunes label:has(:checked) span { background: #2F4A3A; color: #fff; box-shadow: none; }
+.ns-tunes :is(strong, small) { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-tunes small { margin-left: auto; font-size: 15px; color: #5B6B5F; }
+/* The box that makes an activity (activity.js). */
+.ns-activity .ns-share-by { grid-template-columns: minmax(0, 1fr); width: 440px; max-width: 100%; }
+.ns-activity .ns-qr { width: 230px; }
+.ns-activity [hidden] { display: none !important; }
+.ns-activity :is(textarea, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-activity textarea { padding: 10px 14px; resize: vertical; }
+.ns-activity :is(textarea, select):focus { outline: 2px solid #2F4A3A; }
+/* Eight to a line, as phrases go; a pickup has one to itself. */
+.ns-given { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.ns-given span, .ns-share-by .ns-given .long { grid-column: 1 / -1; }
+.ns-given span { margin: 4px 4px 0; font-size: 17px; }
+.ns-share-by .ns-given button { min-width: 0; min-height: 42px; padding: 0; }
+.ns-share-by .ns-given button[aria-pressed="true"] { background: #CFE0F2; }
+/* What there has to be stays pressed. */
+.ns-activity button[aria-pressed="true"]:disabled { opacity: 1; }
+.ns-pair { display: flex; gap: 10px; }
+.ns-pair > * { flex: 1 1 0; min-width: 0; }
+.ns-pair a { display: grid; place-items: center; min-height: 48px; border-radius: 12px; font-size: 17px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); color: inherit; text-decoration: none; }
+.ns-some { display: flex; flex-wrap: wrap; gap: 6px; }
+.ns-share-by .ns-some button { min-width: 44px; min-height: 50px; padding: 0 7px; display: grid; place-items: center; }
+.ns-some svg { display: block; height: 38px; overflow: visible; fill: currentColor; font-family: inherit; }
+.ns-share-by .ns-some button[aria-pressed="true"], .ns-few .ns-pads button[aria-pressed="true"] { background: #CFE0F2; }
+.ns-few :is(.ns-piano, .ns-pads) { margin: 0; }
+.ns-few .ns-piano span { flex-basis: 21px; }
+.ns-share-by .ns-few .ns-piano button { min-height: 0; font-size: 13px; padding: 0 0 5px; }
+.ns-share-by .ns-few .ns-piano .w { height: 88px; }
+.ns-share-by .ns-few .ns-piano .b { height: 52px; padding: 0; }
+.ns-share-by .ns-few .ns-piano [aria-pressed="true"] { background: #8FBBE6; color: #1C2B22; }
+@media (max-width: 620px) { .ns-share .ns-pages { height: min(420px, 100dvh - 420px); min-height: 180px; } .ns-printing .ns-share-by { width: 100%; } }
+/* A box to choose tunes from a book of them, or to paste one in (open.js). */
+.ns-pick { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: min(760px, calc(100dvh - 24px)); border: 0; border-radius: 22px; padding: 52px 18px 18px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
+.ns-pick[open] { display: flex; flex-direction: column; gap: 12px; }
+.ns-pick.long { height: 760px; padding-top: 62px; }
+.ns-pick::backdrop { background: rgba(47,74,58,.35); }
+.ns-pick .ns-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
+.ns-pick input { position: absolute; top: 10px; left: 18px; right: 58px; box-sizing: border-box; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #fff; }
+.ns-pick textarea { box-sizing: border-box; width: 100%; height: 260px; padding: 12px; border: 0; border-radius: 14px; font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: #fff; resize: vertical; }
+.ns-pick :is(input, textarea):focus-visible { outline: 2px solid #2F4A3A; }
+.ns-pick ul { list-style: none; flex: 1; min-height: 0; margin: -4px -4px 0; padding: 4px; overflow-y: auto; display: grid; align-content: start; gap: 6px; }
+.ns-pick .two { grid-template-columns: 1fr 1fr; }
+.ns-pick .two li:not(.half) { grid-column: 1 / -1; }
+.ns-pick li button { width: 100%; min-height: 46px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; gap: 2px 14px; padding: 10px 14px; text-align: left; font: inherit; }
+.ns-pick small { font-size: 15px; color: #5B6B5F; }
+.ns-part { display: flex; gap: 6px; }
+.ns-part button[aria-pressed="true"] { background: #CFE0F2; }
+.ns-pick .ns-hear { flex: none; width: 46px; padding: 0; justify-content: center; }
+.ns-hear::before { content: ''; border: solid transparent; border-width: 8px 0 8px 13px; border-left-color: currentColor; margin-left: 3px; }
+.ns-hear[aria-pressed="true"]::before { width: 13px; height: 13px; margin: 0; border: 0; background: currentColor; }
+.ns-pick .primary { flex: none; min-height: 48px; }
+.ns-pick .ns-pair .primary { flex: 1 1 0; }
+.ns-pick p { margin: 0; }
+.ns-pick p:empty { display: none; }
+/* While a file is held over the page. */
+.ns-dropping main { outline: 3px dashed #35618E; outline-offset: 4px; border-radius: 18px; }
 .ns-help { box-sizing: border-box; width: min(1080px, 100vw - 24px); max-width: none; border: 0; border-radius: 18px; padding: 18px 22px; color: var(--ink); font: inherit; }
 .ns-help::backdrop { background: rgba(47,74,58,.35); }
 .ns-help > div { columns: 3 280px; column-gap: 32px; margin-bottom: 14px; }
@@ -134,14 +453,14 @@
 .ns-print { position: absolute; left: -9999px; top: 0; }
 @media print {
   @page { margin: 0; }
-  body:has(> .ns-print) { margin: 0; padding: 0; }
+  :root:has(> body > .ns-print), body:has(> .ns-print) { margin: 0; padding: 0; background: #fff; }
   body:has(> .ns-print) > :not(.ns-print) { display: none; }
   .ns-print { position: static; width: auto !important; }
   .ns-print div { break-after: page; }
   .ns-print div:last-child { break-after: auto; }
-  .ns-print svg { display: block; width: 100%; height: auto; }
+  .ns-print div > svg { display: block; width: 100%; height: auto; }
 }
-@media (max-width: 900px) { .ns-title { font-size: 22px; } }
+@media (max-width: 900px) { .ns-title { font-size: 22px; } .ns-word { display: none; } }
 /* On a phone each row of tools is one line that slides along, and its menu opens over the rest. */
 @media (max-width: 560px) {
   .ns-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
@@ -151,17 +470,32 @@
   .ns-set { position: relative; gap: 6px; }
   .ns-set select[aria-label="Key"] { width: 112px; }
   .ns-set select[aria-label="Time signature"] { padding: 7px 4px; }
-  .ns-set .ns-tempo input { width: 54px; padding: 7px 8px; }
+  .ns-set .ns-tempo input { width: 54px; padding: 7px 8px; appearance: textfield; -moz-appearance: textfield; }
+  .ns-set .ns-tempo input::-webkit-inner-spin-button { display: none; }
   .ns-mix.many { grid-template-columns: auto minmax(0, 1fr) 90px; }
   .ns-mix span { max-width: 84px; }
   .ns-set .ns-menu { position: static; }
   .ns-set .ns-menu.down > div { top: calc(100% + 4px); max-width: 100%; box-sizing: border-box; }
+  /* Rhythms are in two rows that slide along; all the drums fit. */
+  .ns-blocks { display: grid; grid: repeat(2, auto) / auto-flow max-content; overflow-x: auto; scrollbar-width: none; margin: 8px -16px 0; padding: 0 16px 3px; }
+  .ns.few .ns-blocks { flex-basis: 100vw; }
+  .ns.doing .ns-blocks { display: flex; }
+  .ns-pads button { flex: 1 1 22%; min-width: 0; height: 50px; padding: 0 2px; font-size: 15px; line-height: 1.1; }
+  .ns-pads i { display: none; }
   /* With only the first tools, two lines that fit; the black keys do for sharps and flats. */
+  .ns-qr { width: 250px; }
   .ns.few .ns-tools { flex: 1 1 100%; padding: 0; justify-content: space-between; overflow: visible; }
   .ns.few .ns-tools > span { flex: 1; justify-content: space-between; }
   .ns.few .ns-tools > .ns-bend { display: none; }
   .ns.few .ns-tools button { min-width: 0; flex: 1; }
   .ns.few .ns-tools .ns-play { min-width: 84px; }
-  .ns-view .ns-tools { flex-wrap: wrap; margin: 0; padding: 0; justify-content: space-between; overflow: visible; }
-  .ns-view .ns-tools .ns-play { flex: 1 0 100%; }
+  .ns.few .ns-ears { gap: 4px; }
+  .ns.few .ns-ears > span { flex: 1 1 auto; }
+  .ns.few .ns-ears button { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
+  .ns.few .ns-set .ns-menu:has(> .ns-look) { display: none; }
+  /* A shared tune's: Play and how fast, and the rest under them. */
+  .ns-view .ns-tools { flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+  .ns-view .ns-tools > :not(span) { flex: 1 1 auto; }
+  .ns-view .ns-tools .ns-play { flex: 1 0 calc(100% - 196px); min-width: 0; }
+  .ns-view .ns-tools summary { box-sizing: border-box; width: 100%; }
 }

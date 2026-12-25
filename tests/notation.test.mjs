@@ -6,11 +6,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../notation/tune.js';
+import * as F from '../notation/form.js';
+import { NAMES } from '../notation/names.js';
+import * as C from '../notation/chords.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
-import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import * as Tab from '../notation/tab.js';
+import { toText, fromText } from '../notation/link.js';
+import { music, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
   const t = T.newTune({ measures: 2, key: 0 });
@@ -36,9 +41,9 @@ test('triplets come and go whole, and don’t cross a barline', () => {
   fill(t, 'C5:24 D5:24');
   assert.equal(T.triplet(t, { m: 0, i: 1 }, 24), true);
   assert.equal(music(t)[0], 'C5:24 D5:163 r:163 r:163 r:24');
-  T.write(t, { m: 0, i: 2 }, { d: 96, p: [n('E5')] });   // a triplet's slot keeps its length
+  T.write(t, { m: 0, i: 2 }, { d: 96, p: [n('E5')] });   // there's no room for one so long, so it's as long as what was there
   assert.equal(music(t)[0], 'C5:24 D5:163 E5:163 r:163 r:24');
-  assert.equal(T.setLength(t, { m: 0, i: 2 }, 48), null);
+  assert.equal(T.setLength(t, { m: 0, i: 2 }, 96), null);
   assert.equal(T.triplet(t, { m: 0, i: 4 }, 24), false);
   assert.equal(T.triplet(t, { m: 0, i: 2 }, 24), true);
   assert.equal(music(t)[0], 'C5:24 D5:24 E5:24 r:24');
@@ -64,7 +69,7 @@ test('repeats and endings play in order; a split measure’s repeat stays with i
   T.setEnding(t, 3, 2);
   assert.equal(t.measures[2].re, true);
   t.measures[4].rs = t.measures[5].re = true;
-  assert.deepEqual(T.order(t), [0, 1, 2, 0, 1, 3, 4, 5, 4, 5]);
+  assert.deepEqual(F.order(t), [0, 1, 2, 0, 1, 3, 4, 5, 4, 5]);
   T.setEnding(t, 2, 1);
   assert.ok(!t.measures[2].re && !t.measures[2].end);
   const s = T.newTune({ time: [2, 4], measures: 2, key: 0 });
@@ -73,7 +78,7 @@ test('repeats and endings play in order; a split measure’s repeat stays with i
   T.setChord(s, { m: 0, t: 48 }, 'g');
   assert.equal(T.split(s, { m: 0, i: 1 }), true);
   assert.deepEqual(music(s), ['C5:48', 'D5:24 E5:24', 'r:96']);
-  assert.deepEqual(T.order(s), [0, 0, 1, 2]);
+  assert.deepEqual(F.order(s), [0, 0, 1, 2]);
   assert.deepEqual(s.measures[1].chords, [{ t: 0, name: 'G' }]);
   assert.match(toXML(s), /<measure number="X1" implicit="yes">/);
   T.split(s, { m: 1, i: 0 });
@@ -101,10 +106,26 @@ test('chords are read as people type them', () => {
   for (const bad of ['H', 'Dx', '7', 'D/']) assert.equal(T.chordOf(bad), null, bad);
 });
 
+test('the notes of a chord are each on a line of their own: of two that land on one, one’s spelled another way', () => {
+  const say = (e) => e.p.map((x) => 'CDEFGAB'[x.n % 7] + ({ '-2': 'bb', '-1': 'b', 1: '#', 2: '##' }[x.a] || '')).join(' ');
+  const as = (key, ...keys) => say(T.apart({ p: keys.map((k) => T.spell(k, key)) }));
+  assert.deepEqual([as(0, 60, 63, 64, 67), as(2, 60, 61), as(0, 60, 61, 62), as(0, 60, 61, 62, 63, 64)], ['C D# E G', 'C Db', 'B# C# D', 'B# C# D Eb Fb']);
+  assert.equal(say(T.apart({ p: [n('B4'), n('Bb4'), n('B4')] })), 'A# B', 'and one that’s there twice is one');
+  assert.deepEqual(T.apart({ p: [n('Eb4'), n('E4'), n('G4')], fing: ['1', '', '3'], str: [4, 3] }), { p: [n('D#4'), n('E4'), n('G4')], fing: ['1', '', '3'], str: [4, 3, 0] });
+  const cluster = T.apart({ p: [60, 61, 62, 63, 64, 65, 66, 67, 68].map((k) => T.spell(k, 0)) }).p;
+  assert.ok(cluster.length > 6 && cluster.every((x, k) => !k || x.n > cluster[k - 1].n));
+  // In another key, a double sharp that would be a triple one is the next letter, where there can be a note already.
+  const t = T.newTune({ key: 0, measures: 1 });
+  T.write(t, { m: 0, i: 0 }, { d: 48, p: [{ ...n('C5'), a: 2 }, n('Db5')] });
+  T.transpose(t, 7);
+  assert.equal(say(t.measures[0].ev[0]), 'D Eb');
+});
+
 test('hundreds of changes at random, on one staff or several, always leave measures full and triplets whole', () => {
   let seed = 7;
   const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
   let clip = null;
+  const tabs = Object.entries(Tab.TABS).flatMap(([is, { tunings }]) => Object.keys(tunings).map((tuning, k) => ({ is, tuning, capo: k % 3 }))), strung = (t, v) => St.staves(t)[St.staffOf(t, v)].tab;
   // What was put there is there, and what comes after it is what was after it. Chords go only from
   // the first line to the first.
   function paste(t, pos) {
@@ -116,45 +137,105 @@ test('hundreds of changes at random, on one staff or several, always leave measu
     if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
+  // Another clef from one place on, or to another. Its notes are where they were or octaves off, and what's after it is in the one it was in.
+  let turned = false;
+  function turn(t, v, a, to) {
+    const at = (q) => ({ m: q.m, t: T.starts(T.line(t, v).measures[q.m])[q.i] }), end = to && at(to), was = end && T.clefAt(t, v, end.m, end.t), k = Object.keys(T.CLEFS)[R(6)], { m, t: from } = at(a);
+    if (!T.setClef(t, k, v, at(a), end || null)) return;
+    turned = true;
+    assert.deepEqual([T.clefAt(t, v, m, from), end && T.clefAt(t, v, end.m, end.t)], [k, was]);
+  }
+  const OF = [[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [6, 4], [9, 8], [7, 8]], marks = Object.keys(K.MARKS);
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
   for (let r = 0; r < 100; r++) {
     // One staff and voice, or up to three staves, some with two.
     const all = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 }), lines = r % 2;
+    turned = false;
     for (let k = 0; k < 50; k++) {
       const v = R(T.count(all)), t = T.line(all, v);
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
       const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
-      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
+      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)], OF[R(8)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
-        () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m),
-        () => T.setEnding(all, m, 1 + R(2)), () => T.setChord(all, { m, t: 0 }, 'G'),
+        () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m), () => T.startHere(t, pos),
+        () => T.setEnding(all, m, 1 + R(4)), () => T.setTimes(all, m, 1 + R(5)), () => T.setChord(all, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
-        () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
+        () => K.mark(t, a, b, marks[R(marks.length)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(K.DYNAMICS.length)]),
         () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
-        () => T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
-        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v)][R(33)]();
+        () => (m || !all.pickup) && T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
+        () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
+        () => m && F.toggle(all, m, 'nl'), () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
+        () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
+        () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
+        () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)]), () => T.gather(t, a, b, [undefined, [5], [3], [7, 8]][R(4)]), () => T.gather(t, a, b), () => T.at(t, pos).tup && T.regroup(t, pos, OF[R(8)].slice(0, 1 + R(2))),
+        () => turn(all, v, a, R(2) && T.next(t, b)), () => turn(all, v, a, R(2) && T.next(t, b))][R(55)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
           assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(all, q));
           assert.ok(M.chords.every((c, k) => c.t < T.cap(all, q) && (!k || c.t > M.chords[k - 1].t)));
-          let inside = false;
+          // Every note's as long as it's written, or in a tuplet so much faster, to the nearest tick; and a tuplet has as many of a note as it says.
+          let inside = null, sum = 0;
           for (const e of M.ev) {
-            if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, JSON.stringify(e));
-            assert.equal(!!e.tup && e.tup !== 's', inside);
-            inside = e.tup === 's' || e.tup === 'm';
+            assert.ok(e.p.every((x, j) => !j || x.n > e.p[j - 1].n), JSON.stringify(e.p));
+            assert.equal(!!e.tup && !T.groupStarts(e), !!inside);
+            if (T.groupStarts(e)) { inside = T.ratio(e); sum = 0; }
+            const [x, y] = inside || [1, 1];
+            if (!e.full) assert.ok(Math.abs(T.written(e) * y / x - e.len) < (inside ? 1 : 1e-9) && Number.isInteger(e.len), JSON.stringify(e));
+            sum += e.len;
+            if (e.tup === 'e') { assert.ok(T.VALUES.includes(sum / y), `${sum} for ${inside}`); inside = null; }
           }
-          assert.equal(inside, false);
+          assert.equal(inside, null);
         });
-        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)))));
+        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n) || turned) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
         T.tidy(T.line(tidy, w));
       });
-      // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
+      // Nothing's left over that means nothing: a mark or a word on a rest, a slur, a slide or a tie to nowhere.
       assert.deepEqual(all, tidy);
       assert.ok(all.measures.every((M) => (M.lines?.length || 0) === (all.lines?.length || 0)));
+      // On a tab every note's on a string that can play it, and no two are on one string at once.
+      for (const { v: head, two, tab } of St.staves(all)) {
+        if (!tab) continue;
+        const { lines: on, at } = Tab.tabOf(all, head);
+        all.measures.forEach((_, q) => {
+          const now = {};
+          for (const w of two ? [head, head + 1] : [head]) {
+            const s = T.starts(T.line(all, w).measures[q]);
+            T.evOf(all.measures[q], w).forEach((e, i) => e.p.forEach((x, j) => {
+              const is = at.get(e)[j];
+              if (!is) return;
+              assert.ok(on[is.s].open + is.k === T.midi(x) && on[is.s].say(is.k) !== null, JSON.stringify([tab, is, x]));
+              if (!is.held) { const id = `${s[i]} ${is.s}`; assert.equal(now[id] ?? T.midi(x), T.midi(x), 'one string, two notes'); now[id] = T.midi(x); }
+            }));
+          }
+        });
+      }
+      // Words and clefs are on a staff there is, in the time there is; and only a change is said to be one.
+      all.measures.forEach((M, q) => T.TIMED.flatMap((what) => M[what] || []).forEach((x) => assert.ok(x.t < T.cap(all, q) && T.headOf(all, x.v || 0) === (x.v || 0) && (x.v || 0) < T.count(all), JSON.stringify(x))));
+      T.settle(tidy);
+      assert.deepEqual(all, tidy);
       toXML(all);
       perform(all);
+      // A link has all of it, but for strings that were for another tab.
+      if (k % 10 === 9) {
+        const sent = structuredClone(all), hand = Object.keys(C.HANDS)[R(5)];
+        sent.measures.length = T.lastUsed(sent) + 1;
+        if (R(2)) sent.shapes = C.shapesFor(sent, hand);
+        if (sent.shapes && R(2)) C.pickShape(sent, 'G', C.ways(sent.shapes, 'G')[1]);
+        for (const { v: head, two, tab } of St.staves(sent)) {
+          const on = St.about(sent, head), put = sent.measures.flatMap((M) => (two ? [head, head + 1] : [head]).flatMap((w) => T.evOf(M, w))).filter((e) => e.str);
+          if (!tab || !put.length || on.strung !== Tab.kind(tab)) { delete on.strung; for (const e of put) delete e.str; }
+        }
+        assert.deepEqual(fromText(toText(sent)), sent);
+      }
+      // Some of it by itself is as good, and there's a name for everything that wants one.
+      const q = R(all.measures.length), some = T.excerpt(all, q, Math.min(q + R(3), all.measures.length - 1));
+      T.every(some).forEach((L) => L.measures.forEach((M, i) => assert.equal(M.ev.reduce((x, e) => x + e.len, 0), T.cap(some, i))));
+      some.names = Object.keys(NAMES)[R(5)];
+      toXML(some, { lines: new Set() });
+      assert.deepEqual(all, tidy);
     }
   }
 });
@@ -173,9 +254,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.selectOption('[aria-label="Time signature"]', '2/4');
   await p.selectOption('[aria-label="Pickup"]', '24');
   await type(p, '3 a g 4 f a . 3 b 4 a');                     // a length, a dot on the note just written
-  await type(p, '5 d t');                                     // quarter triplet: no room
-  assert.equal(await p.textContent('.ns-status'), 'No room for a triplet in this measure');
-  await type(p, '4 t d e f');
+  await type(p, '5 d t d e f');                               // no room for one of quarters, so it's of eighths
   await type(p, '5 g , ArrowUp');                             // tied on; the pair moves together
   await type(p, '5 d # Shift+F');
   await type(p, '5 d _');
@@ -189,8 +268,13 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   assert.deepEqual(await kept(p), before);
   await type(p, 'Control+Shift+z');
   assert.notDeepEqual(await kept(p), before);
+  // A tune doesn't begin with an ending.
+  await type(p, 'Home');
+  await p.click('[data-id="end-1"]');
+  assert.equal(await p.textContent('.ns-status'), 'The first measure can’t be an ending');
+  assert.equal((await kept(p)).measures[0].end, undefined);
   // Chords: Tab to the next measure, Space to the next beat; one it can't read stays open.
-  await type(p, 'Home k');
+  await type(p, 'k');
   await p.keyboard.press('Tab');
   await p.keyboard.type('d'); await p.keyboard.press('Space');
   await p.keyboard.type('A7/C#'); await p.keyboard.press('Space');
@@ -204,7 +288,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.reload();
   await p.waitForSelector('.ns[data-drawn]');
   assert.equal(await p.inputValue('.ns-title'), 'Rabbits & <Reels>');
-  const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:text-is("Download MusicXML")')]);
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Download MusicXML")')]);
   assert.equal(d.suggestedFilename(), 'Rabbits & Reels.musicxml');
   file = fs.readFileSync(await d.path(), 'utf8');
   const back = await p.evaluate(async (xml) => (await import('/notation/read.js')).fromXML(new DOMParser().parseFromString(xml, 'application/xml')), file);
@@ -219,6 +303,28 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.click('button:text-is("Sure?")');
   await p.waitForSelector('.nt-list li', { state: 'detached' });
   await done(p);
+});
+
+test('everything in a menu fits in it, and the menu’s on the screen', async () => {
+  for (const viewport of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+    const p = await fresh({ viewport }), menus = p.locator('.ns-menu'), seen = [];
+    for (let k = 0; k < await menus.count(); k++) {
+      const name = menus.nth(k).locator('> summary');
+      if (!await name.isVisible()) continue;
+      await name.click();
+      const out = await menus.nth(k).locator('> div').evaluate(async (box) => {
+        // One that would go off the side moves back once it's open.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const r = box.getBoundingClientRect(), on = (x) => x.getBoundingClientRect().right <= r.right + 1 && (x.tagName !== 'BUTTON' || x.scrollWidth <= x.clientWidth + 1);
+        return [...(r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? ['the menu'] : []), ...[...box.querySelectorAll('button, input, select')].filter((x) => x.offsetParent && !on(x)).map((x) => x.innerText || x.ariaLabel)];
+      });
+      seen.push(await name.innerText());
+      assert.deepEqual(out, [], `${seen.at(-1)} at ${viewport.width}`);
+      await name.click();
+    }
+    assert.deepEqual(seen, ['Staff', 'Transpose', 'Arrange', 'Sound', 'View', 'Measure']);
+    await done(p);
+  }
 });
 
 test('the mouse: a click on the staff writes, a click on a note picks it, a drag moves it, and typing over it keeps its rhythm', async () => {
@@ -346,21 +452,17 @@ test('a MIDI keyboard writes, spelled in the key, and keys down together are a c
 
 test('Print makes clean pages of just the music, on one page if it can be', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  await p.evaluate(() => { window.print = () => { window.printed = document.title; window.dispatchEvent(new Event('afterprint')); }; });
   await p.fill('[aria-label="Title"]', 'Cluck Old Hen');
   await p.fill('[aria-label="Composer"]', 'Traditional');
   await p.keyboard.press('Enter');
   await type(p, '4 a b a g e g a b Control+Shift+ArrowLeft r r r');
   const pages = async (how) => {
-    await p.evaluate(() => { window.printed = ''; });
-    await how();
-    await p.waitForFunction(() => window.printed);
+    assert.equal(await printed(p, undefined, how), 'Cluck Old Hen');
     return p.evaluate(() => [...document.querySelectorAll('.ns-print > div')].map((x) => ({ staves: x.querySelectorAll('.staffline').length, size: x.querySelector('svg').getAttribute('viewBox').split(' ')[2], text: [...x.querySelectorAll('text')].map((y) => y.textContent).join('|') })));
   };
-  const one = await pages(() => p.click('button:text-is("Print")'));
+  const one = await pages();
   assert.deepEqual(one.map((x) => [x.staves, x.size]), [[1, '1020']]);
   assert.match(one[0].text, /Cluck Old Hen.*Traditional/);
-  assert.equal(await p.evaluate(() => window.printed), 'Cluck Old Hen');
   assert.equal(await p.title(), 'Cluck Old Hen · Notation Station');
   // On paper there's nothing else, and it's the width of the page.
   await p.emulateMedia({ media: 'print' });
@@ -476,11 +578,12 @@ test('a file from elsewhere opens as a copy, and says what it left out', async (
   const note = (s, o, d, more = '') => `<note><pitch><step>${s}</step><octave>${o}</octave></pitch><duration>${d}</duration><voice>1</voice>${more}</note>`;
   const xml = `<score-partwise version="3.1"><movement-title>From Noteflight</movement-title><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">
 <measure number="1"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Slow</words></direction-type><sound tempo="90"/></direction>
-${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><scoop/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
+${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><falloff/></articulations></notations>')}<backup><duration>6</duration></backup><note><pitch><step>C</step><octave>4</octave></pitch><duration>6</duration><voice>2</voice></note></measure></part></score-partwise>`;
   await p.setInputFiles('input[type="file"]', { name: 'a.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
   await p.waitForSelector('.ns[data-drawn]');
-  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes and written directions');
+  assert.equal(await p.textContent('.status'), 'Opened a copy without some marks on notes');
   const t = await kept(p);
+  assert.deepEqual(t.measures[0].texts, [{ t: 0, text: 'Slow' }]);
   assert.deepEqual([t.title, t.key, t.tempo, ...music(t), ...music(T.line(t, 1))], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24', 'C4:144']);
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });

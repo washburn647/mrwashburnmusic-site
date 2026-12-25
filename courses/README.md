@@ -23,11 +23,19 @@ browser.
 | `words` | Words, a picture, or both |
 | `question` | Two to six answers, one right; the question and the answers can each play notes |
 | `neck` | Taps places on the neck, then Check. A chord's open strings needn't be tapped |
+| `music` | One of Kyle's tunes from Notation Station: its music and tab, at any speed, to play along with |
 | `mic` | `tune`, `notes`, `strum` (with a tempo) or `chord`. Shows and plays what to do |
 | `page` | A button to another page on this site |
 
 Notes are written `E2 A2 D3` (one after another) or `C3+E3+G3` (together). A shape is one place per
 string from the low E, `x32010`.
+
+## Music steps
+
+A step has the tune itself, as the text of its link (`tune`, `notation/link.js`), so the lesson needs nothing from
+the studio. `notation/view.js` shows it, as it shows a shared tune. `on` is what's out to play along on from the start:
+`own` (the neck or fingerings the tune has), `piano` or `bars`; `wait` has it wait for each note, played on that or heard by
+the mic (`notation/ear.js`). In the studio `from` says which tune it came from, for Edit the tune and Update.
 
 ## Mic steps
 

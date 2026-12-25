@@ -15,8 +15,9 @@ own view of one page (`#tuner`, `#metronome`...), loaded only when opened.
 - `drone.js`, `pipe.js`: a held note (strings, organ or pure, with a fifth), and a pitch pipe that
   plays a note or do mi so / la do mi. Both follow the tuner's A.
 - `chords.js`: chord shapes for guitar, ukulele and banjo, worked out for any root and quality by
-  `shapes.js` (easiest first), and piano keys with inversions; drawn by `diagram.js`, played on
-  the site's samples.
+  `shapes.js` (easiest first, after the chord books' own where that's another), and piano keys with
+  inversions; drawn by `diagram.js`, played on the site's samples. Notation Station's chord shapes
+  come from `shapes.js` too.
 - `slow.js`: a recording from the device, 25% to 150% with the pitch kept (the Old Time Corner's
   `stretch.js`, in `slow-worklet.js`), and a stretch of it looped by dragging across the wave.
 - `transpose.js`: chords (a list, a chart, or `[C]`hords in lyrics) to another key, and capo spots

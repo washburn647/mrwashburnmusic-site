@@ -66,8 +66,9 @@ test('key signatures go round the circle', () => {
 test('the shapes found first are the ones in every chord book', () => {
   const book = {
     guitar: { C: 'x32010', G: '320003', D: 'xx0232', A: 'x02220', E: '022100', Am: 'x02210', Em: '022000', Dm: 'xx0231',
-      F: '133211', B7: 'x21202', G7: '320001', C7: 'x32310', E7: '020100', A7: 'x02020', D7: 'xx0212', Bm: 'x24432', Cmaj7: 'x32000' },
-    ukulele: { C: '0003', G: '0232', F: '2010', Am: '2000', D: '2220', A: '2100', G7: '0212', C7: '0001', A7: '0100', Bb: '3211', Dm: '2210' },
+      F: '133211', B7: 'x21202', G7: '320001', C7: 'x32310', E7: '020100', A7: 'x02020', D7: 'xx0212', Bm: 'x24432', Cmaj7: 'x32000',
+      B: 'x24442', Bb: 'x13331', 'C#m': 'x46654', Gm: '355333', 'F#m': '244222', Fmaj7: 'xx3210', Asus4: 'x02230', Dsus4: 'xx0233' },
+    ukulele: { C: '0003', G: '0232', F: '2010', Am: '2000', D: '2220', A: '2100', G7: '0212', C7: '0001', A7: '0100', Bb: '3211', Dm: '2210', E: '4442', Em: '0432' },
     banjo: { G: '0000', C: '2012', D: '0234', Em: '2002', Am: '2212', F: '3213', A: '2222' },
   };
   for (const [inst, chords] of Object.entries(book)) {
