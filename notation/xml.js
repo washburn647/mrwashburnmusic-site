@@ -1,6 +1,6 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell } from './tune.js';
-import { jumpText } from './form.js';
+import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf } from './tune.js';
+import { jumpText, endingText, timesText } from './form.js';
 import { MARKS } from './marks.js';
 import { called, colorOf } from './names.js';
 import { staves, nothing } from './staves.js';
@@ -245,10 +245,11 @@ function frame(whole, last, lines) {
     const time = String(sign) === String(shown) ? '' : `<time><beats>${sign[0]}</beats><beat-type>${sign[1]}</beat-type></time>`;
     shown = sign;
     const starting = M.end && tune.measures[m - 1]?.end !== M.end, stopping = M.end && (m === last || tune.measures[m + 1].end !== M.end);
-    const left = M.rs || starting ? `<barline location="left">${M.rs ? '<bar-style>heavy-light</bar-style>' : ''}${starting ? `<ending number="${M.end}" type="start"/>` : ''}${M.rs ? '<repeat direction="forward"/>' : ''}</barline>` : '';
+    const numbers = timesOf(M.end), nth = `<ending number="${numbers.join(', ')}"`;
+    const left = M.rs || starting ? `<barline location="left">${M.rs ? '<bar-style>heavy-light</bar-style>' : ''}${starting ? `${nth} type="start"${numbers.length > 1 ? `>${endingText(M.end)}</ending>` : '/>'}` : ''}${M.rs ? '<repeat direction="forward"/>' : ''}</barline>` : '';
     const ends = m === last && !tune.more;
     const right = M.re || stopping || M.dbl || ends
-      ? `<barline location="right">${M.re || ends ? '<bar-style>light-heavy</bar-style>' : M.dbl ? '<bar-style>light-light</bar-style>' : ''}${stopping ? `<ending number="${M.end}" type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? '<repeat direction="backward"/>' : ''}</barline>` : '';
+      ? `<barline location="right">${M.re || ends ? '<bar-style>light-heavy</bar-style>' : M.dbl ? '<bar-style>light-light</bar-style>' : ''}${stopping ? `${nth} type="${M.re ? 'stop' : 'discontinue'}"/>` : ''}${M.re ? `<repeat direction="backward"${M.x ? ` times="${M.x}"` : ''}/>` : ''}</barline>` : '';
     return { open, key: m && M.key !== undefined ? keyXML(tune, m) : '', time, left, right };
   });
 }
@@ -262,7 +263,7 @@ function tempoXML(tune, m) {
 /* What's over the start of a measure, and at its end, for all the staves (form.js). */
 const SENDS = { dc: 'dacapo="yes"', ds: 'dalsegno="segno"', fine: 'fine="yes"', to: 'tocoda="coda"' };
 const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`, { sound: `${sign}="${sign}"` }) : '') + (sec ? directing(`<rehearsal>${esc(sec)}</rehearsal>`) : '') + (!m || tempo ? tempoXML(tune, m) : '');
-const closes = (tune, m, { jump }) => (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
+const closes = (tune, m, { jump, x }, drawn) => (x && !drawn ? directing(`<words>${timesText(x)}</words>`) : '') + (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
 /** The tune as MusicXML text. lines: also says which measures start a line of music, and has the
     names and colors of the notes when the tune shows them, and whose part it is when it's only one's, where
@@ -298,7 +299,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
         const said = write.map((w, j) => w(m, { acc, last: m === last, stem: two ? (j ? 'down' : 'up') : struck ? 'up' : '' }));
         return two ? said : said.slice(0, 1);
       });
-      out += `${open}${left}${attrs && `<attributes>${attrs}</attributes>`}${p ? '' : opens(tune, m, M)}${notes.join(back)}${p ? '' : closes(tune, m, M)}${right}</measure>`;
+      out += `${open}${left}${attrs && `<attributes>${attrs}</attributes>`}${p ? '' : opens(tune, m, M)}${notes.join(back)}${p ? '' : closes(tune, m, M, !!lines)}${right}</measure>`;
     });
     return out;
   });

@@ -133,7 +133,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
         () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m), () => T.startHere(t, pos),
-        () => T.setEnding(all, m, 1 + R(2)), () => T.setChord(all, { m, t: 0 }, 'G'),
+        () => T.setEnding(all, m, 1 + R(4)), () => T.setTimes(all, m, 1 + R(5)), () => T.setChord(all, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
         () => K.mark(t, a, b, Object.keys(K.MARKS)[R(11)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
@@ -144,7 +144,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
-        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(49)]();
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(50)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {

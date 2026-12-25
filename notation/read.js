@@ -1,6 +1,6 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear } from './tune.js';
-import { jumpFrom } from './form.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear, MOST_TIMES } from './tune.js';
+import { jumpFrom, endingFrom, timesFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, usualSound } from './staves.js';
@@ -59,7 +59,7 @@ function quarters(x) {
 const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 'fine'], ['tocoda', 'to']].find(([k]) => sound?.hasAttribute(k))?.[1] || jumpFrom(said);
 
 /* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
-   tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, end }], lines: Map(staff, voice →
+   tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, x, end }], lines: Map(staff, voice →
    { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
    top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs, slides and
    hammers (hammer-ons and pull-offs), each from one note to another }. A note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
@@ -118,10 +118,16 @@ function readPart(part, lost) {
         const e = kid(x, 'ending'), r = kid(x, 'repeat');
         if (text(x, 'bar-style') === 'light-light' && x.getAttribute('location') !== 'left') bar.dbl = true;
         if (r?.getAttribute('direction') === 'forward') bar.rs = true;
-        if (r?.getAttribute('direction') === 'backward') { bar.re = true; if (Number(r.getAttribute('times')) > 2) lost.add('repeats played more than twice'); }
+        if (r?.getAttribute('direction') === 'backward') {
+          const times = Number(r.getAttribute('times'));
+          bar.re = true;
+          if (times > 2) bar.x = Math.min(times, MOST_TIMES);
+          if (times > MOST_TIMES) lost.add('repeats played more than nine times');
+        }
         if (e?.getAttribute('type') === 'start') {
-          const n = Number(e.getAttribute('number'));
-          if (n === 1 || n === 2) ending = n; else lost.add('endings after the second');
+          const nth = e.getAttribute('number') || '';
+          ending = endingFrom(nth);
+          if (/\d/.test(nth) && !ending) lost.add('endings after the ninth');
         } else if (e) closing = true;
       } else if (x.nodeName === 'harmony') {
         const name = chordFrom(x, lost);
@@ -459,10 +465,12 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
     late = [];
     for (const { t, name } of chords) { if (t >= cap(tune, m)) late.push({ t: 0, name }); else if (!M.chords.some((x) => x.t === Math.max(0, t))) M.chords.push({ t: Math.max(0, t), name }); }
     M.chords.sort((a, b) => a.t - b.t);
-    const texts = [];
+    // How many times a repeat goes, when there are no endings to say: in the file, or only in the words over it.
+    const texts = [], more3 = ({ text }) => M.re && !M.end && timesFrom(text) > 2, times = bar.x || timesFrom(read.flatMap(({ bars }) => bars[m]?.texts || []).find(more3)?.text || '');
+    if (M.re && !M.end && times) M.x = times;
     staves.forEach(({ part, staff }, k) => {
       for (const x of part.bars[m]?.texts || []) {
-        if (x.staff !== staff) continue;
+        if (x.staff !== staff || more3(x)) continue;
         const t = x.t < cap(tune, m) ? Math.max(0, x.t) : Math.max(0, cap(tune, m) - beatOf(tune, m)), v = heads[k], there = texts.find((y) => y.t === t && (y.v || 0) === v);
         if (there) there.text = `${there.text} ${x.text}`.slice(0, 80).trim(); else texts.push({ t, text: x.text, ...(v ? { v } : {}) });
       }

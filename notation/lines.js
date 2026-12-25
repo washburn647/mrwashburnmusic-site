@@ -4,7 +4,7 @@
 import { parseXML } from '/lesson/score.js';
 import { toXML, NAME_LINES, HOLE_LINES } from './xml.js';
 import { lastUsed, count, evOf, headOf, line, starts, into, midi } from './tune.js';
-import { jumpText } from './form.js';
+import { jumpText, timesText } from './form.js';
 import { staves, rows } from './staves.js';
 import { strings, tabOf, joins } from './tab.js';
 import { picture } from './holes.js';
@@ -168,7 +168,8 @@ function onTabs(tune) {
   }
   return [...out.values()];
 }
-/* Before it's drawn: room for a slide up into a note, and over a tab for its letters. */
+/* Before it's drawn: room for a slide up into a note, over a tab for its letters, and over a repeat for how many times it's
+   played. Says where those go: how far under the top line, by measure (and that's less than nothing). */
 function makeRoom(osmd, tune) {
   eachNote(osmd, tune, (e, note) => {
     if (!scooped(e) || e.grace || note.positions) return;
@@ -176,10 +177,18 @@ function makeRoom(osmd, tune) {
     note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += SCOOP; };
     note.calcExtraPx();
   });
-  const list = onTabs(tune);
-  if (!list.length) return;
+  const list = onTabs(tune), times = new Map(tune.measures.flatMap((M, m) => (M.x ? [[m, 0]] : [])));
+  if (!list.length && !times.size) return times;
   // It does this once it knows how far along everything is, and before what's over and under a staff.
   osmd.GraphicSheet.GetCalculator.calculateGlissandi = () => {
+    for (const m of times.keys()) {
+      const gm = osmd.GraphicSheet.MeasureList[m]?.[0], sky = gm?.ParentStaffLine?.SkyBottomLineCalculator;
+      if (!sky) continue;
+      const to = gm.PositionAndShape.RelativePosition.x + gm.PositionAndShape.Size.width, from = to - 2.6, high = Math.min(-0.9, sky.getSkyLineMinInRange(from, to) - 0.5);
+      times.set(m, high);
+      sky.updateSkyLineInRange(from, to, high - 1.7);
+    }
+    if (!list.length) return;
     const at = new Map();
     eachNote(osmd, tune, (e, note, on, v, x) => { if (note.positions) at.set(e, { on, x }); });
     for (const { e, f } of list) {
@@ -188,6 +197,16 @@ function makeRoom(osmd, tune) {
       for (const [{ SkyBottomLineCalculator: sky }, from, to] of a.on === b.on ? [[a.on, a.x, b.x]] : [[a.on, a.x, a.on.PositionAndShape.Size.width], [b.on, b.x - 3, b.x]]) sky.updateSkyLineInRange(from, to, Math.min(sky.getSkyLineMinInRange(from, to), -OVER - 1));
     }
   };
+  return times;
+}
+/* How many times a repeat's played, over the end of it. */
+function drawTimes(osmd, tune, times) {
+  for (const [m, high] of times) {
+    const gm = osmd.GraphicSheet.MeasureList[m]?.[0];
+    if (!gm?.ParentStaffLine) continue;
+    const { AbsolutePosition: { x, y }, Size: { width } } = gm.PositionAndShape;
+    osmd.container.querySelector('svg').append(drawn('text', { class: 'ns-times', x: (x + width) * 10 - 1, y: (y + high) * 10, 'text-anchor': 'end', 'font-family': 'Times New Roman, Times, serif', 'font-weight': 700, 'font-size': 18 }, timesText(tune.measures[m].x)));
+  }
 }
 /* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs. */
 function drawJoins(osmd, tune) {
@@ -261,13 +280,14 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   // The staves are named once there's more than one. One player's part says whose it is at the top (print.js, view.js).
   osmd.EngravingRules.RenderPartNames = !tune.part && staves(tune).length > 1;
   for (const [line, was] of tight) if (!(weights[line] >= was.weight)) tight.delete(line);
+  let times;
   for (;;) {
     const lines = new Set([...list.keys()].filter((m) => list[m].starts && list[m].nth % size(list[m].line) === 0));
     before((list.at(-1).nth + 1) % size(list.at(-1).line) === 0);
     await osmd.load(parseXML(toXML(tune, { lines, keepBlank })));
     setSigns(O, osmd, tune, lines);
     setFrets(osmd, tune);
-    makeRoom(osmd, tune);
+    times = makeRoom(osmd, tune);
     osmd.zoom = zoom;
     osmd.render();
     // A line the music went on to by itself is one that didn't fit.
@@ -288,6 +308,7 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
   if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
   else drawJoins(osmd, tune);
+  drawTimes(osmd, tune, times);
   trimTabs(osmd, tune);
   ringNumbers(osmd, tune);
   untangle(osmd.container);

@@ -27,9 +27,22 @@ export async function loadOSMD() {
     // others: they're drawn with the one their notes have, as a major key would be.
     const { VexFlowConverter: C, KeyEnum: K } = drawer, own = C.keySignature;
     C.keySignature = (key) => own.call(C, key && key.Mode !== K.minor ? { Key: key.Key, Mode: K.major } : key);
+    // Of an ending for several times through it reads only the first, and writes "1" for "1."; and it plays any repeat twice.
+    const reading = drawer.RepetitionInstructionReader.prototype, reads = reading.handleLineRepetitionInstructions, drawing = drawer.VexFlowMeasure.prototype, brackets = drawing.addVolta;
+    reading.handleLineRepetitionInstructions = function (line) {
+      const had = this.repetitionInstructions.length, out = reads.call(this, line), ending = line.element('ending'), times = Number(line.element('repeat')?.attribute('times')?.value), nth = numbers(ending?.attribute('number')?.value);
+      for (const x of this.repetitionInstructions.slice(had)) {
+        if (x.endingIndices && nth.length) Object.assign(x, { endingIndices: nth, says: ending.value?.trim() });
+        if (times > 2) x.Times = times;
+      }
+      return out;
+    };
+    drawing.addVolta = function (x) { return brackets.call(this, x.endingIndices ? Object.assign(Object.create(x), { endingIndices: [x.says || x.endingIndices.map((n) => `${n}.`).join('')] }) : x); };
   }
   return drawer;
 }
+/* The times through an ending is for: "1", "1, 2", "1-3". */
+const numbers = (text = '') => [...text.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)].flatMap(([, a, b = a]) => Array.from({ length: Math.min(20, Math.max(1, b - a + 1)) }, (_, k) => Number(a) + k));
 
 /* ---------- Reading files: .musicxml / .xml, or compressed .mxl (a zip) ---------- */
 

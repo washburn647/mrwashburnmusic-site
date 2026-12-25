@@ -9,16 +9,16 @@ import * as S from '../notation/staves.js';
 import * as K from '../notation/marks.js';
 import { performance as perform } from '../notation/perform.js';
 import { toXML } from '../notation/xml.js';
-import { toABC } from '../notation/abc.js';
+import { toABC, fromABC } from '../notation/abc.js';
 import { pack, unpack, toText, fromText } from '../notation/link.js';
 import { music, chords, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
-/* A tune with these on its measures, a comma between two: '|:' and ':|', '1' or '2' for an ending,
-   a sign or a jump. */
+/* A tune with these on its measures, a comma between two: '|:' and ':|', 'x3' with one that's played three times, '1' or
+   '2' for an ending ('12' for one that's both), a sign or a jump. */
 function marked(text) {
   const bars = text.split(','), tune = T.newTune({ measures: bars.length });
   bars.forEach((b, m) => b.trim().split(' ').filter(Boolean).forEach((x) => Object.assign(tune.measures[m],
-    x === '|:' ? { rs: true } : x === ':|' ? { re: true } : Number(x) ? { end: Number(x) } : F.SIGNS[x] ? { sign: x } : { jump: x })));
+    x === '|:' ? { rs: true } : x === ':|' ? { re: true } : /^x\d$/.test(x) ? { x: Number(x[1]) } : Number(x) ? { end: Number(x) } : F.SIGNS[x] ? { sign: x } : { jump: x })));
   return tune;
 }
 const ordered = (text) => F.order(marked(text)).join(' ');
@@ -42,6 +42,49 @@ test('a D.C. or D.S. goes back once, without the repeats, to the Fine or on to t
   assert.deepEqual([put(0, 'fine'), put(1, 'to'), put(2, 'ds'), put(3, 'dc')], ['fine ||, -, -, -', 'fine ||, to, -, -', 'fine ||, to, ds, -', 'fine ||, to, ds, dc']);
   assert.deepEqual([put(0, 'dc'), put(0, 'dc'), put(1, 'to')], ['dc ||, to, ds, dc', '-, to, ds, dc', '-, -, ds, dc']);
   assert.deepEqual(['D.C. al Fine', 'dc', 'Da Capo', 'D. S. al Coda', 'dal segno', 'Fine', 'to coda', 'Finely', 'DC blues'].map(F.jumpFrom), ['dc', 'dc', 'dc', 'ds', 'ds', 'fine', 'to', undefined, undefined]);
+});
+
+/* The other way around: what marked() is made from. */
+const repeats = (tune) => tune.measures.map(({ rs, re, x, end }) => [rs && '|:', end, re && ':|', x && `x${x}`].filter(Boolean).join(' ')).join(', ');
+
+test('a repeat can be played more than twice, and endings go on past the second, or are for several times', () => {
+  assert.equal(ordered('|:, :| x3, '), '0 1 0 1 0 1 2');
+  assert.equal(ordered('|:, 1 :|, 2 :|, 3, '), '0 1 0 2 0 3 4');
+  assert.equal(ordered('|:, 12 :|, 3, '), '0 1 0 1 0 2 3');
+  assert.equal(ordered('|:, 123 :|, 4, 4, |:, :| x4'), '0 1 0 1 0 1 0 2 3 4 5 4 5 4 5 4 5');
+  assert.equal(ordered('|:, 13 :|, 2 :|, 4, '), '0 1 0 2 0 1 0 3 4');
+  assert.equal(ordered('|:, 1 :|, 2 :|, 3, dc'), '0 1 0 2 0 3 4 0 3 4', 'only the last ending on the way back');
+  // As they're found in real scores: only the first marked, or only the second, or the next repeat starting in the second.
+  assert.equal(ordered('|:, 1 :|, , :|, '), '0 1 0 2 3 2 3 4');
+  assert.equal(ordered(', :|, 2, , :|'), '0 1 0 1 2 3 4 2 3 4');
+  assert.equal(ordered('|:, 1 :|, 2 |:, , :|, '), '0 1 0 2 3 4 2 3 4 5');
+  assert.equal(ordered('|:, 1 :|, 2 |:, 2, , :|, '), '0 1 0 2 3 4 5 2 3 4 5 6');
+  assert.equal(ordered('|:, 1 :|, 2, 1 :|, 2, '), '0 1 0 2 3 4 5', 'two repeats in a row, the second with nothing but endings');
+  // One goes back until the last time, however they're put there, and the repeat moves along as it grows.
+  const tune = T.newTune({ measures: 7 }), put = (...list) => { list.forEach(([m, n]) => T.setEnding(tune, m, n)); return repeats(tune); };
+  assert.equal(put([1, 1], [2, 2]), ', 1 :|, 2, , , , ');
+  assert.equal(put([3, 3]), ', 1 :|, 2 :|, 3, , , ', 'a third, and the second goes back too');
+  assert.equal(put([4, 3]), ', 1 :|, 2 :|, 3, 3, , ');
+  assert.equal(put([5, 4]), ', 1 :|, 2 :|, 3, 3 :|, 4, ');
+  assert.equal(put([5, 4], [4, 3], [3, 3]), ', 1 :|, 2, , , , ', 'and as it was');
+  assert.equal(put([2, 2], [1, 2]), ', 12 :|, , , , , ');
+  assert.equal(put([2, 2], [2, 3], [2, 2]), ', 12 :|, 3, , , , ');
+  assert.equal(put([1, 1]), ', 2 :|, 3, , , , ');
+  assert.equal(put([1, 2], [2, 3]), ', , , , , , ');
+  assert.deepEqual([12, 3, 123, 134, 1234, 0].map(F.endingText), ['1.2.', '3.', '1.–3.', '1.3.4.', '1.–4.', '']);
+  assert.deepEqual(['1', '1, 2', '1-3', '1.–3.', '2,1', '4.', '9', '10', '8-12', ''].map(F.endingFrom), [1, 12, 123, 123, 12, 4, 9, 0, 0, 0]);
+  assert.deepEqual(['3x', '3×', 'x4', '(3x)', 'Play 3 times', 'repeat 4 times', '2 times', 'x', '3', '3 times slower'].map(F.timesFrom), [3, 3, 4, 3, 3, 4, 2, undefined, undefined, undefined]);
+  // How many times through, from the Form row: once is no repeat, and an ending has its own.
+  T.setTimes(tune, 2, 4);
+  assert.deepEqual([repeats(tune), T.timesThrough(tune, 2)], [', , :| x4, , , , ', 4]);
+  T.setTimes(tune, 2, 2);
+  assert.equal(repeats(tune), ', , :|, , , , ');
+  T.setTimes(tune, 2, 3);
+  assert.equal(put([2, 1]), ', , 1 :|, , , , ', 'in an ending, it’s the endings that say');
+  T.setTimes(tune, 2, 3);
+  assert.equal(repeats(tune), ', , 1 :|, , , , ');
+  T.setEnding(tune, 2, 1); T.setTimes(tune, 2, 3); T.toggleRepeat(tune, 2, 're');
+  assert.equal(repeats(tune), ', , , , , , ');
 });
 
 test('sections are lettered as they come, and close up when one goes', () => {
@@ -271,6 +314,41 @@ test('a file and a link keep the shape of a tune', async () => {
   await at.done(p);
 });
 
+const MANY = '|:, 12 :|, 3, |:, :| x3, , 1 :|, 2 :|, 3, |:, 123 :|, 4, |:, 13 :|, 2 :|, 4, |:, :| x9, fine';
+test('later endings and repeats played many times: in a link, as ABC, in a file, and from another program’s', async () => {
+  const tune = Object.assign(marked(MANY), { key: 0 });
+  fill(tune, MANY.split(',').map(() => 'C5:192').join(' '));
+  tune.measures.length = MANY.split(',').length;
+  assert.deepEqual(await unpack(await pack(tune)), tune);
+  const abc = toABC(tune), again = fromABC(abc);
+  assert.deepEqual(abc.split('\n').slice(6), ['|:c8 |1,2 c8 :|3 c8 |:: c8 |', 'c8 ::| c8 |1 c8 :|2 c8 :|', '[3 c8 |: c8 |1-3 c8 :|4 c8 ||', '|:c8 |1,3 c8 :|2 c8 :|4 c8 ||', '|::::::::c8 | c8 ::::::::| "^Fine"c8 |]', '']);
+  assert.deepEqual([repeats(again.tune), again.lost], [repeats(tune), []]);
+  const p = await at.page();
+  await p.goto(at.mock.base + '/studio/notation/');
+  const xml = toXML(tune);
+  assert.match(xml, /<ending number="1, 2, 3" type="start">1.–3.<\/ending>/);
+  assert.match(xml, /<repeat direction="backward" times="3"\/>/);
+  assert.deepEqual(await read(p, xml), { tune, lost: [] });
+  // Said only in words over it, or with more times than there can be.
+  const back = (more = '') => `<barline location="right"><repeat direction="backward"${more}/></barline>`, start = '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>';
+  const said = await read(p, part(start + words('<words>Play 3 times</words>') + rest(4) + back(), rest(4) + words('<words>2x</words>') + back(), rest(4) + back(' times="16"'), `<barline location="left"><ending number="10" type="start"/></barline>${rest(4)}`));
+  assert.deepEqual(said.tune.measures.map(({ ev, chords: c, ...M }) => M), [{ re: true, x: 3 }, { re: true, texts: [{ t: 144, text: '2x' }] }, { re: true, x: 9 }, {}]);
+  assert.deepEqual(said.lost.sort(), ['endings after the ninth', 'repeats played more than nine times']);
+  // The site's other pages draw and play the file with the engraver, which goes through it as we do.
+  const walk = await p.evaluate(async (x) => {
+    const { loadOSMD, parseXML } = await import('/lesson/score.js'), O = await loadOSMD(), box = document.createElement('div');
+    document.body.append(box);
+    const osmd = new O.OpenSheetMusicDisplay(box, { autoResize: false, backend: 'svg' });
+    await osmd.load(parseXML(x));
+    osmd.render();
+    const it = osmd.Sheet.MusicPartManager.getIterator(), out = [];
+    for (; !it.EndReached && out.length < 200; it.moveToNext()) out.push(it.CurrentMeasureIndex);
+    return { order: out.join(' '), says: [...box.querySelectorAll('text')].map((t) => t.textContent).filter((t) => /^(\d\.)+(–\d\.)?$/.test(t)) };
+  }, xml);
+  assert.deepEqual(walk, { order: F.order(tune).join(' '), says: ['1.2.', '3.', '1.', '2.', '3.', '1.–3.', '4.', '1.3.', '2.', '4.'] });
+  await at.done(p);
+});
+
 /* What shaped() was as a link when a link could first hold all of this. It has to open the same for
    good, as notation-public.test.mjs's first one does. */
 const SECOND = 'zjVBBbsIwEPyKNYeeBoghDcQqldoP9JBKPURRFFBILEoIJBRKSMVD2s_xksoGVI5dab1e73hm7AYfUJKooRDkSZmCmNuTCgpuzwWxgpKyT5RQ7oiYQGHsjsiA477r8FCPfY9Ts3DGQ8UXEAlUGEriCRHDe-LZVJ94TTJxJx6Wm_oRUURsDM5jY0Q7A2IBhYUuluuz7rDfRgyHbKydQc9Fa3ksXpq9dC5Drzc63_Gd1jDvDLNDhwi2usiErilOx-80qT5Pxx9jR5phqff7Liht73vEWtddcRBfItxFBuXRPDoRdbool9bzO1TYYA2F1b8i7-Sp-dcSCjrT8-Ka8W1zm0URx2jZYAqFSVJVoNWbbfN89hcXzuAtRhu1vw2nqm';
@@ -331,6 +409,44 @@ test('from the keyboard: a section where the next note goes, words over the note
   assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'Chorus fine ||', 'dc ||', '-']);
   await type(p, 'Control+z Control+z');
   assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'B fine ||', 'dc || 0"rit."', '-']);
+  await at.done(p);
+});
+
+test('the Form row has a third and a fourth ending, and how many times through a repeat goes; the music says so', async () => {
+  const p = await at.fresh({ viewport: { width: 1280, height: 900 } }), press = (id) => p.click(`[data-id="${id}"]`), many = p.locator('[aria-label="Times through"]');
+  const over = async () => { await settled(p); return (await p.locator('.ns-paper text').allTextContents()).filter((x) => /^(\d\.)+(–\d\.)?$|×/.test(x)); };
+  await type(p, '7 c d e f g');
+  await p.click('button:text-is("Form")');
+  await type(p, 'ArrowLeft ArrowLeft ArrowLeft');
+  // On the measure he's just been to, with the first two in the row they were always in.
+  await press('end-1');
+  await type(p, 'ArrowRight');
+  await press('end-2');
+  await type(p, 'ArrowRight');
+  await press('end-3');
+  assert.equal(repeats(await kept(p)), ', , 1 :|, 2 :|, 3, , , ');
+  assert.deepEqual([await many.isDisabled(), await p.getAttribute('[data-id="end-3"]', 'aria-pressed'), await over()], [true, 'true', ['1.', '2.', '3.']]);
+  // Two for one: that measure's for the first time and the second.
+  await type(p, 'ArrowLeft ArrowLeft');
+  await press('end-2');
+  assert.equal(repeats(await kept(p)), ', , 12 :|, 2 :|, 3, , , ');
+  await type(p, 'ArrowRight');
+  await press('end-2');
+  assert.deepEqual([repeats(await kept(p)), await over()], [', , 12 :|, , 3, , , ', ['1.2.', '3.']]);
+  await type(p, 'Control+z Control+z Control+z Control+z Control+z');
+  assert.equal(repeats(await kept(p)), ', , , , , , , ');
+  // So many times through: more than two are over the repeat, and once is none.
+  assert.equal(await many.inputValue(), '1');
+  await many.selectOption('3');
+  const on = (await kept(p)).measures.findIndex((M) => M.re);
+  assert.deepEqual([repeats(await kept(p)).split(', ')[on], await many.inputValue(), await over()], [':| x3', '3', ['3×']]);
+  await many.selectOption('2');
+  assert.deepEqual([repeats(await kept(p)).split(', ')[on], await p.getAttribute('[data-id="re"]', 'aria-pressed'), await over()], [':|', 'true', []]);
+  await many.selectOption('1');
+  assert.equal(repeats(await kept(p)), ', , , , , , , ');
+  // The keys go on writing: the choice isn't left holding them.
+  await type(p, '3');
+  assert.equal(await many.inputValue(), '1');
   await at.done(p);
 });
 

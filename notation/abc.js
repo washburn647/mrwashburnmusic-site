@@ -1,8 +1,8 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
-import { jumpFrom, signFrom, jumpText } from './form.js';
+import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums, timesOf } from './tune.js';
+import { jumpFrom, signFrom, jumpText, endingFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
 import { staves, keyless, nothing } from './staves.js';
@@ -167,9 +167,8 @@ export function fromABC(text, long = null) {
   function barline(sign, more = {}) {
     now();
     const back = /:[|[]|^::/.test(sign), forth = sign.endsWith(':'), thick = /\|\||[[\]]/.test(sign), apart = back || forth || thick;
-    if (/::[|[]|[|\]]::/.test(sign)) lost.add('repeats played more than twice');
-    const was = begun(v) ? v.bar : v.bars.at(-1);
-    if (was) { if (back) was.re = true; if (thick && !back && !forth) was.dbl = true; if (apart) was.shut = true; }
+    const was = begun(v) ? v.bar : v.bars.at(-1), more2 = /^(:{2,8})[|[]/.exec(sign)?.[1].length;
+    if (was) { if (back) was.re = true; if (more2) was.x = more2 + 1; if (thick && !back && !forth) was.dbl = true; if (apart) was.shut = true; }
     if (begun(v)) {
       was.len = Math.max(...was.layers.map((x) => (x.length ? x.at(-1).t + x.at(-1).len : 0)));
       if (isLong(was)) found.add(place());
@@ -183,10 +182,10 @@ export function fromABC(text, long = null) {
     if (v.ending) v.bar.end = v.ending;
   }
   function ending(text) {
-    const n = Number(/\d/.exec(text)[0]);
+    const n = endingFrom(text);
     if (begun(v)) barline('|');
-    if (/[-,]/.test(text) || n > 2) lost.add('endings after the second');
-    v.ending = n < 3 ? n : 0;
+    if (!n) lost.add('endings after the ninth');
+    v.ending = n;
     v.bar.apart = true;
     if (v.ending) v.bar.end = n; else delete v.bar.end;
   }
@@ -444,7 +443,7 @@ export function fromABC(text, long = null) {
     time = any('time') || time;
     const size = measure(time), len = Math.round(Math.max(...here.map((x) => x.len))), was = frame[m - 1];
     const bar = { time, size, len, began, number: m + (frame[0] && frame[0].len < frame[0].size ? 0 : 1), chords: [], texts: [] };
-    for (const k of ['key', 'tempo', 'rs', 're', 'dbl', 'end', 'sec', 'sign', 'jump', 'shut']) if (any(k) !== undefined) bar[k] = any(k);
+    for (const k of ['key', 'tempo', 'rs', 're', 'x', 'dbl', 'end', 'sec', 'sign', 'jump', 'shut']) if (any(k) !== undefined) bar[k] = any(k);
     if (any('words')) bar.texts.push({ t: 0, text: any('words').slice(0, 80), staff: '1' });
     // Two short ones on either side of a repeat are one measure, split in two.
     if (was && !was.implicit && any('apart') && was.len < was.size && was.len + len === size) bar.implicit = true;
@@ -452,12 +451,13 @@ export function fromABC(text, long = null) {
     began += len || size;
     frame.push(bar);
   }
-  // A second ending that nothing ends is as long as the first.
+  // The last ending, when nothing ends it, is as long as the one before.
   for (let m = 0; m < many; m++) {
-    if (frame[m].end !== 2 || frame[m - 1]?.end === 2) continue;
+    const { end } = frame[m], before = frame[m - 1]?.end;
+    if (!end || end === before || timesOf(end).includes(1)) continue;
     let one = 0, two = m;
-    while (frame[m - 1 - one]?.end === 1) one++;
-    while (frame[two].end === 2 && !frame[two].shut && frame[two + 1]?.end === 2) two++;
+    while (before && frame[m - 1 - one]?.end === before) one++;
+    while (!frame[two].shut && frame[two + 1]?.end === end) two++;
     if (!frame[two].shut) for (let k = m + Math.max(1, one); k <= two; k++) delete frame[k].end;
   }
   frame[0].key ||= { key: head.key.key, mode: head.key.mode };
@@ -659,6 +659,9 @@ function written(all, unit) {
     const M = bars[m], own = (k) => (k >= 0 && crooked(tune, k) ? ownTime(tune, k) : timeAt(tune, Math.max(0, k))), time = own(m);
     return (String(time) !== String(own(m - 1)) ? `[M:${time.join('/')}]` : '') + (m && !bare && M.key !== undefined ? `[K:${keyText(keyAt(tune, m), modeAt(tune, m))}]` : '') + (m && M.tempo && first ? `[Q:${tempoText(tune, m)}]` : '');
   };
+  // A repeat has a colon for each time it's played but the first, where it starts too.
+  const colons = ({ re, x = 2 }) => (re ? ':'.repeat(x - 1) : ''), leads = (m) => { let k = m; while (k < last && !bars[k].re && !bars[k + 1].rs) k++; return colons(bars[k]) || ':'; };
+  const nth = (end) => { const list = timesOf(end); return list.length > 2 && list.at(-1) - list[0] === list.length - 1 ? `${list[0]}-${list.at(-1)}` : list.join(); };
   for (const row of rows) {
     if (bars[row[0]].sec) out.push(`P:${words(bars[row[0]].sec)}`);
     for (const x of voices) {
@@ -666,8 +669,8 @@ function written(all, unit) {
       let text = '', late = [], len = 0;
       row.forEach((m, k) => {
         const M = bars[m], N = bars[m + 1], begins = M.end && bars[m - 1]?.end !== M.end, wrote = x.write(m, { last: m === last, on: whole(m) });
-        if (!k && M.rs) text += '|:';
-        if (begins) text += / :?\|$/.test(text) ? `${M.end} ` : `${k ? ' ' : ''}[${M.end} `; else if (k) text += ' ';
+        if (!k && M.rs) text += `|${leads(m)}`;
+        if (begins) text += / :?\|$/.test(text) ? `${nth(M.end)} ` : `${k ? ' ' : ''}[${nth(M.end)} `; else if (k) text += ' ';
         text += fields(m, !x.v) + (x.j && nothing(measures[m].ev) ? unseen(cap(tune, m), unit) : wrote.notes);
         late.push(...wrote.late.map(({ t, says }) => ({ t: t + len, says })));
         len += cap(tune, m);
@@ -676,8 +679,8 @@ function written(all, unit) {
         late = [];
         len = 0;
         // An ending with no repeat after it is over at a double bar, so there isn't one inside an ending.
-        const more = !!M.end && N?.end === M.end;
-        text += ` ${M.re && N?.rs && k < row.length - 1 ? '::' : M.re ? ':|' : N?.rs && k < row.length - 1 ? '|:' : m === last ? '|]' : (M.dbl || M.end) && !more ? '||' : '|'}`;
+        const more = !!M.end && N?.end === M.end, back = colons(M), forth = N?.rs && k < row.length - 1 ? leads(m + 1) : '';
+        text += ` ${back === ':' && forth === ':' ? '::' : back || forth ? `${back}|${forth}` : m === last ? '|]' : (M.dbl || M.end) && !more ? '||' : '|'}`;
       });
       out.push(...(alone ? [] : [`V:${x.id}`]), text);
       const sung = row.flatMap((m) => measures[m].ev).filter((e) => e.p.length);

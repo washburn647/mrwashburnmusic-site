@@ -18,7 +18,8 @@
        note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
        music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
        (the instrument and tuning its notes were put on strings of), or holes? (whose fingerings, holes.js)
-   A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
+   A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), x? (with re: how many times it's played, when
+       that's more than two), end? (it's in an ending: the times through that's for, 1, 2, or 123 for the first three),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
      and what form.js puts on one: sec? (the section that starts on it: 'A'), sign? ('segno' or
@@ -546,6 +547,7 @@ export function split(from, { m, i }) {
     if (la + lb === full(tune, first)) delete A.len; else A.len = la + lb;
     if (B.re) A.re = true;
     for (const k of ['end', 'sec', 'sign', 'jump', 'dbl']) if (B[k]) A[k] ||= B[k];
+    if (B.x && !A.end) A.x = B.x;
     if (tune.measures[first + 1]) handOn({ key: B.key, mode: B.mode, tempo: B.tempo }, tune.measures[first + 1]);
     tidyAll(tune);
     return true;
@@ -569,25 +571,46 @@ export function split(from, { m, i }) {
   return true;
 }
 
+/* ---- Repeats and endings ---- */
+
 export function toggleRepeat(tune, m, which) {
   const M = tune.measures[m];
   if (M[which]) delete M[which]; else M[which] = true;
+  if (!M.re) delete M.x;
 }
-/** Marks a measure as in the first or second ending (or neither, the same again). A first ending
-    goes back: it gets the repeat, moved along as the ending grows. */
-export function setEnding(tune, m, n) {
+/** A repeat back from a measure that's in no ending (they say it themselves), for so many times through in all, or none for once. */
+export function setTimes(tune, m, n) {
   const M = tune.measures[m];
-  if (M.end === n) delete M.end; else M.end = n;
-  if (n !== 1) return;
-  let b = m;
-  while (tune.measures[b + 1]?.end === 1) b++;
-  if (M.end === 1) {
-    for (let k = m; k >= 0 && tune.measures[k].end === 1; k--) delete tune.measures[k].re;
-    tune.measures[b].re = true;
-  } else {
-    delete M.re;
-    if (tune.measures[m - 1]?.end === 1) tune.measures[m - 1].re = true;
-  }
+  if (M.end) return;
+  if (n > 1) M.re = true; else delete M.re;
+  if (n > 2) M.x = n; else delete M.x;
+}
+export const MOST_TIMES = 9;
+/** The times through an ending is for: [1, 2, 3] of 123. */
+export const timesOf = (end) => [...String(end || '')].map(Number);
+/** The measures of all the endings side by side that a measure's in one of. */
+export function endings({ measures: M }, m) {
+  let a = m, b = m;
+  while (M[a - 1]?.end) a--;
+  while (M[b + 1]?.end) b++;
+  return M.slice(a, b + 1);
+}
+/** How many times through there are, for a measure that repeats back, or that's in an ending. */
+export function timesThrough(tune, m) {
+  const M = tune.measures[m];
+  return M.end ? Math.max(2, ...endings(tune, m).flatMap((x) => timesOf(x.end))) : M.x || 2;
+}
+/** Puts a measure in the ending for the nth time through, with any others it's for, or takes it out of that. An ending goes
+    back until the last time: it gets the repeat, moved along as it grows. */
+export function setEnding(tune, m, n) {
+  const M = tune.measures, back = (k) => !!M[k].end && timesOf(M[k].end)[0] < timesThrough(tune, k);
+  const all = endings(tune, m), a = M.indexOf(all[0]), was = all.map((x, j) => back(a + j)), list = timesOf(M[m].end);
+  const now = list.includes(n) ? list.filter((x) => x !== n) : [...list, n].sort();
+  if (now.length) M[m].end = Number(now.join('')); else delete M[m].end;
+  all.forEach((x, j) => {
+    if (back(a + j) && M[a + j + 1]?.end !== x.end) x.re = true; else if (was[j]) delete x.re;
+    if (x.end || !x.re) delete x.x;
+  });
 }
 
 /* A measure a player counts as short because the pickup makes up for it (before a repeat, at an
@@ -708,7 +731,7 @@ function barAgain(tune, time, lead = tune.pickup, early = true) {
   // With nothing in it, it keeps its number of measures.
   const empty = old.every(isBlank);
   for (let k = 0; k < (empty ? old.length - (lead ? 1 : 0) : many); k++) grow(tune);
-  if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'end', ...STARTS, ...ENDS]) if (M[k] !== undefined && tune.measures[m]) tune.measures[m][k] = M[k]; }); return; }
+  if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'x', 'end', ...STARTS, ...ENDS]) if (M[k] !== undefined && tune.measures[m]) tune.measures[m][k] = M[k]; }); return; }
   streams.forEach((stream, v) => pour(line(tune, v), { m: 0, i: 0 }, stream));
   while (tune.measures.length > 1 && tune.measures.length > many + (own ? 1 : 0) && isBlank(tune.measures.at(-1))) tune.measures.pop();
   const lines = every(tune), here = (list, a, b) => list.filter((x) => x.t >= a && x.t < b).map((x) => ({ ...x, t: x.t - a }));
@@ -741,7 +764,7 @@ function barAgain(tune, time, lead = tune.pickup, early = true) {
     for (const k of STARTS) if (M[k] !== undefined) on.M[k] = M[k];
     for (const k of ENDS) if (M[k]) off.M[k] = M[k];
     if (M.rs && on.a === a) on.M.rs = true;
-    if (M.re && off.b === b) off.M.re = true;
+    if (M.re && off.b === b) { off.M.re = true; if (M.x && !off.M.end) off.M.x = M.x; }
   }
 }
 /** Another tempo from measure m on. */

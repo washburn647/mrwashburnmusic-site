@@ -3,7 +3,7 @@
    which chords come before and after. What's suggested is what does best from one end to the other. The
    weights were found by trying them on a thousand dance tunes and thirty songs everyone knows, against the
    chords they're played with. Pure, like tune.js. */
-import { chordOf, pcOf, KINDS, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf } from './tune.js';
+import { chordOf, pcOf, KINDS, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf, timesOf } from './tune.js';
 import { staves } from './staves.js';
 
 /* The chords there are in each mode, home first: the few that most tunes need, then more. Each is how many
@@ -47,14 +47,14 @@ export function choices(key, mode) {
 }
 
 /* Where each measure is: { at: how many are before it in its section (-1 for a pickup), part: which section that
-   is, fresh: what's played before it may not be what's written before it }. A second ending is where the first was. */
+   is, fresh: what's played before it may not be what's written before it }. Another ending is where the first was. */
 function sections(tune) {
   const out = [], { measures } = tune;
   let part = 0, at = tune.pickup ? -1 : 0, first = null;
   measures.forEach((M, m) => {
-    const was = measures[m - 1] || {}, other = M.end === 2 && was.end !== 2;
-    if (m && !other && (M.rs || M.sec || was.dbl || was.re || (was.end === 2 && M.end !== 2))) { part++; at = 0; first = null; }
-    if (M.end === 1) first ??= at;
+    const was = measures[m - 1] || {}, other = !!M.end && M.end !== was.end && !timesOf(M.end).includes(1);
+    if (m && !other && (M.rs || M.sec || was.dbl || was.re || (was.end && !M.end && !timesOf(was.end).includes(1)))) { part++; at = 0; first = null; }
+    if (timesOf(M.end).includes(1)) first ??= at;
     if (other) { at = first ?? at; part += 0.5; }
     if (M.cont) at--;
     out.push({ at: at++, part, fresh: !m || !!(other || M.rs || M.sec || M.sign || was.dbl || was.re || was.jump) });

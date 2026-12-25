@@ -516,10 +516,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* A sign, a jump or a double bar on one of them, or off it. */
   const putSign = (sign) => change(() => F.toggle(tune, startBar(), 'sign', sign));
   const putJump = (jump) => change(() => F.putJump(tune, bars()[1], jump));
-  /* Puts them in an ending, or if they're all in it, out of it. */
+  /* Puts them in the ending for the nth time, or if they're all in it, out of it. */
   function ending(n) {
-    if (!bars()[0] && tune.measures[0].end !== n) { say('The first measure can’t be an ending'); return; }
-    change(() => { const all = each((m) => tune.measures[m].end === n); each((m) => { if ((tune.measures[m].end === n) === all) T.setEnding(tune, m, n); }); });
+    const its = (m) => T.timesOf(tune.measures[m].end).includes(n);
+    if (!bars()[0] && !its(0)) { say('The first measure can’t be an ending'); return; }
+    change(() => { const all = each(its); each((m) => { if (its(m) === all) T.setEnding(tune, m, n); }); });
   }
 
   /* ---- The page ---- */
@@ -538,7 +539,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const repeatAt = (m, which) => change(() => T.toggleRepeat(tune, m, which));
   const rsB = btn('Repeat from here', svg('0 0 24 32', repeat()), () => repeatAt(startBar(), 'rs'), { key: '{', id: 'rs' });
   const reB = btn('Repeat back', svg('0 0 24 32', repeat(true)), () => repeatAt(bars()[1], 're'), { key: '}', id: 're' });
-  const endB = [1, 2].map((n) => btn(n === 1 ? 'First ending' : 'Second ending', `${n}.`, () => ending(n), { id: `end-${n}` }));
+  const endB = ['First', 'Second', 'Third', 'Fourth'].map((nth, k) => btn(`${nth} ending`, `${k + 1}.`, () => ending(k + 1), { id: `end-${k + 1}` }));
+  const timesS = h('select', { 'aria-label': 'Times through', title: 'Times through', onchange: () => { change(() => T.setTimes(tune, bars()[1], Number(timesS.value))); timesS.blur(); } },
+    Array.from({ length: T.MOST_TIMES }, (_, k) => h('option', { value: k + 1 }, F.timesText(k + 1))));
   const splitB = h('button', { type: 'button', onclick: splitting }, 'Split');
   const menu = h('details', { class: 'ns-menu' }, h('summary', {}, 'Measure'), h('div', {},
     h('button', { type: 'button', onclick: () => selectBars(...bars()) }, 'Select'),
@@ -635,7 +638,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tempoHere = tempoPick('Tempo from here', (tempo) => change(() => { const m = startBar(); T.setTempo(tune, tempo || T.tempoAt(tune, Math.max(0, m - 1)), m); }));
   const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el));
   const formRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Form' },
-    h('span', {}, sectionB, textB, lineB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB), h('span', {}, hereM));
+    h('span', {}, sectionB, textB, lineB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB, endB.slice(2), timesS), h('span', {}, hereM));
 
   /* The piano, from under the staff to over it, each black key spelled as the key would; and for a
      staff with a tab, the neck of what that's for. */
@@ -831,7 +834,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       btn('Down a step', '↓', () => move(-1), { key: '↓', id: 'down' }), btn('Up a step', '↑', () => move(1), { key: '↑', id: 'up' })),
     h('span', {}, sameB, pasteB));
   const tools2 = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Music' },
-    h('span', {}, chordB, wordsB, marksB, formB, rsB, reB, endB, menu),
+    h('span', {}, chordB, wordsB, marksB, formB, rsB, reB, endB.slice(0, 2), menu),
     h('span', { class: 'ns-go' }, goB, btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, moreB, !ear && playB));
   const tools3 = ear && h('div', { class: 'ns-tools ns-ears', role: 'toolbar', 'aria-label': 'Listening' }, h('span', {}, listenB, tune.measures.length > 1 && hereB), h('span', {}, playB, checkB));
 
@@ -1061,7 +1064,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     keyHere.show(T.keyAt(tune, from), T.modeAt(tune, from));
     timeHere.show(T.timeAt(tune, from));
     tempoHere.show(T.tempoAt(tune, from), T.beatOf(tune, from));
-    endB.forEach((b, k) => on(b, M.end === k + 1));
+    endB.forEach((b, k) => on(b, T.timesOf(M.end).includes(k + 1)));
+    timesS.value = M.re ? T.timesThrough(tune, bars()[1]) : 1;
+    timesS.disabled = !!M.end;
     splitB.textContent = M.cont || tune.measures[bars()[1] + 1]?.cont ? 'Join' : 'Split';
     undoB.disabled = !past.length; redoB.disabled = !future.length;
     // For the tests: where he is.

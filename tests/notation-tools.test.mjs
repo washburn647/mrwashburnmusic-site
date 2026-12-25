@@ -52,6 +52,10 @@ test('the Old Time Corner’s parts, chords and form are read from a tune', () =
   const endings = tune({ measures: 9, time: [4, 4] }, { 0: 'G', '2.144': 'D7', 3: 'G', 4: 'C' }, (t) => { T.setEnding(t, 3, 1); T.setEnding(t, 4, 2); t.measures[5].rs = true; t.measures[8].re = true; });
   assert.deepEqual(said(endings), ['A G | G | G / / D7 | G', 'A2 G | G | G / / D7 | C (1-3, 5)', 'B C | C | C | C']);
   assert.equal(partsOf(endings).form.join(' '), 'A A2 B B');
+  // A third is one more, and so is an ending for several times; a repeat played four times is that many in the form.
+  const more = tune({ measures: 8, time: [4, 4] }, { 0: 'G', 5: 'C' }, (t) => { T.setEnding(t, 2, 1); T.setEnding(t, 3, 2); T.setEnding(t, 4, 3); t.measures[5].rs = true; T.setTimes(t, 7, 4); });
+  assert.deepEqual([partsOf(more).form.join(' '), partsOf(more).parts.map((x) => `${x.name} ${x.score || '-'}`)], ['A A2 A3 B B B B', ['A -', 'A2 1-2, 4', 'A3 1-2, 5', 'B -']]);
+  assert.equal(partsOf(tune({ measures: 4 }, { 0: 'G' }, (t) => { T.setEnding(t, 2, 1); T.setEnding(t, 2, 2); T.setEnding(t, 3, 3); })).form.join(' '), 'A A A2');
 
   // A section he marked is a part by that letter, and so is a coda; one with a name gets a letter of its own.
   const marked = (more) => tune({ measures: 12, time: [4, 4] }, { 0: 'D', 4: 'G', 8: 'A' }, (t) => { for (const [m, x] of Object.entries(more)) Object.assign(t.measures[m], x); });
@@ -100,7 +104,8 @@ test('any tune’s chords read back as they are, last as long as its measures, a
       for (let j = R(4); j--;) any().re = true;
       for (let j = R(3); j--;) any().rs = true;
       const m = R(x.measures.length);
-      if (!R(3) && m + 1 < x.measures.length) { T.setEnding(x, m, 1); T.setEnding(x, m + 1, 2); }
+      if (!R(3) && m + 1 < x.measures.length) { T.setEnding(x, m, 1); T.setEnding(x, m + 1, 2); if (R(2) && m + 2 < x.measures.length) T.setEnding(x, m + 2, 3); }
+      if (!R(4)) T.setTimes(x, R(x.measures.length), 1 + R(4));
       if (!R(4) && x.measures[m].ev.length > 1) T.split(x, { m, i: 1 });
       if (!R(5)) T.resize(x, R(x.measures.length), [48, 72, 144, 240][R(4)]);
     });

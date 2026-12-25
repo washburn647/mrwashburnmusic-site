@@ -20,7 +20,8 @@
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
          are under it ('recorder'), s: strings,
          o: 1 when only its rhythm is shown, h: what that's tapped on }] }
-   b: each measure's own things, between commas: '[' ']' repeats, '1' '2' endings, 'c' the second
+   b: each measure's own things, between commas: '[' ']' repeats (']x3' one that's played three times), '1' '2'
+   endings ('123' one for the first three times), 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
    or To Coda, '=96' its length. h: each measure's chords ('D', or '96:G' later in it).
    r: a letter for each event (VALUE; a capital when it's dotted, f a rest for the whole measure),
@@ -88,7 +89,7 @@ export function toText(tune, task) {
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
     v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below, j: tune.round && [tune.round.n, tune.round.by, tune.round.times],
-    b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
+    b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.x ? `x${M.x}` : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
     e: task && some({ v: task.v, w: task.with, n: task.notes?.map(head(tune.key)).join(''), k: letterOf(KEEP, task.keep), m: task.size ? undefined : 1, a: task.ask, h: letterOf(HEAR, task.hear), g: task.given }),
@@ -117,8 +118,8 @@ const MOST_BARS = 2000;
 
 /* A measure, from its own things. */
 function barFrom(b) {
-  const [, rs, re, end, cont, dbl, sign, jump, len] = /^(\[)?(\])?([12])?(c)?(\|)?([SO])?([dsft])?(?:=([1-9]\d{0,5}))?$/.exec(b) || no();
-  return { ev: [], chords: [], ...some({ rs: !!rs, re: !!re, end: end && Number(end), cont: !!cont, dbl: !!dbl, sign: SIGN[sign], jump: JUMP[jump], len: len && Number(len) }) };
+  const [, rs, re, x, end, cont, dbl, sign, jump, len] = /^(\[)?(\])?(?:x([3-9]))?(1?2?3?4?5?6?7?8?9?)(c)?(\|)?([SO])?([dsft])?(?:=([1-9]\d{0,5}))?$/.exec(b) || no();
+  return { ev: [], chords: [], ...some({ rs: !!rs, re: !!re, x: re && !end && x ? Number(x) : undefined, end: end ? Number(end) : undefined, cont: !!cont, dbl: !!dbl, sign: SIGN[sign], jump: JUMP[jump], len: len && Number(len) }) };
 }
 
 const signature = (s) => { const [, beats, unit] = /^([1-9]\d?)\/(1|2|4|8|16|32)$/.exec(s) || no(); return [Number(beats), Number(unit)]; };

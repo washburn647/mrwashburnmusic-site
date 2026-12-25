@@ -14,7 +14,7 @@ export const ON_A_PAGE = { 1: [1, 1, true], 2: [1, 2, false], 4: [2, 2, true], 8
 const EDGE = 0.07;                         // the white around the notes, out of how wide a card is
 
 /* Only the notes of a piece of a tune. */
-const OF_MEASURE = ['rs', 're', 'end', 'sec', 'sign', 'jump', 'dbl', 'texts', 'tempo', 'nl'], OF_NOTE = ['slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing', 'marks'];
+const OF_MEASURE = ['rs', 're', 'x', 'end', 'sec', 'sign', 'jump', 'dbl', 'texts', 'tempo', 'nl'], OF_NOTE = ['slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing', 'marks'];
 function bare(piece) {
   for (const k of ['shapes', 'below', 'part']) delete piece[k];
   for (const line of every(piece)) delete about(piece, line.v).name;

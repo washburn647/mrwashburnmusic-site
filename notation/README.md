@@ -2,7 +2,7 @@
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
-marks, dynamics, repeats, first and second endings, sections, D.C., D.S. and codas, another key, time
+marks, dynamics, repeats, endings, sections, D.C., D.S. and codas, another key, time
 signature or tempo along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
 the site's other tools (and Noteflight, MuseScore), as ABC, the text that tune sites use, and as MIDI files.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
@@ -165,8 +165,13 @@ the one just written; with something picked, both are for that.
 - **Text** (W) is over the note he's on: "rit.", "Gently". Typing "Fine", "D.C. al Fine" or "Coda" there
   puts on the sign for it, so it's played.
 - **𝄋, 𝄌, D.C., D.S., Fine, To 𝄌** and a double bar. A D.C. says "al Fine" or "al Coda" by itself, once
-  there's one to go to. It's played as musicians do: back once, with the repeats left out (the second
-  ending, if there are two), to the Fine, or from To Coda to the coda.
+  there's one to go to. It's played as musicians do: back once, with the repeats left out (the last
+  ending, if there are endings), to the Fine, or from To Coda to the coda.
+- **3., 4.** are more endings, after the 1. and 2. beside the repeats, and **1×** is how many times through a repeat
+  goes, up to nine: more than two is written over it ("3×"). A measure pressed into two endings is in one for
+  both ("1.2."). Each ending goes back until the last time, by itself. The engraver reads only the first number of an
+  ending, and plays any repeat twice, so `loadOSMD` in `lesson/score.js` puts that right for every page that
+  draws music.
 - **New line** (Enter) starts a line of music there. The View menu has how many measures go on a line,
   4 unless he picks another (`per`): fewer when that's too many to fit, and on a narrow screen.
 - **From here** has the key, time signature and tempo from that measure to the next change. Another

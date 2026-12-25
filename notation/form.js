@@ -1,7 +1,7 @@
 /* The shape of a tune: where its sections start, the signs and words that send players back and on
    (D.C., D.S., Fine, Coda), double bars, words over a staff, and the order its measures are played
    in. Pure, like tune.js, which says how a tune keeps them. */
-import { headOf, putTexts } from './tune.js';
+import { headOf, putTexts, endings, timesOf, timesThrough, MOST_TIMES } from './tune.js';
 
 /** What can be where a measure starts, and what one can say where it ends. */
 export const SIGNS = { segno: 'Segno', coda: 'Coda' };
@@ -30,6 +30,26 @@ export function putJump(tune, m, jump) {
   toggle(tune, m, 'jump', jump);
   if (stops()) { if (!M.re && tune.measures[m + 1]) M.dbl = true; } else if (was) delete M.dbl;
 }
+
+/* ---- Repeats ---- */
+
+/** An ending as it's written over the music: "1.", "1.2." or "1.–3.". */
+export function endingText(end) {
+  const list = timesOf(end), run = list.length > 2 && list.at(-1) - list[0] === list.length - 1;
+  return run ? `${list[0]}.–${list.at(-1)}.` : list.map((n) => `${n}.`).join('');
+}
+/** The ending some numbers say ("2", "1, 2", "1-3", "1.–3."), as a tune has it; 0 when it's for more times than there can be. */
+export function endingFrom(text) {
+  const list = new Set();
+  for (const [, a, b = a] of text.matchAll(/(\d+)(?:[.\s]*[-–][.\s]*(\d+))?/g)) {
+    if (!Number(a) || Number(b) > MOST_TIMES) return 0;
+    for (let k = Number(a); k <= Number(b); k++) list.add(k);
+  }
+  return Number([...list].sort().join(''));
+}
+/** What a repeat that's played more than twice says over it; and how many times some words like it say, if they do ("3x", "Play 3 times"). */
+export const timesText = (n) => `${n}×`;
+export const timesFrom = (text) => { const [, a, b] = /^\(?(?:(?:play |repeat )?(\d) ?(?:x|×|times)|(?:x|×) ?(\d))\)?\.?$/i.exec(text.trim()) || [], n = Number(a || b); return n > 1 ? n : undefined; };
 
 /* ---- Sections ---- */
 
@@ -71,22 +91,25 @@ export function setText(tune, at, text) {
     Coda to the coda. */
 export function order(tune) {
   const M = tune.measures, out = [];
+  // Which times through a measure's for, when that's not all of them: a second ending with no first is.
+  const turns = M.map(({ end }, m) => (end && endings(tune, m).some((x) => timesOf(x.end).includes(1)) ? timesOf(end) : null));
   let start = 0, pass = 1, back = false;
-  for (let m = 0; m < M.length && out.length < 4000;) {
-    const { rs, re, end, jump } = M[m];
-    if (rs && start !== m) { start = m; pass = 1; }
-    if (end && end !== (back ? 2 : pass)) { m++; continue; }
-    out.push(m);
+  for (let m = 0; m < M.length && out.length < 20000; m++) {
+    const { rs, re, end, jump } = M[m], turn = turns[m], many = re || turn ? timesThrough(tune, m) : 0;
+    if (rs && start !== m) { start = m; if (!turn || turn.includes(1)) pass = 1; }
+    const plays = !turn || turn.includes(back ? many : pass);
+    if (plays) out.push(m);
     if (back) {
-      if (jump === 'fine') break;
-      const coda = jump === 'to' ? M.findIndex((x, k) => k > m && x.sign === 'coda') : -1;
-      m = coda > 0 ? coda : m + 1;
+      if (plays && jump === 'fine') break;
+      if (plays && jump === 'to') m = Math.max(m, M.findIndex((x, k) => k > m && x.sign === 'coda') - 1);
       continue;
     }
-    if (re && pass === 1) { pass = 2; m = start; continue; }
-    if (jump === 'dc' || jump === 'ds') { back = true; m = jump === 'dc' ? 0 : Math.max(0, M.slice(0, m + 1).findLastIndex((x) => x.sign === 'segno')); continue; }
-    if (re || (end === 2 && M[m + 1]?.end !== 2)) { start = m + 1; pass = 1; }
-    m++;
+    if (plays && re && pass < many) { pass++; m = start - 1; continue; }
+    if (plays && (jump === 'dc' || jump === 'ds')) { back = true; m = (jump === 'dc' ? 0 : Math.max(0, M.slice(0, m + 1).findLastIndex((x) => x.sign === 'segno'))) - 1; continue; }
+    // After a repeat, or the endings, the next goes back to here; or to a sign inside the last ending, which is for every time from then on.
+    const over = turn && (!turns[m + 1] || (plays && pass === many && M[m + 1].end !== end)), within = over && !re && M[start].end === end;
+    if (within) turns.fill(null, start, m + 1); else if (over || (plays && re)) start = m + 1;
+    if (over || (plays && re)) pass = 1;
   }
   return out;
 }
