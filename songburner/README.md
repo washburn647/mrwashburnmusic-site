@@ -95,8 +95,11 @@ To have requests emailed to you as well:
    address).
 
 **Removing a tester:** **Remove** in the studio takes them off the Allow policy, deletes
-their cloud copy and ends their session. To free their Zero Trust seat, also remove them
-under **Team & Resources > Users**.
+their cloud copy and ends their session. Access keeps a sign-in it already gave out until it
+runs out, so the Worker also refuses a new session for any Access sign-in made before the
+removal (Sign in shows code `removed`). Let back in later with Approve, they sign in to Access
+again (signing out of Access first if their old sign-in hasn't run out). To free their Zero
+Trust seat, also remove them under **Team & Resources > Users**.
 
 ## Dashboard feed
 

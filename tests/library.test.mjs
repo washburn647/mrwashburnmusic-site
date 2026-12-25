@@ -546,6 +546,72 @@ test('the nightly backup keeps recordings waiting in new.json, and drops the pub
   }
 });
 
+/* A repo for the nightly backup to run in, with what it needs for every part. */
+function backupDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pull-'));
+  for (const d of ['library/audio', 'library/moves', 'tools', 'assets/sounds', 'home']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'assets/sounds/index.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'library/new.json'), JSON.stringify({ tracks: [] }));
+  fs.copyFileSync(new URL('../tools/pull_live.py', ROOT), path.join(dir, 'tools/pull_live.py'));
+  return dir;
+}
+const backup = (dir, port) => promisify(execFile)('python3', [path.join(dir, 'tools/pull_live.py'), `http://127.0.0.1:${port}`]);
+
+test('the nightly backup keeps working after a studio upload is saved: the next night skips it', async () => {
+  const dir = backupDir();
+  const up = '0123456789abcdef';
+  const mp3 = Buffer.from('ID3 a recording');
+  let fetched = 0;
+  const live = http.createServer((q, r) => {
+    if (q.url === '/api/live/library.json') return r.end(JSON.stringify({ shelves: [{ id: 's', name: 'S' }], tracks: [T({ id: 'tune', file: `/api/live/library/${up}.mp3` })] }));
+    if (q.url === `/api/live/library/${up}.mp3`) {
+      r.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': mp3.length });
+      if (q.method === 'HEAD') return r.end();
+      fetched++;
+      return r.end(mp3);
+    }
+    r.writeHead(404); r.end();
+  });
+  await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
+  try {
+    for (let night = 1; night <= 3; night++) await backup(dir, live.address().port);
+    assert.equal(fetched, 1, 'downloaded once');
+    assert.deepEqual(fs.readFileSync(path.join(dir, 'library/audio/tune.mp3')), mp3);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'library/library.json'), 'utf8')).tracks[0].file, 'tune.mp3');
+  } finally {
+    live.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('one part of the backup failing leaves the others backed up', async () => {
+  const dir = backupDir();
+  fs.writeFileSync(path.join(dir, 'library/library.json'), '{"before": true}\n');
+  const live = http.createServer((q, r) => {
+    // A recording the library lists but the site can't find, ahead of the news in the script.
+    if (q.url === '/api/live/library.json') return r.end(JSON.stringify({ shelves: [], tracks: [T({ id: 'gone', file: '/api/live/library/fedcba9876543210.mp3' })] }));
+    if (q.url === '/api/live/news.json') return r.end(JSON.stringify({ posts: [{ id: 'p', title: 'Hi' }] }));
+    r.writeHead(404); r.end();
+  });
+  await new Promise((ok) => live.listen(0, '127.0.0.1', ok));
+  try {
+    const err = await backup(dir, live.address().port).then(() => null, (e) => e);
+    assert.ok(err, 'it still fails, so the nightly job says so');
+    assert.match(err.stderr, /library: NOT backed up: Missing \/api\/live\/library\/fedcba9876543210\.mp3/);
+    assert.match(err.stderr, /Not backed up: library$/m);
+    assert.equal(fs.readFileSync(path.join(dir, 'library/library.json'), 'utf8'), '{"before": true}\n', 'the library is left as it was');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'home/news.json'), 'utf8')).posts[0].title, 'Hi', 'the news after it is backed up');
+  } finally {
+    live.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the nightly job commits what the other parts pulled when one fails', () => {
+  const job = fs.readFileSync(new URL('../.github/workflows/pull-live.yml', import.meta.url), 'utf8');
+  assert.match(job, /- name: Commit what changed\n\s+if: \$\{\{ !cancelled\(\) \}\}/);
+});
+
 /* ---------- Heard and starred, on this device ---------- */
 
 test('heard means enough of it really played', async () => {
