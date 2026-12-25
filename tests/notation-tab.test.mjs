@@ -339,8 +339,8 @@ test('a file keeps the tab and each note’s string, and another program’s tab
   assert.deepEqual([notes.tab, notes.sound, music(notes)], [undefined, 'banjo', music(t)]);
 
   const theirs = await read(THEIRS);
-  assert.deepEqual(theirs.lost, ['the octave it sounds (it’s written higher here, as a bass is)']);
-  assert.deepEqual(St.staves(theirs.tune).map((s) => [s.name, s.clef, s.sound, Tab.sayTab(s.tab)]), [['Guitar', 'treble8', 'guitar', 'guitar.dropd.1'], ['Bass', 'bass', 'bass-pizz', 'bass']]);
+  assert.deepEqual(theirs.lost, []);
+  assert.deepEqual(St.staves(theirs.tune).map((s) => [s.name, s.clef, s.sound, Tab.sayTab(s.tab)]), [['Guitar', 'treble8', 'guitar', 'guitar.dropd.1'], ['Bass', 'bass8', 'bass-pizz', 'bass']]);
   assert.deepEqual([on(theirs.tune), on(theirs.tune, 1)], [['4.4 2.0'], ['4.5']]);
   // Strings it doesn't know: the notes, and it says the tab isn't there.
   const lute = await read(THEIRS.replace('<tuning-step>B</tuning-step>', '<tuning-step>C</tuning-step>'));

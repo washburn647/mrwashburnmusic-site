@@ -32,8 +32,8 @@ test('each has its staves, with their clefs and sounds, and nothing on them', as
     orff: ['Voice: treble, piano', 'Glockenspiel: treble, glockenspiel', 'Alto xylophone: treble, marimba', 'Bass xylophone: treble8, marimba', 'Hand drum: rhythm, conga'],
     band: ['Flute: treble, flute', 'Clarinet: treble, clarinet', 'Alto sax: treble, tenor-sax', 'Trumpet: treble, trumpet', 'Trombone: bass, trombone', 'Tuba: bass, tuba', 'Drums: drums, drums'],
     strings: ['Violin 1: treble, violin', 'Violin 2: treble, violin', 'Viola: alto, violas', 'Cello: bass, cello'],
-    oldtime: ['Fiddle: treble, violin', 'Banjo: treble, banjo, banjo.doublec.2', 'Bass: bass, bass-pizz'],
-    rock: ['Voice: treble, piano', 'Electric guitar: treble, electric-guitar, guitar', 'Electric bass: bass, electric-bass, bass', 'Drums: drums, drums'],
+    oldtime: ['Fiddle: treble, violin', 'Banjo: treble, banjo, banjo.doublec.2', 'Bass: bass8, bass-pizz'],
+    rock: ['Voice: treble, piano', 'Electric guitar: treble, electric-guitar, guitar', 'Electric bass: bass8, electric-bass, bass', 'Drums: drums, drums'],
   });
   for (const k of Object.keys(STARTS)) {
     const t = startFor(k);

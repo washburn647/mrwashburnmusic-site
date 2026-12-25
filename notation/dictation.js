@@ -22,9 +22,9 @@ const TWOS = { '': 0.3, 0: 0, '01': 0.8, 1: 2 };
 /* What a whole take has to gain by having any sixteenths in it, or triplets, or being swung. */
 const FINER = 2.5, THREES = 3, SWUNG = 3;
 
-/* The beats from measure m on, up to a time: { t (when it starts, in ticks from the start of m), size, m, at (where in a whole
-   measure), whole (a beat as long as they are, so it can be in three) }. */
-function beatsOf(tune, m, end) {
+/** The beats from measure m on, up to a time: { t (when it starts, in ticks from the start of m), size, m, at (where in a whole
+    measure), whole (a beat as long as they are, so it can be in three) }. */
+export function beatsOf(tune, m, end) {
   const out = [];
   for (let t = 0, k = m; t < end; k++) {
     const last = Math.min(k, tune.measures.length - 1), size = k === last ? cap(tune, k) : full(tune, last), ph = k === last ? phase(tune, k) : 0;
@@ -34,7 +34,7 @@ function beatsOf(tune, m, end) {
   }
   return out;
 }
-const costOf = (b, unit, on) => (unit === 16 ? THIRDS[on] : unit === 6 ? 6 + on.length / 2 : b.beat === 72 ? SIXES(on) : (b.beat === 24 ? TWOS : FOURS)[on]) ?? 4;
+const costOf = (b, unit, on) => (unit === 16 ? THIRDS[on] : unit < 12 ? 6 + on.length / 2 : b.beat === 72 ? SIXES(on) : (b.beat === 24 ? TWOS : FOURS)[on]) ?? 4;
 
 /* The nearest places for some times (in a beat so long) that are all different, in order, the first no sooner
    than low: [each one's place in units, how far off they are, squared and added up], or null when there's no room. */
@@ -50,9 +50,9 @@ function places(times, unit, size, low) {
   return best;
 }
 
-/* Where each of some times (in ticks, in order) was meant to be, the likeliest way: { cost, at: [ticks] }. has: { fine, threes },
-   whether there can be sixteenths and triplets in it. off: how far off a note usually is. */
-function settleOn(times, beats, has, off, keen) {
+/** Where each of some times (in ticks, in order) was meant to be, the likeliest way: { cost, at: [ticks] }. has: { fine, threes,
+    finest }, whether there can be sixteenths and triplets in it, and as small as thirty-seconds and triplets of sixteenths. off: how far off a note usually is. */
+export function settleOn(times, beats, has, off, keen = {}) {
   const spread = 2 * off * off;
   // The best way so far with the next beat's first place free, and with it taken by a note just before it.
   let ways = [{ cost: 0, at: [] }, null], i = 0;
@@ -60,7 +60,7 @@ function settleOn(times, beats, has, off, keen) {
     const from = i;
     while (i < times.length && times[i] < b.t + b.size) i++;
     const here = times.slice(from, i).map((t) => t - b.t), next = [null, null];
-    const units = [...(b.beat === 24 && !has.fine ? [24] : has.fine || b.size % 24 ? [12] : [24]), ...(has.threes && b.whole && b.beat === 48 ? [16] : [])];
+    const units = [...(b.beat === 24 && !has.fine ? [24] : has.fine || b.size % 24 ? [12] : [24]), ...(has.threes && b.whole && b.beat === 48 ? [16] : []), ...(has.finest ? [6, ...(b.size % 24 ? [] : [8]), ...(b.size === 24 ? [4] : [])] : [])];
     for (const [taken, way] of ways.entries()) {
       if (!way) continue;
       let found = false;
@@ -135,50 +135,74 @@ function spell(list, beats, tune, from) {
     const order = p.map((_, j) => j).sort((x, y) => midi(p[x]) - midi(p[y]));
     return { at, end, p: order.map((j) => p[j]), str: order.map((j) => str[j]) };
   });
-  const headsOf = (n, first) => ({ p: n.p.map((x) => ({ ...x })), ...(first && n.str.some(Boolean) ? { str: [...n.str] } : {}) });
-  const ev = [], size = (x) => beats.filter((y) => y.m === x.m).reduce((t, y) => t + y.size, 0);
-  const last = notes.at(-1), stop = beats.filter((b) => b.t < last.end).at(-1), ends = beats.filter((b) => b.m === stop.m).at(-1), total = ends.t + ends.size;
-  /* From a to b, some or all of a note, or a rest: in as few notes as show the beat. */
-  const put = (a, b, n) => {
-    for (let t = a; t < b;) {
-      const on = beatAt(t), bar = beats.filter((x) => x.m === on.m), end = bar.at(-1).t + bar.at(-1).size, here = Math.min(b, end), pos = on.at + t - on.t;
-      const bits = n ? lengths(pos, here - t, on.beat, size(on)) : restsFor(tune, Math.min(on.m, tune.measures.length - 1), pos, here - t);
+  return asWritten(notes, beats, tune, from);
+}
+
+/** The last of some beats or measures that starts by a time, as an index, or the first. */
+export function lastBy(list, t) { let a = 0, z = list.length; while (z - a > 1) { const k = (a + z) >> 1; if (list[k].t <= t) a = k; else z = k; } return a; }
+
+/** Notes that start and end at places there are in these beats, [{ at, end, p, str }], one after another, as events from `from` to the end of the last
+    measure there's one in: { ev, end (when the last one does), used }, as written() has them. */
+export function asWritten(notes, beats, tune, from = 0) {
+  const beatAt = (t) => beats[lastBy(beats, t)], bars = new Map(), ev = [], last = notes.at(-1);
+  for (const b of beats) { const bar = bars.get(b.m); if (bar) bar.size += b.size; else bars.set(b.m, { t: b.t, size: b.size }); }
+  const headsOf = (n, first) => ({ p: n.p.map((x) => ({ ...x })), ...(first && n.str?.some(Boolean) ? { str: [...n.str] } : {}) });
+  let t = from, i = 0;
+  /* The note there is at a time that's no sooner than the last one asked for, if there is one; notes[i] is that or the next. */
+  const noteAt = (x) => { while (notes[i]?.end <= x) i++; return notes[i]?.at <= x ? notes[i] : undefined; };
+  /* Up to a time, some or all of a note, or a rest: in as few notes as show the beat. */
+  const put = (to, n) => {
+    while (t < to) {
+      const on = beatAt(t), bar = bars.get(on.m), here = Math.min(to, bar.t + bar.size) - t, pos = on.at + t - on.t;
+      const bits = n ? lengths(pos, here, on.beat, bar.size) : restsFor(tune, Math.min(on.m, tune.measures.length - 1), pos, here);
       for (const { len, d, dots } of bits) { const first = n && t === n.at; t += len; ev.push({ len, d, dots, ...(n ? headsOf(n, first) : { p: [] }), ...(n && t < n.end ? { tie: true } : {}) }); }
     }
   };
-  /* A beat in three, from the notes in it. */
-  const three = (b) => {
-    const out = [];
+  const upTo = (end) => { while (t < end) { const n = noteAt(t); put(Math.min(end, n ? n.end : notes[i]?.at ?? end), n); } };
+  /* Three in the time of two, each so long (by), from the notes there. */
+  const three = (by) => {
+    const out = [], a = t;
     let was = null;
-    for (const x of [b.t, b.t + 16, b.t + 32]) {
-      const n = notes.find((y) => y.at <= x && y.end > x);
-      if (n && n === was) Object.assign(out.at(-1), { len: 32, d: 48 }); else out.push({ len: 16, d: 24, dots: 0, ...(n ? headsOf(n, x === n.at) : { p: [] }), tup: 'm' });
+    for (const x of [a, a + by, a + 2 * by]) {
+      const n = noteAt(x);
+      if (n && n === was) Object.assign(out.at(-1), { len: 2 * by, d: 3 * by }); else out.push({ len: by, d: 1.5 * by, dots: 0, ...(n ? headsOf(n, x === n.at) : { p: [] }), tup: 'm' });
       was = n;
     }
     out[0].tup = 's';
     out.at(-1).tup = 'e';
-    if (was?.end > b.t + 48) out.at(-1).tie = true;
+    if (was?.end > a + 3 * by) out.at(-1).tie = true;
     ev.push(...out);
+    t = a + 3 * by;
   };
-  const threes = beats.filter((b) => b.beat === 48 && notes.some((n) => [n.at, n.end].some((t) => t > b.t && t < b.t + b.size && (t - b.t) % 16 === 0 && (t - b.t) % 12 !== 0)));
-  let t = from;
-  const upTo = (end) => {
-    while (t < end) {
-      const n = notes.find((x) => x.at <= t && x.end > t), next = notes.find((x) => x.at > t), to = Math.min(end, n ? n.end : next ? next.at : end);
-      put(t, to, n);
-      t = to;
+  // The beats in three, by where something starts or ends inside them; two that are together three quarters in the time of two; and eighths and sixteenths in three.
+  const points = [...new Set(notes.flatMap((n) => [n.at, n.end]))], on = new Set(points), threes = [];
+  let k = 0;
+  for (const b of beats) {
+    const all = [];
+    for (; points[k] < b.t + b.size; k++) if (points[k] > b.t) all.push(points[k] - b.t);
+    for (let e = 0; e + 24 <= b.size; e += 24) {
+      const here = all.filter((x) => x > e && x < e + 48).map((x) => x - e), t = b.t + e, was = threes.at(-1);
+      if (e + 48 <= b.size && here.some((x) => x % 6) && here.every((x) => x % 16 === 0)) {
+        const wide = was?.by === 16 && was.t === t - 48 && was.m === b.m && (b.at % 96 === 48 || bars.get(b.m).size === 144) && was.here.every((x) => x === 32) && here.every((x) => x === 16) && !on.has(t);
+        if (wide) was.by = 32; else threes.push({ t, m: b.m, by: 16, here });
+        e += 24;
+      } else if (here.some((x) => x < 24 && x % 12 && x % 8 === 4)) {
+        for (const s of [0, 12]) if (here.some((x) => x > s && x < s + 12 && x % 6)) threes.push({ t: t + s, by: 4 });
+      } else if (here.some((x) => x < 24 && x % 6)) threes.push({ t, by: 8 });
     }
-  };
-  for (const b of threes) { upTo(b.t); three(b); t = b.t + b.size; }
-  upTo(total);
-  const inThree = (x) => threes.some((b) => x >= b.t && x < b.t + b.size);
-  return { ev, end: last.end, used: { fine: notes.some((n) => { const b = beatAt(n.at); return (n.at - b.t) % 24 > 0 && !inThree(n.at); }), threes: threes.length > 0 } };
+  }
+  for (const b of threes) { upTo(b.t); three(b.by); }
+  const { t: a, size } = bars.get(beatAt(last.end - 1).m);
+  upTo(a + size);
+  const inThree = (x) => { const b = threes[lastBy(threes, x)]; return b && x >= b.t && x < b.t + 3 * b.by; };
+  return { ev, end: last.end, used: { fine: notes.some((n) => (n.at - beatAt(n.at).t) % 24 > 0 && !inThree(n.at)), threes: threes.length > 0 } };
 }
 
 /* A note so long from a place in a measure, as lengths there are notes for. One that starts on the beat is
-   one note if it can be; one that doesn't stops at the middle of the measure, and one on a sixteenth at the beat. */
+   one note if it can be (in 6/8 and the like, up to a beat or so many whole ones); one that doesn't stops at the middle of the measure, and one on
+   a sixteenth at the beat. */
 function lengths(pos, len, beat, size) {
-  const one = valueOf(len);
+  const one = beat % 9 === 0 && len > beat && len % beat ? null : valueOf(len);
   if (one && (pos % beat === 0 || pos % beat + len <= beat)) return [{ len, ...one }];
   const half = beat === 48 && size === 192 ? 96 : 0;
   const to = beat !== 48 || pos % 24 ? beat - pos % beat : half ? half - pos % half : Infinity;

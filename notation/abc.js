@@ -1,7 +1,7 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
+import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
 import { jumpFrom, signFrom, jumpText } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
@@ -69,10 +69,10 @@ function voiceFrom(text, lost) {
   const out = {}, bare = text.replace(/\w+="[^"]*"/g, ''), say = (key) => new RegExp(`(?:^|\\s)(?:${key})=(?:"([^"]*)"|(\\S+))`).exec(text)?.slice(1).find((x) => x !== undefined);
   const [, clef, , by] = /(?:^|\s)(?:clef=)?(treble|bass|alto|tenor|perc)(\d?)([-+_^]8)?(?=\s|$)/i.exec(bare) || /\sclef=([GCF])(\d?)([-+_^]8)?/i.exec(` ${bare}`) || [];
   if (clef) {
-    const is = { g: 'treble', c: 'alto', f: 'bass' }[clef.toLowerCase()] || clef.toLowerCase(), down = /[-_]/.test(by || '');
-    out.clef = is === 'perc' ? 'drums' : is === 'treble' && down ? 'treble8' : Object.hasOwn(CLEFS, is) ? is : 'treble';
+    const is = { g: 'treble', c: 'alto', f: 'bass' }[clef.toLowerCase()] || clef.toLowerCase(), down = /[-_]/.test(by || ''), under = down && DOWN[is];
+    out.clef = is === 'perc' ? 'drums' : under || (Object.hasOwn(CLEFS, is) ? is : 'treble');
     out.up = by ? (down ? -7 : 7) : 0;
-    if (by && out.clef !== 'treble8') lost.add('the 8 on the clef');
+    if (by && !under) lost.add('the 8 on the clef');
   }
   if (say('stafflines') === '1') out.single = true;
   if (say('octave')) out.up = (out.up || 0) + 7 * (Number(say('octave')) || 0);
@@ -469,7 +469,7 @@ export function fromABC(text, long = null) {
       const it = voices.get(id), staff = String(s + 1), number = (n) => 4 * j + n + 1, on1 = { staff, voice: String(number(0)) };
       const clef = about(it, 'clef') || 'treble', moved = (clef !== 'drums' && about(it, 'moved')) || 0, by = moved % 12 ? 0 : moved / 12 * 7;
       // Played octaves from where it's written, it's written where it's played.
-      if (!j) part.clefs.set(staff, clef === 'treble' && by === -7 ? 'treble8' : clef);
+      if (!j) part.clefs.set(staff, (by === -7 && DOWN[clef]) || clef);
       if (about(it, 'single')) part.strung.set(staff, { lines: 1 });
       if (by) for (const b of it.bars) for (const e of b.layers.flat()) for (const q of [...e.p, ...(e.grace || [])]) q.n += by; else if (moved) part.moved = { steps: Math.round(moved * 7 / 12), semis: moved };
       it.bars.forEach((b, m) => {
@@ -622,8 +622,8 @@ function written(all, unit) {
   const last = lastUsed(all), bars = all.measures.slice(0, last + 1), tune = { ...all, measures: bars }, list = staves(tune), alone = list.length === 1 && !list[0].two, bare = keyless(tune);
   const voices = list.flatMap((s) => (s.two ? [0, 1] : [0]).map((j) => ({ ...s, j, v: s.v + j })));
   // sang: how the last word of each verse goes on.
-  voices.forEach((x, k) => { x.id = k + 1; x.sang = []; x.line = line(tune, x.v); x.write = writer(x.line, { unit, up: x.clef === 'treble8' ? 7 : 0, first: !x.v, over: x.j ? undefined : x.v }); });
-  const clef = (x) => ` clef=${x.struck ? `perc${x.rhythm ? ' stafflines=1' : ''}` : x.clef === 'treble8' ? 'treble-8' : x.clef}`, usual = (x) => x.clef === 'treble' && !x.struck;
+  voices.forEach((x, k) => { x.id = k + 1; x.sang = []; x.line = line(tune, x.v); x.write = writer(x.line, { unit, up: CLEFS[x.clef].octave ? 7 : 0, first: !x.v, over: x.j ? undefined : x.v }); });
+  const clef = (x) => ` clef=${x.struck ? `perc${x.rhythm ? ' stafflines=1' : ''}` : x.clef.replace('8', '-8')}`, usual = (x) => x.clef === 'treble' && !x.struck;
   const called = (x) => `${usual(x) && alone ? '' : clef(x)}${x.name && !x.j ? ` name=${inQuotes(x.name)}` : ''}`;
   // Which are on a staff together, and which staves are a piano's.
   const score = [];

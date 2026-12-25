@@ -54,7 +54,7 @@ function list(all, said = '') {
   const begin = h('li', { class: 'begin' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'), plus(score, 'New score'));
   const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
   main.replaceChildren(news, find, tiles,
-    h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC or links'),
+    h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { type: 'button', onclick: () => paperBook(all) }, 'Print a book'),
       all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
 }

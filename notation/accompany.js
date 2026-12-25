@@ -1,7 +1,7 @@
 /* Parts to go with a tune, each on a staff of its own: a bass line or a piano's left hand from its chords, a
    harmony over or under it, or a bordun. One that's asked for again goes over the one there was, so he can try
    the other kind, or change the chords. Pure, like tune.js. */
-import { every, line, isRest, midi, keyAlter, keyAt, modeAt, tonic, chordOf, pcOf, KINDS, shift, valueOf, restsFor, cap, phase, full, beatOf, starts, lastUsed, within, evOf, tidy } from './tune.js';
+import { CLEFS, every, line, isRest, midi, keyAlter, keyAt, modeAt, tonic, chordOf, pcOf, KINDS, shift, valueOf, restsFor, cap, phase, full, beatOf, starts, lastUsed, within, evOf, tidy } from './tune.js';
 import { staves, staffOf, addStaff, nameStaff, setSound, about, MOST } from './staves.js';
 import { grid } from './backing.js';
 import { harmonize, chordAt, PART, his } from './harmony.js';
@@ -42,8 +42,8 @@ const cutAt = (tune, m, times) => [...new Set([0, ...times])].filter((t) => t < 
 const strong = (tune, m) => { const ph = phase(tune, m), out = []; for (let base = 0; base < ph + cap(tune, m); base += full(tune, m)) for (const [t, boom] of grid(tune, m)) if (boom && base + t >= ph) out.push(base + t - ph); return out; };
 const changes = (tune, m) => { const ph = phase(tune, m), beat = beatOf(tune, m); return tune.measures[m].chords.map(({ t }) => (t % 12 ? Math.max(0, Math.floor((ph + t) / beat) * beat - ph) : t)); };
 
-/* The root on each strong beat, taking turns with the fifth while a chord lasts. At the end it's one long root. */
-function bass(tune, list) {
+/* The root on each strong beat, taking turns with the fifth while a chord lasts, from a bass's lowest string (low). At the end it's one long root. */
+function bass(tune, list, low) {
   let on = '', turn = 0;
   const end = lastUsed(tune), last = starts(tune.measures[end]).findLast((t, i) => !isRest(tune.measures[end].ev[i])) ?? 0;
   return list.map((m) => {
@@ -53,8 +53,8 @@ function bass(tune, list) {
       if (!name) return held(tune, m, t, len, []);
       if (name !== on) turn = 0;
       on = name;
-      const [root, , fifth = root] = notesOf(name), under = chordOf(name).bass, low = under ? { n: LETTERS.indexOf(under.step), a: under.alter } : root;
-      return held(tune, m, t, len, [up(m === end && t >= last ? root : turn++ % 2 ? (under ? root : fifth) : low, 40)]);
+      const [root, , fifth = root] = notesOf(name), under = chordOf(name).bass, first = under ? { n: LETTERS.indexOf(under.step), a: under.alter } : root;
+      return held(tune, m, t, len, [up(m === end && t >= last ? root : turn++ % 2 ? (under ? root : fifth) : first, low)]);
     });
   });
 }
@@ -133,12 +133,12 @@ export function accompany(tune, v, what, { from = 0, to = lastUsed(tune) } = {})
   if (!old && all.length >= MOST) return 0;
   const from0 = chordAt(tune, from, 0) || list.some((m) => tune.measures[m].chords.length), chorded = from0 || /bass|left/.test(what) ? tune : structuredClone(tune);
   if (!from0 && !/bordun|broken/.test(what)) harmonize(chorded, { from, to });
-  const made = what === 'bass' ? bass(tune, list) : what === 'left' ? leftHand(tune, L, list) : /above|below/.test(what) ? harmony(chorded, line(chorded, of.v), list, what === 'above' ? 1 : -1) : bordun(tune, list, what === 'broken');
+  const made = what === 'bass' ? bass(tune, list, old && !CLEFS[old.clef].octave ? 40 : 28) : what === 'left' ? leftHand(tune, L, list) : /above|below/.test(what) ? harmony(chorded, line(chorded, of.v), list, what === 'above' ? 1 : -1) : bordun(tune, list, what === 'broken');
   let at = old?.v;
   if (!old) {
     // A harmony goes under the tune, and a left hand if it has one; a bass line and a bordun under them all.
     const next = all.findIndex((s, i) => i > k && !s.brace), under = what === 'left' ? of.v : /above|below/.test(what) && next > 0 ? all[next - 1].v : every(tune).length - 1;
-    at = addStaff(tune, under, { clef: /bass|left/.test(what) ? 'bass' : /bordun|broken/.test(what) ? 'treble8' : of.clef, brace: what === 'left' });
+    at = addStaff(tune, under, { clef: { bass: 'bass8', left: 'bass', bordun: 'treble8', broken: 'treble8' }[what] || of.clef, brace: what === 'left' });
     if (STAFF[what]) nameStaff(tune, at, STAFF[what]);
     if (/above|below/.test(what)) setSound(tune, at, { sound: of.sound, level: about(tune, of.v).level });
     if (/bordun|broken/.test(what)) setSound(tune, at, { sound: 'marimba' });

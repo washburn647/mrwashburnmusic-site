@@ -60,9 +60,11 @@ export const MODES = { major: 0, minor: 3, dorian: 2, mixolydian: 1 };   // how 
 export const CLEFS = {
   treble: { name: 'Treble', sign: 'G', line: 2, top: 38 }, bass: { name: 'Bass', sign: 'F', line: 4, top: 26 },
   alto: { name: 'Alto', sign: 'C', line: 3, top: 32 }, tenor: { name: 'Tenor', sign: 'C', line: 4, top: 30 },
-  treble8: { name: 'Treble, octave down', sign: 'G', line: 2, octave: -1, top: 31 },
+  treble8: { name: 'Treble, octave down', sign: 'G', line: 2, octave: -1, top: 31 }, bass8: { name: 'Bass, octave down', sign: 'F', line: 4, octave: -1, top: 19 },
   drums: { name: 'Drum set', sign: 'percussion', top: 38 },
 };
+/** The clef for what's written in one and sounds an octave lower, as a guitar and a double bass do. */
+export const DOWN = { treble: 'treble8', bass: 'bass8' };
 /** How many measures go on a line, when that many fit; and how many he can choose. */
 export const perLine = (tune) => tune.per || 4;
 export const PER = [1, 2, 3, 4, 5, 6, 8];

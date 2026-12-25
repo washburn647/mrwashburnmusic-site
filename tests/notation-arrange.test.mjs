@@ -86,8 +86,8 @@ test('a bass line, a left hand, a harmony and a bordun, each on its own staff', 
   const t = tune(TWINKLE);
   harmonize(t);
   const [bass, low] = part(t, 'bass'), [left, chord] = part(t, 'left'), [above, over] = part(t, 'above'), [, under] = part(t, 'below'), [bordun, both] = part(t, 'bordun'), [, turns] = part(t, 'broken');
-  assert.deepEqual([[bass.name, bass.clef], [left.brace, left.clef], [above.name, above.clef], [bordun.name, bordun.clef, bordun.sound]], [['Bass', 'bass'], [true, 'bass'], ['Harmony', 'treble'], ['Bordun', 'treble8', 'marimba']]);
-  assert.deepEqual(low, ['C3:96 G2:96', 'F2:96 C3:96', 'F2:96 C3:96', 'G2:96 C3:96']);
+  assert.deepEqual([[bass.name, bass.clef], [left.brace, left.clef], [above.name, above.clef], [bordun.name, bordun.clef, bordun.sound]], [['Bass', 'bass8'], [true, 'bass'], ['Harmony', 'treble'], ['Bordun', 'treble8', 'marimba']]);
+  assert.deepEqual(low, ['C2:96 G1:96', 'F1:96 C2:96', 'F1:96 C2:96', 'G1:96 C2:96'], 'where a bass sounds, an octave under where it’s written');
   assert.deepEqual(chord, ['C3+E3+G3:192', 'C3+F3+A3:96 C3+E3+G3:96', 'C3+F3+A3:96 C3+E3+G3:96', 'B2+D3+G3:96 C3+E3+G3:96']);
   assert.deepEqual(over, ['E4:48 E4:48 C5:48 C5:48', 'C5:48 C5:48 C5:96', 'A4:48 A4:48 G4:48 G4:48', 'B4:48 B4:48 E4:96']);
   assert.deepEqual(under, ['G3:48 G3:48 E4:48 E4:48', 'F4:48 F4:48 E4:96', 'C4:48 C4:48 C4:48 C4:48', 'B3:48 B3:48 G3:96']);
@@ -96,9 +96,9 @@ test('a bass line, a left hand, a harmony and a bordun, each on its own staff', 
 
 test('they go as the time signature does, in minor, and rest where there’s a pickup', () => {
   const six = tune(WEASEL, { key: 1, time: [6, 8] }), waltz = tune('E5:48 D5:48 C5:48 G4:96 E4:48 F4:48 A4:48 G4:48 C5:144', { time: [3, 4] }), minor = tune('E4:48 C5:48 C5:48 B4:48 B4:48 C5:48 A4:96 E4:48 E4:48 G#4:48 G#4:48 G#4:48 A4:144', { mode: 'minor', pickup: 48 });
-  assert.deepEqual([part(six, 'bass')[1][0], part(six, 'left')[1][0], part(six, 'broken')[1][0]], ['G2:72 D3:72', 'G3+B3+D4:72 F#3+A3+D4:72', 'G3:72 D4:72']);
-  assert.deepEqual([part(waltz, 'bass')[1].slice(0, 2), part(waltz, 'broken')[1][0]], [['C3:144', 'G2:144'], 'C3:48 G3:48 G3:48']);
-  assert.deepEqual(part(minor, 'bass')[1], ['r:48', 'A2:96 E2:96', 'A2:96 E2:96', 'E2:96 B2:96', 'A2:192']);
+  assert.deepEqual([part(six, 'bass')[1][0], part(six, 'left')[1][0], part(six, 'broken')[1][0]], ['G1:72 D2:72', 'G3+B3+D4:72 F#3+A3+D4:72', 'G3:72 D4:72']);
+  assert.deepEqual([part(waltz, 'bass')[1].slice(0, 2), part(waltz, 'broken')[1][0]], [['C2:144', 'G1:144'], 'C3:48 G3:48 G3:48']);
+  assert.deepEqual(part(minor, 'bass')[1], ['r:48', 'A1:96 E1:96', 'A1:96 E1:96', 'E1:96 B1:96', 'A1:192']);
   assert.deepEqual(part(minor, 'below')[1].slice(3), ['B3:48 E4:48 E4:48 E4:48', 'C4:144 r:48']);
   // Without chords of his, a bass line has them written, and a harmony doesn't.
   assert.deepEqual([chords(part(minor, 'bass')[2])[1], chords(part(minor, 'below')[2]).join('')], ['0Am 96E', '']);
@@ -113,7 +113,7 @@ test('every part of every tune here fills its measures, stays on its staff, and 
   T.write(three, { m: 0, i: 2 }, { ...T.valueOf(24), p: [n('D4')] });
   T.setChord(three, { m: 0, t: 0 }, 'C');
   T.setChord(three, { m: 0, t: 64 }, 'G');
-  assert.equal(part(three, 'bass')[1][0], 'C3:48 G2:48 D3:96');
+  assert.equal(part(three, 'bass')[1][0], 'C2:48 G1:48 D2:96');
   for (const t of [...all, crooked, three]) {
     for (const what of Object.keys(PARTS)) {
       const u = structuredClone(t), { at } = accompany(u, 0, what), L = T.line(u, at);
@@ -137,7 +137,11 @@ test('one asked for again goes over the one there was; from a part, it’s for t
   // Only some measures.
   T.setChord(t, { m: 0, t: 0 }, 'Am');
   accompany(t, 0, 'bass', { from: 0, to: 0 });
-  assert.deepEqual(music(T.line(t, 3)).slice(0, 2), ['A2:96 E2:96', 'F2:96 C3:96']);
+  assert.deepEqual(music(T.line(t, 3)).slice(0, 2), ['A1:96 E1:96', 'F1:96 C2:96']);
+  // On a bass staff of his in the other bass clef, it's as high as that is.
+  T.setClef(t, 'bass', 3);
+  accompany(t, 0, 'bass');
+  assert.equal(music(T.line(t, 3))[1], 'F2:96 C3:96');
   assert.equal(accompany(T.newTune({ measures: 2 }), 0, 'bass'), null);
   for (let k = S.staves(t).length; k < S.MOST; k++) S.addStaff(t, 0);
   assert.equal(accompany(t, 0, 'bordun'), 0);

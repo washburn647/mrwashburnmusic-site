@@ -963,7 +963,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       refresh();
       box.lay();
       follow();
-    } catch (e) { console.error(e); say('That couldn’t be drawn'); } finally { busy = false; }
+    } catch (e) { console.error(e); root.dataset.drawn ||= ''; say('That couldn’t be drawn'); } finally { busy = false; }
   }
   function standIn() {
     const q = typed && page.column(own(), typed);
@@ -1399,7 +1399,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   fields();
   refresh();
   const ready = sheet(paper).then((s) => { if (gone) return; page = s; seen.observe(paper); });
-  ready.catch(() => say('The music couldn’t be loaded. Check the connection and open it again.'));
+  ready.catch(() => { root.dataset.drawn ||= ''; say('The music couldn’t be loaded. Check the connection and open it again.'); });
   function replace(other) {
     halt();
     change(() => {

@@ -1,8 +1,10 @@
 /* Sharing a tune: a link that has all of it (link.js), to copy, send or scan with a phone; a picture of
-   it (picture.js); an MP3 (mp3.js); and the MusicXML file or ABC (abc.js) for other programs and sites. A link opens in view.js, on the public page (page.js). */
+   it (picture.js); an MP3 (mp3.js); and the MusicXML or MIDI (midifile.js) file, or ABC (abc.js), for other programs and sites. A link opens in view.js,
+   on the public page (page.js). */
 import { pack } from './link.js';
 import { toXML } from './xml.js';
 import { toABC } from './abc.js';
+import { toMidi } from './midifile.js';
 import { picture } from './picture.js';
 import { mp3, seconds } from './mp3.js';
 import { hush } from './play.js';
@@ -25,6 +27,7 @@ function save(blob, name) {
 }
 /** Saves the tune as a file. */
 export const saveFile = (tune) => save(new Blob([toXML(tune)], { type: 'application/vnd.recordare.musicxml+xml' }), `${nameOf(tune)}.musicxml`);
+const saveMidi = (tune) => save(new Blob([toMidi(tune)], { type: 'audio/midi' }), `${nameOf(tune)}.mid`);
 
 /** A link as a QR code, or null when it's too long for one. */
 export async function qrCode(link) {
@@ -78,11 +81,12 @@ export async function share(tune, bars, how, activity) {
   let link = '';
   const copyB = copier('Copy link', () => navigator.clipboard.writeText(link), { class: 'primary', disabled: true });
   const sendB = linkSender(tune.title || 'A tune', () => link, { disabled: true });
+  const pair = (...two) => h('div', { class: 'ns-pair' }, two), file = (kind, act) => button(kind, () => act(tune), { title: 'Download', 'aria-label': `Download ${kind}` });
+  const lookB = button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }), soundB = button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); });
   const box = open('Share', code.el, copyB, sendB,
     activity && button('Make an activity', () => { box.close(); activity(); }),
-    button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }),
-    button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); }),
-    button('Download MusicXML', () => saveFile(tune)),
+    ...(bars ? [lookB, soundB] : [pair(lookB, soundB)]),
+    pair(file('MusicXML', saveFile), file('MIDI', saveMidi)),
     copier('Copy ABC', () => navigator.clipboard.writeText(toABC(tune))),
     h('p', {}, `The link has the tune as it is now${tune.found ? ', and how much of it is right' : ''}.`));
   link = await linkTo(tune);

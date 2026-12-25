@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear } from './tune.js';
 import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
@@ -332,15 +332,9 @@ function takeTabs(staves, instruments, lost) {
     if (its) staves.splice(k, 1); else {
       const low = [...on.keys()].map((id) => Number(id.split(':')[2])).sort((a, b) => a - b)[on.size >> 1] < 60;
       S.clef = tab?.is === 'bass' ? 'bass' : low ? 'treble8' : 'treble';
-      // A bass is written an octave higher than it sounds, which keeps it on the staff.
-      if (tab?.is === 'bass' && !fits(tab, 'bass', opens) && fits(tab, 'bass', opens.map((x) => x !== false && x + 12))) {
-        S.up = true;
-        opens.forEach((x, s) => { if (x !== false) opens[s] = x + 12; });
-        lost.add('the octave it sounds (it’s written higher here, as a bass is)');
-      }
     }
     // The same notes can be on a staff that says it's an octave down, or not.
-    const clef = tab && [S.clef, ...(/^treble/.test(S.clef) ? ['treble', 'treble8'] : [])].find((x) => fits(tab, x, opens));
+    const clef = tab && [S.clef, ...Object.entries(DOWN).filter((x) => x.includes(S.clef)).flat()].find((x) => fits(tab, x, opens));
     if (clef) Object.assign(S, { clef, tab, on }); else lost.add('a tab');
   }
 }
@@ -389,10 +383,10 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
     const { moved, clefs, lines } = part;
     if (!moved || !(moved.steps || moved.semis)) continue;
     let { steps, semis } = moved;
-    const octave = Math.trunc(semis / 12), all = (clef) => octave === -1 && [...clefs.values()].every((c) => c === clef || c === TAB);
-    if (semis % 12 || !(all('treble') || all('treble8'))) lost.add('the instrument’s transposition');
+    const octave = Math.trunc(semis / 12), all = (list) => octave === -1 && [...clefs.values()].every((c) => list.includes(c) || c === TAB), plain = all(Object.keys(DOWN));
+    if (semis % 12 || !(plain || all(Object.values(DOWN)))) lost.add('the instrument’s transposition');
     if (semis % 12 && same) continue;
-    if (all('treble')) clefs.forEach((c, k) => c !== TAB && clefs.set(k, 'treble8')); else { steps -= 7 * octave; semis -= 12 * octave; }
+    if (plain) clefs.forEach((c, k) => c !== TAB && clefs.set(k, DOWN[c])); else { steps -= 7 * octave; semis -= 12 * octave; }
     for (const { key } of part.bars) {
       if (!key) continue;
       key.key += ((semis * 7) % 12 + 18) % 12 - 6;
@@ -417,7 +411,6 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
   staves.forEach((x, k) => {
     const { part } = x;
     Object.assign(x, staves[k - 1]?.part === part ? { name: '', brace: true } : { name: read.length < 2 && /^(Melody|Rhythm|Drums)$/.test(part.name) ? '' : part.name, brace: false, ...part.plays });
-    if (x.up) for (const L of x.voices) for (const e of L.bars.flat()) { e?.p.forEach((q) => { q.n += 7; }); e?.grace?.forEach((q) => { q.n += 7; }); }
   });
   if (staves.length > MOST) { lost.add('the staves after the eighth'); staves.length = MOST; }
 

@@ -289,7 +289,7 @@ the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` fi
 
 Kyle's own notation editor: tunes on one staff or several, rhythms on a line and drums, with chords and
 their shapes, words, bowings and other marks, tab, repeats and playback, written with the computer
-keyboard, the mouse or an iPad, as MusicXML (and ABC, in and out).
+keyboard, the mouse or an iPad, as MusicXML (and ABC and MIDI files, in and out).
 In the studio, and for everyone at `/notation/`, with fewer tools out to begin with. Read
 `notation/README.md` first.
 

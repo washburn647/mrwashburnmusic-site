@@ -22,6 +22,8 @@
 .ns-paper { position: relative; margin: 0 10px; min-height: 200px; pointer-events: none; }
 .ns-paper * { pointer-events: none; }
 .ns-paper svg { display: block; }
+.ns:not([data-drawn]) .ns-paper::after { content: 'Opening…'; position: absolute; inset: 80px 0 auto; text-align: center; opacity: 0; animation: ns-opening .3s .4s forwards; }
+@keyframes ns-opening { to { opacity: 1; } }
 /* The chords' shapes, over the music (shapes.js): the top of the same page. */
 .ns-chords { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 12px 14px 0; border-radius: 18px 18px 0 0; background: #fff; color: #000; }
 .ns-chords:not([hidden]) + .ns-sheet { border-radius: 0 0 18px 18px; }
@@ -107,7 +109,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-menu.down > div button { min-height: 44px; padding: 0 12px; text-align: left; }
 .ns-menu.down > div input { box-shadow: inset 0 0 0 1px #CFC7B2; margin-bottom: 4px; }
 .ns-clefs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-bottom: 4px; }
-.ns-clefs button:nth-child(5) { grid-column: 1 / -1; }
+.ns-clefs button:nth-child(5), .ns-clefs button:nth-child(6) { grid-column: 1 / -1; }
 .ns-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-top: 4px; }
 .ns-menu.down > div .ns-parts button { background: #F6F1E4; }
 .ns-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
@@ -406,6 +408,11 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-pick .two li:not(.half) { grid-column: 1 / -1; }
 .ns-pick li button { width: 100%; min-height: 46px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; gap: 2px 14px; padding: 10px 14px; text-align: left; font: inherit; }
 .ns-pick small { font-size: 15px; color: #5B6B5F; }
+.ns-part { display: flex; gap: 6px; }
+.ns-part button[aria-pressed="true"] { background: #CFE0F2; }
+.ns-pick .ns-hear { flex: none; width: 46px; padding: 0; justify-content: center; }
+.ns-hear::before { content: ''; border: solid transparent; border-width: 8px 0 8px 13px; border-left-color: currentColor; margin-left: 3px; }
+.ns-hear[aria-pressed="true"]::before { width: 13px; height: 13px; margin: 0; border: 0; background: currentColor; }
 .ns-pick .primary { flex: none; min-height: 48px; }
 .ns-pick .ns-pair .primary { flex: 1 1 0; }
 .ns-pick p { margin: 0; }

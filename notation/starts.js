@@ -5,7 +5,7 @@ import { addStaff, nameStaff, setSound, setHoles, about, staves, players } from 
 import { setTab, usual } from './tab.js';
 import { h, box } from './parts.js';
 
-const LEFT = ['', { clef: 'bass', brace: true }], bass = { clef: 'bass' }, drums = { clef: 'drums' }, rhythm = { rhythm: true };
+const LEFT = ['', { clef: 'bass', brace: true }], bass = { clef: 'bass' }, low = { clef: 'bass8' }, drums = { clef: 'drums' }, rhythm = { rhythm: true };
 /** Each: [its name, its staves: [what each is called, { clef, brace, rhythm, sound, tab (one of TABS), holes (one of HOLES) }], what else
     a new tune (tune.js) has then]. */
 export const STARTS = {
@@ -22,8 +22,8 @@ export const STARTS = {
   orff: ['Orff instruments', [['Voice', {}], ['Glockenspiel', {}], ['Alto xylophone', { sound: 'marimba' }], ['Bass xylophone', { clef: 'treble8', sound: 'marimba' }], ['Hand drum', rhythm]]],
   band: ['Band', [['Flute', {}], ['Clarinet', {}], ['Alto sax', {}], ['Trumpet', {}], ['Trombone', bass], ['Tuba', bass], ['Drums', drums]]],
   strings: ['String quartet', [['Violin 1', {}], ['Violin 2', {}], ['Viola', { clef: 'alto' }], ['Cello', bass]]],
-  oldtime: ['Old-time band', [['Fiddle', {}], ['Banjo', { tab: 'banjo' }], ['Bass', bass]], { key: 2 }],
-  rock: ['Rock band', [['Voice', {}], ['Electric guitar', { tab: 'guitar', sound: 'electric-guitar' }], ['Electric bass', { ...bass, tab: 'bass', sound: 'electric-bass' }], ['Drums', drums]]],
+  oldtime: ['Old-time band', [['Fiddle', {}], ['Banjo', { tab: 'banjo' }], ['Bass', low]], { key: 2 }],
+  rock: ['Rock band', [['Voice', {}], ['Electric guitar', { tab: 'guitar', sound: 'electric-guitar' }], ['Electric bass', { ...low, tab: 'bass', sound: 'electric-bass' }], ['Drums', drums]]],
 };
 
 /** A new tune with one's staves, and nothing on them. */

@@ -41,7 +41,7 @@ const PLAYS = [[1, 'piano'], [5, 'electric-piano'], [7, 'piano'], [9, 'glockensp
   [81, 'clarinet'], [89, 'violins'], [97, 'electric-piano'], [105, 'banjo'], [109, 'kalimba'], [110, 'oboe'], [111, 'violin'], [112, 'oboe'], [113, 'piano']];
 /* And what a staff's name says, when nothing else does. */
 const SAYS = [[/piano/i, 'piano'], [/\buke|ukulele/i, 'ukulele'], [/banjo/i, 'banjo'], [/mandolin|dulcimer|guitar/i, 'guitar'], [/fiddle|violin/i, 'violin'], [/viola/i, 'violas'], [/cello/i, 'cello'], [/bassoon/i, 'bassoon'],
-  [/\bbass\b/i, 'bass-pizz'], [/flute|recorder|whistle|piccolo/i, 'flute'], [/clarinet/i, 'clarinet'], [/oboe/i, 'oboe'], [/sax/i, 'tenor-sax'], [/trumpet|cornet/i, 'trumpet'], [/trombone/i, 'trombone'],
+  [/\b(contra)?bass\b/i, 'bass-pizz'], [/flute|recorder|whistle|piccolo/i, 'flute'], [/clarinet/i, 'clarinet'], [/oboe/i, 'oboe'], [/sax/i, 'tenor-sax'], [/trumpet|cornet/i, 'trumpet'], [/trombone/i, 'trombone'],
   [/tuba/i, 'tuba'], [/horn/i, 'horn'], [/xylophone/i, 'xylophone'], [/marimba/i, 'marimba'], [/glock/i, 'glockenspiel'], [/harp\b/i, 'harp'], [/organ/i, 'organ']];
 /** The sound of the instrument a staff is called by, if it's one of these. */
 export const soundCalled = (name) => SAYS.find(([says]) => says.test(name))?.[1];

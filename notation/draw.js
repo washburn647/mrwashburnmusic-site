@@ -45,6 +45,8 @@ export async function sheet(host) {
   /* size: how big, 1 being as usual; per: how many measures go on a line, if that isn't by how much room there is. */
   async function draw(tune, size = 1, per = 0) {
     let from = 0;
+    // A long one takes seconds: the page is there first, saying so (editor.css).
+    if (!boxes.length && tune.measures.length * count(tune) > 150) await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)));
     const width = host.clientWidth / size, parts = staves(tune), drawn = rows(tune);
     // What didn't fit is found again when the lines are another length, or he has put one somewhere else.
     const laid = `${width} ${tune.per} ${tune.measures.flatMap((M, m) => (M.nl ? m : []))}`;

@@ -242,7 +242,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
       if (!close && !shown.part) finds.replaceChildren(...foundOn(page, shown)); else finds.replaceChildren();
       cover?.lay(page, shown);
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
-    } catch (e) { console.error(e); status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }
+    } catch (e) { console.error(e); root.dataset.drawn ||= ''; status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }
   }
   let height = 0;
   const size = new ResizeObserver(() => {
@@ -253,7 +253,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     draw();
   });
   const ready = sheet(paper).then((s) => { if (gone) return; page = s; size.observe(paper); if (close) size.observe(host); });
-  ready.catch(() => { status.textContent = 'The music couldn’t be loaded. Check the connection and open it again.'; });
+  ready.catch(() => { root.dataset.drawn ||= ''; status.textContent = 'The music couldn’t be loaded. Check the connection and open it again.'; });
 
   return { ready, destroy() { gone = true; halt(); along.destroy(); size.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
 }

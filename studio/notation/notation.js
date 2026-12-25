@@ -52,7 +52,7 @@ function list(all) {
     confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
-      h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
+      h('button', { onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
       h('button', { onclick: async () => { const got = await pickStart(all.map((r) => r.tune)); if (got) start(got.tune); } }, 'New score'),

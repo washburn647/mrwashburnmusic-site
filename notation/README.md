@@ -4,7 +4,7 @@ Kyle's notation editor: tunes on one staff or several (up to eight), each with a
 needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
 marks, dynamics, repeats, first and second endings, sections, D.C., D.S. and codas, another key, time
 signature or tempo along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
-the site's other tools (and Noteflight, MuseScore), and as ABC, the text that tune sites use.
+the site's other tools (and Noteflight, MuseScore), as ABC, the text that tune sites use, and as MIDI files.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -36,6 +36,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   written higher or lower than they sound, which come in as they sound.
 - `abc.js`: ABC as a tune (`fromABC`, by way of `read.js`), a tune as ABC (`toABC`), and which tunes are
   in a text (`tunesIn`).
+- `midifile.js`: a MIDI file as a tune (`fromMidi`), all of it or some of its parts (`midiParts`), and a tune as a
+  MIDI file (`toMidi`). `smf.js` has the bytes of one.
 - `draw.js`: draws it with OpenSheetMusicDisplay (`lesson/vendor`), and finds the event, chord or
   word under a finger. `lines.js` keeps it to so many measures a line, four unless he says (fewer on a
   narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
@@ -72,7 +74,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
+  to copy or send, a picture, an MP3, the MusicXML and MIDI files and the ABC. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
   speed and print. `along.js` is what they can play along on, under it, and `ear.js` hears what they play of their own. `big.js` puts it all over the whole
   screen, and `cover.js` covers up measures there.
@@ -111,7 +113,8 @@ third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
 
 L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
 Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
-and picks a note of either voice. The Staff menu has these, and the staff's name and clef, another
+and picks a note of either voice. The Staff menu has these, and the staff's name and clef (a guitar's treble
+and a bass's bass clef are an octave down, with a little 8 under them, since what's written is what's heard), another
 staff under it, a left hand (a bass staff joined to it) and taking it out. Copying, transposing by an
 octave and playing what's selected are for the line he's on; Transpose to a key is for all of them.
 
@@ -181,7 +184,7 @@ and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 c
 
 ## ABC
 
-**Open MusicXML or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
+**Open MusicXML, MIDI or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
 of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC or
 links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is
 in Share.
@@ -193,6 +196,24 @@ in Share.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
   knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
   and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
+
+## MIDI files
+
+A MIDI file only says when each key goes down and comes up, so how that's written has to be worked out (`midifile.js`).
+When one has more than two parts, a box lists them, each with a button to hear it: they tap the ones they want, eight at
+most, or open them all. **MIDI**, in Share, is the tune as it plays: repeats taken, eighths swung, a track for each staff.
+
+- **When and how long** are each the likeliest of the places there are (`dictation.js` has where a note begins, as for what's
+  played in; `measured` has where it ends). Files that programs make are read to the letter. In ones somebody played, notes a
+  little early or late go where they were meant to, and fingers that let go early or late don't make rests or ties.
+- **What a file doesn't say** comes from the notes: a pickup, the key when there's none (or only C, which some programs always
+  say), what each note is called, the clef, a pianist's two hands, a second voice where something's held, swing, staccato
+  and grace notes.
+- **What can't be kept is said**: a tempo that never settles, words with no notes to go under, staves after the eighth, and rhythms
+  that weren't played to a click, which are only roughly right. The barlines are where the file has them.
+- It was checked by sending thousands of tunes and several hundred whole scores out and back, as they're written and as
+  though they'd been played by hand, and with two hundred files from other places. Do it again after a change to it: 99 in 100
+  measures came back just as they were, and 96 in 100 of those played by hand (12 thousandths of a second off, give or take).
 
 ## A new score
 
@@ -371,7 +392,7 @@ or any of the others (`READERS` in `readers.js`), so that whoever plays it from 
 
 - **It's in their clef and their key**, chords and all, never with more than six sharps or flats, and in the octave
   that has the fewest notes out of a student's reach. The reach is what sight-reading contests ask of a school band
-  (their level 4), and first position on strings. A double bass's is as it's written, which sounds an octave lower.
+  (their level 4), and first position on strings. A double bass's sounds an octave lower than it's written, as always.
 - **What's only for another instrument isn't there**: tab, fingerings, chord shapes, a violin's fingers, a bow.
 - **Whose part**: with several staves, someone who picks what they play has that instrument's own part, by what the
   staff is called or sounds like, or else the tune; and someone who picks a part has it as its player reads it, a
@@ -413,7 +434,7 @@ of it. Each is one thing to undo.
   of the time. Try them on some again after changing any.
 - The chord box has the four that fit there best. A tap writes one and plays the measure, and the box stays for
   another. On a touch screen the keyboard stays away till he taps the field.
-- **Parts** go on a staff of their own under the tune: roots and fifths for a bass; the chords, moving as
+- **Parts** go on a staff of their own under the tune: roots and fifths for a bass, as low as one plays; the chords, moving as
   little as they can, for a piano's left hand; the tune's rhythm a third from it, or a sixth, a fourth or a
   fifth where that's in the chord; or a drone on home and the fifth for a xylophone, together (a bordun) or in
   turn. A bass line and a left hand need chords, and write them if there are none. One asked for again goes

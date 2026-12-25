@@ -13,14 +13,14 @@ import { staves, staffOf, about } from './staves.js';
    its neck. frets: what's said for each place on a string, when that isn't how many semitones up it is.
    fingers: a fiddle's tab says which finger, and how many semitones up each usually goes. */
 export const TABS = {
-  guitar: { name: 'Guitar', clefs: { treble8: -12, bass: -12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: {
+  guitar: { name: 'Guitar', clefs: { treble8: -12, bass: -12, bass8: -12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: {
     standard: ['Standard', [76, 71, 67, 62, 57, 52]], dropd: ['Drop D', [76, 71, 67, 62, 57, 50]], doubled: ['Double drop D', [74, 71, 67, 62, 57, 50]], dadgad: ['DADGAD', [74, 69, 67, 62, 57, 50]], opend: ['Open D', [74, 69, 66, 62, 57, 50]], openg: ['Open G', [74, 71, 67, 62, 55, 50]] } },
-  banjo: { name: 'Banjo', clefs: { treble8: -12, bass: -12 }, reach: 5, span: 4, most: 22, short: { 4: 5 }, dots: [3, 5, 7, 10, 12, 15, 17, 19], tunings: {
+  banjo: { name: 'Banjo', clefs: { treble8: -12, bass: -12, bass8: -12 }, reach: 5, span: 4, most: 22, short: { 4: 5 }, dots: [3, 5, 7, 10, 12, 15, 17, 19], tunings: {
     openg: ['Open G (gDGBD)', [74, 71, 67, 62, 79]], doublec: ['Double C (gCGCD)', [74, 72, 67, 60, 79]], sawmill: ['Sawmill (gDGCD)', [74, 72, 67, 62, 79]], openc: ['C (gCGBD)', [74, 71, 67, 60, 79]], opend: ['Open D (f♯DF♯AD)', [74, 69, 66, 62, 78]] } },
   ukulele: { name: 'Ukulele', reach: 5, span: 4, most: 15, dots: [5, 7, 10, 12, 15], tunings: { standard: ['GCEA', [69, 64, 60, 67]], lowg: ['Low G', [69, 64, 60, 55]], baritone: ['Baritone (DGBE)', [64, 59, 55, 50]] } },
   mandolin: { name: 'Mandolin', reach: 7, span: 6, most: 17, dots: [3, 5, 7, 10, 12, 15], tunings: { standard: ['GDAE', [76, 69, 62, 55]], crossa: ['AEAE', [76, 69, 64, 57]], highbass: ['ADAE', [76, 69, 62, 57]] } },
   fiddle: { name: 'Fiddle', reach: 7, span: 6, most: 8, dots: [], fingers: [0, 2, 4, 5, 7], tunings: { standard: ['GDAE', [76, 69, 62, 55]], crossa: ['AEAE', [76, 69, 64, 57]], highbass: ['ADAE', [76, 69, 62, 57]], crossg: ['GDGD', [74, 67, 62, 55]], calico: ['AEAC♯', [73, 69, 64, 57]], ddad: ['DDAD', [74, 69, 62, 50]] } },
-  bass: { name: 'Bass', clefs: { treble: 12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: { standard: ['EADG', [55, 50, 45, 40]] } },
+  bass: { name: 'Bass', clefs: { treble: 12, bass8: -12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: { standard: ['EADG', [55, 50, 45, 40]] } },
   dulcimer: { name: 'Mountain dulcimer', drones: true, most: 24, dots: [], tunings: { dad: ['DAD', [50, 57, 62]], daa: ['DAA', [50, 57, 57]], dgd: ['DGD', [50, 55, 62]] },
     frets: { 0: '0', 2: '1', 3: '1+', 4: '2', 5: '3', 7: '4', 9: '5', 10: '6', 11: '6+', 12: '7', 14: '8', 15: '8+', 16: '9', 17: '10', 19: '11', 21: '12', 22: '13', 23: '13+', 24: '14' } },
 };
