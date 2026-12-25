@@ -1,6 +1,7 @@
 /* Notation Station's editor: a tune on the page, written with the computer keyboard, the mouse,
-   or on an iPad with taps and the piano along the bottom. The studio's page (studio/notation/)
-   mounts it, and so does the public one (page.js); it knows nothing of either.
+   or on an iPad with taps and the piano along the bottom (a neck, whole rhythms or drums, on a staff
+   that has those). The studio's page (studio/notation/) mounts it, and so does the public one
+   (page.js); it knows nothing of either.
 
    Two places matter, and both show. The band is on the note that what he presses changes: the one
    just written, or the one he picked. The line is where the next note goes. When he has selected
@@ -20,6 +21,8 @@ import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
 import { neck as makeNeck } from './neck.js';
+import { blocks as makeBlocks, pads as makePads, eventsOf } from './blocks.js';
+import { inKit, kitFrom } from './sounds.js';
 import { h, svg, remember, recall, keepInSight, menus, noteIcon, TIE, SLUR, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
@@ -32,6 +35,9 @@ const HELP = [[
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ], [
   ['Click a tab', 'Type frets'], ['↑ ↓', 'Another string'], ['Space', 'The next note'], [`${CTRL}↑ ↓`, 'The same note on another string'], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
+], [
+  ['Q E H W S', 'On a rhythm: a quarter, eighth, half, whole, 16th'], ['Shift+Q', 'Its rest'],
+  ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
 ], [
   ['S', 'Slur'], ['K', 'Chord'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
   ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'],
@@ -142,11 +148,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   const same = (p, q) => p.m === q.m && p.i === q.i;
   const waiting = () => gracing && target() && same(gracing, target());
+  /* How a line or space reads at a place, with the sharp or flat that's waiting; on a drum set, if it can be played so. */
+  const reads = (q, n) => { const a = acc ?? T.readsAs(own(), q, n); return T.onDrums(own()) && !inKit({ n, a }) ? 0 : a; };
   /* A pitch he typed, tapped or played: the next note, or the grace note one's waiting for. */
   function pitch(n, a, s) {
     const q = target();
-    if (!waiting()) { letGo(); enter([{ n, a: a ?? acc ?? T.readsAs(own(), c, n) }], s); return; }
-    const x = { n, a: a ?? acc ?? T.readsAs(own(), q, n) };
+    if (!waiting()) { letGo(); enter([{ n, a: a ?? reads(c, n) }], s); return; }
+    const x = { n, a: a ?? reads(q, n) };
     gracing = acc = null;
     change(() => K.grace(own(), q, x));
     hear([x]);
@@ -157,9 +165,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   function stack(k) {
     if (!one()) return undefined;
     const q = target();
-    if (!q) return letter(k);
+    if (!q || staff().rhythm) return letter(k);
     const at = ev(q).p.at(-1).n;
-    const n = at + ((k - at % 7 + 7) % 7 || 7);
+    const n = T.onDrums(own()) ? T.nearest(k, at, own()) : at + ((k - at % 7 + 7) % 7 || 7);
     change(() => T.addPitch(own(), q, { n, a: T.readsAs(own(), q, n) }));
     hear(ev(q).p);
   }
@@ -209,7 +217,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!one() || !q) return;
     if (change(() => T.tie(own(), q))) return;
     const f = T.next(own(), q);
-    if (f && !T.isRest(ev(f))) { say('A tie joins two notes of the same pitch'); return; }
+    if (f && !T.isRest(ev(f))) {
+      // On a rhythm any two can be one, whatever notes they were.
+      if (staff().rhythm) change(() => { T.repitch(own(), f, () => ev(q).p.map((x) => ({ ...x }))); T.tie(own(), q); }); else say('A tie joins two notes of the same pitch');
+      return;
+    }
     // Nothing after it yet: the same note again, held on.
     change(() => {
       const w = T.write(own(), f || T.after(own(), q), { d: len.d, dots: 0, p: ev(q).p });
@@ -217,7 +229,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       typed = w.at; c = w.next;
     });
   }
+  /* A rhythm has no high or low, though the notes it's of are kept. */
+  const flat = () => { if (staff().rhythm) say(FLAT); return staff().rhythm; };
   function move(by) {
+    if (flat()) return;
+    if (T.onDrums(own())) by = Math.sign(by);
     if (sel) {
       const notes = T.places(own(), ...span()).filter((q) => !T.isRest(ev(q)));
       if (!notes.length) return;
@@ -229,7 +245,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (change(() => T.move(own(), q, by))) hear(ev(q).p);
   }
   function accidental(a) {
-    if (!one()) return;
+    if (!one() || flat()) return;
     const q = target();
     if (!q || waiting()) { acc = acc === a ? null : a; refresh(); return; }
     if (change(() => T.accidental(own(), q, a))) hear(ev(q).p);
@@ -324,6 +340,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     refresh();
     follow();
   }
+  /* Another clef for his staff; or only its rhythm, or its notes again. */
+  function toClef(k) { if (!change(() => { S.showRhythm(tune, v, false); return T.setClef(tune, k, v); })) say(NO); playing?.mix(); }
+  function toRhythm() { change(() => S.showRhythm(tune, v, !staff().rhythm)); playing?.mix(); }
   /* A new staff under his, to write on from the beginning. */
   function addStaff(what) { change(() => { v = S.addStaff(tune, v, what); goIn(0); }); follow(); }
   const removeStaff = () => change(() => {
@@ -576,18 +595,19 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* One goes down: its pitch, when, whose finger, and with Shift or not. alone() writes it as the next
      note; add(q) puts it on a note. */
   function down(x, when, finger, shift, alone, add) {
-    const together = typed && pressed.size > 0 && when - struck < 100, q = together ? typed : shift && target();
+    const together = typed && pressed.size > 0 && when - struck < 100, { rhythm } = staff(), q = rhythm ? null : together ? typed : shift && target();
     struck = when;
     if (finger !== undefined) pressed.add(finger);
+    if (rhythm && together) return;
     if (!T.within(own(), x.n)) { say(x.n < T.topOf(own()) ? 'Too low for the staff' : 'Too high for the staff'); return; }
     if (!q || waiting()) { alone(); return; }
     if (ev(q).p.some((y) => y.n === x.n)) return;
     if (change(() => add(q), { join: together })) hear(ev(q).p);
   }
   const spelled = (key) => T.spell(key, T.keyAt(tune, c.m), T.modeAt(tune, c.m));
-  /* A piano key goes down, on the screen or a MIDI keyboard. */
+  /* A piano key goes down, on the screen or a MIDI keyboard, where any will do for a rhythm and MIDI's drums are a drum set's. */
   function strike(key, when, finger, shift) {
-    const x = spelled(Number(key));
+    const { n, a } = staff().rhythm ? plain(c) : T.onDrums(own()) ? kitFrom(Number(key)) : spelled(Number(key)), x = { n, a };
     down(x, when, finger, shift, () => pitch(x.n, x.a), (q) => T.addPitch(own(), q, x));
   }
   /* A place on the neck: the string, from 0, and how many semitones up it. */
@@ -595,31 +615,63 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const [s, k] = at.split('.').map(Number), on = frets().lines[s], x = spelled(on.open + k);
     down(x, when, finger, shift, () => pitch(x.n, x.a, s + 1), (q) => !!Tab.putFret(tune, v, q, s + 1, on.say(k), len));
   }
+  /* Whole rhythms, and what's on a drum set (blocks.js). */
+  const blocks = makeBlocks(), pads = makePads();
+  /* What a note on a rhythm is, where there was none: in the middle of the staff, should he want them as notes. */
+  const plain = (q) => { const n = T.topOf(own()) - 4; return { n, a: T.readsAs(own(), q, n) }; };
+  /* A rhythm from its button, in time. */
+  function tapOut(text) {
+    const at = sel ? span()[0] : c, list = eventsOf(text, plain(at), T.beatOf(tune, at.m) === 96);
+    put({ time: T.timeAt(tune, at.m), len: list.reduce((t, e) => t + e.len, 0), ev: list }, () => at);
+    chose = false;
+    sound.run(list, staff().sound, 60 / T.pace(tune, at.m));
+  }
+  /* A note or rest on a rhythm from its letter. */
+  function tapOne(d, rest) {
+    letGo();
+    len = { d, dots: 0 }; chose = true;
+    enter(rest ? [] : [plain(c)]);
+  }
+  function hit(at, when, finger, shift) {
+    const [n, a] = at.split('.').map(Number);
+    down({ n, a }, when, finger, shift, () => pitch(n, a), (q) => T.addPitch(own(), q, { n, a }));
+  }
   playable(piano, strike);
   playable(neck.el, pluck);
-  /* Lights the keys, or the places on the neck, of some notes on his staff. */
+  playable(blocks.el, tapOut);
+  playable(pads.el, hit);
+  /* Lights the keys, the places on the neck or the drums of some notes on his staff. */
   function light(list) {
     const keys = new Set(piano.hidden ? [] : list.flatMap((e) => e.p.map(T.midi)));
     for (const b of piano.querySelectorAll('button')) b.classList.toggle('on', keys.has(Number(b.value)));
     if (!neck.el.hidden) neck.show(list.flatMap((e) => frets().at.get(e) || []));
+    if (!pads.el.hidden) pads.show(list.flatMap((e) => e.p));
   }
 
   /* The piano or the neck is out, or neither. A tablet has them out to begin with, and so do the first
-     tools; a staff with a tab has the neck. */
-  const out = Object.fromEntries(['piano', 'neck'].map((k) => [k, (recall(`notation-${k}`) ?? String(matchMedia('(pointer: coarse)').matches)) === 'true']));
+     tools; a staff with a tab has the neck. One that's only struck has its rhythms or drums out until
+     he puts them away. */
+  const out = Object.fromEntries(['piano', 'neck', 'hits'].map((k) => [k, (recall(`notation-${k}`) ?? String(k === 'hits' || matchMedia('(pointer: coarse)').matches)) === 'true']));
   const putOut = (k, to) => { out[k] = to; remember(`notation-${k}`, to); };
   // The place he's at stays in sight over it.
   const turned = () => { refresh(); follow(undefined, true); };
-  const pianoB = h('button', { type: 'button', onclick: () => { const to = piano.hidden; putOut('piano', to); if (to) putOut('neck', false); turned(); } }, 'Piano');
+  const pianoB = h('button', { type: 'button', onclick: () => {
+    if (staff().struck) putOut('hits', !out.hits); else { const to = piano.hidden; putOut('piano', to); if (to) putOut('neck', false); }
+    turned();
+  } }, 'Piano');
   const neckB = h('button', { type: 'button', onclick: () => { putOut('neck', neck.el.hidden); turned(); } }, 'Neck');
   function instruments() {
-    const { tab, clef } = staff();
+    const { tab, clef, rhythm, struck } = staff();
     neckB.hidden = !tab;
     neck.el.hidden = !tab || !out.neck;
     if (tab) neck.fit(tab, clef);
+    blocks.el.hidden = !rhythm || !(out.hits || few);
+    if (rhythm) blocks.fit(tune, c.m);
+    pads.el.hidden = !struck || rhythm || !(out.hits || few);
     fitPiano();
-    piano.hidden = !neck.el.hidden || !(out.piano || few);
-    on(pianoB, !piano.hidden);
+    piano.hidden = struck || !neck.el.hidden || !(out.piano || few);
+    pianoB.textContent = rhythm ? 'Rhythms' : struck ? 'Drums' : 'Piano';
+    on(pianoB, ![piano, blocks.el, pads.el].every((x) => x.hidden));
     on(neckB, !neck.el.hidden);
   }
   const marksB = row('Marks', 'notation-marks', markRow), formB = row('Form', 'notation-form', formRow);
@@ -665,9 +717,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tall = () => { below.style.height = 'auto'; below.style.height = `${below.scrollHeight}px`; };
   const keyS = keyPick('Key', (k, mode) => { change(() => Tab.retune(tune, () => T.setKey(tune, k, mode))); fields(); });
   const staffName = h('input', { 'aria-label': 'Staff name', placeholder: 'Name', maxLength: 40, onchange: () => change(() => S.nameStaff(tune, v, staffName.value.trim())) });
-  const clefB = Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', onclick: () => { if (!change(() => T.setClef(tune, k, v))) say(NO); } }, name)]);
+  const clefB = [...Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', onclick: () => toClef(k) }, name)]), ['rhythm', h('button', { type: 'button', onclick: toRhythm }, 'Rhythm')]];
   const voiceB = h('button', { type: 'button', title: 'Second voice (L, and U to go back)', onclick: () => voice(v === T.headOf(tune, v)) }, 'Second voice');
-  const addB = h('button', { type: 'button', onclick: () => addStaff({ clef: own().clef }) }, 'Add a staff');
+  const addB = h('button', { type: 'button', onclick: () => addStaff({ clef: own().clef, rhythm: staff().rhythm }) }, 'Add a staff');
   const leftB = h('button', { type: 'button', onclick: () => addStaff({ clef: 'bass', brace: true }) }, 'Add a left hand');
   const outB = h('button', { type: 'button', onclick: removeStaff }, 'Take out this staff');
   const staffIs = h('summary');
@@ -676,9 +728,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const pickS = h('select', { 'aria-label': 'Pickup', onchange: () => { change(() => { T.setPickup(tune, Number(pickS.value)); goIn(0); }); pickS.blur(); } });
   const tempoS = tempoPick('Tempo', (tempo) => change(() => T.setTempo(tune, tempo || 100)));
   /* Every note into another key; or his staff's up or down an octave (only what's selected, if anything is). */
-  const NO = 'That goes too high or too low';
+  const NO = 'That goes too high or too low', FLAT = 'There’s no high or low on this staff';
   const transposeTo = (k) => { if (!change(() => Tab.retune(tune, () => T.transpose(tune, k)))) say(NO); fields(); };
   const octave = (by) => {
+    if (staff().struck) { say(FLAT); return; }
     const lines = sel ? [own()] : T.every(tune).filter((L, w) => T.headOf(tune, w) === T.headOf(tune, v));
     const list = lines.map((L) => [L, ...(sel ? span() : [{ m: 0, i: 0 }, T.measureAt(L, tune.measures.length - 1)[1]])]).filter(([L, a, b]) => T.places(L, a, b).some((q) => !T.isRest(T.at(L, q))));
     if (list.length && !change(() => list.every(([L, a, b]) => T.moveAll(L, a, b, by)))) say(NO);
@@ -729,7 +782,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
   const area = h('div', { class: 'ns-sheet' }, marks, band, now, line, paper, below, ghost, grips, callout);
-  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el);
+  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el, blocks.el, pads.el);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
@@ -793,14 +846,18 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const on = (b, yes) => b.setAttribute('aria-pressed', String(!!yes));
   /* Which staff he's on, and which voice of it. */
   function onStaff() {
-    const all = S.staves(tune), k = S.staffOf(tune, v), { v: head, name, clef } = all[k];
+    const all = S.staves(tune), k = S.staffOf(tune, v), { v: head, name, clef, rhythm, struck } = all[k], bare = S.keyless(tune);
     root.classList.toggle('second', v !== head);
+    // What has no use on a staff that's only struck is put away, and the key when they all are.
+    root.classList.toggle('struck', struck);
+    root.classList.toggle('rhythm', rhythm);
+    for (const el of [keyS.el, keyHere.el, transposeM]) el.hidden = bare;
     staffIs.textContent = all.length > 1 ? `Staff ${k + 1}` : 'Staff';
     if (document.activeElement !== staffName) staffName.value = name;
-    clefB.forEach(([x, b]) => on(b, x === clef));
+    clefB.forEach(([x, b]) => on(b, x === (rhythm ? 'rhythm' : clef)));
     on(voiceB, v !== head);
     addB.disabled = all.length >= S.MOST;
-    leftB.disabled = addB.disabled || !!all[k + 1]?.brace;
+    leftB.disabled = addB.disabled || struck || !!all[k + 1]?.brace;
     outB.disabled = all.length < 2;
     instruments();
   }
@@ -917,7 +974,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     } else if (waiting()) { press.does = 'done'; if (T.within(own(), p.n)) pitch(p.n); } else if (press.twice) { press.does = 'measures'; twice(p); }
     else if (e.shiftKey) {
       press.does = 'notes';
-      if (target() && same(target(), p)) { const x = target(); change(() => T.addPitch(own(), x, { n: p.n, a: T.readsAs(own(), x, p.n) })); hear(ev(x).p); press.does = 'done'; }
+      if (target() && same(target(), p) && !staff().rhythm) { const x = target(); change(() => T.addPitch(own(), x, { n: p.n, a: T.readsAs(own(), x, p.n) })); hear(ev(x).p); press.does = 'done'; }
       else { press.at = anchor(T.before(p, c) ? -1 : 1); select(press.at, { m: p.m, i: p.i }, true); }
     } else if (q) go(q);
     else if (!T.isRest(ev(p))) { press.q = press.at; go(press.at); }
@@ -952,8 +1009,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     } else if (s.does === 'measures') {
       if (sel.b.m !== p.m) selectBars(s.at.m, p.m);
     } else if (s.q) {
-      const by = inside(p.n) - s.n;
-      if (by && (s.does || dy > dx) && change(() => T.move(own(), s.q, by), { join: !!s.does })) { s.n += by; s.does = 'pitch'; hear(ev(s.q).p); }
+      const to = inside(p.n), by = T.onDrums(own()) ? T.drumsFrom(s.n, to) : to - s.n;
+      if (by && (s.does || dy > dx) && change(() => T.move(own(), s.q, by), { join: !!s.does })) { s.n = to; s.does = 'pitch'; hear(ev(s.q).p); }
     } else if (!s.touch) showGhost({ ...s.at, v, n: inside(p.n) });
   });
   area.addEventListener('pointerleave', () => { if (!press) ghost.hidden = true; });
@@ -1037,7 +1094,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* From the note he's on, or the nearest. */
   const openOn = (what) => { const q = K.singing(own(), sel ? span()[0] : target() || c); if (q) box[what](v, q); else say('Write some notes first'); };
-  const openWords = () => openOn('words'), openFingers = () => openOn('fingers');
+  const openWords = () => openOn('words'), openFingers = () => { if (!staff().struck) openOn('fingers'); };
 
   /* ---- Playing ---- */
 
@@ -1076,6 +1133,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         // With nothing to copy, the browser's own copy.
         c: held() && copy, x: held() && cut, v: paste, a: selectAll, p: paperCopy, l: openWords }[k.length === 1 ? k.toLowerCase() : k];
     } else if (e.altKey) does = { ArrowUp: () => staffBy(-1), ArrowDown: () => staffBy(1) }[k];
+    else if (staff().rhythm && /^[whqes]$/i.test(k)) does = () => tapOne(T.VALUES['whqes'.indexOf(k.toLowerCase())], e.shiftKey);
     else if (/^[a-g]$/i.test(k)) does = () => (e.shiftKey ? stack : letter)('CDEFGAB'.indexOf(k.toUpperCase()));
     else if (/^[2-7]$/.test(k)) does = () => pickLength([6, 12, 24, 48, 96, 192][k - 2]);
     else {

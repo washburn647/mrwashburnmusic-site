@@ -1,10 +1,10 @@
 # Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
-needs one, with chord symbols, words, slurs, bowings, fingers and other marks, dynamics, repeats, first
-and second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
-note names, tab, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore),
-and as ABC, the text that tune sites use.
+needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, bowings, fingers and other
+marks, dynamics, repeats, first and second endings, sections, D.C., D.S. and codas, another key, time
+signature or tempo along the way, note names, tab, and playback, saved as MusicXML for the site's other
+tools (and Noteflight, MuseScore), and as ABC, the text that tune sites use.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -40,14 +40,16 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js`: the
-  neck of the instrument a tab is for, along the bottom in place of the piano.
+- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js` and
+  `blocks.js`: what's along the bottom in place of the piano: the neck of the instrument a tab is for,
+  and whole rhythms or a drum set's drums.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
   how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
   tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
 - `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
-  out so that none drowns another, and which is nearest to what another program's file asks for.
+  out so that none drowns another, and which is nearest to what another program's file asks for; what a
+  rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
   pages, and with a QR code that opens the tune if that's asked for. The print window can save them as a
@@ -190,6 +192,27 @@ In a file a tab is a second staff of its part, as other programs have it, and th
 tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
 without it. In a shared tune it's the reader's to choose.
 
+## Rhythms and drums
+
+**New rhythm** beside New tune starts four measures on one line, with no key. Under Clefs in the Staff
+menu, **Rhythm** shows any staff that way: only what its rhythm is, tapped on rhythm sticks, or another
+of the things in the Sound menu. Its notes keep their pitches, so pressed again it's a melody again.
+
+- Along the bottom are whole figures to tap in, the ones there are in that time signature, about in the
+  order they're learned, with what each is said like when the View menu shows that. One goes in at the red
+  line, in one step to undo. On a computer Q writes a quarter, and E H W S an eighth, half, whole and
+  sixteenth; with Shift, a rest.
+- **Drum set** is a clef. A note there is one of `KIT`'s, where most books and programs have it, and
+  nothing else can be written. The pads are along the bottom, and those pressed together are struck
+  together. By letter, F is the bass drum, C the snare, G the hi-hat, B the crash and E D A the toms;
+  `#` is the other way to play one (an open hi-hat), ↑ ↓ go from one drum to another. An open hi-hat
+  rings till the next hi-hat. Another clef's notes become the drums nearest to them.
+- A key has nothing to do with either, so transposing leaves them alone, and music with only those has
+  none to set.
+- In a file they're unpitched notes, as other programs have them, with each thing struck named by its
+  MIDI drum. Another program's part for drums comes in as a drum set, or as a rhythm when it's all on
+  one thing. In ABC they're `clef=perc` with a `drummap`. A file or ABC has only a rhythm's rhythm.
+
 ## Sound
 
 The Sound menu has an instrument and a volume for each staff, and for whoever plays the chords (a
@@ -243,6 +266,6 @@ there's something in it; after that, on their tunes.
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-teach`,
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
 `-tab`, `-abc`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they
 share.

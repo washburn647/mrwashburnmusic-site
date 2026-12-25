@@ -221,7 +221,7 @@ test('any tune at all is the same as ABC and back', () => {
   const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; }, one = (list) => list[R(list.length)];
   for (let k = 0; k < 80; k++) {
     const tune = T.newTune({ title: 'Tune', time: one(T.TIMES).split('/').map(Number), key: R(11) - 5, mode: one(Object.keys(T.MODES)), measures: 4 + R(4) });
-    if (R(2)) S.addStaff(tune, 0, { clef: one(Object.keys(T.CLEFS)), brace: !R(3) });
+    if (R(2)) S.addStaff(tune, 0, { clef: one(Object.keys(T.CLEFS).filter((c) => c !== 'drums')), brace: !R(3) });
     for (let j = 0; j < 50; j++) {
       const L = T.line(tune, R(T.count(tune))), m = R(tune.measures.length), pos = { m, i: R(L.measures[m].ev.length) }, p = [{ n: T.topOf(L) - 10 + R(14), a: R(3) - 1 }], end = T.places(L, pos, { m: tune.measures.length - 1, i: 0 })[R(5)] || pos, t = 24 * R(T.cap(tune, m) / 24);
       one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48])), () => T.tie(L, pos),

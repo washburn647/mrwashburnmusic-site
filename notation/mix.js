@@ -4,12 +4,13 @@
 import { h } from './parts.js';
 import { timeAt } from './tune.js';
 import { staves, setSound } from './staves.js';
-import { SOUNDS, LEVEL } from './sounds.js';
+import { SOUNDS, HITS, LEVEL } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 
 const option = (value, name, on) => h('option', { value, selected: value === on }, name);
 const EVERY = [...new Set(Object.values(SOUNDS).map((s) => s.group))];
-const sounds = (on) => EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))));
+const sounds = (on) => (SOUNDS[on] ? EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))))
+  : HITS[on] ? Object.keys(HITS).map((k) => option(k, HITS[k].name, on)) : [option(on, 'Drum set', on)]);
 
 /** The tune's sounds. change(fn, more) makes a change to it; more: the same slider still moving.
     Returns { el, fill }: fill when the tune has changed some other way. */

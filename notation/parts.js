@@ -58,9 +58,32 @@ const NOTE = {
   6: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(3)}`,
 };
 export const noteIcon = (d) => svg('0 0 22 34', NOTE[d]);
+/* A rest as long as each. */
+const DOT = '<circle cx="8" cy="14" r="2.8"/><path d="M8 16.8c3.4.9 6.4-.9 8-3.6L11.5 29H9.8l3.4-11.2c-1.7.9-3.6 1-5.2.4z"/>';
+const RESTS = { 192: '<path d="M4 13h14v6H4z"/>', 96: '<path d="M4 15h14v6H4z"/>', 48: '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>', 24: DOT, 12: `<g transform="translate(1.5 -7)">${DOT}</g>${DOT}` };
+/** A few notes as a small picture, stems up: ev, as tune.js has them; beams, as xml.js beams them; and names, what
+    each is said like, under it. */
+export function figure(ev, beams, names) {
+  const x = [], stem = (k) => x[k] + 14.2;
+  let wide = 0, body = '';
+  // Longer ones have more room after them.
+  for (const e of ev) { x.push(wide); wide += 9 + 5 * Math.log2(e.len / 6) + (e.dots ? 4 : 0) + (names ? 3 : 0); }
+  wide = x.at(-1) + (ev.at(-1).dots ? 25 : 21);
+  ev.forEach((e, k) => {
+    const { d, p } = e, beamed = beams[k].some((b) => /begin|continue|end/.test(b));
+    body += `<g transform="translate(${x[k]} 0)">${!p.length ? RESTS[d] : NOTE[beamed ? 48 : d]}${e.dots ? `<circle cx="${p.length ? 18.5 : 19}" cy="${p.length ? 25 : 16}" r="1.9"/>` : ''}</g>`;
+    beams[k].forEach((b, l) => {
+      const y = 4 + 6.5 * l, to = b === 'begin' || b === 'continue' ? stem(k + 1) + 0.8 : b === 'forward hook' ? stem(k) + 8 : b === 'backward hook' ? stem(k) - 8 : 0;
+      if (to) body += `<path d="M${Math.min(stem(k) - 0.8, to)} ${y}h${Math.abs(to - stem(k)) + (to > stem(k) ? 0.8 : 0)}v4h${-Math.abs(to - stem(k)) - (to > stem(k) ? 0.8 : 0)}z"/>`;
+    });
+    if (e.tup === 'm') body += `<text x="${stem(k)}" y="0" text-anchor="middle" font-size="13" font-weight="600">3</text>`;
+    if (names?.[k]) body += `<text x="${x[k] + 9}" y="46" text-anchor="middle" font-size="12.5">${names[k]}</text>`;
+  });
+  return svg(`-2 -11 ${wide + 4} ${names ? 62 : 45}`, body);
+}
 export const TIE = '<path d="M4 12q12 11 24 0q-12 7-24 0z"/><ellipse cx="4" cy="7" rx="4" ry="3"/><ellipse cx="28" cy="7" rx="4" ry="3"/>';
 export const TRIPLET = '<path d="M3 13V8h9M20 8h9v5" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="16" y="13" text-anchor="middle" font-size="13" font-weight="600">3</text><ellipse cx="5" cy="29" rx="4" ry="3"/><ellipse cx="16" cy="29" rx="4" ry="3"/><ellipse cx="27" cy="29" rx="4" ry="3"/><path d="M8 17h1.4v12H8zM19 17h1.4v12H19zM30 17h1.4v12H30z"/>';
-export const REST = '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>';
+export const REST = RESTS[48];
 export const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
 export const DOUBLE = '<path d="M8.5 4h1.8v24H8.5zM13.7 4h1.8v24h-1.8z"/>';
 /* Play the last measure again: the sign for it in a part. */

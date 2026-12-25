@@ -1,7 +1,8 @@
 /* What a tune sounds like: when each note starts, how long and how loud it is, with the repeats
    taken and the marks played, every line of music and the chords together. Pure, like tune.js. */
-import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, evOf, count, phase, beatOf, compound, group } from './tune.js';
+import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, evOf, count, phase, beatOf, compound, group, drumAt } from './tune.js';
 import { order } from './form.js';
+import { staves } from './staves.js';
 import { strums } from './backing.js';
 
 const LOUD = { pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6 };
@@ -36,9 +37,10 @@ function balance(tune) {
   return out;
 }
 
-/* An ornament's quick notes on a pitch in a key, in ticks: [{ midi, dur }], the last held for the rest of it. */
+/* An ornament's quick notes on a pitch in a key, in ticks: [{ midi, dur }], the last held for the rest of
+   it. On a drum (key null) they're all the same. */
 function ornament(key, x, mark, dur) {
-  const by = (k) => midi(k ? { n: x.n + k, a: keyAlter(key, x.n + k) } : x);
+  const by = (k) => midi(k && key !== null ? { n: x.n + k, a: keyAlter(key, x.n + k) } : x);
   const q = Math.min(6, dur / 6);
   if (mark === 'mordent') return [[0, q], [-1, q], [0, dur - 2 * q]].map(([k, d]) => ({ midi: by(k), dur: d }));
   if (mark === 'turn') return [[1, q], [0, q], [-1, q], [0, dur - 3 * q]].map(([k, d]) => ({ midi: by(k), dur: d }));
@@ -76,10 +78,10 @@ export const pulse = (tune, m) => (timeAt(tune, m)[1] > 4 && !compound(tune, m) 
     has them) from the start of measure `from`, to the last one that has any music; or just the stretch only: [a, b] of one line (tune is that
     line then), once. Tied notes are one; gate is how much of its length a note sounds for, and vol
     how loud it is (1 as usual). The chords' notes have late, how many seconds after t they are,
-    instead of a line. */
+    instead of a line; and an open hi-hat's has ring, how long till the hi-hat's played again. */
 export function performance(tune, from = 0, only = null) {
   const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], beats = [];
-  const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [];
+  const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v);
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   let t = 0, held = new Map(), was = -1;
   const list = only ? Array.from({ length: only[1].m - only[0].m + 1 }, (_, k) => only[0].m + k) : all.slice(Math.max(0, all.indexOf(from)));
@@ -96,7 +98,7 @@ export function performance(tune, from = 0, only = null) {
     }
     for (const v of lines) {
       const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v }) && notes.at(-1);
-      const ev = evOf(M, v), on = starts({ ev });
+      const ev = evOf(M, v), on = starts({ ev }), { rhythm, struck } = staffAt(v);
       ev.forEach((e, i) => {
         const tied = held.get(v) || new Map(), start = on[i];
         if (only && (before({ m, i }, only[0]) || before(only[1], { m, i }))) return;
@@ -110,11 +112,12 @@ export function performance(tune, from = 0, only = null) {
         const quick = e.grace?.length ? Math.min(6, long / 2 / e.grace.length) : 0, lead = quick * (e.grace?.length || 0);
         if (!isRest(e)) e.grace?.forEach((x, k) => sound(at + k * quick, quick, 1, vol * 0.85, midi(x), i));
         const turn = e.marks?.find((k) => ['trill-mark', 'mordent', 'turn'].includes(k));
-        e.p.forEach((x, k) => {
+        // A rhythm is tapped once, however many notes are there.
+        (rhythm ? e.p.slice(-1) : e.p).forEach((x, k, p) => {
           let h = tied.get(midi(x));
-          if (h) { h.dur += long / Q; h.gate = gate; } else if (turn && k === e.p.length - 1) {
+          if (h) { h.dur += long / Q; h.gate = gate; } else if (turn && k === p.length - 1) {
             let on = at + lead;
-            for (const y of ornament(keyAt(whole, m), x, turn, long - lead)) { h = sound(on, y.dur, 1, vol, y.midi, i); on += y.dur; }
+            for (const y of ornament(struck ? null : keyAt(whole, m), x, turn, long - lead)) { h = sound(on, y.dur, 1, vol, y.midi, i); on += y.dur; }
           } else h = sound(at + lead, long - lead, gate, vol, midi(x), i);
           if (e.tie) now.set(midi(x), h);
         });
@@ -130,5 +133,8 @@ export function performance(tune, from = 0, only = null) {
     for (let k = Math.ceil((ph + a) / beat) * beat; k < ph + b; k += beat) beats.push({ t: (t + when(k - ph) - when(a)) / Q, strong: k === 0 });
     t += when(b) - when(a);
   }
-  return { notes: notes.sort((x, y) => x.t - y.t), steps, beats, length: t / Q };
+  notes.sort((x, y) => x.t - y.t);
+  const hats = notes.map((x) => { const on = x.v !== undefined && staffAt(x.v); return on && on.sound === 'drums' && /hat/.test(drumAt(x.midi)?.file) && { x, on, open: /open/.test(drumAt(x.midi).file) }; }).filter(Boolean);
+  hats.forEach(({ x, on, open }, k) => { const next = open && hats.slice(k + 1).find((y) => y.on === on && y.x.t > x.t); if (next) x.ring = next.x.t - x.t; });
+  return { notes, steps, beats, length: t / Q };
 }

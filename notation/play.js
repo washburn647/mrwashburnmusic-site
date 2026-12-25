@@ -1,16 +1,22 @@
 /* Plays a tune on the site's recorded instruments (assets/sounds), and the note just written. */
 import * as snd from '/lesson/sound.js';
-import { midi, pace, full, phase, Q } from './tune.js';
+import { midi, pace, full, phase, drumAt, Q } from './tune.js';
 import { staves, staffOf } from './staves.js';
-import { SOUNDS, LEVEL } from './sounds.js';
+import { SOUNDS, HITS, LEVEL } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 import { performance as perform, pulse } from './perform.js';
 
 const loaded = new Map();        // each sound that's been asked for: { inst (once it's in), low, high }
+/* What's struck for a note, on a staff that sounds like one of HITS or a drum set: { file, level, rate? }. */
+const struck = (name, key) => (name === 'drums' ? drumAt(key) : HITS[name] && { file: name, level: HITS[name].level });
 /* Gets a sound with the notes these keys need. Until it's in, or without it, sound.js's own tone stands in. */
 async function ready(name, keys) {
   // In silent mode an iPad or iPhone mutes a page's notes, unless the page says it plays music.
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  if (!SOUNDS[name]) {
+    await Promise.all([...new Set([...keys].map((key) => struck(name, key)?.file))].filter((file) => file && !loaded.has(file)).map(async (file) => { loaded.set(file, {}); loaded.set(file, { inst: await snd.instrument(file) }); }));
+    return;
+  }
   // All of what's near the staff to begin with, so writing the next note doesn't wait.
   const has = loaded.get(name) || { inst: null, low: 53, high: 88 }, low = Math.min(has.low, ...keys), high = Math.max(has.high, ...keys);
   loaded.set(name, has);
@@ -18,8 +24,9 @@ async function ready(name, keys) {
   Object.assign(has, { low, high });
   has.inst = await snd.instrument(name, { lo: low, hi: high }) || has.inst;
 }
-function strike(name, key, t, dur, vol, dest) {
-  const inst = loaded.get(name)?.inst;
+function strike(name, key, t, dur, vol, dest, ring) {
+  const hit = struck(name, key), inst = loaded.get(hit ? hit.file : name)?.inst;
+  if (hit) return inst ? inst.hit(t, { vol: vol * 4 * hit.level, dest, rate: hit.rate, dur: ring, release: 0.03 }) : snd.block(t, vol * 2) || (() => {});
   return inst ? inst.note(key, t, dur, { vol: vol * SOUNDS[name].level, dest }) : snd.note(key, t, dur, { vol, dest });
 }
 
@@ -27,11 +34,13 @@ function strike(name, key, t, dur, vol, dest) {
 export const wake = () => { snd.ac(); };
 
 let last = [];
-export function hear(pitches, sound) {
-  ready(sound, pitches.map(midi));
+/** Some pitches at once; or a run of events, one after another at so many seconds a tick. */
+export const hear = (pitches, sound) => run([{ p: pitches, len: 0.45 }], sound, 1);
+export function run(events, sound, pace) {
+  ready(sound, events.flatMap((e) => e.p.map(midi)));
   last.forEach((stop) => stop());
-  const t = snd.now() + 0.005;
-  last = pitches.map((p) => strike(sound, midi(p), t, 0.45, 0.22));
+  let t = snd.now() + 0.005;
+  last = events.flatMap(({ p, len }) => { const at = t; t += len * pace; return (HITS[sound] ? p.slice(-1) : p).map((x) => strike(sound, midi(x), at, len * pace, 0.22)); });
 }
 
 /* Who plays in a tune, and how loud: each staff in turn, then whoever has the chords. */
@@ -71,7 +80,7 @@ export async function play(tune, from, { only, at, done, speed = 1, again = fals
     const now = snd.now(), soon = (x) => x && when(x.t) < now + 0.3;
     while (soon(notes[n])) {
       const x = notes[n++];
-      stops.add(strike(who[x.k].sound, x.midi, when(x.t) + (x.late || 0), x.dur * beat / speed * x.gate, 0.25 * x.vol, buses[x.k]));
+      stops.add(strike(who[x.k].sound, x.midi, when(x.t) + (x.late || 0), x.dur * beat / speed * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat / speed));
     }
     while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong); }
     let shown = null;

@@ -16,7 +16,7 @@ export function looks(tune, change, sized, staff) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
-  const tab = () => staves(tune)[staffOf(tune, staff())].tab;
+  const its = () => staves(tune)[staffOf(tune, staff())], tab = () => its().tab;
   const pick = (label, options, to) => h('select', { 'aria-label': label, onchange: (e) => { const { value } = e.target; change(() => setTab(tune, staff(), to(value))); e.target.blur(); } }, options.map(([k, name]) => h('option', { value: k }, name)));
   const tabS = pick('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`])], (is) => is && usual(is, tune.key, tune.mode));
   const tuningS = pick('Tuning', [], (tuning) => made({ ...tab(), tuning }));
@@ -39,6 +39,7 @@ export function looks(tune, change, sized, staff) {
       colors.setAttribute('aria-pressed', !!tune.colors);
       const { is = '', tuning, capo = 0 } = tab() || {}, all = is && Object.entries(TABS[is].tunings);
       tabS.value = is;
+      tabS.hidden = its().struck;
       tuningS.hidden = capoS.hidden = !is;
       if (!is) return;
       if (tuningS.dataset.is !== is) { tuningS.dataset.is = is; tuningS.replaceChildren(...all.map(([k, [name]]) => h('option', { value: k }, name))); }

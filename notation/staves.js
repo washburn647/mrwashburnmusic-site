@@ -1,20 +1,22 @@
 /* A tune's staves, and the second voice there can be on one. tune.js says how a tune keeps them: as
    more lines of music, after the first. Pure, like tune.js. */
-import { count, evOf, headOf, silent, cap, putTexts } from './tune.js';
-import { LEVEL, soundCalled } from './sounds.js';
+import { count, evOf, headOf, silent, cap, putTexts, keyName, newTune } from './tune.js';
+import { LEVEL, STICKS, soundCalled, hitCalled } from './sounds.js';
 
 /** The most staves there can be. */
 export const MOST = 8;
 
 /** The staves from the top: [{ v (its first line), two (it has a second voice, line v + 1), clef,
-    name, tab (tab.js) or null, brace (joined to the one above, as a piano's are), sound (one of SOUNDS)
+    name, rhythm (it shows only that), struck (that, or a drum set's: it has no notes to name), tab (tab.js) or
+    null, brace (joined to the one above, as a piano's are), sound (one of SOUNDS; of HITS, for a rhythm; or 'drums')
     and level (how loud, out of 100), which staves that are joined share }]. */
 export function staves(tune) {
   const out = [];
   [tune, ...(tune.lines || [])].forEach((l, v) => {
     if (l.voice) { out.at(-1).two = true; return; }
-    const { sound, level } = l.brace ? out.at(-1) : { sound: l.sound || usualSound(l), level: l.level ?? LEVEL };
-    out.push({ v, clef: l.clef || 'treble', name: l.name || '', tab: l.tab || null, brace: !!l.brace, two: false, sound, level });
+    const rhythm = !!l.rhythm, struck = rhythm || l.clef === 'drums', brace = !!l.brace && !struck && !out.at(-1).struck;
+    const { sound, level } = brace ? out.at(-1) : { sound: rhythm ? l.hit || STICKS : struck ? 'drums' : l.sound || usualSound(l), level: l.level ?? LEVEL };
+    out.push({ v, clef: l.clef || 'treble', name: l.name || '', rhythm, struck, tab: (!struck && l.tab) || null, brace, two: false, sound, level });
   });
   return out;
 }
@@ -25,6 +27,13 @@ export const rows = (tune) => staves(tune).flatMap(({ tab }, k) => [{ k, tab: fa
 /** Which of them a line is on. */
 export const staffOf = (tune, v) => staves(tune).findIndex((s) => s.v === headOf(tune, v));
 
+/** Does it only have rhythms and drums, which are in no key? And its key and time, for a list of tunes. */
+export const keyless = (tune) => staves(tune).every((s) => s.struck);
+export const inShort = (tune) => `${keyless(tune) ? '' : `${keyName(tune.key, tune.mode)}, `}${tune.time.join('/')}`;
+
+/** A new rhythm: a tune with only a rhythm's staff, short enough for one line. */
+export const newRhythm = () => newTune({ key: 0, measures: 4, rhythm: true });
+
 /** What a tune, or one of its lines, says of the staff it begins. */
 export const about = (tune, v) => (v ? tune.lines[v - 1] : tune);
 /** What a staff sounds like, and how loud it is (undefined: as it is). v: any line on it. */
@@ -32,8 +41,8 @@ export function setSound(tune, v, { sound, level }) {
   const list = staves(tune);
   let k = staffOf(tune, v);
   while (list[k].brace) k--;
-  const on = about(tune, list[k].v);
-  if (sound === usualSound(on)) delete on.sound; else if (sound) on.sound = sound;
+  const on = about(tune, list[k].v), [what, usual] = list[k].rhythm ? ['hit', STICKS] : ['sound', usualSound(on)];
+  if (sound === usual) delete on[what]; else if (sound) on[what] = sound;
   if (level === LEVEL) delete on.level; else if (level !== undefined) on.level = level;
 }
 
@@ -58,10 +67,15 @@ function drop(tune, v) {
   tune.measures.forEach((M) => delete M.lines);
 }
 
-/** Another staff, under the one line v is on. clef, brace: as staves() has them. Returns its line. */
-export function addStaff(tune, v, { clef = 'treble', brace = false } = {}) {
+/** Another staff, under the one line v is on. clef, brace, rhythm: as staves() has them. Returns its line. */
+export function addStaff(tune, v, { clef = 'treble', brace = false, rhythm = false } = {}) {
   const head = headOf(tune, v), under = head + 1 + (tune.lines?.[head]?.voice ? 1 : 0);
-  return add(tune, under, { ...(clef === 'treble' ? {} : { clef }), ...(brace ? { brace } : {}) });
+  return add(tune, under, { ...(clef === 'treble' ? {} : { clef }), ...(brace ? { brace } : {}), ...(rhythm ? { rhythm } : {}) });
+}
+/** Shows only the rhythm of the staff line v is on, or its notes again. */
+export function showRhythm(tune, v, yes) {
+  const on = about(tune, headOf(tune, v));
+  if (yes) on.rhythm = true; else delete on.rhythm;
 }
 /** Takes out the staff line v is on, and all that's on it. False when it's the only one. */
 export function removeStaff(tune, v) {
@@ -76,7 +90,7 @@ export function removeStaff(tune, v) {
   if (two) drop(tune, head + 1);
   if (head) { drop(tune, head); return true; }
   // The next one is the first now.
-  for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
+  for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung', 'rhythm', 'hit']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
   // What's over it goes, and what's over the next one is over it.
   textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
@@ -86,8 +100,8 @@ export function removeStaff(tune, v) {
 /** What a staff is called, in the score and in the file. One that's called Fiddle sounds like one,
     unless it had some other sound picked for it. */
 export function nameStaff(tune, v, name) {
-  const on = about(tune, headOf(tune, v)), { sound, brace } = staves(tune)[staffOf(tune, v)];
-  if (!brace && soundCalled(name) && sound === (soundCalled(on.name || '') || usualSound(on))) setSound(tune, v, { sound: soundCalled(name) });
+  const on = about(tune, headOf(tune, v)), { sound, brace, rhythm } = staves(tune)[staffOf(tune, v)], says = rhythm ? hitCalled : soundCalled;
+  if (!brace && says(name) && sound === (says(on.name || '') || (rhythm ? STICKS : usualSound(on)))) setSound(tune, v, { sound: says(name) });
   if (name) on.name = name; else delete on.name;
 }
 

@@ -1,12 +1,14 @@
 /* Notation Station for everyone (/notation/): a visitor's own tunes, kept on this device and
-   nowhere else; the editor on one of them (#<id>), with only its first tools out until they ask for
-   more; and a tune someone shared, which is all in its link (#t=…, link.js). The first time there's
-   no list to see, so it opens on an empty tune, which is kept once there's something in it. */
+   nowhere else; the editor on one of them (#<id>) or on a new one (#new, #rhythm), with only its
+   first tools out until they ask for more; and a tune someone shared, which is all in its link
+   (#t=…, link.js). The first time there's no list to see, so it opens on an empty tune, which is
+   kept once there's something in it. */
 import { h } from './parts.js';
 import { editor } from './editor.js';
 import { view } from './view.js';
 import { mini } from './mini.js';
-import { newTune, keyName } from './tune.js';
+import { newTune } from './tune.js';
+import { inShort, newRhythm } from './staves.js';
 import { store } from './store.js';
 import { unpack } from './link.js';
 import { openFiles, openPasted, welcome, KINDS } from './open.js';
@@ -32,12 +34,12 @@ function list(all, said = '') {
   };
   const tile = (r) => {
     const name = r.tune.title || 'Untitled';
-    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune), h('strong', {}, name), h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`)),
+    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune), h('strong', {}, name), h('small', {}, inShort(r.tune))),
       h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: () => remove(r, li) }, '×'));
     return li;
   };
   main.replaceChildren(news, h('ul', { class: 'tiles' },
-    h('li', {}, h('a', { class: 'tile new', href: '#new' }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, 'New tune'))),
+    h('li', { class: 'begin' }, [['new', 'New tune'], ['rhythm', 'New rhythm']].map(([to, name]) => h('a', { class: 'tile new', href: `#${to}` }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name)))),
     all.sort((a, b) => b.updated - a.updated).map(tile)),
   h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
     all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
@@ -113,7 +115,7 @@ async function route() {
   const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at);
   if (me !== turn) return;
   if (rec) edit(rec);
-  else if (at === 'new' || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: newTune({ key: 0 }), created: Date.now() }, true);
+  else if (at === 'new' || at === 'rhythm' || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: at === 'rhythm' ? newRhythm() : newTune({ key: 0 }), created: Date.now() }, true);
   else { list(all, at.startsWith('t=') ? 'That link can’t be opened. Part of it may be missing, so ask for it again.' : told); told = ''; }
 }
 

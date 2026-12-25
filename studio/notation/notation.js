@@ -6,7 +6,8 @@
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
-import { newTune, keyName } from '/notation/tune.js';
+import { newTune } from '/notation/tune.js';
+import { inShort, newRhythm } from '/notation/staves.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
@@ -43,10 +44,11 @@ function list(all) {
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC'),
+      h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),
     h('ul', { class: 'nt-list' }, all.sort((a, b) => b.updated - a.updated).map((r) => h('li', { dataset: { id: r.id } },
-      h('a', { href: `#${r.id}` }, r.tune.title || 'Untitled', h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`)),
+      h('a', { href: `#${r.id}` }, r.tune.title || 'Untitled', h('small', {}, inShort(r.tune))),
       confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); })))));
   news = '';
 }

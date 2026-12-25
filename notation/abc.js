@@ -1,12 +1,12 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName } from './tune.js';
+import { Q, VALUES, MODES, CLEFS, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums } from './tune.js';
 import { jumpFrom, signFrom, jumpText } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
-import { LEVEL, SOUNDS, soundFrom, soundCalled } from './sounds.js';
-import { staves, nothing } from './staves.js';
-import { tuneFrom } from './read.js';
+import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
+import { staves, keyless, nothing } from './staves.js';
+import { tuneFrom, takeDrums } from './read.js';
 import { beams } from './xml.js';
 
 const LETTERS = 'CDEFGAB', WHOLE = 4 * Q;
@@ -63,18 +63,18 @@ function paceOf(rhythm, [beats, unit]) {
   return unit === 4 && beats === 2 && pace > 120 ? pace / 2 : pace;
 }
 
-/* What's said of a voice, or with a key: { clef, up (lines and spaces from what's written to what it
-   is), name, … }. */
+/* What's said of a voice, or with a key: { clef, single (its staff is one line), up (lines and spaces
+   from what's written to what it is), name, … }. */
 function voiceFrom(text, lost) {
   const out = {}, bare = text.replace(/\w+="[^"]*"/g, ''), say = (key) => new RegExp(`(?:^|\\s)(?:${key})=(?:"([^"]*)"|(\\S+))`).exec(text)?.slice(1).find((x) => x !== undefined);
   const [, clef, , by] = /(?:^|\s)(?:clef=)?(treble|bass|alto|tenor|perc)(\d?)([-+_^]8)?(?=\s|$)/i.exec(bare) || /\sclef=([GCF])(\d?)([-+_^]8)?/i.exec(` ${bare}`) || [];
   if (clef) {
     const is = { g: 'treble', c: 'alto', f: 'bass' }[clef.toLowerCase()] || clef.toLowerCase(), down = /[-_]/.test(by || '');
-    if (is === 'perc') out.drums = true;
-    out.clef = is === 'treble' && down ? 'treble8' : Object.hasOwn(CLEFS, is) ? is : 'treble';
+    out.clef = is === 'perc' ? 'drums' : is === 'treble' && down ? 'treble8' : Object.hasOwn(CLEFS, is) ? is : 'treble';
     out.up = by ? (down ? -7 : 7) : 0;
     if (by && out.clef !== 'treble8') lost.add('the 8 on the clef');
   }
+  if (say('stafflines') === '1') out.single = true;
   if (say('octave')) out.up = (out.up || 0) + 7 * (Number(say('octave')) || 0);
   if (say('transpose|t')) out.moved = Number(say('transpose|t')) || 0;
   if (say('name|nm')) out.name = plain(say('name|nm').replace(/\\n/g, ' '));
@@ -130,11 +130,14 @@ const TOKENS = {
   note: is(PITCH + LENGTH), rest: is(`[zx]${LENGTH}`), rests: is('[ZX](\\d*)'), short: is('[.~H-Wh-w]'), nth: is('[12](?=\\s)'),
 };
 const lengthOf = (many, halves, by) => (many ? Number(many) : 1) / (by ? Number(by) : 2 ** halves.length);
+/* A note's line or space, and how one is written. */
+const lineOf = (letter, octave) => 28 + LETTERS.indexOf(letter.toUpperCase()) + (letter > 'Z' ? 7 : 0) + [...octave].reduce((t, x) => t + (x === ',' ? -7 : 7), 0);
+const letterOf = (n) => { const high = Math.floor(n / 7) - 4, letter = LETTERS[n % 7]; return high > 0 ? letter.toLowerCase() + "'".repeat(high - 1) : letter + ','.repeat(-high); };
 
 /** { tune, lost } from the text of one tune, as fromXML gives them (read.js). long: the measures with
     barlines left out, which it finds for itself and then reads again. */
 export function fromABC(text, long = null) {
-  const lost = new Set(), found = new Set(), said = { title: '', composer: '', tempo: 0 }, notes = [], verses = [], voices = new Map(), user = new Map();
+  const lost = new Set(), found = new Set(), said = { title: '', composer: '', tempo: 0 }, notes = [], verses = [], voices = new Map(), user = new Map(), drums = new Map();
   /* What there is before the first note is for every voice. */
   const head = { time: [4, 4], unit: 0, key: keyFrom(''), first: {} };
   let v = null, score = '', rhythm = '', on = false, last = '';        // v: the voice being written; on: past the header; last: the field before this line
@@ -191,10 +194,12 @@ export function fromABC(text, long = null) {
   /* ---- Notes ---- */
 
   function pitch(bent, letter, octave) {
-    const n = 28 + LETTERS.indexOf(letter.toUpperCase()) + (letter > 'Z' ? 7 : 0) + [...octave].reduce((t, x) => t + (x === ',' ? -7 : 7), 0) + (about(v, 'up') || 0);
+    const n = lineOf(letter, octave) + (about(v, 'up') || 0);
     const held = !v.reads.has(n) && v.before?.tie && v.before.p.find((q) => q.n === n);
     if (bent) v.reads.set(n, bend(bent));
-    return { n, a: !bent && held ? held.a : v.reads.get(n) ?? v.key.alter(n) };
+    if (about(v, 'clef') !== 'drums') return { n, a: !bent && held ? held.a : v.reads.get(n) ?? v.key.alter(n) };
+    const a = !bent && held ? held.a : v.reads.get(n) ?? 0;
+    return { n, a, id: `${n} ${a}` };
   }
   /* A note (or a rest: no pitches) as many of the unit long. */
   function add(p, many) {
@@ -394,9 +399,12 @@ export function fromABC(text, long = null) {
   function directive(x) {
     const [, name, rest] = /^(\w+)\s*(.*)$/.exec(x) || [];
     if (/^(score|staves)$/.test(name)) score = rest;
+    // Which of MIDI's drums a note is.
+    const [, bent, letter, octave, drum] = new RegExp(`^(?:drummap\\s+)?${PITCH}\\s+(\\d+)`).exec(/^(midi|percmap)$/i.test(name) ? rest : '') || [];
+    if (letter) { drums.set(`${lineOf(letter, octave)} ${bend(bent)}`, { key: Number(drum) }); return; }
     if (!/^midi$/i.test(name)) return;
-    const [, what, n] = /^(program|transpose)\s+(?:\d+\s+)?(-?\d+)/.exec(rest) || [];
-    if (what === 'program') (v || head).program = Number(n) + 1; else if (what) (v || head).moved = Number(n);
+    const [, what, n] = /^(program|transpose|channel)\s+(?:\d+\s+)?(-?\d+)/.exec(rest) || [];
+    if (what === 'program') (v || head).program = Number(n) + 1; else if (what === 'transpose') (v || head).moved = Number(n); else if (what && v && Number(n) === 10) v.clef = 'drums';
   }
 
   let skipping = false, gap = false;           // gap: there's been an empty line, which a tune ends with
@@ -424,8 +432,7 @@ export function fromABC(text, long = null) {
     if (end && it.bar.jump) end.jump = it.bar.jump;
   }
   if (!long && found.size) { try { return fromABC(text, found); } catch { /* it wasn't that */ } }
-  const playing = all.filter((x) => x.bars.length && !x.drums);
-  if (all.some((x) => x.drums && x.bars.length)) lost.add('the drums');
+  const playing = all.filter((x) => x.bars.length);
   if (!playing.some((x) => x.bars.some((b) => b.layers.some((l) => l.some((e) => e.p.length))))) throw new Error('There’s no music in it');
   // Each measure as it is for every voice: how long, its repeats and what else is said of it.
   const many = Math.max(...playing.map((x) => x.bars.length)), frame = [];
@@ -458,9 +465,10 @@ export function fromABC(text, long = null) {
     const [one] = list.flat().map((id) => voices.get(id));
     list.forEach((ids, s) => ids.forEach((id, j) => {
       const it = voices.get(id), staff = String(s + 1), number = (n) => 4 * j + n + 1, on1 = { staff, voice: String(number(0)) };
-      const clef = about(it, 'clef') || 'treble', moved = about(it, 'moved') || 0, by = moved % 12 ? 0 : moved / 12 * 7;
+      const clef = about(it, 'clef') || 'treble', moved = (clef !== 'drums' && about(it, 'moved')) || 0, by = moved % 12 ? 0 : moved / 12 * 7;
       // Played octaves from where it's written, it's written where it's played.
       if (!j) part.clefs.set(staff, clef === 'treble' && by === -7 ? 'treble8' : clef);
+      if (about(it, 'single')) part.strung.set(staff, { lines: 1 });
       if (by) for (const b of it.bars) for (const e of b.layers.flat()) for (const q of [...e.p, ...(e.grace || [])]) q.n += by; else if (moved) part.moved = { steps: Math.round(moved * 7 / 12), semis: moved };
       it.bars.forEach((b, m) => {
         part.bars[m].chords.push(...b.chords);
@@ -476,7 +484,7 @@ export function fromABC(text, long = null) {
       part.slurs.push(...it.slurs);
     }));
     const program = about(one, 'program') || 0;
-    return Object.assign(part, { name: about(one, 'name') || '', plays: { sound: program || soundCalled(one.name) ? soundFrom('', program, one.name) : undefined, level: LEVEL } });
+    return takeDrums(Object.assign(part, { name: about(one, 'name') || '', plays: { sound: program || soundCalled(one.name) ? soundFrom('', program, one.name) : undefined, level: LEVEL } }), drums, lost);
   });
   // A first measure longer than the rest isn't what the time is.
   if (frame[0].len > measure(head.time) && frame.some((x, m) => m && String(x.time) === String(head.time))) said.time = head.time;
@@ -511,7 +519,7 @@ export function tunesIn(all) {
 /* ---- A tune as ABC ---- */
 
 const MARKED = { staccato: '.', tenuto: '!tenuto!', accent: 'L', 'strong-accent': '!marcato!', 'down-bow': 'v', 'up-bow': 'u', 'trill-mark': 'T', mordent: 'M', turn: '!turn!', fermata: 'H' };
-const PER_LINE = 4;
+const PER_LINE = 4, BENT = { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }, TAP = 'B';           // TAP: the one line of a rhythm
 
 const words = (s) => String(s).replace(/[\\%]/g, '\\$&').replace(/\s+/g, ' '), inQuotes = (s) => `"${words(s).replace(/"/g, '”')}"`;
 /* A length, as so many of the unit: '', '2', '/', '3/2'. */
@@ -529,16 +537,17 @@ const tempoText = (tune, m) => { const beat = beatOf(tune, m); return `${{ 48: '
    tune's first, with what's over the staff; over: whose words go over this one. For each measure,
    last: is it the last one, and on: does it go on from the one before, with no barline between them? */
 function writer(tune, { unit, up, first, over }) {
+  const { rhythm } = tune, drums = onDrums(tune);
   let before = null, open = false, reads, says;          // open: is there a slur now?
   return (m, { last, on } = {}) => {
     const M = tune.measures[m], s = starts(M), beamed = beams(tune, m);
     if (!on) { reads = new Map(); says = new Map(); }
     // Written whenever it's needed by those who take an accidental to be for its own line, or for that note in every octave.
     const pitch = ({ n, a }) => {
-      const key = keyAlter(keyAt(tune, m), n), plain = (reads.get(n) ?? key) === a && (says.get(n % 7) ?? key) === a, w = n + up, high = Math.floor(w / 7) - 4;
+      if (rhythm) return TAP;
+      const key = drums ? 0 : keyAlter(keyAt(tune, m), n), plain = (reads.get(n) ?? key) === a && (says.get(n % 7) ?? key) === a;
       if (!plain) { reads.set(n, a); says.set(n % 7, a); }
-      const letter = LETTERS[w % 7];
-      return (plain ? '' : { '-2': '__', '-1': '_', 0: '=', 1: '^', 2: '^^' }[a]) + (high > 0 ? letter.toLowerCase() + "'".repeat(high - 1) : letter + ','.repeat(-high));
+      return (plain ? '' : BENT[a]) + letterOf(n + up);
     };
     const above = [...(first ? M.chords.map(({ t, name }) => ({ t, says: `"${name}"` })) : []), ...(M.texts || []).filter((x) => (x.v || 0) === over).map(({ t, text }) => ({ t, says: inQuotes(`^${text}`) }))].sort((a, b) => a.t - b.t);
     let notes = '', led = false;              // led: is this one the short half of a pair, or the long one after it?
@@ -558,14 +567,14 @@ function writer(tune, { unit, up, first, over }) {
       if (e.dyn) x += `!${e.dyn}!`;
       if (e.hair && before?.hair !== e.hair) x += `!${e.hair}(!`;
       if (e.hair && following?.hair !== e.hair) x += `!${e.hair})!`;
-      x += (e.marks || []).map((y) => MARKED[y]).join('') + (e.fing || []).map((f) => (/^[0-5]$/.test(f) ? `!${f}!` : f === 'T' ? '!thumb!' : '')).join('');
+      x += (e.marks || []).map((y) => MARKED[y]).join('') + ((!rhythm && !drums && e.fing) || []).map((f) => (/^[0-5]$/.test(f) ? `!${f}!` : f === 'T' ? '!thumb!' : '')).join('');
       // A dotted note and a short one that fill a beat are A>B, when there's nothing between them.
       const pair = !led && !!next && !e.tup && !next.tup && !!e.p.length && !!next.p.length && s[i] % unit === 0 && e.len + next.len === 2 * unit && (e.len === 3 * next.len || next.len === 3 * e.len);
       const leads = pair && !e.tie && !ends && !(next.slur && (!e.slur || next.slur === 's')) && !['grace', 'marks', 'dyn', 'hair', 'fing'].some((k) => next[k]) && !above.some(({ t }) => t === s[i + 1]) && !(first && M.jump && i + 2 === M.ev.length);
       const len = leads || led ? '' : many(e.full ? e.len : e.d * (e.dots ? 1.5 : 1), unit);
       // A silent measure is one rest, unless that's shorter than a whole one and no length there is (five eighths).
       const rest = !e.full || e.len >= WHOLE || [1, 1.5, 1.75].some((x) => VALUES.includes(e.len / x)) ? `z${len}` : unseen(e.len, unit).replace(/x/g, 'z');
-      x += (isRest(e) ? rest : (e.p.length > 1 ? `[${e.p.map(pitch).join('')}]` : pitch(e.p[0])) + len) + (e.tie ? '-' : '') + (ends ? ')' : '') + (leads ? (e.len > next.len ? '>' : '<') : '');
+      x += (isRest(e) ? rest : (e.p.length > 1 && !rhythm ? `[${e.p.map(pitch).join('')}]` : pitch(e.p[0])) + len) + (e.tie ? '-' : '') + (ends ? ')' : '') + (leads ? (e.len > next.len ? '>' : '<') : '');
       led = leads;
       open = !!e.slur;
       before = e;
@@ -606,11 +615,12 @@ export function toABC(tune) {
   return b.length < a.length ? b : a;
 }
 function written(all, unit) {
-  const last = lastUsed(all), bars = all.measures.slice(0, last + 1), tune = { ...all, measures: bars }, list = staves(tune), alone = list.length === 1 && !list[0].two;
+  const last = lastUsed(all), bars = all.measures.slice(0, last + 1), tune = { ...all, measures: bars }, list = staves(tune), alone = list.length === 1 && !list[0].two, bare = keyless(tune);
   const voices = list.flatMap((s) => (s.two ? [0, 1] : [0]).map((j) => ({ ...s, j, v: s.v + j })));
   // sang: how the last word of each verse goes on.
   voices.forEach((x, k) => { x.id = k + 1; x.sang = []; x.line = line(tune, x.v); x.write = writer(x.line, { unit, up: x.clef === 'treble8' ? 7 : 0, first: !x.v, over: x.j ? undefined : x.v }); });
-  const clef = (is) => (is === 'treble8' ? 'treble-8' : is), called = (x) => `${x.clef === 'treble' && alone ? '' : ` clef=${clef(x.clef)}`}${x.name && !x.j ? ` name=${inQuotes(x.name)}` : ''}`;
+  const clef = (x) => ` clef=${x.struck ? `perc${x.rhythm ? ' stafflines=1' : ''}` : x.clef === 'treble8' ? 'treble-8' : x.clef}`, usual = (x) => x.clef === 'treble' && !x.struck;
+  const called = (x) => `${usual(x) && alone ? '' : clef(x)}${x.name && !x.j ? ` name=${inQuotes(x.name)}` : ''}`;
   // Which are on a staff together, and which staves are a piano's.
   const score = [];
   for (const s of list) { const is = voices.filter((x) => x.v === s.v || x.v === s.v + (s.two ? 1 : 0)).map((x) => x.id).join(' '), text = s.two ? `(${is})` : is; if (s.brace) score.at(-1).push(text); else score.push([text]); }
@@ -621,10 +631,13 @@ function written(all, unit) {
   const out = ['X:1', `T:${words(tune.title)}`, ...(tune.composer ? [`C:${words(tune.composer)}`] : []), ...about.slice(0, top), `M:${tune.time.join('/')}`, `L:1/${192 / unit}`, `Q:${tempoText(tune, 0)}`];
   if (!alone) out.push(`%%score ${score.map((x) => (x.length > 1 ? `{${x.join(' ')}}` : x[0])).join(' ')}`);
   if (!alone || list[0].name) out.push(...voices.map((x) => `V:${x.id}${called(x)}`));
-  out.push(`K:${keyText(tune.key, tune.mode)}${alone && !list[0].name && list[0].clef !== 'treble' ? ` clef=${clef(list[0].clef)}` : ''}`);
-  // What plays each, when it isn't a piano or its name says otherwise.
+  out.push(`K:${bare ? 'C' : keyText(tune.key, tune.mode)}${alone && !list[0].name && !usual(list[0]) ? clef(list[0]) : ''}`);
+  // What plays each, when it isn't a piano or its name says otherwise; and which of MIDI's drums a note is.
   const sounds = voices.filter((x) => !x.j && (x.sound !== 'piano' || (soundCalled(x.name) || 'piano') !== 'piano'));
-  for (const x of sounds) out.push(...(alone ? [] : [`V:${x.id}`]), `%%MIDI program ${SOUNDS[x.sound].program - 1}`);
+  for (const x of sounds) {
+    const hits = x.rhythm ? [[TAP, HITS[x.sound].key]] : x.struck && drumsIn(voices.filter((y) => y.v - y.j === x.v).flatMap((y) => y.line.measures.flatMap((M) => M.ev))).map(({ n, a, key }) => [(a ? BENT[a] : '') + letterOf(n), key]);
+    out.push(...(alone ? [] : [`V:${x.id}`]), ...(hits ? ['%%MIDI channel 10', ...hits.flatMap(([note, key]) => [`%%MIDI drummap ${note} ${key}`, `%%percmap ${note} ${key}`])] : [`%%MIDI program ${SOUNDS[x.sound].program - 1}`]));
+  }
 
   // So many measures to a line, and a section or a coda on a line of its own.
   const rows = [];
@@ -640,7 +653,7 @@ function written(all, unit) {
   /* What's said of a measure before its notes, in the voice that says how fast or in another. */
   const fields = (m, first) => {
     const M = bars[m], own = (k) => (k >= 0 && crooked(tune, k) ? ownTime(tune, k) : timeAt(tune, Math.max(0, k))), time = own(m);
-    return (String(time) !== String(own(m - 1)) ? `[M:${time.join('/')}]` : '') + (m && M.key !== undefined ? `[K:${keyText(keyAt(tune, m), modeAt(tune, m))}]` : '') + (m && M.tempo && first ? `[Q:${tempoText(tune, m)}]` : '');
+    return (String(time) !== String(own(m - 1)) ? `[M:${time.join('/')}]` : '') + (m && !bare && M.key !== undefined ? `[K:${keyText(keyAt(tune, m), modeAt(tune, m))}]` : '') + (m && M.tempo && first ? `[Q:${tempoText(tune, m)}]` : '');
   };
   for (const row of rows) {
     if (bars[row[0]].sec) out.push(`P:${words(bars[row[0]].sec)}`);

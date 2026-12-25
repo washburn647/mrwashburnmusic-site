@@ -32,8 +32,8 @@ function trio() {
 test('a staff goes under his, a second voice on it, and each keeps its own clef, name and notes when another goes', () => {
   const t = trio();
   assert.deepEqual(St.staves(t), [
-    { v: 0, clef: 'treble', name: 'Fiddle', brace: false, two: false, sound: 'violin', level: 80, tab: null }, { v: 1, clef: 'treble', name: 'Piano', brace: false, two: true, sound: 'piano', level: 80, tab: null },
-    { v: 3, clef: 'bass', name: '', brace: true, two: false, sound: 'piano', level: 80, tab: null }]);
+    { v: 0, clef: 'treble', name: 'Fiddle', rhythm: false, struck: false, brace: false, two: false, sound: 'violin', level: 80, tab: null }, { v: 1, clef: 'treble', name: 'Piano', rhythm: false, struck: false, brace: false, two: true, sound: 'piano', level: 80, tab: null },
+    { v: 3, clef: 'bass', name: '', rhythm: false, struck: false, brace: true, two: false, sound: 'piano', level: 80, tab: null }]);
   assert.deepEqual([0, 1, 2, 3].map((v) => St.staffOf(t, v)), [0, 1, 1, 2]);
   assert.equal(St.addStaff(t, 0, { clef: 'alto' }), 1);
   assert.deepEqual(lines(t).map((x) => x.split(' ')[0]), ['C5:48', 'r:192', 'E5:96', 'C4:96', 'C3:96']);
@@ -159,9 +159,9 @@ ${part('P2', 0, `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line>
     note('C5', 1, { s: 1 }) + note('E5', 1, { s: 1, more: '<chord/>' }) + note('D5', 1, { s: 1, of: ' print-object="no"' }) + note('E5', 2, { s: 1 }) + back(4) + '<forward><duration>2</duration></forward>' + note('A4', 2, { v: 2, s: 1 }) + back(2) + note('F4', 1, { v: 3, s: 1 })
     + back(3) + note('C3', 1, { v: 5, s: 2 }) + note('B3', 1, { v: 5, s: 2, more: '<cue/>' }) + note('G2', 2, { v: 5, s: 2 }))}
 ${part('P3', 0, treble, '<transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>', note('E4', 4))}</score-partwise>`);
-  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2:96', 'E3:192']);
-  assert.deepEqual([other.tune.key, other.tune.name, other.tune.lines], [0, 'Clarinet', [{ name: 'Piano' }, { voice: 2 }, { clef: 'bass', brace: true }, { clef: 'treble8', name: 'Guitar', sound: 'guitar' }]]);
-  assert.deepEqual(other.lost.sort(), ['a third voice on a staff', 'cue notes', 'the drums', 'the instrument’s transposition']);
+  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'B4:192', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2:96', 'E3:192']);
+  assert.deepEqual([other.tune.key, other.tune.name, other.tune.lines], [0, 'Clarinet', [{ name: 'Drums', rhythm: true, hit: 'conga' }, { name: 'Piano' }, { voice: 2 }, { clef: 'bass', brace: true }, { clef: 'treble8', name: 'Guitar', sound: 'guitar' }]]);
+  assert.deepEqual(other.lost.sort(), ['a third voice on a staff', 'cue notes', 'the instrument’s transposition']);
   await done(p);
 });
 

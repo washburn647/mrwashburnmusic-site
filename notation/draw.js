@@ -4,7 +4,7 @@
    about one takes that line (tune.js's line()) as its tune. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines, isName } from './lines.js';
-import { starts, cap, evOf, count, CLEFS } from './tune.js';
+import { starts, cap, evOf, count, CLEFS, drumNear } from './tune.js';
 import { staves, staffOf, rows } from './staves.js';
 
 const FIRST = 1.8;    // a measure's first note: how far past its clef, key and time the notehead's middle is, in staff spaces
@@ -25,8 +25,8 @@ export async function sheet(host) {
   r.StretchLastSystemLine = false;
   r.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
   // For each measure: { x, x2, sp (a staff space), begin (its first note's x), size (in ticks), cols: [[a time, the x of a
-  // note there]], on: each staff's { y (the top line), top (which line that is), sp, rest (an empty measure's rest), line (its
-  // line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none), names (the bottom of
+  // note there]], on: each staff's { y (the top line), top (which line that is), one (it has only the middle one, for a rhythm),
+  // drums (or it's a drum set's), sp, rest (an empty measure's rest), line (its line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none), names (the bottom of
   // what the notes are called, or 0) }), tab ({ y, y2 (its top and bottom lines), gap (between two) }, or null) } }, as it was last drawn.
   let boxes = [];
   // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
@@ -80,7 +80,7 @@ export async function sheet(host) {
       if (!row?.[0]) return null;
       const p = row[0].PositionAndShape, x = p.AbsolutePosition.x * u, x2 = x + p.Size.width * u;
       const start = row[0].stave.getNoteStartX() * osmd.zoom, begin = start + FIRST * u, cols = new Map([[0, begin]]);
-      const on = parts.map(({ clef }, k) => {
+      const on = parts.map(({ clef, rhythm, struck }, k) => {
         const [gm, strung] = row.filter((x, j) => drawn[j]?.k === k), high = strung && strung.PositionAndShape.AbsolutePosition.y * u, gap = 1.3 * u;
         let rest = begin;
         for (const e of gm.staffEntries) {
@@ -89,7 +89,7 @@ export async function sheet(host) {
           // The rest in an empty measure is in the middle of it, and says nothing about where notes go.
           if (notes.some((q) => !q.vfStaveNote?.isCenterAligned())) { if (!t) rest = at; if (!t || !cols.has(t)) cols.set(t, at); } else if (notes.length) rest = (start + x2) / 2;
         }
-        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: CLEFS[clef].top, sp: u, rest, line: lines.get(gm.ParentStaffLine), tab: strung ? { y: high, y2: high + (strung.ParentStaff.StafflineCount - 1) * gap, gap } : null };
+        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: CLEFS[clef].top, one: rhythm, drums: struck && !rhythm, sp: u, rest, line: lines.get(gm.ParentStaffLine), tab: strung ? { y: high, y2: high + (strung.ParentStaff.StafflineCount - 1) * gap, gap } : null };
       });
       return { x, x2, begin, sp: u, size: cap(tune, m), cols: [...cols].sort((a, b) => a[0] - b[0]), on };
     });
@@ -121,9 +121,9 @@ export async function sheet(host) {
     return Math.abs(t - t0) < 0.01 ? x0 : x0 + (x1 - x0) * (t - t0) / (t1 - t0);
   }
 
-  const yOf = (s, n) => s.y + (s.top - n) * s.sp / 2;
+  const yOf = (s, n) => s.y + (s.one ? 4 : s.top - n) * s.sp / 2;
 
-  /* The place under a point (in the host's own pixels): { v (its line), m, i, n (the line or space) }.
+  /* The place under a point (in the host's own pixels): { v (its line), m, i, n (the line or space; of a drum set, the nearest drum's) }.
      v: the line he's on. That's the one, on a staff with two voices, unless the point is on a note of
      the other's. only: it's never on another. */
   function hit(x, y, tune, v = 0, only = false) {
@@ -148,7 +148,8 @@ export async function sheet(host) {
     };
     let to = nearest(k === mine ? v : head);
     if (two && !only) { const other = nearest(to.v === head ? head + 1 : head); if (other.off < 0.8 * s.sp && other.off < to.off) to = other; }
-    return { v: to.v, m, i: to.i, n: Math.round(s.top - (y - s.y) / (s.sp / 2)) };
+    const n = s.one ? s.top - 4 : Math.round(s.top - (y - s.y) / (s.sp / 2));
+    return { v: to.v, m, i: to.i, n: s.drums ? drumNear(n).n : n };
   }
 
   /* The place on a tab under a point, or null: { v (its staff's line), m, t (a time in it), s (the string, 1 the top line) }. */
@@ -165,7 +166,7 @@ export async function sheet(host) {
   const textY = (is, m, t, v) => { const w = texts.find((q) => q.is === is && q.m === m && q.t === t && q.v === v); return w && (w.y + w.y2) / 2; };
 
   /* From above a staff to below it (and what its notes are called, and its tab), and as far as these pitches go. */
-  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, s.line.names + 0.8 * s.sp, s.tab ? s.tab.y2 + s.sp : 0, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
+  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + (s.one ? 4 : 6.5) * s.sp, s.line.names + 0.8 * s.sp, s.tab ? s.tab.y2 + s.sp : 0, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
 
   /* A place on the page: x, the middle of what's there, and into, where a note written there goes
      (an empty measure's rest is in the middle of it, but its first note is at the beginning). */

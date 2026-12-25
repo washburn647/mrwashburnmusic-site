@@ -7,7 +7,7 @@
 import { h } from '../dom.js';
 import * as tunes from '/notation/store.js';
 import { toXML } from '/notation/xml.js';
-import { keyName } from '/notation/tune.js';
+import { inShort } from '/notation/staves.js';
 import { sameTune } from '/notation/from.js';
 import { sync } from './sync.js';
 
@@ -48,7 +48,7 @@ export async function pickTune() {
       name.hidden = !(search.hidden = list.length < 9);
       ul.replaceChildren(...(list.length ? list.filter((r) => r.tune.title.toLowerCase().includes(q)).map((r) => h('li', {},
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); got = fileOf(r); dlg.close(); } },
-          h('span', {}, r.tune.title || 'Untitled'), h('small', {}, `${keyName(r.tune.key, r.tune.mode)}, ${r.tune.time.join('/')}`.replaceAll(' ', '\u00a0')))))
+          h('span', {}, r.tune.title || 'Untitled'), h('small', {}, inShort(r.tune).replaceAll(' ', '\u00a0')))))
         : [h('li', {}, sync.getStatus() === 'syncing' ? 'Loading…' : h('a', { href: '/studio/notation/' }, 'No tunes yet'))]));
     };
     refill();

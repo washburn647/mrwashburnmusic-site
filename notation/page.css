@@ -31,9 +31,10 @@ main { max-width: 960px; margin: 0 auto; padding: 4px 16px 48px; }
 .tile small { color: #5B6B5F; font-size: 15px; padding-right: 34px; }
 .tile .mini { flex: 1; display: grid; align-items: center; }
 .mini svg { display: block; width: 100%; height: auto; }
-.tile.new { align-items: center; justify-content: center; background: #2F4A3A; color: #F6F1E4; box-shadow: 0 6px 0 rgba(47,74,58,.45); }
+.tiles .begin { gap: 14px; }
+.tile.new { flex-direction: row; align-items: center; justify-content: center; gap: 10px; min-height: 72px; padding: 6px 16px; background: #2F4A3A; color: #F6F1E4; box-shadow: 0 6px 0 rgba(47,74,58,.45); }
 .tile.new:active { box-shadow: 0 2px 0 rgba(47,74,58,.45); }
-.tile.new span { font-size: 46px; line-height: 1; }
+.tile.new span { font-size: 36px; line-height: 1; }
 .tiles .x { position: absolute; bottom: 5px; right: 6px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; box-shadow: none; color: #8A968C; font-size: 22px; line-height: 1; }
 .tiles .x:hover, .tiles .x:focus-visible { color: #A33B2B; background: #F6F1E4; }
 .under { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 26px; }

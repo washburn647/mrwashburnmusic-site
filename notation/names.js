@@ -2,7 +2,7 @@
    their rhythm is said (two ways), or how it's counted; and a color for each. They're worked out from
    the notes, so they're always right, and only drawn: a tune keeps which it shows (names, one of
    NAMES, and colors), and the file it's saved as has none of them in its music. Pure, like tune.js. */
-import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, heldFrom, prev, next } from './tune.js';
+import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, heldFrom, prev, next, onDrums } from './tune.js';
 import { letterName, solfege } from '../lesson/names.js';
 
 /** The names there are, as the View menu says them. The rhythm syllables are the ones Kyle's students
@@ -61,7 +61,7 @@ export function called(L, m, kind) {
   return M.ev.map((e, i) => {
     if (e.full) return [];
     const q = { m, i }, before = prev(L, q), held = heldFrom(before && L.measures[before.m].ev[before.i]), p = e.p.filter((x) => !held.has(midi(x)));
-    if (kind === 'abc' || kind === 'solfa') return p.map(({ n, a }) => (kind === 'abc' ? letterName(n % 7, a) : solfege(n % 7, a, keyAt(L, m)))).reverse();
+    if (kind === 'abc' || kind === 'solfa') return onDrums(L) ? [] : p.map(({ n, a }) => (kind === 'abc' ? letterName(n % 7, a) : solfege(n % 7, a, keyAt(L, m)))).reverse();
     if (!p.length && !(kind === 'count' && isRest(e))) return [];
     const said = SAID[kind](L, q, s[i], e);
     return !said ? [] : [isRest(e) ? `(${said})` : said];

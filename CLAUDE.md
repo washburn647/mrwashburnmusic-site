@@ -287,9 +287,9 @@ the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` fi
 
 ## Notation Station (`notation/`, `studio/notation/`)
 
-Kyle's own notation editor: tunes on one staff or several, with chords, words, bowings and other
-marks, tab, repeats and playback, written with the computer keyboard, the mouse or an iPad, as MusicXML
-(and ABC, in and out).
+Kyle's own notation editor: tunes on one staff or several, rhythms on a line and drums, with chords,
+words, bowings and other marks, tab, repeats and playback, written with the computer keyboard, the mouse
+or an iPad, as MusicXML (and ABC, in and out).
 In the studio, and for everyone at `/notation/`, with fewer tools out to begin with. Read
 `notation/README.md` first.
 
