@@ -11,6 +11,7 @@
 
 import { SONGS } from './copy-cat/songs.js';
 import * as WIRE from './cat-on-a-wire/notes.js';
+import * as FINDER from './fish-finder/levels.js';
 
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const PACE = { slower: 'Slower', normal: 'Normal', faster: 'Faster' };
@@ -59,6 +60,11 @@ export const GAMES = [
     { key: 'songs', type: 'set', name: 'Tunes', items: names(WIRE.SONGS) },
     { key: 'fish', type: 'number', name: 'Fish', min: 1, max: 5, value: 3 },
     { key: 'speed', type: 'choice', name: 'Mookie runs', items: PACE, value: 'normal' },
+    { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
+  ] },
+  { id: 'fish-finder', name: 'Fish Finder', fields: [
+    { key: 'levels', type: 'set', name: 'Levels', items: Object.fromEntries(Object.entries(FINDER.LEVELS).map(([id, L]) => [id, L.name])) },
+    { key: 'air', type: 'number', name: 'Bubbles of air', min: 1, max: 5, value: 3 },
     { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
   ] },
   { id: 'trivia', name: 'Trivia', fields: [
