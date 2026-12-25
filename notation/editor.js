@@ -141,13 +141,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* stays: till something else is said, or the music's changed. */
   function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, 3500); }
 
-  /* The pitch letters are found from: the last note written, or the one before here. */
+  /* The top line of his staff in the clef it's in at a place, and its middle one. */
+  const topOn = (q) => T.CLEFS[T.clefAt(tune, v, q.m, T.starts(own().measures[q.m])[q.i])].top, middle = (q) => topOn(q) - 4;
+  /* The pitch letters are found from: the last note written, or the one before here. In another clef than that was in, it's the
+     middle of the staff. */
   function near() {
-    if (typed && ev(typed)?.p.length) return ev(typed).p.at(-1).n;
+    if (typed && ev(typed)?.p.length) return topOn(typed) === topOn(c) ? ev(typed).p.at(-1).n : middle(c);
     if (ev(c).p.length) return ev(c).p.at(-1).n;
     const L = own();
-    for (let q = T.prev(L, c), k = 0; q && k < 64; q = T.prev(L, q), k++) if (ev(q).p.length) return ev(q).p.at(-1).n;
-    return T.topOf(L) - 4;
+    for (let q = T.prev(L, c), k = 0; q && k < 64 && topOn(q) === topOn(c); q = T.prev(L, q), k++) if (ev(q).p.length) return ev(q).p.at(-1).n;
+    return middle(c);
   }
   /* How long what he writes at a place is. A note that's there keeps its rhythm, unless he picked another length or it's
      for a rest; and so does anything in a tuplet. */
@@ -416,8 +419,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     refresh();
     follow();
   }
-  /* Another clef for his staff; or only its rhythm, or its notes again. */
-  function toClef(k) { if (!change(() => { S.showRhythm(tune, v, false); return T.setClef(tune, k, v); })) say(NO); playing?.mix(); }
+  /* Another clef for his staff, from the beginning or from a time in a measure (T.setClef); or only its rhythm, or its notes again. */
+  function toClef(k, from, to) { if (!change(() => { S.showRhythm(tune, v, false); return T.setClef(tune, k, v, from, to); })) say(NO); playing?.mix(); }
   function toRhythm() { change(() => S.showRhythm(tune, v, !staff().rhythm)); playing?.mix(); }
   /* A new staff under his, to write on from the beginning. */
   function addStaff(what) { change(() => { v = S.addStaff(tune, v, what); goIn(0); }); follow(); }
@@ -661,7 +664,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const keyHere = keyPick('Key from here', (k, mode) => { change(() => T.setKey(tune, k, mode, startBar())); fields(); });
   const timeHere = timePick('Time signature from here', (time) => { change(() => { const m = startBar(); T.setTime(tune, time, m); goIn(m); }); fields(); });
   const tempoHere = tempoPick('Tempo from here', (tempo) => change(() => { const m = startBar(); T.setTempo(tune, tempo || T.tempoAt(tune, Math.max(0, m - 1)), m); }));
-  const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el));
+  /* The clef is from the note he's at, or only for what he selected. */
+  const clefHere = h('select', { 'aria-label': 'Clef from here', onchange: () => { toClef(clefHere.value, ...clefSpan()); refresh(); clefHere.blur(); } },
+    Object.keys(T.CLEFS).filter((k) => k !== 'drums').map((k) => h('option', { value: k }, T.clefName(k))));
+  function clefSpan() {
+    const at = ({ m, i }) => ({ m, t: T.starts(own().measures[m])[i] });
+    if (!sel) return [at(c)];
+    const [a, b] = span(), next = T.next(own(), b);
+    return [at(a), next && at(next)];
+  }
+  const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el, clefHere));
   const formRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Form' },
     h('span', {}, sectionB, textB, lineB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB, endB.slice(2), timesS), h('span', {}, hereM));
 
@@ -669,7 +681,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
      staff with a tab, the neck of what that's for. */
   const piano = h('div', { class: 'ns-piano' });
   function fitPiano() {
-    const top = T.topOf(own());
+    const top = topOn(c);
     if (Number(piano.dataset.top) === top) return;
     piano.dataset.top = top;
     piano.replaceChildren(...pianoKeys(top - 13, top + 4, (key, name, is) => h('button', { type: 'button', class: is === 'w' && name[0] === 'C' ? 'w c' : is, tabIndex: -1, 'aria-label': name, value: key }, is === 'w' && [...name].map((x) => h('i', {}, x)))));
@@ -721,7 +733,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* Whole rhythms, what's on a drum set, and the notes of an activity that has only some (blocks.js). */
   const blocks = makeBlocks(task && task.with.split(' ')), pads = makePads(job?.notes), tones = makeBars(job?.notes || []);
   /* What a note on a rhythm is, where there was none: in the middle of the staff, should he want them as notes. */
-  const plain = (q) => { const n = T.topOf(own()) - 4; return { n, a: T.readsAs(own(), q, n) }; };
+  const plain = (q) => { const n = middle(q); return { n, a: T.readsAs(own(), q, n) }; };
   /* A rhythm from its button, in time. */
   function tapOut(text) {
     const at = sel ? span()[0] : c, list = eventsOf(text, plain(at), T.beatOf(tune, at.m) === 96), long = list.reduce((t, e) => t + e.len, 0);
@@ -1043,6 +1055,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     root.classList.toggle('struck', struck);
     root.classList.toggle('rhythm', rhythm);
     for (const el of [keyS.el, keyHere.el, transposeM, arrangeM]) el.hidden = bare;
+    clefHere.hidden = struck;
     staffIs.textContent = all.length > 1 ? `Staff ${k + 1}` : 'Staff';
     if (document.activeElement !== staffName) staffName.value = name;
     clefB.forEach(([x, b]) => on(b, x === (rhythm ? 'rhythm' : clef)));
@@ -1093,6 +1106,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     keyHere.show(T.keyAt(tune, from), T.modeAt(tune, from));
     timeHere.show(T.timeAt(tune, from));
     tempoHere.show(T.tempoAt(tune, from), T.beatOf(tune, from));
+    if (!clefHere.hidden) { const [{ m, t }] = clefSpan(); clefHere.value = T.clefAt(tune, v, m, t); }
     endB.forEach((b, k) => on(b, T.timesOf(M.end).includes(k + 1)));
     timesS.value = M.re ? T.timesThrough(tune, bars()[1]) : 1;
     timesS.disabled = !!M.end;
@@ -1120,10 +1134,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const inside = (n) => { const [low, high] = T.range(own()); return Math.max(low, Math.min(high, n)); };
   let tap = null;           // the last one: { t, x, y, wrote }
   let tapped = null;        // a finger's, till its click comes
-  let text = null;          // the chord, word, section or string of a tab he pressed on, which a click opens
+  let text = null;          // the chord, word, section, clef, time signature or string of a tab he pressed on, which a click opens
   const textAt = (e) => {
     const r = paper.getBoundingClientRect(), at = [e.clientX - r.left, e.clientY - r.top], tab = page?.tabAt(...at, tune);
-    return tab ? { is: 'tab', ...tab } : page?.textAt(...at);
+    return tab ? { is: 'tab', ...tab } : page?.textAt(...at, tune);
   };
   function showGhost(p) {
     const no = p && job && (p.v !== v || !job.open(p.m) || job.steady);
@@ -1166,7 +1180,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (!p || (job && p.v !== v)) { letGo(); refresh(); return; }
     press = { id: e.pointerId, touch, x: e.clientX, y: e.clientY, v: p.v, at: { m: p.m, i: p.i }, n: p.n, q,
       twice: tap && e.timeStamp - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < (touch ? 24 : 8) };
-    if (text && !touch) { press.does = 'done'; ghost.hidden = true; return; }
+    // From a clef or a key he can select along the music too, as from beside it.
+    press.sign = text?.sign;
+    if (text && !touch) { if (!text.sign) press.does = 'done'; ghost.hidden = true; return; }
     if (!touch) take(press);
     if (end) {
       const [a, b] = span(), [stays, goes] = end === 'a' ? [b, a] : [a, b], k = page.column(own(), goes), r = paper.getBoundingClientRect();
@@ -1193,7 +1209,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       if (e.pointerType !== 'mouse' || e.buttons) return;
       if (e.target === below) { ghost.hidden = true; return; }
       const words = !job && textAt(e);
-      area.style.cursor = words ? 'text' : '';
+      area.style.cursor = words?.sign ? 'pointer' : words ? 'text' : '';
       showGhost(words ? null : point(e));
       return;
     }
@@ -1214,7 +1230,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     } else if (s.q) {
       const x = job?.notes && job.near(p.n), to = x ? x.n : inside(p.n), by = x ? x.n - ev(s.q).p.at(-1).n : T.onDrums(own()) ? T.drumsFrom(s.n, to) : to - s.n;
       if (by && (s.does || dy > dx) && change(() => (x ? T.repitch(own(), s.q, () => [x]) : T.move(own(), s.q, by)), { join: !!s.does })) { s.n = to; s.does = 'pitch'; hear(ev(s.q).p); }
-    } else if (!s.touch) showGhost({ ...s.at, v, n: inside(p.n) });
+    } else if (!s.touch && !s.sign) showGhost({ ...s.at, v, n: inside(p.n) });
   });
   area.addEventListener('pointerleave', () => { if (!press) ghost.hidden = true; });
 
@@ -1225,7 +1241,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     press = null;
     ghost.hidden = true;
     const p = !s.does && !off && point(e, s.v);
-    if (s.does) tap = null;
+    if (s.does || s.sign) tap = null;
     else if (p && s.touch) tapped = { ...s, p };
     else if (p) done(e, () => { if (!s.q) write({ ...s.at, n: p.n }); });
     mark();
@@ -1295,7 +1311,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       return true;
     },
   };
-  const box = boxes({ tune, area, page: () => page, change, say, follow: () => follow(), pen, tuplets, hear: (m) => start(m, { bars: [m, m] }) });
+  const box = boxes({ tune, area, page: () => page, change, say, follow: () => follow(), pen, tuplets, hear: (m) => start(m, { bars: [m, m] }), anew(m) { if (m !== undefined) goIn(m); fields(); } });
   /* The note he's on, or the first he selected, as a time in its measure. */
   const when = () => { const q = sel ? span()[0] : target() || c; return { m: q.m, t: T.starts(own().measures[q.m])[q.i] }; };
   /* From a tap, an iPad's keyboard stays away: what fits there is in the box to tap. */
@@ -1308,11 +1324,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const overAt = () => ({ ...when(), v: T.headOf(tune, v) });
   const openOver = () => box.text(overAt());
   /* One that's there already. */
-  function openText({ is, v: w, m, t, verse, s }) {
+  function openText({ is, v: w, m, t, verse, s, x, y }) {
     if (is === 'tab') { openFret(w, m, t, s); return; }
     if (is === 'tuplet') { turn(w); pen.stay(placeOf({ m, t })); openTuplet(true); return; }
     const onNote = { word: 'words', finger: 'fingers' }[is];
-    if (!onNote) { box[is]({ m, t, v: w }, matchMedia('(pointer: coarse)').matches); return; }
+    if (!onNote) { box[is]({ m, t, v: w, x, y }, matchMedia('(pointer: coarse)').matches); return; }
     turn(w);
     refresh();
     box[onNote](v, { m, i: T.starts(own().measures[m]).indexOf(t) }, verse);
@@ -1421,8 +1437,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (typing(e.target) || document.querySelector('dialog[open], .ns-stage')) return;
     if (box.idle) {
       if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
-      if (!e.ctrlKey && !e.metaKey && !e.altKey) { box.idle.key(e); return; }
+      if (box.idle.key && !e.ctrlKey && !e.metaKey && !e.altKey) { box.idle.key(e); return; }
       box.idle.shut();
+      if (e.key === 'Escape') return;
     }
     if (solo.on) { playKey(e); return; }
     const k = e.key, cmd = e.ctrlKey || e.metaKey;

@@ -19,7 +19,7 @@
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
          are under it ('recorder'), s: strings,
-         o: 1 when only its rhythm is shown, h: what that's tapped on }] }
+         o: 1 when only its rhythm is shown, h: what that's tapped on, u: the clefs it changes to [[measure, ticks, clef]] }] }
    b: each measure's own things, between commas: '[' ']' repeats (']x3' one that's played three times), '1' '2'
    endings ('123' one for the first three times), 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
@@ -33,7 +33,7 @@
    (1 the tab's top line, 0 for the others in the event).
    After it there can be who it's opened for (forPlayer).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
-import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi, groupStarts, grouped, canGroup, unitOf } from './tune.js';
+import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, putTimed, settle, tidy, line, onDrums, within, midi, groupStarts, grouped, canGroup, unitOf } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, staves, staffOf } from './staves.js';
@@ -70,11 +70,13 @@ export function toText(tune, task) {
   const end = task ? tune.measures.length : lastUsed(tune) + 1, measures = tune.measures.slice(0, end);
   const strung = (v) => { const { tab, strung: on } = v ? tune.lines[v - 1] : tune; return tab && on === kind(tab); };
   const head = (key) => ({ n, a }) => (a === keyAlter(key, n) ? '' : Object.keys(BENT).find((c) => BENT[c] === a)) + HEADS[n];
+  /* What some of the measures have: [[measure, …]], or nothing. */
+  const at = (of) => { const list = measures.flatMap((M, m) => of(M, m).map((x) => [m, ...x])); return list.length ? list : undefined; };
   const lines = Array.from({ length: count(tune) }, (_, v) => {
     const about = v ? tune.lines[v - 1] : tune, ev = measures.flatMap((M) => evOf(M, v)), sung = ev.filter((e) => !isRest(e));
     const verses = Math.max(0, ...sung.map((e) => e.ly?.length || 0));
     return some({
-      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit,
+      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit, u: at((M) => (M.clefs || []).filter((x) => (x.v || 0) === v).map(({ t, clef }) => [t, clef])),
       r: ev.map((e) => `${groupStarts(e) ? `(${e.tup === 's' ? '' : e.tup}` : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
@@ -83,8 +85,6 @@ export function toText(tune, task) {
       t: about.tab ? sayTab(about.tab) : about.holes, s: strung(headOf(tune, v)) ? trimmed(sung.map((e) => (e.str || []).join('&')), ' ') : undefined,
     });
   });
-  /* What some of the measures have: [[measure, …]], or nothing. */
-  const at = (of) => { const list = measures.flatMap((M, m) => of(M, m).map((x) => [m, ...x])); return list.length ? list : undefined; };
   const lined = measures.flatMap((M, m) => (M.nl ? m : []));
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
@@ -253,6 +253,13 @@ export function fromText(text) {
     if (!M[m] || whole(t, 0, 999999) >= cap(tune, m) || whole(v, 0, count(tune) - 1) !== headOf(tune, v)) no();
     if (words(said, 80)) putTexts(M[m], [...(M[m].texts || []), { t, text: words(said, 80), ...(v ? { v } : {}) }]);
   }
+  x.l.forEach(({ u = [] }, v) => {
+    if (!Array.isArray(u) || (u.length && (headOf(tune, v) !== v || (v ? tune.lines[v - 1] : tune).clef === 'drums'))) no();
+    for (const [m, t, clef] of u) {
+      if (!M[m] || whole(t, 0, 999999) >= cap(tune, m) || named(clef, CLEFS, 'drums') === 'drums') no();
+      putTimed(M[m], 'clefs', [...(M[m].clefs || []), { t, clef, ...(v ? { v } : {}) }]);
+    }
+  });
   settle(tune);
   every(tune).forEach(tidy);
   if (x.e !== undefined) tune.task = taskFrom(x.e, tune); else if (x.i !== undefined) tune.found = foundFrom(x.i, tune);

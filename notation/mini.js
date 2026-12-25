@@ -2,14 +2,14 @@
    set's with their beams, as that's all there is to them. Or from the measure with the notes someone
    looked for (search.js), which are blue. */
 import { h } from './parts.js';
-import { topOf, onDrums, line, before } from './tune.js';
+import { CLEFS, clefAt, onDrums, line, before, starts } from './tune.js';
 import { inKit } from './sounds.js';
 import { beams } from './xml.js';
 
 const WIDE = 220, SPACE = 7, TOP = 24, MOST = 14;    // a staff space, where the top line is, and how many notes
 
 export function mini(whole, { v = 0, from, to } = {}) {
-  const tune = line(whole, v), top = topOf(tune), { rhythm } = tune, struck = rhythm || onDrums(tune), notes = [], over = new Map(), found = new Set();        // over: a note's beams
+  const tune = line(whole, v), { rhythm } = tune, struck = rhythm || onDrums(tune), notes = [], tops = new Map(), over = new Map(), found = new Set();        // tops: the line or space of the top line, by its clef; over: a note's beams
   tune.measures.forEach((M, m) => {
     if (m < (from?.m || 0) || notes.length >= MOST) return;
     if (notes.length) notes.push(null);
@@ -17,19 +17,20 @@ export function mini(whole, { v = 0, from, to } = {}) {
     M.ev.forEach((e, i) => {
       if (!e.p.length) return;
       notes.push(e);
+      tops.set(e, CLEFS[clefAt(tune, v, m, starts(M)[i])].top);
       over.set(e, beamed?.[i] || []);
       if (from && !before({ m, i }, from) && !before(to, { m, i })) found.add(e);
     });
   });
   while (notes.length && !notes.at(-1)) notes.pop();
-  const y = (n) => TOP + (rhythm ? 4 : top - n) * SPACE / 2, step = Math.min(17, (WIDE - 24) / Math.max(1, notes.length));
+  const step = Math.min(17, (WIDE - 24) / Math.max(1, notes.length));
   const ink = 'fill="none" stroke="currentColor"';
   let d = (rhythm ? [2] : [0, 1, 2, 3, 4]).map((k) => `<path d="M0 ${TOP + k * SPACE}H${WIDE}" ${ink} stroke-width="1" opacity=".35"/>`).join('');
   const shown = notes.slice(0, Math.floor((WIDE - 16) / step));
   shown.forEach((e, k) => {
     const x = 14 + k * step;
     if (!e) { d += `<path d="M${x} ${TOP}V${TOP + 4 * SPACE}" ${ink} stroke-width="1" opacity=".5"/>`; return; }
-    const ns = [...e.p].sort((a, b) => a.n - b.n), up = struck || ns[0].n < top - 4, open = e.d >= 96;
+    const ns = [...e.p].sort((a, b) => a.n - b.n), top = tops.get(e), y = (n) => TOP + (rhythm ? 4 : top - n) * SPACE / 2, up = struck || ns[0].n < top - 4, open = e.d >= 96;
     d += `<g${found.has(e) ? ' color="#2F6FB5"' : ''}>`;
     for (const { n, a } of ns) d += !rhythm && struck && inKit({ n, a }).head ? `<path d="M${x - 3.6} ${y(n) - 3}l7.2 6m0-6l-7.2 6" ${ink} stroke-width="1.6"/>` : `<ellipse cx="${x}" cy="${y(n)}" rx="4.4" ry="3.2" transform="rotate(-20 ${x} ${y(n)})" ${open ? `${ink} stroke-width="1.6"` : 'fill="currentColor"'}/>`;
     if (e.d < 192 && struck) {

@@ -4,7 +4,7 @@
    about one takes that line (tune.js's line()) as its tune. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines, isName } from './lines.js';
-import { starts, cap, evOf, count, CLEFS, drumNear, perLine } from './tune.js';
+import { starts, cap, clefAt, evOf, count, CLEFS, drumNear, perLine } from './tune.js';
 import { staves, staffOf, rows } from './staves.js';
 
 const FIRST = 1.8;    // a measure's first note: how far past its clef, key and time the notehead's middle is, in staff spaces
@@ -16,6 +16,16 @@ function most(tune, width) {
   if (!tune.per) return room;
   while (per > 2 * room) per = Math.ceil(per / 2);
   return per;
+}
+
+/* Which line or space a staff's top line is, by the clefs it's in through a measure: [[since when, which]]. */
+const topsIn = (tune, v, m) => [{ t: 0, clef: clefAt(tune, v, m) }, ...(tune.measures[m].clefs || []).filter((x) => x.t && (x.v || 0) === v)].map(({ t, clef }) => [t, CLEFS[clef].top]);
+/* A staff's box as it is at a time in its measure, in the clef it's in by then. */
+const asOf = (s, t) => (s?.tops.length > 1 ? { ...s, top: s.tops.findLast(([since]) => since <= t)[1] } : s);
+/* The pitches of a measure's events (a to b of them) as high up its staff as they are, counted in the clef it starts in. */
+function heights(s, ev, a = 0, b = ev.length - 1) {
+  const list = ev.slice(a, b + 1), t = s.tops.length > 1 && starts({ ev });
+  return list.flatMap((e, i) => (t ? e.p.map((x) => ({ n: x.n + s.top - asOf(s, t[a + i]).top })) : e.p));
 }
 
 export async function sheet(host) {
@@ -33,7 +43,7 @@ export async function sheet(host) {
   r.StretchLastSystemLine = false;
   r.AutoGenerateMultipleRestMeasuresFromRestMeasures = false;
   // For each measure: { x, x2, sp (a staff space), begin (its first note's x), size (in ticks), cols: [[a time, the x of a
-  // note there]], on: each staff's { y (the top line), top (which line that is), one (it has only the middle one, for a rhythm),
+  // note there]], on: each staff's { y (the top line), top (which line that is) and tops (and as its clef changes, topsIn), one (it has only the middle one, for a rhythm),
   // drums (or it's a drum set's), sp, rest (an empty measure's rest), line (its line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none), names (the bottom of
   // what the notes are called, or 0) }), tab ({ y, y2 (its top and bottom lines), gap (between two) }, or null) } }, as it was last drawn.
   let boxes = [];
@@ -41,6 +51,8 @@ export async function sheet(host) {
   // sung: v, t and its verse), 'finger' (v, t), 'tuplet' (its number: v, and t, where it starts), 'text' (words over a staff: v, t) or
   // 'section' (its letter).
   let texts = [];
+  // The clefs, keys, time signatures and tempos, where they're pressed to change them (signs()), and the notes that have a clef in front of them.
+  let signed = null, turned = [];
   let took = 0, tight = new Map(), wide = '';
 
   /* size: how big, 1 being as usual; per: how many measures go on a line, if that isn't by how much room there is. */
@@ -58,6 +70,8 @@ export async function sheet(host) {
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];
+    signed = null;
+    turned = [];
     for (const [m, row] of list.entries()) {
       for (const [j, gm] of row.entries()) {
         const line = gm?.ParentStaffLine, { k, tab } = drawn[j] || { tab: true };
@@ -75,6 +89,7 @@ export async function sheet(host) {
         }
         let chord = 0;
         for (const e of gm.staffEntries) {
+          if (e.vfClefBefore) turned.push({ m, t: when(e), k, note: e.graphicalVoiceEntries.find((q) => q.vfStaveNote)?.vfStaveNote });
           for (const { GraphicalLabel } of e.graphicalChordContainers || []) text(GraphicalLabel, { is: 'chord', t: tune.measures[m]?.chords[chord++]?.t });
           // xml.js gives each staff of a part four voices' numbers.
           const at = (entry) => ({ v: parts[k].v + (entry.ParentVoice.VoiceId - 1) % 4, t: when(e) });
@@ -97,8 +112,8 @@ export async function sheet(host) {
       if (!row?.[0]) return null;
       const p = row[0].PositionAndShape, x = p.AbsolutePosition.x * u, x2 = x + p.Size.width * u;
       const start = row[0].stave.getNoteStartX() * osmd.zoom, begin = start + FIRST * u, cols = new Map([[0, begin]]);
-      const on = parts.map(({ clef, rhythm, struck }, k) => {
-        const [gm, strung] = row.filter((x, j) => drawn[j]?.k === k), high = strung && strung.PositionAndShape.AbsolutePosition.y * u, gap = 1.3 * u;
+      const on = parts.map(({ v, rhythm, struck }, k) => {
+        const tops = topsIn(tune, v, m), [gm, strung] = row.filter((x, j) => drawn[j]?.k === k), high = strung && strung.PositionAndShape.AbsolutePosition.y * u, gap = 1.3 * u;
         let rest = begin;
         for (const e of gm.staffEntries) {
           const notes = (e.graphicalVoiceEntries || []).filter((q) => q.notes?.length), t = when(e);
@@ -106,7 +121,7 @@ export async function sheet(host) {
           // The rest in an empty measure is in the middle of it, and says nothing about where notes go.
           if (notes.some((q) => !q.vfStaveNote?.isCenterAligned())) { if (!t) rest = at; if (!t || !cols.has(t)) cols.set(t, at); } else if (notes.length) rest = (start + x2) / 2;
         }
-        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: CLEFS[clef].top, one: rhythm, drums: struck && !rhythm, sp: u, rest, line: lines.get(gm.ParentStaffLine), tab: strung ? { y: high, y2: high + (strung.ParentStaff.StafflineCount - 1) * gap, gap } : null };
+        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: tops[0][1], tops, one: rhythm, drums: struck && !rhythm, sp: u, rest, line: lines.get(gm.ParentStaffLine), tab: strung ? { y: high, y2: high + (strung.ParentStaff.StafflineCount - 1) * gap, gap } : null };
       });
       return { x, x2, begin, sp: u, size: cap(tune, m), cols: [...cols].sort((a, b) => a[0] - b[0]), on };
     });
@@ -126,8 +141,8 @@ export async function sheet(host) {
     });
   }
 
-  /* Where line's staff is, in a measure. */
-  const staff = (line, m) => boxes[m]?.on[staffOf(line.whole || line, line.v || 0)];
+  /* Where line's staff is, in a measure (at a time in it). */
+  const staff = (line, m, t = 0) => asOf(boxes[m]?.on[staffOf(line.whole || line, line.v || 0)], t);
 
   /* The x of a time in a measure. The drawing can be a few notes behind the typing, so places are
      found by their time: between two columns there's room for what isn't drawn yet. */
@@ -160,12 +175,12 @@ export async function sheet(host) {
     const { m, k } = best, s = boxes[m].on[k], { v: head, two } = list[k];
     /* The event nearest across, in a line, and how far off it is; and how far the point is from its notes. */
     const nearest = (w) => {
-      const ev = evOf(tune.measures[m], w), xs = starts({ ev }).map((t) => Math.abs(xAt(m, t) - x)), i = xs.indexOf(Math.min(...xs));
-      return { v: w, i, off: xs[i] < 1.2 * s.sp ? Math.min(...ev[i].p.map((q) => Math.abs(yOf(s, q.n) - y))) : Infinity };
+      const ev = evOf(tune.measures[m], w), ts = starts({ ev }), xs = ts.map((t) => Math.abs(xAt(m, t) - x)), i = xs.indexOf(Math.min(...xs)), now = asOf(s, ts[i]);
+      return { v: w, i, top: now.top, off: xs[i] < 1.2 * s.sp ? Math.min(...ev[i].p.map((q) => Math.abs(yOf(now, q.n) - y))) : Infinity };
     };
     let to = nearest(k === mine ? v : head);
     if (two && !only) { const other = nearest(to.v === head ? head + 1 : head); if (other.off < 0.8 * s.sp && other.off < to.off) to = other; }
-    const n = s.one ? s.top - 4 : Math.round(s.top - (y - s.y) / (s.sp / 2));
+    const n = s.one ? to.top - 4 : Math.round(to.top - (y - s.y) / (s.sp / 2));
     return { v: to.v, m, i: to.i, n: s.drums ? drumNear(n).n : n };
   }
 
@@ -178,8 +193,29 @@ export async function sheet(host) {
     return { v: staves(tune)[k].v, m, t, s: 1 + Math.max(0, Math.min(Math.round((tab.y2 - tab.y) / tab.gap), Math.round((y - tab.y) / tab.gap))) };
   }
 
+  /* The clefs, keys, time signatures and tempos there are, as texts has the words: { x, x2, y, y2, low (the bottom of its staff, or its own if that's
+     lower), sign: true, is, v (its staff's first line), m and t (where it's from) }. One at the end of a measure, or of a line, is the next measure's. */
+  function signs(tune) {
+    if (signed) return signed;
+    const o = host.getBoundingClientRect(), list = staves(tune);
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.left - o.left, x2: r.right - o.left, y: r.top - o.top, y2: r.bottom - o.top }; };
+    signed = Object.entries({ clef: 'clef', key: 'keysignature', time: 'timesignature', tempo: 'stavetempo' }).flatMap(([is, name]) => [...host.querySelectorAll(`.vf-${name}`)].flatMap((el) => {
+      const r = rect(el), x = is === 'tempo' ? r.x + 5 : (r.x + r.x2) / 2, y = (r.y + r.y2) / 2;
+      const on = (b, k) => b?.on[k] && (is === 'tempo' ? !k && y < b.on[0].y && y > b.on[0].y - 10 * b.sp : Math.abs(y - b.on[k].y - 2 * b.sp) < 3 * b.sp);
+      const k = list.findIndex((_, j) => boxes.some((b) => on(b, j))), m = boxes.findLastIndex((b) => on(b, k) && b.x - b.sp < x);
+      if (m < 0 || (is === 'clef' && list[k].struck)) return [];
+      const b = boxes[m], to = is !== 'tempo' && x > b.begin - 0.6 * b.sp ? m + 1 : m;
+      return tune.measures[to] ? [{ ...r, low: Math.max(r.y2, b.on[k].y + 4 * b.sp), sign: true, is, v: list[k].v, m: to, t: 0 }] : [];
+    }));
+    for (const { m, t, k, note } of turned) {
+      const el = note?.getAttribute('el')?.querySelector('.vf-modifiers'), b = boxes[m];
+      if (el && list[k] && !list[k].struck) { const { x } = rect(el), { y } = b.on[k], low = y + 4.3 * b.sp; signed.push({ x, x2: x + 2.2 * b.sp, y: y - 0.3 * b.sp, y2: low, low, sign: true, is: 'clef', v: list[k].v, m, t }); }
+    }
+    return signed;
+  }
+
   /* What's written under a point; and where something that's written is: the middle of it. */
-  const textAt = (x, y) => texts.find((w) => x > w.x - 5 && x < w.x2 + 5 && y > w.y - 3 && y < w.y2 + 3);
+  const textAt = (x, y, tune) => [...texts, ...signs(tune)].find((w) => x > w.x - 5 && x < w.x2 + 5 && y > w.y - 3 && y < w.y2 + 3);
   const textY = (is, m, t, v) => { const w = texts.find((q) => q.is === is && q.m === m && q.t === t && q.v === v); return w && (w.y + w.y2) / 2; };
 
   /* From above a staff to below it (and what its notes are called, and its tab), and as far as these pitches go. */
@@ -188,9 +224,9 @@ export async function sheet(host) {
   /* A place on the page: x, the middle of what's there, and into, where a note written there goes
      (an empty measure's rest is in the middle of it, but its first note is at the beginning). */
   function column(line, { m, i }) {
-    const box = staff(line, m), M = line.measures[m];
-    if (!box || !M?.ev[i]) return null;
-    const into = xAt(m, starts(M)[i]), [top, bottom] = tall(box, M.ev[i].p);
+    const M = line.measures[m], t = M?.ev[i] && starts(M)[i], box = staff(line, m, t);
+    if (!box || t === undefined) return null;
+    const into = xAt(m, t), [top, bottom] = tall(box, M.ev[i].p);
     return { x: M.ev[i].full ? box.rest : into, into, top, bottom, sp: box.sp, box };
   }
 
@@ -200,7 +236,7 @@ export async function sheet(host) {
     if (!b || !M) return null;
     const here = Array.from({ length: count(tune) }, (_, v) => ({ k: staffOf(tune, v), e: evOf(M, v)[starts({ ev: evOf(M, v) }).indexOf(at)] })).filter(({ k, e }) => e && b.on[k] && !(first && k));
     if (!here.length) return null;
-    const reach = (first ? b.on.slice(0, 1) : b.on).map((s, k) => tall(s, here.flatMap((q) => (q.k === k ? q.e.p : []))));
+    const reach = (first ? b.on.slice(0, 1) : b.on).map((s, k) => tall(asOf(s, at), here.flatMap((q) => (q.k === k ? q.e.p : []))));
     return { x: here.every(({ e }) => e.full) ? b.on[here[0].k].rest : xAt(m, at), top: reach[0][0], bottom: reach.at(-1)[1], sp: b.sp };
   }
 
@@ -210,7 +246,7 @@ export async function sheet(host) {
     const out = [];
     boxes.forEach((b, m) => {
       if (!b) return;
-      const notes = (k) => Array.from({ length: count(tune) }, (_, v) => v).filter((v) => staffOf(tune, v) === k).flatMap((v) => evOf(tune.measures[m], v).flatMap((e) => e.p)), said = texts.filter((x) => x.m === m), low = b.on.length - 1;
+      const notes = (k) => Array.from({ length: count(tune) }, (_, v) => v).filter((v) => staffOf(tune, v) === k).flatMap((v) => heights(b.on[k], evOf(tune.measures[m], v))), said = texts.filter((x) => x.m === m), low = b.on.length - 1;
       const top = Math.min(tall(b.on[0], notes(0))[0], ...said.map((x) => x.y)), bottom = Math.max(tall(b.on[low], notes(low))[1], ...said.map((x) => x.y2 + 0.6 * b.sp)), last = out.at(-1);
       if (last?.y === b.on[0].y) Object.assign(last, { to: m, top: Math.min(last.top, top), bottom: Math.max(last.bottom, bottom) }); else out.push({ from: m, to: m, top, bottom, y: b.on[0].y });
     });
@@ -236,7 +272,7 @@ export async function sheet(host) {
       const box = staff(line, m), M = line.measures[m];
       if (!box || !M) continue;
       const from = m === a.m ? a.i : 0, to = m === b.m ? b.i : M.ev.length - 1;
-      const [top, bottom] = tall(box, M.ev.slice(from, to + 1).flatMap((e) => e.p));
+      const [top, bottom] = tall(box, heights(box, M.ev, from, to));
       const x = left(m, from), x2 = to + 1 < M.ev.length ? left(m, to + 1) : boxes[m].x2, last = out.at(-1);
       if (last?.y === box.y) Object.assign(last, { x2, top: Math.min(last.top, top), bottom: Math.max(last.bottom, bottom) });
       else out.push({ x, x2, top, bottom, y: box.y, sp: box.sp });
@@ -250,5 +286,5 @@ export async function sheet(host) {
     return words[verse] ?? (words.length ? words.at(-1) + 2.5 * sp * (verse + 1 - words.length) : low + 2.5 * sp * verse);
   }
 
-  return { draw, hit, tabAt, textAt, textY, staff, column, moment, along, around, systems, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; }, get cut() { return tight.size > 0; } };
+  return { draw, hit, tabAt, textAt, textY, signs, staff, column, moment, along, around, systems, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; }, get cut() { return tight.size > 0; } };
 }

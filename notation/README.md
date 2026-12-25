@@ -3,7 +3,7 @@
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
 marks, dynamics, repeats, endings, sections, D.C., D.S. and codas, another key, time
-signature or tempo along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
+signature, tempo or clef along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
 the site's other tools (and Noteflight, MuseScore), as ABC, the text that tune sites use, and as MIDI files.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
@@ -49,8 +49,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `piano.js`: the keys along
-  the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
+- `box.js`: the box that chords, words, fingers and frets are typed in, over the music, and the ones for another clef, key, time
+  signature or tempo. `piano.js`: the keys along the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
   and whole rhythms, a drum set's drums, or the few notes of an activity.
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
   copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
@@ -194,8 +194,15 @@ the one just written; with something picked, both are for that.
   draws music.
 - **New line** (Enter) starts a line of music there. The View menu has how many measures go on a line,
   4 unless he picks another (`per`): fewer when that's too many to fit, and on a narrow screen.
-- **From here** has the key, time signature and tempo from that measure to the next change. Another
+- **From here** has the key, time signature and tempo from that measure to the next change, and the clef from the
+  note he's on, or only for what he selected, with the one it was in after that. Another
   time signature bars the notes again up to there. The row over the music has what the tune starts in.
+- **A click or a tap on a clef, a key, a time signature or a tempo** in the music opens a box to change it, right there:
+  from that measure (or note) on, as in From here. What it was before that takes the change off. A time signature can
+  be typed too, any there is (`11/8`, or just `34`).
+- A change of clef (a measure's `clefs`) is for a staff, both voices of it, from a time on. The notes stay as they sound,
+  or go octaves when they'd be off the new clef's page. It's drawn, and written in a file, in front of the next note, so one in the middle
+  of a held note waits for the end of it. A drum set is all of a staff.
 - **Start one here**, under Measure, puts a barline before the note he's on and bars what comes after again, for a MIDI
   file, or something played in, with its barlines a beat off. What's before it stays as it was; when that's less than a
   measure, it's the pickup.

@@ -32,7 +32,7 @@ function side(piece, is) {
   return out;
 }
 /* What can be seen of it, to tell two that are the same. */
-const seen = (piece) => JSON.stringify([piece.key, every(piece).map((L, v) => [L.rhythm, L.clef, v, L.measures.map(({ ev, key }) => [key, ev.map(({ len, d, dots, tie, tup, p }) => [len, d, dots, !!tie, tup, L.rhythm ? !!p.length : p])])])]);
+const seen = (piece) => JSON.stringify([piece.key, every(piece).map((L, v) => [L.rhythm, L.clef, v, L.measures.map(({ ev, key, clefs }) => [key, clefs, ev.map(({ len, d, dots, tie, tup, p }) => [len, d, dots, !!tie, tup, L.rhythm ? !!p.length : p])])])]);
 
 /** What goes on each card: so many measures (per) of a tune, all of it or from..to, as tunes by
     themselves. A pickup, or the second half of a measure that's split, is on the card with what it goes

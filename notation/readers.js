@@ -65,6 +65,8 @@ export function writtenFor(tune, is, own = '') {
   const far = (k) => notes.filter((x) => x + to.up + 12 * k < to.low || x + to.up + 12 * k > to.high).length / Math.max(1, notes.length) + 0.05 * Math.abs(k);
   const k = [0, -1, 1, -2, 2, -3, 3].reduce((a, b) => (far(b) < far(a) ? b : a));
   moveTo(out, keyFor(is, tune.key), to.up + 12 * k);
+  // Its own player's part keeps the clefs it changes to.
+  if (!same || k || to.up || top.clef !== to.clef) for (const M of out.measures) delete M.clefs;
   if (to.clef === 'treble') delete out.clef; else out.clef = to.clef;
   return Object.assign(out, { part: true, name: !own ? says(to) : readerOf({ name: own }) === is ? says({ ...to, name: own }) : `${says(to)} (${own})` });
 }

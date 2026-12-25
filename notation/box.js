@@ -1,41 +1,48 @@
 /* Typing over the music: a chord above a beat, the words under the notes, their fingers, frets on a
-   tab, text over a staff, what a section is called, or how many there are in a tuplet. There's one box at a time. It goes along from
-   place to place, keeping what's typed, and stays with the music as that's drawn again. */
+   tab, text over a staff, what a section is called, how many there are in a tuplet, or a time signature or a tempo; and what to
+   pick another clef or key from. There's one box at a time. It goes along from place to place, keeping what's typed, and stays
+   with the music as that's drawn again. */
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as F from './form.js';
-import { TABS, strings, fretAt, putFret, otherString, place } from './tab.js';
+import { TABS, strings, fretAt, putFret, otherString, place, retune } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { fits } from './harmony.js';
 import { shown } from './arrange.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's, and pen and tuplets, what writing frets and those needs of it; hear(m) plays a measure. Returns { chord(at), text(at),
-    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), lay, el }, at being { m, t }, a time
-    in a measure (and for text its staff's first line, v, or for a tuplet its line), and for words, fingers and frets a place in
+    follow: the editor's, and pen and tuplets, what writing frets and those needs of it; hear(m) plays a measure; anew(m) is told when the
+    key, time or tempo is another one, from measure m. Returns { chord(at), text(at),
+    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), clef(at), key(at), time(at), tempo(at), lay, el }, at being { m, t }, a time
+    in a measure (and for text its staff's first line, v, or for a tuplet its line), or one of what the page has as its signs, and for words, fingers and frets a place in
     the tune's line v. s: the string, 1 the top line. chord(at, true) leaves an iPad's keyboard away until
-    he taps what's written: idle, till then, is what a key goes to and what closes it. */
-export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hear }) {
+    he taps what's written: idle, till then, is what a key goes to (when it's a box to type in) and what closes it. */
+export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hear, anew }) {
   let open = null;
   // A button in the box leaves the typing where it is.
   const button = (label, body, does) => h('button', { type: 'button', title: label, 'aria-label': label.replace(/ \(.*/, ''), onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: does }, body);
+  /* Some to pick from, [[value, label, what's on it]], now being the one there is. */
+  const fitting = () => h('span', { class: 'ns-fits' });
+  const choose = (row, all, now, does) => row.replaceChildren(...all.map(([value, label, body]) => { const one = button(label, body, () => does(value)); one.setAttribute('aria-pressed', value === now); return one; }));
 
   /* kind: { name, attrs, get(at) → text, put(at, text) → false when it can't, bad(text) → why not,
-     where(at) → [x, y], shown(), keys(b, e) → { key: does }, build(b) → what's in the box }. */
+     where(at) → [x, y] (the middle of its left side, or its top left with under), shown(), keys(b, e) → { key: does }, build(b) → what's in the box, picks (there's
+     nothing to type, only to pick) }. */
   function start(kind, at, idle = false) {
+    idle ||= !!kind.picks;
     open?.keep(null, true);
     if (!page()?.boxes[at?.m]) return;
     const input = h('input', { 'aria-label': kind.name, autocomplete: 'off', autocapitalize: 'none', ...kind.attrs });
     for (const [k, v] of [['autocorrect', 'off'], ['spellcheck', 'false']]) input.setAttribute(k, v);
     const el = h('div', { class: 'ns-box' });
-    const b = open = { el, input, at, was: '', idle,
+    const b = open = { el, input, at, was: '', idle, picks: kind.picks,
       lay() {
         if (!still(b.at)) { shut(); return; }
         if (!page().boxes[b.at.m]) return;
         const [x, y] = kind.where(b.at) || [];
         if (y === undefined) { shut(); return; }
-        Object.assign(el.style, { left: `${Math.max(0, Math.min(x - input.offsetLeft, area.clientWidth - 20 - el.offsetWidth))}px`, top: `${y - input.offsetHeight / 2}px` });
+        Object.assign(el.style, { left: `${Math.max(0, Math.min(x - input.offsetLeft, area.clientWidth - 20 - el.offsetWidth))}px`, top: `${kind.under ? y : y - input.offsetHeight / 2}px` });
       },
       go(to) {
         b.at = to;
@@ -60,7 +67,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
         if (to) b.go(to); else shut();
         return true;
       } };
-    if (kind.class) el.classList.add(kind.class);
+    if (kind.class) el.classList.add(...kind.class.split(' '));
     el.append(...kind.build(b));
     b.key = (e) => {
       // Escape is done typing, as in other notation programs: what's there stays, if it can.
@@ -83,16 +90,12 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   const bar = (at, k) => (tune.measures[at.m + k] ? { m: at.m + k, t: 0 } : null);
   const beat = (b) => () => b.keep(T.nextBeat(tune, b.at));
   /* What fits there, the best first: one that's tapped is written and heard, and he can try the next. */
-  const ideas = h('span', { class: 'ns-fits' });
+  const ideas = fitting();
   const chord = {
     name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' }, class: 'ns-chording',
     shown() {
-      const b = open, on = T.chordAt(tune, b.at);
-      ideas.replaceChildren(...fits(tune, b.at).map((name) => {
-        const one = button(name, shown(name), () => { b.input.value = name; b.keep(b.at); hear(b.at.m); });
-        one.setAttribute('aria-pressed', name === on);
-        return one;
-      }));
+      const b = open;
+      choose(ideas, fits(tune, b.at).map((name) => [name, name, shown(name)]), T.chordAt(tune, b.at), (name) => { b.input.value = name; b.keep(b.at); hear(b.at.m); });
     },
     get: (at) => T.chordAt(tune, at),
     put: (at, text) => T.setChord(tune, at, text),
@@ -128,23 +131,80 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   /* ---- Tuplets ----
      How many notes there are in the time of how many: 5, or 7:8. The number of the one that's there, tapped, takes it off again. */
 
-  const many = h('span', { class: 'ns-fits' });
+  const many = fitting();
   const tuplet = {
     name: 'Tuplet', attrs: { maxLength: 5, inputMode: 'numeric', class: 'short' },
     shown() {
       const b = open, now = tuplets.at(b.at);
       b.input.placeholder = (now || [3, 2]).join(':');
-      many.replaceChildren(...tuplets.fits(b.at).map(([n, time]) => {
-        const one = button(`${n} in the time of ${time}`, n, () => { b.input.value = n; b.keep(); });
-        one.setAttribute('aria-pressed', n === now?.[0]);
-        return one;
-      }));
+      choose(many, tuplets.fits(b.at).map(([n, time]) => [n, `${n} in the time of ${time}`, n]), now?.[0], (n) => { b.input.value = n; b.keep(); });
     },
     get: () => '', put: tuplets.put, bad: (text) => `There can’t be ${text} here`,
     // A little over its number, clear of the notes.
     where(at) { const p = page(), s = p.staff(T.line(tune, at.v), at.m); return [p.xAt(at.m, at.t) - 1.6 * s.sp, (p.textY('tuplet', at.m, at.t, at.v) ?? s.y - 1.8 * s.sp) - 1.2 * s.sp]; },
     keys: () => ({}), build: (b) => [b.input, many],
   };
+
+  /* ---- What the music says of itself: a clef, a key, a time signature, a tempo ----
+     Pressed on where it is, for another one from there to the next change. */
+
+  const pressed = (is, kind) => ({
+    under: is !== 'tempo', keys: () => ({}), ...kind,
+    // The one that was pressed on: the same can be at the end of a line, and at the beginning of the next.
+    where(at) {
+      const far = (w) => Math.hypot(w.x - at.x, w.y - at.y), all = page().signs(tune).filter((w) => w.is === is && w.m === at.m && w.t === at.t && w.v === at.v);
+      const w = all.reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+      const { sp } = page().boxes[at.m];
+      // A tempo's is on its number.
+      return w && (is === 'tempo' ? [w.x2 - 3.4 * sp, (w.y + w.y2) / 2] : [w.x, w.low + sp]);
+    },
+  });
+  const pick = (value) => { open.input.value = value; open.keep(); };
+  const clefs = fitting(), modes = fitting(), tonics = fitting(), times = fitting();
+  const clef = pressed('clef', {
+    name: 'Clef', picks: true, class: 'ns-signs clefs',
+    get: ({ v: on, m, t }) => T.clefAt(tune, on, m, t), put: ({ v: on, m, t }, k) => T.setClef(tune, k, on, { m, t }), bad: () => 'That goes too high or too low',
+    shown: () => choose(clefs, Object.entries(T.CLEFS).filter(([k]) => k !== 'drums').map(([k, { name }]) => [k, T.clefName(k), name]), open.input.value, pick),
+    build: () => [clefs],
+  });
+  /* What kind it is first, though nothing's changed till he picks the note it's on: those with sharps, then those with flats. */
+  let mode = 'major';
+  const key = pressed('key', {
+    name: 'Key', picks: true, class: 'ns-signs keys',
+    get({ m }) { mode = T.modeAt(tune, m); return `${T.keyAt(tune, m)} ${mode}`; },
+    put({ m }, text) {
+      const [k, is] = text.split(' '), set = () => T.setKey(tune, Number(k), is, m);
+      if (m) set(); else retune(tune, set);
+      anew();
+    },
+    shown() {
+      choose(modes, Object.keys(T.MODES).map((is) => [is, is, is]), mode, (is) => { mode = is; key.shown(); });
+      choose(tonics, [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => [`${k} ${mode}`, T.keyName(k, mode), T.tonic(k, mode)]), open.input.value, pick);
+    },
+    build: () => [h('div', {}, modes), tonics],
+  });
+  const time = pressed('time', {
+    name: 'Time signature', attrs: { maxLength: 5, class: 'short' }, class: 'ns-signs times',
+    get: ({ m }) => T.timeAt(tune, m).join('/'),
+    put({ m }, text) { const is = T.timeFrom(text); if (!is) return false; T.setTime(tune, is, m); anew(m); return true; },
+    bad: (text) => `${text || 'That'} isn’t a time signature I know`,
+    shown: () => choose(times, T.TIMES.map((x) => [x, x, x]), open.input.value, pick),
+    build: (b) => [b.input, times],
+  });
+  const tempo = pressed('tempo', {
+    name: 'Tempo', attrs: { maxLength: 3, inputMode: 'numeric', class: 'short' },
+    get: ({ m }) => String(T.tempoAt(tune, m)),
+    // With none it's as it was before.
+    put({ m }, text) {
+      const is = Math.round(text || (m ? T.tempoAt(tune, m - 1) : 100));
+      if (!(is >= 20 && is <= 300)) return false;
+      T.setTempo(tune, is, m);
+      anew();
+      return true;
+    },
+    bad: () => 'A tempo is from 20 to 300',
+    build: (b) => [b.input],
+  });
 
   /* ---- Words ----
      A syllable, as it's typed: "Su-" when its word goes on over the next note, "la_" when it's held. */
@@ -334,11 +394,12 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
     fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
     fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },
+    clef: (at) => start(clef, at), key: (at) => start(key, at), time: (at, quiet) => start(time, at, quiet), tempo: (at, quiet) => start(tempo, at, quiet),
     lay: () => open?.lay(), get el() { return open?.el; },
     /* The box, while it's open with nothing typed in it yet. */
     get idle() {
       const b = open;
-      return b?.idle ? { shut: () => b.keep(null, true), key(e) { b.idle = false; b.input.focus({ preventScroll: true }); b.input.select(); b.key(e); } } : null;
+      return b?.idle ? { shut: () => b.keep(null, true), key: b.picks ? null : (e) => { b.idle = false; b.input.focus({ preventScroll: true }); b.input.select(); b.key(e); } } : null;
     },
   };
 }

@@ -1,7 +1,7 @@
 /* Parts to go with a tune, each on a staff of its own: a bass line or a piano's left hand from its chords, a
    harmony over or under it, or a bordun. One that's asked for again goes over the one there was, so he can try
    the other kind, or change the chords. Pure, like tune.js. */
-import { CLEFS, every, line, isRest, midi, keyAlter, keyAt, modeAt, tonic, chordOf, pcOf, KINDS, shift, valueOf, restsFor, cap, phase, full, beatOf, starts, lastUsed, within, evOf, tidy } from './tune.js';
+import { CLEFS, every, line, isRest, midi, keyAlter, keyAt, modeAt, tonic, chordOf, pcOf, KINDS, shift, valueOf, restsFor, cap, phase, full, beatOf, starts, lastUsed, fitting, setClef, putTimed, evOf, tidy } from './tune.js';
 import { staves, staffOf, addStaff, nameStaff, setSound, about, MOST } from './staves.js';
 import { grid } from './backing.js';
 import { harmonize, chordAt, PART, his } from './harmony.js';
@@ -90,7 +90,7 @@ function bordun(tune, list, broken) {
 const FAR = { 2: 0, 5: 0.4, 3: 0.7, 4: 1 };
 function harmony(tune, L, list, way) {
   // Notes that are tied are one.
-  const notes = [];
+  const notes = [], fits = fitting(L);
   let on = null;
   for (const m of list) {
     const at = starts(L.measures[m]), ph = phase(tune, m), beat = beatOf(tune, m);
@@ -99,7 +99,7 @@ function harmony(tune, L, list, way) {
       const x = way > 0 ? e.p.at(-1) : e.p[0];
       if (on && midi(on.x) === midi(x)) on.all.push(e); else {
         const name = chordAt(tune, m, at[i]), key = keyAt(tune, m), chord = name ? notesOf(name) : [];
-        const ways = Object.keys(FAR).map(Number).map((k) => ({ k, n: x.n + way * k })).filter(({ n }) => within(L, n)).map((y) => {
+        const ways = Object.keys(FAR).map(Number).map((k) => ({ k, n: x.n + way * k })).filter(({ n }) => fits(n)).map((y) => {
           const of = chord.find((c) => c.n === y.n % 7), z = { ...y, a: of ? of.a : keyAlter(key, y.n) }, apart = Math.abs(midi(z) - midi(x));
           return { ...z, cost: FAR[y.k] + (!chord.length || of ? 0 : (at[i] + ph) % beat ? 0.35 : 1.6) + (apart === 6 ? 0.5 : 0) };
         });
@@ -140,9 +140,14 @@ export function accompany(tune, v, what, { from = 0, to = lastUsed(tune) } = {})
     const next = all.findIndex((s, i) => i > k && !s.brace), under = what === 'left' ? of.v : /above|below/.test(what) && next > 0 ? all[next - 1].v : every(tune).length - 1;
     at = addStaff(tune, under, { clef: { bass: 'bass8', left: 'bass', bordun: 'treble8', broken: 'treble8' }[what] || of.clef, brace: what === 'left' });
     if (STAFF[what]) nameStaff(tune, at, STAFF[what]);
-    if (/above|below/.test(what)) setSound(tune, at, { sound: of.sound, level: about(tune, of.v).level });
+    if (/above|below/.test(what)) {
+      setSound(tune, at, { sound: of.sound, level: about(tune, of.v).level });
+      // It goes with the tune, so it's in its clefs.
+      for (const M of tune.measures) if (M.clefs) putTimed(M, 'clefs', [...M.clefs, ...M.clefs.filter((x) => (x.v || 0) === of.v).map((x) => ({ ...x, v: at }))]);
+    }
     if (/bordun|broken/.test(what)) setSound(tune, at, { sound: 'marimba' });
   }
+  if (old && !/above|below/.test(what)) setClef(tune, old.clef, at, { m: from, t: 0 }, { m: to < lastUsed(tune) ? to + 1 : tune.measures.length, t: 0 });
   const over = !!old && list.some((m) => evOf(tune.measures[m], at).some((e) => !isRest(e)));
   list.forEach((m, i) => { tune.measures[m].lines[at - 1] = made[i].every(isRest) ? rest(tune, m) : made[i]; });
   tidy(line(tune, at));

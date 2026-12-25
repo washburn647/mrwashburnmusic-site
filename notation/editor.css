@@ -83,6 +83,16 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-frets span { position: absolute; top: var(--down); left: 17px; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); }
 .ns-frets button { height: 36px; }
 .ns-box button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
+/* Another clef, key or time signature, under the one that was pressed on. */
+.ns-signs { box-sizing: border-box; display: grid; grid-template-columns: repeat(var(--across), 1fr); width: 316px; max-width: calc(100% - 20px); }
+.ns-signs.clefs { --across: 4; }
+.ns-signs.keys { --across: 7; }
+.ns-signs.times { --across: 6; }
+.ns-signs > .ns-fits { display: contents; }
+.ns-signs .ns-fits button { width: auto; min-width: 0; height: 42px; padding: 0 6px; font-size: 16px; white-space: nowrap; }
+.ns-signs.clefs button:nth-child(n+5), .ns-signs > div { grid-column: 1 / -1; }
+.ns-signs > div button { flex: auto; }
+.ns-signs input.short { width: 100%; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
 /* What he's told shows over the bottom of the music, and takes no room when there's nothing to say. */
 .ns-status { position: absolute; bottom: calc(100% + 8px); left: 16px; max-width: calc(100% - 64px); margin: 0; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: #F6F1E4; pointer-events: none; }
@@ -98,8 +108,8 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-tools.small { column-gap: 10px; }
 .ns-tools.small button { min-width: 37px; padding: 0 3px; }
 .ns-tools.small button:is([data-id="section"], [data-id="text"], [data-id="line"]) { font-size: 16px; padding: 0 9px; }
-.ns-tools select { appearance: none; -webkit-appearance: none; width: 37px; height: 44px; margin: 0; padding: 0 0 0 9px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
-.ns-tools select:disabled { opacity: .35; }
+.ns-tools > span > select { appearance: none; -webkit-appearance: none; width: 37px; height: 44px; margin: 0; padding: 0 0 0 9px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-tools > span > select:disabled { opacity: .35; }
 .ns-tools button:is([data-id="dc"], [data-id="ds"], [data-id="fine"], [data-id="to"]) { grid-auto-flow: column; font: italic 700 18px "Times New Roman", Times, serif; padding: 0 7px; }
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }

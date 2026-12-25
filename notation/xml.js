@@ -3,7 +3,7 @@ import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUse
 import { jumpText, endingText, timesText } from './form.js';
 import { MARKS } from './marks.js';
 import { called, colorOf } from './names.js';
-import { staves, nothing } from './staves.js';
+import { staves, nothing, turnsOf } from './staves.js';
 import { tabOf, setUp, joins } from './tab.js';
 import { noteOn } from './holes.js';
 import { SOUNDS, HITS, LEVEL, soundCalled, inKit, drumsIn } from './sounds.js';
@@ -139,8 +139,9 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
    where each voice of a round comes in (round.js); below: its fingers go under it; struck: 'rhythm', or
    'drums' (its part's number then says which is which); look: with what's only for reading it, { names,
    colors, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides and the marks
-   that lines.js draws; by: how many times finer than ours its file's time is. Returns (m, { acc, stem, last }) → XML. */
-function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, by }) {
+   that lines.js draws; turns: where it changes its clef in the middle of a measure (staves.js); by: how many times finer than ours its
+   file's time is. Returns (m, { acc, stem, last }) → XML. */
+function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, turns, by }) {
   const joined = [], on = staff ? `<staff>${staff}</staff>` : '';
   const color = (q) => { const head = struck === 'drums' ? inKit(q)?.head : '', tint = look.colors && struck !== 'drums' ? ` color="${colorOf(q)}"` : ''; return head || tint ? `<notehead${tint}>${head || 'normal'}</notehead>` : ''; };
   const place = !struck ? pitchXML : struck === 'rhythm' ? () => struckXML(ONE) : struckXML, which = (q) => (struck === 'drums' ? `<instrument id="P${part}-I${inKit(q)?.key}"/>` : '');
@@ -161,6 +162,7 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
       const held = heldFrom(before), reached = before?.slur, hair = before?.hair;
       const following = M.ev[i + 1] || (last ? null : tune.measures[m + 1]?.ev[0]);
       before = e;
+      for (const { t, clef, j } of turns.get(m) || []) if (t && t === s[i] && j === k % 2) x += `<attributes>${clefXML(CLEFS[clef], staff)}</attributes>`;
       for (const { t, text, as = '' } of texts) if (t >= s[i] && t < s[i] + e.len) x += directing(`<words${as}>${esc(text)}</words>`, { offset: by * (t - s[i]), on });
       if (chords) for (const c of M.chords) if (c.t >= s[i] && c.t < s[i] + e.len) x += harmony(c, by * (c.t - s[i]));
       if (e.dyn) x += direction(`<dynamics><${e.dyn}/></dynamics>`);
@@ -252,6 +254,8 @@ function played({ sound, level, name: called, tab, holes }, p, used) {
     + `<midi-instrument id="${id}"><midi-channel>${p < 9 ? p + 1 : p + 2}</midi-channel><midi-program>${program}</midi-program><volume>${level}</volume></midi-instrument>`;
 }
 
+/* A clef: one of CLEFS, or a tab's or a drum's own. staff: which of its part's it's for (0 when that has only one). */
+const clefXML = ({ sign, line, octave }, staff) => `<clef${staff ? ` number="${staff}"` : ''}><sign>${sign}</sign>${line ? `<line>${line}</line>` : ''}${octave ? `<clef-octave-change>${octave}</clef-octave-change>` : ''}</clef>`;
 const keyXML = (tune, m) => `<key><fifths>${keyAt(tune, m)}</fifths><mode>${modeAt(tune, m)}</mode></key>`;
 /* What every part's measures have alike: { open (its tag), key and time (when they're shown), left
    and right (its barlines) }. */
@@ -299,10 +303,10 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
   const music = parts.map((list, p) => {
     const each = [], many = list.length > 1 || (tabs && list.some((s) => s.tab)), { struck, rhythm } = list[0];
-    list.forEach(({ v, two, clef, tab, holes }, k) => {
-      const views = (two ? [v, v + 1] : [v]).map((w) => line(tune, w)), n = each.length;
-      each.push({ clef: struck ? { sign: 'percussion' } : CLEFS[clef], views, details: rhythm && '<staff-details><staff-lines>1</staff-lines></staff-details>',
-        write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, numbers: v || j ? [] : entries(tune), below: k > 0, struck: rhythm ? 'rhythm' : struck && 'drums', part: p + 1, look, holes: lines && holes, drawn: !!lines, by })) });
+    list.forEach((s, k) => {
+      const { v, two, clef, tab, holes } = s, views = (two ? [v, v + 1] : [v]).map((w) => line(tune, w)), n = each.length, turns = turnsOf(tune, s);
+      each.push({ clef: struck ? { sign: 'percussion' } : CLEFS[clef], turns, views, details: rhythm && '<staff-details><staff-lines>1</staff-lines></staff-details>',
+        write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, numbers: v || j ? [] : entries(tune), below: k > 0, struck: rhythm ? 'rhythm' : struck && 'drums', part: p + 1, look, holes: lines && holes, drawn: !!lines, turns, by })) });
       if (!tab || !tabs) return;
       const { lines: on, at } = tabOf(tune, v);
       each.push({ clef: { sign: 'TAB', line: 5 }, views, details: stringsXML(tab, on, n + 2), write: views.map((L, j) => tabWriter(L, { voice: (n + 1) * 4 + j + 1, staff: n + 2, tab, lines: on, at, drawn: !!lines, says: lines && !j && setUp(tab), by })) });
@@ -310,10 +314,10 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
     let out = '';
     bars.forEach(({ open, key, time, left, right }, m) => {
       const M = tune.measures[m];
-      const clefs = each.map(({ clef }, n) => `<clef${many ? ` number="${n + 1}"` : ''}><sign>${clef.sign}</sign>${clef.line ? `<line>${clef.line}</line>` : ''}${clef.octave ? `<clef-octave-change>${clef.octave}</clef-octave-change>` : ''}</clef>`).join('');
+      const clefs = each.map(({ clef, turns }, n) => { const is = m ? CLEFS[turns?.get(m)?.find((x) => !x.t)?.clef] : clef; return is ? clefXML(is, many && n + 1) : ''; }).join('');
       // One with no notes to name doesn't show the key, but a file says it.
       const signed = (is) => (!struck || !is ? is : lines ? (m ? '' : '<key><fifths>0</fifths></key>') : is.replace('<key>', '<key print-object="no">'));
-      const attrs = m ? signed(key) + time : `<divisions>${Q * by}</divisions>${signed(keyXML(tune, 0))}${time}${many ? `<staves>${each.length}</staves>` : ''}${clefs}${each.map((x) => x.details || '').join('')}`;
+      const attrs = m ? signed(key) + time + clefs : `<divisions>${Q * by}</divisions>${signed(keyXML(tune, 0))}${time}${many ? `<staves>${each.length}</staves>` : ''}${clefs}${each.map((x) => x.details || '').join('')}`;
       const back = `<backup><duration>${by * cap(tune, m)}</duration></backup>`;
       const notes = each.flatMap(({ views, write }) => {
         const acc = struck ? new Map() : accidentals(tune, views.map((L) => L.measures), m);

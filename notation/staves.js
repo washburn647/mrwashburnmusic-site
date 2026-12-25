@@ -1,6 +1,6 @@
 /* A tune's staves, and the second voice there can be on one. tune.js says how a tune keeps them: as
    more lines of music, after the first. Pure, like tune.js. */
-import { count, evOf, headOf, silent, cap, putTexts, keyName, newTune } from './tune.js';
+import { count, evOf, headOf, silent, cap, starts, TIMED, putTimed, keyName, newTune } from './tune.js';
 import { LEVEL, STICKS, SOUNDS, HITS, soundCalled, hitCalled } from './sounds.js';
 
 /** The most staves there can be. */
@@ -55,19 +55,19 @@ export function setHoles(tune, v, is) {
 }
 
 const rest = (tune, m) => ({ len: cap(tune, m), d: 0, dots: 0, p: [], full: true });
-/* The words over the staves go with them: to(v) is where line v is now, or -1 when it's gone. */
-function textsTo(tune, to) {
-  for (const M of tune.measures) if (M.texts) putTexts(M, M.texts.map(({ v = 0, ...x }) => ({ ...x, v: to(v) })).filter((x) => x.v >= 0).map(({ v, ...x }) => ({ ...x, ...(v ? { v } : {}) })));
+/* The words over the staves go with them, and so do their changes of clef: to(v) is where line v is now, or -1 when it's gone. */
+function timedTo(tune, to) {
+  for (const M of tune.measures) for (const what of TIMED) if (M[what]) putTimed(M, what, M[what].map(({ v = 0, ...x }) => ({ ...x, v: to(v) })).filter((x) => x.v >= 0).map(({ v, ...x }) => ({ ...x, ...(v ? { v } : {}) })));
 }
 /* A new line, empty, to be line v. */
 function add(tune, v, what) {
-  textsTo(tune, (w) => (w >= v ? w + 1 : w));
+  timedTo(tune, (w) => (w >= v ? w + 1 : w));
   (tune.lines ||= []).splice(v - 1, 0, what);
   tune.measures.forEach((M, m) => { (M.lines ||= []).splice(v - 1, 0, [rest(tune, m)]); });
   return v;
 }
 function drop(tune, v) {
-  textsTo(tune, (w) => (w === v ? -1 : w > v ? w - 1 : w));
+  timedTo(tune, (w) => (w === v ? -1 : w > v ? w - 1 : w));
   tune.lines.splice(v - 1, 1);
   tune.measures.forEach((M) => M.lines.splice(v - 1, 1));
   if (tune.lines.length) return;
@@ -102,7 +102,7 @@ export function removeStaff(tune, v) {
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
   delete tune.round;
   // What's over it goes, and what's over the next one is over it.
-  textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
+  timedTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
   drop(tune, 1);
   return true;
 }
@@ -135,6 +135,22 @@ export function secondVoice(tune, v) {
 /** Is there nothing in a line, or in a measure of it? */
 export const nothing = (ev) => silent(ev) && ev.every((e) => !e.dyn && !e.hair);
 export const isEmpty = (tune, v) => tune.measures.every((M) => nothing(evOf(M, v)));
+/** Where one of the staves changes its clef on the page: by measure, [{ t, clef, j }], each in front of a note or a rest that starts then in
+    its first voice (j: 0), or if there's none, in its second. */
+export function turnsOf(tune, { v, two, clef, struck }) {
+  const out = new Map();
+  let now = clef, was = clef;                // the one that's been written, and the one that's in force
+  if (!struck && tune.measures.some((M) => M.clefs)) tune.measures.forEach((M, m) => {
+    const mine = (M.clefs || []).filter((x) => (x.v || 0) === v), voices = two && !nothing(evOf(M, v + 1)) ? [0, 1] : [0];
+    for (const [t, j] of voices.flatMap((j) => starts({ ev: evOf(M, v + j) }).map((t) => [t, j])).sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      const is = mine.findLast((x) => x.t <= t)?.clef || was;
+      if (is !== now) out.set(m, [...(out.get(m) || []), { t, clef: is, j }]);
+      now = is;
+    }
+    was = mine.at(-1)?.clef || was;
+  });
+  return out;
+}
 /** Lets go of second voices with nothing in them, except line v. Returns where line v is now. */
 export function letGo(tune, v) {
   for (let k = count(tune) - 1; k > 0; k--) if (k !== v && tune.lines[k - 1].voice && isEmpty(tune, k)) { drop(tune, k); if (k < v) v--; }

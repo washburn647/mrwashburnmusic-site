@@ -26,6 +26,7 @@
        'coda', where it starts), nl? (it starts a new line), jump? ('dc', 'ds', 'fine' or 'to', where
        it ends), dbl? (it ends with a double bar), texts?: [{ t, text, v? }] (words over a staff, v being its first line when it
        isn't the top one).
+     clefs?: [{ t, clef, v? }] (its staff is in another clef from there on, till the next of these; v as for the words).
      From a measure on, till the next that says so, there can be another time?, tempo?, or key? and
        mode?. The first has none: the tune's are its own.
    ev is the first line of music. A tune with more staves, or a second voice on one, has more lines
@@ -55,6 +56,11 @@ import { KIT, inKit } from './sounds.js';
 
 export const Q = 48;
 export const TIMES = ['2/4', '3/4', '4/4', '2/2', '6/8', '9/8', '12/8', '3/8', '5/4', '6/4', '7/8'];
+/** A time signature as it's typed: 3/4, 34, 12 8 or C; or null when it isn't one. */
+export function timeFrom(text) {
+  const x = text.trim(), [, beats, unit] = /^(\d\d?)[\s/]*(2|4|8|16)$/.exec({ c: '4/4', 'c|': '2/2' }[x.toLowerCase()] || x) || [];
+  return Number(beats) >= 1 && beats <= 24 ? [Number(beats), Number(unit)] : null;
+}
 export const VALUES = [192, 96, 48, 24, 12, 6];
 export const VALUE_NAMES = { 192: 'whole', 96: 'half', 48: 'quarter', 24: 'eighth', 12: '16th', 6: '32nd' };
 export const MODES = { major: 0, minor: 3, dorian: 2, mixolydian: 1 };   // how many fewer sharps than its major
@@ -74,10 +80,20 @@ export const PER = [1, 2, 3, 4, 5, 6, 8];
 /** How much there can be under the music, in characters. */
 export const MOST_BELOW = 4000;
 export const onDrums = (tune) => tune.clef === 'drums';
-/** The top line of a tune's staff, and the lowest and highest a note goes (in treble clef, F3 to C7). */
+/** "Treble clef", "Bass clef, octave down". */
+export const clefName = (clef) => CLEFS[clef].name.replace(/^\w+/, '$& clef');
+/** The top line of a tune's staff, and the lowest and highest a note goes (in treble clef, F3 to C7), or in any of the
+    clefs it changes to. */
 export const topOf = (tune) => CLEFS[tune.clef || 'treble'].top;
-export const range = (tune) => (onDrums(tune) ? [KIT.at(-1).n, KIT[0].n] : [topOf(tune) - 14, topOf(tune) + 11]);
-export const within = (tune, n) => (onDrums(tune) ? KIT.some((x) => x.n === n) : n >= topOf(tune) - 14 && n <= topOf(tune) + 11);
+export function range(tune) {
+  if (onDrums(tune)) return [KIT.at(-1).n, KIT[0].n];
+  const head = headOf(tune, tune.v || 0), tops = [topOf(tune)];
+  for (const { clefs } of tune.measures || []) if (clefs) for (const { clef, v = 0 } of clefs) if (v === head) tops.push(CLEFS[clef].top);
+  return [Math.min(...tops) - 14, Math.max(...tops) + 11];
+}
+/** Is there a place for a line or space on it? fitting() is for asking about a lot of them. */
+export function fitting(tune) { const [low, high] = range(tune); return onDrums(tune) ? (n) => KIT.some((x) => x.n === n) : (n) => n >= low && n <= high; }
+export const within = (tune, n) => fitting(tune)(n);
 /** The one of KIT that a pitch (as midi) is; and the drum nearest a line or space, played as usual. */
 export const drumAt = (key) => KIT.find((x) => midi(x) === key);
 export const drumNear = (n) => { const { n: at } = KIT.reduce((x, y) => (Math.abs(y.n - n) < Math.abs(x.n - n) ? y : x)); return { n: at, a: 0 }; };
@@ -143,6 +159,15 @@ export function line(tune, v) {
   const head = headOf(tune, v), { clef, rhythm } = head ? tune.lines[head - 1] : tune;
   return Object.create(tune, { v: { value: v }, whole: { value: tune }, clef: { value: clef }, rhythm: { value: rhythm }, bar: { value: bar }, measures: { value: tune.measures.map(bar) } });
 }
+/** The clef a staff is in at a time in a measure, from any line on it: the last it has changed to, or its own. */
+export function clefAt(tune, v, m, t = 0) {
+  const head = headOf(tune, v);
+  for (let k = m; k >= 0; k--) { const x = tune.measures[k].clefs?.findLast((y) => (y.v || 0) === head && (k < m || y.t <= t)); if (x) return x.clef; }
+  return ownClef(tune, head);
+}
+/* The one a staff's in to begin with, by its first line; and another for it. */
+const ownClef = (tune, head) => (head ? tune.lines[head - 1] : tune.whole || tune).clef || 'treble';
+function setOwn(tune, head, clef) { const on = head ? tune.lines[head - 1] : tune; if (clef === 'treble') delete on.clef; else on.clef = clef; }
 /** All of them. */
 export const every = (tune) => Array.from({ length: count(tune) }, (_, v) => line(tune, v));
 
@@ -599,9 +624,12 @@ export function addMeasure(tune, m) {
   tidyAll(tune);
   return to;
 }
-/* What starts with a measure that goes starts with the next one, unless that has its own. */
+/* What starts with a measure that goes starts with the next one, unless that has its own; and so does the clef each staff
+   has changed to in it. */
 function handOn(M, N) {
   for (const what of [['sec'], ['sign'], ['nl'], ['time'], ['tempo'], ['key', 'mode']]) if (N[what[0]] === undefined && M[what[0]] !== undefined) for (const k of what) N[k] = M[k];
+  const last = new Map((M.clefs || []).map(({ clef, v }) => [v, { t: 0, clef, ...(v ? { v } : {}) }])), has = (v) => N.clefs?.some((x) => !x.t && x.v === v);
+  if (M.clefs) putTimed(N, 'clefs', [...(N.clefs || []), ...[...last.values()].filter(({ v }) => !has(v))]);
 }
 export function deleteMeasure(tune, m) {
   const M = tune.measures[m], N = tune.measures[m + 1];
@@ -612,7 +640,8 @@ export function deleteMeasure(tune, m) {
   settle(tune);
   tidyAll(tune);
 }
-/** The first measure's key, time and tempo are the tune's, and one that's no change isn't said. */
+/** The first measure's key, time and tempo are the tune's, and the clefs it begins in its staves'; and a change that's to
+    what there was already isn't one. */
 export function settle(tune) {
   const [first, ...rest] = tune.measures;
   for (const k of ['key', 'mode', 'time', 'tempo']) if (first[k] !== undefined) { tune[k] = first[k]; delete first[k]; }
@@ -621,6 +650,20 @@ export function settle(tune) {
     if (M.time && String(M.time) === String(timeAt(tune, k))) delete M.time;
     if (M.key !== undefined && M.key === keyAt(tune, k) && M.mode === modeAt(tune, k)) { delete M.key; delete M.mode; }
     if (M.tempo && M.tempo * beatOf(tune, k + 1) === pace(tune, k)) delete M.tempo;
+  });
+  // By its first line, the clef each staff is in as it goes along. One that changes where its measure has ended does in the next.
+  const now = new Map();
+  tune.measures.forEach((M, m) => {
+    if (!M.clefs) return;
+    const size = cap(tune, m), over = M.clefs.filter((x) => x.t >= size);
+    if (over.length && tune.measures[m + 1]) handOn({ clefs: over }, tune.measures[m + 1]);
+    putTimed(M, 'clefs', M.clefs.filter(({ t, clef, v = 0 }) => {
+      if (t >= size) return false;
+      if (!m && !t) setOwn(tune, v, clef);
+      const was = now.get(v) || ownClef(tune, v);
+      now.set(v, clef);
+      return clef !== was;
+    }));
   });
 }
 
@@ -639,17 +682,21 @@ export function resize(tune, m, len) {
   M.chords = M.chords.filter((c) => c.t < len);
   putTexts(M, M.texts?.filter((x) => x.t < len));
   if (len === full(tune, m)) delete M.len; else M.len = len;
+  if (M.clefs) settle(tune);
   tidyAll(tune);
 }
-/** A measure's words over its staves, or none. */
-export const putTexts = (M, list) => { if (list?.length) M.texts = list.sort((a, b) => a.t - b.t || (a.v || 0) - (b.v || 0)); else delete M.texts; };
+/** What a measure has at some time in it, on one of its staves: words over it, and changes of clef. */
+export const TIMED = ['texts', 'clefs'];
+/** Gives a measure some of those (what: which), or none. */
+export const putTimed = (M, what, list) => { if (list?.length) M[what] = list.sort((a, b) => a.t - b.t || (a.v || 0) - (b.v || 0)); else delete M[what]; };
+export const putTexts = (M, list) => putTimed(M, 'texts', list);
 
 /** The notes before the first full measure: ticks, or 0 for none. */
 export function setPickup(tune, len) {
   if (len === tune.pickup) return;
   if (!tune.pickup) tune.measures.unshift(blank(tune, len, true));
   else if (!len) {
-    if (isBlank(tune.measures[0]) && tune.measures.length > 1) tune.measures.shift();
+    if (isBlank(tune.measures[0]) && tune.measures.length > 1) handOn(tune.measures.shift(), tune.measures[0]);
     else resize(tune, 0, full(tune));
   } else resize(tune, 0, len);
   tune.pickup = len;
@@ -682,7 +729,7 @@ export function split(from, { m, i }) {
     if (A.lines) A.lines = A.lines.map((ev, k) => join(ev, B.lines[k]));
     const late = (x) => ({ ...x, t: x.t + la });
     A.chords.push(...B.chords.map(late));
-    if (B.texts) putTexts(A, [...(A.texts || []), ...B.texts.map(late)]);
+    for (const what of TIMED) if (B[what]) putTimed(A, what, [...(A[what] || []), ...B[what].map(late)]);
     if (la + lb === full(tune, first)) delete A.len; else A.len = la + lb;
     if (B.re) A.re = true;
     for (const k of ['end', 'sec', 'sign', 'jump', 'dbl']) if (B[k]) A[k] ||= B[k];
@@ -697,7 +744,7 @@ export function split(from, { m, i }) {
   B.cont = true;
   B.chords = later(M.chords);
   M.chords = M.chords.filter((c) => c.t < t);
-  if (M.texts) { putTexts(B, later(M.texts)); putTexts(M, M.texts.filter((x) => x.t < t)); }
+  for (const what of TIMED) if (M[what]) { putTimed(B, what, later(M[what])); putTimed(M, what, M[what].filter((x) => x.t < t)); }
   lines.forEach((L, v) => {
     cut(L, m, t);
     const N = L.measures[m], ev = N.ev.splice(indexAt(N, t));
@@ -871,16 +918,16 @@ function barAgain(tune, time, lead = tune.pickup, early = true) {
   // With nothing in it, it keeps its number of measures.
   const empty = old.every(isBlank);
   for (let k = 0; k < (empty ? old.length - (lead ? 1 : 0) : many); k++) grow(tune);
-  if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'x', 'end', ...STARTS, ...ENDS]) if (M[k] !== undefined && tune.measures[m]) tune.measures[m][k] = M[k]; }); return; }
+  if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'x', 'end', 'clefs', ...STARTS, ...ENDS]) if (M[k] !== undefined && tune.measures[m]) tune.measures[m][k] = M[k]; }); settle(tune); return; }
   streams.forEach((stream, v) => pour(line(tune, v), { m: 0, i: 0 }, stream));
   while (tune.measures.length > 1 && tune.measures.length > many + (own ? 1 : 0) && isBlank(tune.measures.at(-1))) tune.measures.pop();
   const lines = every(tune), here = (list, a, b) => list.filter((x) => x.t >= a && x.t < b).map((x) => ({ ...x, t: x.t - a }));
-  const chords = was.flatMap(({ M, a }) => M.chords.map((c) => ({ ...c, t: a + c.t }))), texts = was.flatMap(({ M, a }) => (M.texts || []).map((x) => ({ ...x, t: a + x.t })));
+  const [chords, ...timed] = ['chords', ...TIMED].map((what) => was.flatMap(({ M, a }) => (M[what] || []).map((x) => ({ ...x, t: a + x.t }))));
   let t = 0;
   const now = tune.measures.map((M, m) => {
     const a = t, b = t + cap(tune, m);
     M.chords = here(chords, a, b);
-    putTexts(M, here(texts, a, b));
+    TIMED.forEach((what, k) => putTimed(M, what, here(timed[k], a, b)));
     for (const { measures: { [m]: N } } of lines) {
       if (silent(N.ev)) { N.ev = [rest(cap(tune, m))]; continue; }
       // Rests made anew, to keep to the new beat.
@@ -1021,6 +1068,7 @@ export function excerpt(tune, from, to) {
   delete out.round;
   if (to < lastUsed(tune)) out.more = true;
   Object.assign(out, { key: keyAt(tune, from), mode: modeAt(tune, from), time: timeAt(tune, from), tempo: tempoAt(tune, from), pickup: from ? 0 : tune.pickup });
+  for (let v = 0; v < count(tune); v++) if (headOf(tune, v) === v) setOwn(out, v, clefAt(tune, v, from));
   out.measures = out.measures.slice(from, to + 1);
   settle(out);
   for (const L of every(out)) { for (const k of ONTO) delete L.measures.at(-1).ev.at(-1)[k]; tidy(L); }
@@ -1054,7 +1102,8 @@ export function moveAll(tune, a, b, by) {
     tidy(tune);
     return true;
   }
-  if (!list.length || !list.every(({ e }) => pitches(e).every((x) => within(tune, x.n + by)))) return false;
+  const fits = fitting(tune);
+  if (!list.length || !list.every(({ e }) => pitches(e).every((x) => fits(x.n + by)))) return false;
   for (const { e, key } of list) repitched(e, (x) => { const n = x.n + by, bent = x.a - keyAlter(key, x.n), k = keyAlter(key, n); return { n, a: Math.abs(k + bent) > 2 ? k : k + bent }; });
   tidy(tune);
   return true;
@@ -1065,14 +1114,26 @@ function toDrums(e) {
   repitched(e, (x) => drumNear(x.n));
   e.p = e.p.filter((x, k) => e.p.findIndex((y) => y.n === x.n) === k);
 }
-/** Another clef for the staff line v is on. The notes sound as they did, or octaves from it if that
-    would be off its page; on a drum set each is the drum that's nearest. False when nothing fits. */
-export function setClef(tune, clef, v = 0) {
-  const head = headOf(tune, v), on = head ? tune.lines[head - 1] : tune, lines = every(tune).filter((L, k) => headOf(tune, k) === head);
-  const list = lines.flatMap((L) => L.measures.flatMap((M) => M.ev)), by = octaves(list.flatMap(pitches), CLEFS[clef].top);
+/** Another clef for the staff line v is on, from a time in a measure ({ m, t }; the beginning, unless it says) till it next
+    changes, or only as far as another (to), where it's in the one it was in there again. The notes in it sound as they did, or
+    octaves from that if they'd be off its page. A drum set is all of a staff, and each note's the drum that's nearest. False when
+    nothing fits. */
+export function setClef(tune, clef, v = 0, from = { m: 0, t: 0 }, to = null) {
+  const head = headOf(tune, v), lines = every(tune).filter((L, k) => headOf(tune, k) === head), drums = clef === 'drums', on = head ? { v: head } : {};
+  if (drums || ownClef(tune, head) === 'drums') [from, to] = [{ m: 0, t: 0 }, null];
+  const after = (p, q) => p.m > q.m || (p.m === q.m && p.t > q.t), mine = (x) => (x.v || 0) === head;
+  const end = to || (!drums && tune.measures.flatMap((M, m) => (M.clefs || []).filter(mine).map(({ t }) => ({ m, t }))).find((x) => after(x, from))) || { m: tune.measures.length, t: 0 };
+  const inIt = (m, t) => !after(from, { m, t }) && after(end, { m, t });
+  const list = lines.flatMap((L) => L.measures.flatMap((M, m) => { const s = starts(M); return M.ev.filter((e, i) => inIt(m, s[i])); })), by = octaves(list.flatMap(pitches), CLEFS[clef].top);
   if (by === undefined) return false;
-  if (clef === 'treble') delete on.clef; else on.clef = clef;
-  if (clef === 'drums') { list.forEach(toDrums); lines.forEach(tidy); } else for (const e of list) repitched(e, (x) => ({ n: x.n + by, a: x.a }));
+  const then = tune.measures[end.m] && clefAt(tune, head, end.m, end.t);
+  const put = (m, x) => putTimed(tune.measures[m], 'clefs', [...(tune.measures[m].clefs || []).filter((y) => !(mine(y) && y.t === x.t)), { ...x, ...on }]);
+  tune.measures.forEach((M, m) => putTimed(M, 'clefs', M.clefs?.filter((x) => !(mine(x) && inIt(m, x.t)))));
+  put(from.m, { t: from.t, clef });
+  if (then) put(end.m, { t: end.t, clef: then });
+  settle(tune);
+  if (drums) list.forEach(toDrums); else for (const e of list) repitched(e, (x) => ({ n: x.n + by, a: x.a }));
+  if (drums || by) lines.forEach(tidy);
   return true;
 }
 

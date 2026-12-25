@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, putTimed, settle, starts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
 import { MARKS, DYNAMICS, marksFrom } from './marks.js';
 import { NAMES } from './names.js';
@@ -68,13 +68,13 @@ const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 
 
 /* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
    tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, x, end }], lines: Map(staff, voice →
-   { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
+   { staff, voice, bars: [notes] }), clefs (by staff), turns (where a staff changes to another: { staff, m, t, clef }), strung (by staff: { opens (its strings from the
    top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs, slides and
    hammers (hammer-ons and pull-offs), each from one note to another }. A note: { t, len, p, tie, … }, and on a tab on: the string and
    fret of each pitch; and in a triplet or the like d, dots, tup, of (so many in the time of so many), and whether the file says it's the
    first in it (opens) or the last (shuts). */
 function readPart(part, lost) {
-  const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [], slides: [], hammers: [] };
+  const out = { bars: [], lines: new Map(), clefs: new Map(), turns: [], strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [], slides: [], hammers: [] };
   // Where our own rounds come in is found from what the round is (round.js).
   const numbered = part.ownerDocument.querySelector('miscellaneous-field[name="round"]') ? 'words[enclosure="circle"]' : null;
   const lineOf = (staff, voice) => {
@@ -111,9 +111,10 @@ function readPart(part, lost) {
         for (const c of x.querySelectorAll('clef')) {
           const staff = c.getAttribute('number') || '1', known = out.clefs.get(staff);
           const is = text(c, 'sign') === 'TAB' ? TAB : text(c, 'sign') === 'percussion' ? 'drums' : Object.keys(CLEFS).find((y) => CLEFS[y].sign === text(c, 'sign') && CLEFS[y].line === (num(c, 'line') || CLEFS[y].line) && (CLEFS[y].octave || 0) === num(c, 'clef-octave-change'));
-          if (known && is !== known) lost.add('changes of clef');
-          else if (!is) lost.add('the clef (it’s in treble clef here)');
-          if (!known) out.clefs.set(staff, is || 'treble');
+          if (!known) { out.clefs.set(staff, is || 'treble'); if (!is) lost.add('the clef (it’s in treble clef here)'); }
+          else if (is !== known && [is, known].some((y) => y === TAB || y === 'drums')) lost.add('changes of clef');
+          else out.turns.push({ staff, m, t, clef: is || { G: 'treble', F: 'bass' }[text(c, 'sign')] || 'alto' });
+          if (known && !is) lost.add('some clefs (with others in their place)');
         }
         for (const s of x.querySelectorAll('staff-details')) {
           const staff = s.getAttribute('number') || '1', tuned = [...s.querySelectorAll('staff-tuning')], n = Math.min(12, num(s, 'staff-lines') || tuned.length || 6);
@@ -415,13 +416,13 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
   // unless they're all alike. One an octave down has the clef for that.
   const pitched = read.filter((x) => !x.struck), same = pitched.every((x) => JSON.stringify(x.moved) === JSON.stringify(pitched[0].moved));
   for (const part of pitched) {
-    const { moved, clefs, lines } = part;
+    const { moved, clefs, turns = [], lines } = part;
     if (!moved || !(moved.steps || moved.semis)) continue;
     let { steps, semis } = moved;
     const octave = Math.trunc(semis / 12), all = (list) => octave === -1 && [...clefs.values()].every((c) => list.includes(c) || c === TAB), plain = all(Object.keys(DOWN));
     if (semis % 12 || !(plain || all(Object.values(DOWN)))) lost.add('the instrument’s transposition');
     if (semis % 12 && same) continue;
-    if (plain) clefs.forEach((c, k) => c !== TAB && clefs.set(k, DOWN[c])); else { steps -= 7 * octave; semis -= 12 * octave; }
+    if (plain) { clefs.forEach((c, k) => c !== TAB && clefs.set(k, DOWN[c])); for (const x of turns) x.clef = DOWN[x.clef] || x.clef; } else { steps -= 7 * octave; semis -= 12 * octave; }
     for (const { key } of part.bars) {
       if (!key) continue;
       key.key += ((semis * 7) % 12 + 18) % 12 - 6;
@@ -517,6 +518,16 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
     // A direction is for the voice it names, or else the staff's first.
     for (let k = 0; k < Math.max(1, voices.length); k++) markUp(each[v++], part, (x) => x.staff === staff && second.has(parseInt(x.voice, 10)) === (k === 1), lost);
   }
+
+  // Where a staff changes its clef: in front of the note that's next, which can be the next measure's.
+  staves.forEach(({ part, staff, clef, hit, voices }, k) => {
+    for (const x of hit || clef === 'drums' ? [] : (part.turns || []).filter((y) => y.staff === staff && CLEFS[y.clef] && y.clef !== 'drums').sort((a, b) => a.m - b.m || a.t - b.t)) {
+      const M = tune.measures[x.m], v = heads[k], from = M && [v, voices.length > 1 ? v + 1 : v].flatMap((w) => starts({ ev: evOf(M, w) })).filter((t) => t > x.t - 3);
+      const m = from?.length ? x.m : x.m + 1, t = from?.length ? Math.min(...from) : 0, on = tune.measures[m];
+      if (on) putTimed(on, 'clefs', [...(on.clefs || []).filter((y) => y.t !== t || (y.v || 0) !== v), { t, clef: x.clef, ...(v ? { v } : {}) }]);
+    }
+  });
+  if (tune.measures.some((M) => M.clefs)) settle(tune);
 
   staves.forEach(({ tab, on, up }, k) => { if (tab) putOn(tune, heads[k], (m, t, key) => on.get(`${m}:${t}:${key - (up ? 12 : 0)}`)?.[0]); });
 

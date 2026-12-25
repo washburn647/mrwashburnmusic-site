@@ -122,11 +122,20 @@ test('hundreds of changes at random, on one staff or several, always leave measu
     if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
+  // Another clef from one place on, or to another. Its notes are where they were or octaves off, and what's after it is in the one it was in.
+  let turned = false;
+  function turn(t, v, a, to) {
+    const at = (q) => ({ m: q.m, t: T.starts(T.line(t, v).measures[q.m])[q.i] }), end = to && at(to), was = end && T.clefAt(t, v, end.m, end.t), k = Object.keys(T.CLEFS)[R(6)], { m, t: from } = at(a);
+    if (!T.setClef(t, k, v, at(a), end || null)) return;
+    turned = true;
+    assert.deepEqual([T.clefAt(t, v, m, from), end && T.clefAt(t, v, end.m, end.t)], [k, was]);
+  }
   const OF = [[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [6, 4], [9, 8], [7, 8]], marks = Object.keys(K.MARKS);
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
   for (let r = 0; r < 100; r++) {
     // One staff and voice, or up to three staves, some with two.
     const all = T.newTune({ time: T.TIMES[R(11)].split('/').map(Number), key: R(13) - 6, measures: 4 }), lines = r % 2;
+    turned = false;
     for (let k = 0; k < 50; k++) {
       const v = R(T.count(all)), t = T.line(all, v);
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
@@ -145,7 +154,8 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
-        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)]), () => T.gather(t, a, b, [undefined, [5], [3], [7, 8]][R(4)]), () => T.gather(t, a, b), () => T.at(t, pos).tup && T.regroup(t, pos, OF[R(8)].slice(0, 1 + R(2)))][R(53)]();
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)]), () => T.gather(t, a, b, [undefined, [5], [3], [7, 8]][R(4)]), () => T.gather(t, a, b), () => T.at(t, pos).tup && T.regroup(t, pos, OF[R(8)].slice(0, 1 + R(2))),
+        () => turn(all, v, a, R(2) && T.next(t, b)), () => turn(all, v, a, R(2) && T.next(t, b))][R(55)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -163,7 +173,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
           }
           assert.equal(inside, null);
         });
-        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
+        assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n) || turned) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
         T.tidy(T.line(tidy, w));
       });
       // Nothing's left over that means nothing: a mark or a word on a rest, a slur, a slide or a tie to nowhere.
@@ -186,8 +196,8 @@ test('hundreds of changes at random, on one staff or several, always leave measu
           }
         });
       }
-      // Words are on a staff there is, in the time there is; and only a change is said to be one.
-      all.measures.forEach((M, q) => (M.texts || []).forEach((x) => assert.ok(x.t < T.cap(all, q) && T.headOf(all, x.v || 0) === (x.v || 0) && (x.v || 0) < T.count(all), JSON.stringify(x))));
+      // Words and clefs are on a staff there is, in the time there is; and only a change is said to be one.
+      all.measures.forEach((M, q) => T.TIMED.flatMap((what) => M[what] || []).forEach((x) => assert.ok(x.t < T.cap(all, q) && T.headOf(all, x.v || 0) === (x.v || 0) && (x.v || 0) < T.count(all), JSON.stringify(x))));
       T.settle(tidy);
       assert.deepEqual(all, tidy);
       toXML(all);
