@@ -9,6 +9,7 @@ import * as tunes from '/notation/store.js';
 import { toXML } from '/notation/xml.js';
 import { inShort } from '/notation/staves.js';
 import { sameTune } from '/notation/from.js';
+import { finder } from '/notation/search.js';
 import { sync } from './sync.js';
 
 let list = null;                  // Kyle's tunes, the last one changed first
@@ -44,9 +45,9 @@ export async function pickTune() {
     const dlg = h('dialog', { class: 'pickdlg', 'aria-label': 'Notation Station', onclose: () => { dlg.remove(); refill = () => {}; resolve(got); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } },
       h('div', { class: 'bar' }, name, search, h('button', { onclick: () => dlg.close() }, 'Cancel')), ul);
     refill = () => {
-      const q = search.value.trim().toLowerCase();
+      const found = finder(search.value);
       name.hidden = !(search.hidden = list.length < 9);
-      ul.replaceChildren(...(list.length ? list.filter((r) => r.tune.title.toLowerCase().includes(q)).map((r) => h('li', {},
+      ul.replaceChildren(...(list.length ? list.filter((r) => found(r.tune)).map((r) => h('li', {},
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); got = fileOf(r); dlg.close(); } },
           h('span', {}, r.tune.title || 'Untitled'), h('small', {}, inShort(r.tune).replaceAll(' ', '\u00a0')))))
         : [h('li', {}, sync.getStatus() === 'syncing' ? 'Loading…' : h('a', { href: '/studio/notation/' }, 'No tunes yet'))]));

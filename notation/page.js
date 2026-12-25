@@ -12,6 +12,7 @@ import { inShort, newRhythm } from './staves.js';
 import { store } from './store.js';
 import { unpack } from './link.js';
 import { openFiles, openPasted, welcome, KINDS } from './open.js';
+import { finds } from './find.js';
 
 const main = document.getElementById('main');
 const tunes = store('mwm-tunes');
@@ -29,20 +30,21 @@ function list(all, said = '') {
   /* Gone at once, and back again if that wasn't meant. */
   const remove = async (r, li) => {
     await tunes.remove(r.id);
+    all.splice(all.indexOf(r), 1);
     li.remove();
     news.replaceChildren(`Deleted ${r.tune.title || 'Untitled'} `, h('button', { type: 'button', onclick: async () => { await tunes.putAsIs(r); route(); } }, 'Undo'));
   };
-  const tile = (r) => {
+  const tile = (r, at) => {
     const name = r.tune.title || 'Untitled';
-    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune), h('strong', {}, name), h('small', {}, inShort(r.tune))),
+    const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune, at), h('strong', {}, name), h('small', {}, inShort(r.tune))),
       h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: () => remove(r, li) }, '×'));
     return li;
   };
-  main.replaceChildren(news, h('ul', { class: 'tiles' },
-    h('li', { class: 'begin' }, [['new', 'New tune'], ['rhythm', 'New rhythm']].map(([to, name]) => h('a', { class: 'tile new', href: `#${to}` }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name)))),
-    all.sort((a, b) => b.updated - a.updated).map(tile)),
-  h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
-    all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
+  const begin = h('li', { class: 'begin' }, [['new', 'New tune'], ['rhythm', 'New rhythm']].map(([to, name]) => h('a', { class: 'tile new', href: `#${to}` }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name))));
+  const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
+  main.replaceChildren(news, find, tiles,
+    h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
+      all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
 }
 
 /* Tunes from files or the clipboard (open.js): one is opened, and more go on the list. */

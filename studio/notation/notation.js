@@ -9,6 +9,8 @@ import { editor } from '/notation/editor.js';
 import { newTune } from '/notation/tune.js';
 import { inShort, newRhythm } from '/notation/staves.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
+import { finds } from '/notation/find.js';
+import { mini } from '/notation/mini.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
@@ -40,6 +42,10 @@ function list(all) {
   document.body.classList.remove('editing');
   document.title = 'Notation Station · Studio';
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
+  const ul = h('ul', { class: 'nt-list' });
+  const row = ({ r, at }) => h('li', { dataset: { id: r.id } },
+    h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled'), at.from ? mini(r.tune, at) : '', h('small', {}, inShort(r.tune))),
+    confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
@@ -47,9 +53,7 @@ function list(all) {
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),
-    h('ul', { class: 'nt-list' }, all.sort((a, b) => b.updated - a.updated).map((r) => h('li', { dataset: { id: r.id } },
-      h('a', { href: `#${r.id}` }, r.tune.title || 'Untitled', h('small', {}, inShort(r.tune))),
-      confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); })))));
+    finds(all.sort((a, b) => b.updated - a.updated), (some) => ul.replaceChildren(...some.map(row))), ul);
   news = '';
 }
 

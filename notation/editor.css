@@ -179,6 +179,13 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-view .ns-tools .ns-play { min-width: 120px; }
 .ns-view .ns-tools > span .ns-rate { min-width: 76px; }
 
+/* The box over a list of tunes (find.js). */
+.finds { margin: 0 0 16px; }
+.finds .find { box-sizing: border-box; width: 100%; max-width: 420px; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: #2F4A3A; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.finds .find:focus { outline: 2px solid #2F4A3A; }
+.finds p { margin: 14px 0 0; color: #5B6B5F; }
+.finds p:empty { display: none; }
+
 /* The box to share it from (share.js). */
 .ns-share { box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); border: 0; border-radius: 22px; padding: 52px 22px 22px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
 .ns-share[open] { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; }

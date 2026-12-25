@@ -65,7 +65,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   to copy, send or print, a picture, an MP3, the MusicXML file and the ABC. `view.js` is a tune someone shared: to read,
   play at any speed and print.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
-  copied, on both pages.
+  copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -154,6 +154,14 @@ Share.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
   knows. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
   and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
+
+## Finding a tune
+
+With more than eight tunes, a box over the list finds them by their title, who wrote them, their words,
+or their key and time signature ("dorian", "6/8"). Two or more notes find the tunes with those in a row,
+wherever they are, and show them there, in blue: letters (D F# A; just F is sharp or not), do re mi, or
+how a rhythm is said (du du-de du, ta ti-ti ta). Barlines don't stop them, a note that's tied over is
+one, and a rest stops only a rhythm. The box that the studio's other tools pick a tune in looks the same way.
 
 ## For teaching
 
@@ -300,5 +308,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-chords`, `-abc`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is
-what they share.
+`-tab`, `-chords`, `-abc`, `-search`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
+`tests/notation-page.mjs` is what they share.
