@@ -488,7 +488,7 @@ test('on an iPad: the Form row and Marks take turns; signs, a double bar, and an
   const now = () => p.locator('.ns-here select, .ns-here input').evaluateAll((l) => l.map((x) => x.value));
   const menu = () => p.tap('summary:text-is("From here")');
   await menu();
-  assert.deepEqual(await now(), ['2 major', '4/4', '100']);
+  assert.deepEqual(await now(), ['2 major', '4/4', '100', 'treble']);
   await p.selectOption('[aria-label="Key from here"]', '-1 major');
   await p.selectOption('[aria-label="Time signature from here"]', '3/4');
   await p.fill('[aria-label="Tempo from here"]', '66');
@@ -498,18 +498,18 @@ test('on an iPad: the Form row and Marks take turns; signs, a double bar, and an
   assert.deepEqual([tune.time, music(tune).slice(2, 5)], [[4, 4], ['F5:192', 'G5:144~', 'G5:48 r:48 r:48']]);
   // Its row over the music still says how the tune starts, and it says how it goes wherever he is.
   assert.deepEqual(await Promise.all(['Key', 'Time signature', 'Tempo'].map((x) => p.inputValue(`[aria-label="${x}"]`))), ['2 major', '4/4', '100']);
-  assert.deepEqual(await now(), ['-1 major', '3/4', '66']);
+  assert.deepEqual(await now(), ['-1 major', '3/4', '66', 'treble']);
   await press('left');
-  assert.deepEqual(await now(), ['2 major', '4/4', '100']);
+  assert.deepEqual(await now(), ['2 major', '4/4', '100', 'treble']);
   await press('right', 'right');
-  assert.deepEqual(await now(), ['-1 major', '3/4', '66']);
+  assert.deepEqual(await now(), ['-1 major', '3/4', '66', 'treble']);
   // No tempo, or the key it was, is no change any more; the piano spells as the key there does.
   await press('left');
   await menu();
   await p.fill('[aria-label="Tempo from here"]', '');
   await p.press('[aria-label="Tempo from here"]', 'Enter');
   await p.selectOption('[aria-label="Time signature from here"]', '4/4');
-  assert.deepEqual(await now(), ['-1 major', '4/4', '100']);
+  assert.deepEqual(await now(), ['-1 major', '4/4', '100', 'treble']);
   await p.tap('.ns-piano [aria-label="A4 sharp"]');
   tune = await kept(p);
   assert.equal(music(tune)[3], 'Bb4:192');
