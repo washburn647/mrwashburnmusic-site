@@ -8,8 +8,10 @@ each instrument round a rug, as big as its slider, playing while its recording h
 pick Musician Maker's animals or the Music Library's stick figures, as the library does (it
 starts as the library's pick, or the homepage's side). Below, the tune's form and chords follow
 along, and its sheet music if Kyle added it, with the measure being played lit. Tapping a pass of
-the form or a measure goes there. Jam, Chords and Sheet music each turn on and off. What's shown
-is kept on the device; nothing else is kept or sent (only the site's counts, `assets/count.js`).
+the form or a measure goes there. Jam, Chords and Sheet music each turn on and off. Whoever's playing
+along can pick their instrument over the sheet music, for tab under it (or a recorder's or a tin whistle's
+fingerings), lit as it plays too; and it opens in Notation Station, to print it or go round one measure.
+What's shown is kept on the device; nothing else is kept or sent (only the site's counts, `assets/count.js`).
 
 - `oldtime.json`: the tunes (`clean.js` says what a tune holds, and checks it). The page reads
   what Kyle publishes (`/api/live/oldtime.json`) ahead of it.
@@ -34,7 +36,9 @@ is kept on the device; nothing else is kept or sent (only the site's counts, `as
   each part's phrases on lines of their own, a chord as wide as its beats, a measure of its own
   length marked with its beats, and a little gap before each time through the tune.
 - `sheet.js`: the sheet music, drawn by OpenSheetMusicDisplay (`/lesson/vendor`), its measure lit.
-  Measures are counted as players count them: a pickup isn't one.
+  Measures are counted as players count them: a pickup isn't one. A tune that came from Notation Station,
+  and any with a tab or fingerings, is drawn the way it is there (`notation/draw.js`), as fast as the
+  recording. An old-time banjo is tuned for the key.
 
 ## Adding a tune (in the studio, `/studio/oldtime/`)
 

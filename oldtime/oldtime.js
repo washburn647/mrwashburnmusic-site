@@ -6,8 +6,8 @@
    (sheet.js).
    The tunes are what Kyle publishes from the studio (/api/live/oldtime.json), or else the repo's
    oldtime.json (clean.js has their shape); the studio's Try opens the page with Kyle's draft
-   (?try, kept on his device). What is shown (animals, chords, sheet music) is kept on the
-   device; nothing else is kept or sent, but the site's counts (assets/count.js). */
+   (?try, kept on his device). What is shown (animals, chords, sheet music, and which instrument it has
+   tab for) is kept on the device; nothing else is kept or sent, but the site's counts (assets/count.js). */
 
 import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, TRY, cleanOldTime, fileSrc } from './clean.js';
 import { measures, barTimes, beatList, where, beatAt, beatOf, scoreMap } from './timing.js';
@@ -333,7 +333,7 @@ async function loadSheet() {
     const xml = await r.text();
     if (tune !== t) return;
     const { sheet } = await import('./sheet.js');
-    const view = await sheet($('sheet'), xml);
+    const view = await sheet($('sheet'), xml, { tune: t, as: views.as, picked: (is) => { views.as = is; keepViews(); } });
     if (tune !== t) { view.destroy(); return; }
     sheetView = view;
     plan.at = { m: -2 };

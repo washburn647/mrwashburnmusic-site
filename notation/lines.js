@@ -64,12 +64,13 @@ function setFrets(osmd, tune) {
 }
 /* Once a tab's drawn: the word TAB is made for six strings, so on three or four it's smaller; each
    measure has a barline at its start as well, on top of the one before; and how it's tuned is smaller
-   than other words, and starts where the music does. */
+   than other words, and starts where the music does, or after a repeat sign there. */
 function trimTabs(osmd, tune) {
   const list = staves(tune), all = rows(tune);
   osmd.GraphicSheet.MusicPages[0].MusicSystems[0].StaffLines.forEach((line, i) => {
     const says = all[i].tab && line.AbstractExpressions[0]?.label?.SVGNode?.querySelector('text');
-    if (says) for (const [k, x] of Object.entries({ x: line.PositionAndShape.AbsolutePosition.x * 10 + 2, 'font-size': '14px' })) says.setAttribute(k, x);
+    const from = tune.measures[0].rs ? osmd.GraphicSheet.MeasureList[0][i].stave.getNoteStartX() : line.PositionAndShape.AbsolutePosition.x * 10 + 2;
+    if (says) for (const [k, x] of Object.entries({ x: from, 'font-size': '14px' })) says.setAttribute(k, x);
   });
   [...osmd.container.querySelectorAll('.staffline')].forEach((el, j) => {
     const { k, tab } = all[j % all.length], by = tab && Math.min(1, (strings(list[k].tab).length * 13 - 6) / 57);

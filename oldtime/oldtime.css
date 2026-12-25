@@ -187,6 +187,9 @@ main { max-width: 1000px; margin: 0 auto; padding: 4px 16px 56px; }
 
 /* The sheet music, its measure lit. */
 .sheet { margin-top: 16px; }
+.sheet-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.sheet-bar :is(select, button) { max-width: 100%; min-height: 42px; padding: 8px 16px; border: 0; border-radius: 999px; background: #fff; color: inherit; box-shadow: inset 0 0 0 2.5px var(--wood); font: 500 16px "Fredoka", sans-serif; cursor: pointer; }
+.sheet-bar :is(select, button):hover { background: #EFE2C6; }
 .sheet-music { position: relative; padding: 8px; border-radius: 20px; background: #fff; box-shadow: 0 4px 0 rgba(90, 58, 34, .12); overflow: hidden; }
 .sheet-music .lit { position: absolute; border-radius: 8px; background: rgba(233, 180, 76, .32); box-shadow: inset 0 0 0 2px rgba(233, 180, 76, .8); pointer-events: none; transition: left .12s, top .12s, width .12s, height .12s; }
 .oops { font-size: 28px; text-align: center; }
