@@ -106,6 +106,21 @@ test('chords are read as people type them', () => {
   for (const bad of ['H', 'Dx', '7', 'D/']) assert.equal(T.chordOf(bad), null, bad);
 });
 
+test('the notes of a chord are each on a line of their own: of two that land on one, one’s spelled another way', () => {
+  const say = (e) => e.p.map((x) => 'CDEFGAB'[x.n % 7] + ({ '-2': 'bb', '-1': 'b', 1: '#', 2: '##' }[x.a] || '')).join(' ');
+  const as = (key, ...keys) => say(T.apart({ p: keys.map((k) => T.spell(k, key)) }));
+  assert.deepEqual([as(0, 60, 63, 64, 67), as(2, 60, 61), as(0, 60, 61, 62), as(0, 60, 61, 62, 63, 64)], ['C D# E G', 'C Db', 'B# C# D', 'B# C# D Eb Fb']);
+  assert.equal(say(T.apart({ p: [n('B4'), n('Bb4'), n('B4')] })), 'A# B', 'and one that’s there twice is one');
+  assert.deepEqual(T.apart({ p: [n('Eb4'), n('E4'), n('G4')], fing: ['1', '', '3'], str: [4, 3] }), { p: [n('D#4'), n('E4'), n('G4')], fing: ['1', '', '3'], str: [4, 3, 0] });
+  const cluster = T.apart({ p: [60, 61, 62, 63, 64, 65, 66, 67, 68].map((k) => T.spell(k, 0)) }).p;
+  assert.ok(cluster.length > 6 && cluster.every((x, k) => !k || x.n > cluster[k - 1].n));
+  // In another key, a double sharp that would be a triple one is the next letter, where there can be a note already.
+  const t = T.newTune({ key: 0, measures: 1 });
+  T.write(t, { m: 0, i: 0 }, { d: 48, p: [{ ...n('C5'), a: 2 }, n('Db5')] });
+  T.transpose(t, 7);
+  assert.equal(say(t.measures[0].ev[0]), 'D Eb');
+});
+
 test('hundreds of changes at random, on one staff or several, always leave measures full and triplets whole', () => {
   let seed = 7;
   const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
@@ -164,6 +179,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
           // Every note's as long as it's written, or in a tuplet so much faster, to the nearest tick; and a tuplet has as many of a note as it says.
           let inside = null, sum = 0;
           for (const e of M.ev) {
+            assert.ok(e.p.every((x, j) => !j || x.n > e.p[j - 1].n), JSON.stringify(e.p));
             assert.equal(!!e.tup && !T.groupStarts(e), !!inside);
             if (T.groupStarts(e)) { inside = T.ratio(e); sum = 0; }
             const [x, y] = inside || [1, 1];

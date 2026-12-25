@@ -53,6 +53,7 @@ W:The sugar runs`);
 test('lengths, chords of notes, octaves, and accidentals that last to the barline', () => {
   const tune = read('X:1\nM:4/4\nL:1/8\nK:C\nC C2 C/C/ C3/2C/2 z C|[CEG]2 [C2E2]2 z2|_B,2 ^F2 F2 =F2 | f,2 c\'2 z4|');
   assert.deepEqual(music(tune), ['C4:24 C4:48 C4:12 C4:12 C4:36 C4:12 r:24 C4:24', 'C4+E4+G4:48 C4+E4:96 r:48', 'Bb3:48 F#4:48 F#4:48 F4:48', 'F4:48 C6:48 r:96']);
+  assert.deepEqual(music(read('X:1\nM:4/4\nL:1/4\nK:C\n[C_E=EG]2 [CEEG]2|')), ['C4+D#4+E4+G4:96 C4+E4+G4:96'], 'a line has one note on it');
   // Without an L:, a note is a sixteenth in a short measure and an eighth in others.
   assert.deepEqual([music(read('X:1\nM:2/4\nK:C\nC4 D4|')), music(read('X:1\nM:6/8\nK:C\nC3 D3|'))], [['C4:48 D4:48'], ['C4:72 D4:72']]);
 });

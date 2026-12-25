@@ -44,6 +44,7 @@ test('a bit off the beat, or always late; two at once; swung; and where he began
   assert.equal(got(play(tune, (x) => ({ ...x, on: x.on + 8, off: x.off + 8 }))).says, says);
   assert.equal(got(play(tune, (x) => ({ ...x, on: x.on - 4, off: x.off - 4 }))).says, says);
   assert.equal(got(play('F4 0 90, A4 2 88, D5 96 90, D5 98 10')).says, 'F4+A4:96 D5:96', 'and a tap that bounced is one');
+  assert.equal(got(play('E4 0 90, Eb4 1 90, G4 96 90')).says, 'D#4+E4:96 G4:96', 'two keys next to each other, each on its own line');
   const swung = got(play('D5 0 30, B4 32 14, A4 48 30, B4 80 14, D5 96 30, E5 128 14, D5 144 40'));
   assert.deepEqual([swung.says, swung.swung], ['D5:24 B4:24 A4:24 B4:24 D5:24 E5:24 D5:48', true]);
   assert.equal(got(play('D5 0 30, B4 32 14, A4 48 30, B4 80 14, D5 96 90'), { can: { threes: true } }).says, 'D5:323 B4:163 A4:323 B4:163 D5:96', 'unless he says they’re triplets');

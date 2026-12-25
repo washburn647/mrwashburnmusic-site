@@ -157,9 +157,9 @@ ${part('P0', 2, treble, '<transpose><diatonic>-1</diatonic><chromatic>-2</chroma
 ${part('P1', 0, '', '', '<note><unpitched/><duration>4</duration></note>')}
 ${part('P2', 0, `<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>`, '',
     note('C5', 1, { s: 1 }) + note('E5', 1, { s: 1, more: '<chord/>' }) + note('D5', 1, { s: 1, of: ' print-object="no"' }) + note('E5', 2, { s: 1 }) + back(4) + '<forward><duration>2</duration></forward>' + note('A4', 2, { v: 2, s: 1 }) + back(2) + note('F4', 1, { v: 3, s: 1 })
-    + back(3) + note('C3', 1, { v: 5, s: 2 }) + note('B3', 1, { v: 5, s: 2, more: '<cue/>' }) + note('G2', 2, { v: 5, s: 2 }))}
+    + back(3) + note('C3', 1, { v: 5, s: 2 }) + note('B3', 1, { v: 5, s: 2, more: '<cue/>' }) + note('G2', 2, { v: 5, s: 2 }) + note('G#2', 2, { v: 5, s: 2, more: '<chord/>' }))}
 ${part('P3', 0, treble, '<transpose><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>', note('E4', 4))}</score-partwise>`);
-  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'B4:192', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2:96', 'E3:192']);
+  assert.deepEqual(lines(other.tune), ['E4:96 C5:96', 'B4:192', 'C5+E5:48 r:48 E5:96', 'r:96 A4:96', 'C3:48 r:48 G2+Ab2:96', 'E3:192'], 'and two notes on one line of a chord are on two');
   assert.deepEqual([other.tune.key, other.tune.name, other.tune.lines], [0, 'Clarinet', [{ name: 'Drums', rhythm: true, hit: 'conga' }, { name: 'Piano' }, { voice: 2 }, { clef: 'bass', brace: true }, { clef: 'treble8', name: 'Guitar', sound: 'guitar' }]]);
   assert.deepEqual(other.lost.sort(), ['a third voice on a staff', 'cue notes', 'the instrument’s transposition']);
   await done(p);

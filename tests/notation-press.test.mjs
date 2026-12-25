@@ -174,6 +174,39 @@ test('a press on one that moves along selects from there, and one that doesn’t
   await done(p);
 });
 
+test('what’s typed is kept before a press somewhere else, which is still on what he pressed', async () => {
+  const p = await open(tuneOf('C4:48 E4:48 G4:48 B4:48 C4:24 D4:24 E4:24 F4:24 G4:48 A4:48 C5:96 r:48 r:48 C5:192'));
+  const head = (k) => p.$$eval('.ns-sheet .vf-notehead', (l, i) => { const r = l[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);
+  // Up two notes, and no more than one before what was typed can have been kept.
+  const drag = async (k) => { const [x, y] = await head(k); await p.mouse.move(x, y); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.move(x, y - 5); await p.mouse.move(x, y - 10); await p.mouse.up(); await shut(p); };
+  const bars = async () => music(await mine(p)).slice(0, 5);
+  // Five in the time of four, before the note he drags.
+  await p.mouse.click(...await head(4));
+  await type(p, '; 5');
+  await drag(8);
+  assert.deepEqual((await bars())[1], '5:4[C4:19 r:19 r:20 r:19 r:19] B4:48 A4:48');
+  await type(p, 'Control+z Control+z');
+  assert.deepEqual((await bars())[1], 'C4:24 D4:24 E4:24 F4:24 G4:48 A4:48', 'what was typed came first, and each is undone by itself');
+  // The notes after another time signature are somewhere else, so a press there is only to be done typing.
+  await press(p, 'timesignature');
+  await type(p, '3 / 4');
+  await drag(8);
+  assert.deepEqual(await bars(), ['C4:48 E4:48 G4:48', 'B4:48 C4:24 D4:24 E4:24 F4:24', 'G4:48 A4:48 C5:48~', 'C5:48 r:48 r:48', 'C5:144~']);
+  await type(p, 'Control+z');
+  await settled(p);
+  await press(p, 'timesignature');
+  await type(p, '3 / 4');
+  await drag(1);
+  assert.deepEqual((await bars()).slice(0, 2), ['C4:48 G4:48 G4:48', 'B4:48 C4:24 D4:24 E4:24 F4:24'], 'but not one that’s where it was');
+  // And from one box to another.
+  await press(p, 'timesignature');
+  await type(p, '4 / 4');
+  await p.mouse.click(...await spot(p, 'clef'));
+  await p.waitForSelector('.ns-box.clefs');
+  assert.deepEqual([(await mine(p)).time, await now(p)], [[4, 4], 'Treble']);
+  await done(p);
+});
+
 test('a rhythm or a drum set has only a time to press on, and an activity has nothing', async () => {
   const p = await open(tuneOf('F4:48 F4:48 F4:96', { key: 2, rhythm: true }));
   assert.equal(await p.locator('.ns-sheet .vf-keysignature').count(), 0);

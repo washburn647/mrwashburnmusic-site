@@ -5,7 +5,7 @@
    rhythm against how usual that rhythm is, all of it together: a sixteenth or a triplet has to be
    plainly there. If he's always a little early or late (or the sound is, on its way to him), that's
    found and taken off first. */
-import { cap, full, phase, compound, timeAt, pace, valueOf, restsFor, midi } from './tune.js';
+import { cap, full, phase, compound, timeAt, pace, valueOf, restsFor, midi, apart } from './tune.js';
 import { SWING } from './perform.js';
 
 /* How far off a note can be expected to be: so many milliseconds, and so much of a beat. */
@@ -133,7 +133,7 @@ function spell(list, beats, tune, from) {
     if (next - at < 2 * b.beat) end = next;
     // In order from the lowest, as everything a note has for each of its pitches is.
     const order = p.map((_, j) => j).sort((x, y) => midi(p[x]) - midi(p[y]));
-    return { at, end, p: order.map((j) => p[j]), str: order.map((j) => str[j]) };
+    return { at, end, ...apart({ p: order.map((j) => p[j]), str: order.map((j) => str[j]) }) };
   });
   return asWritten(notes, beats, tune, from);
 }

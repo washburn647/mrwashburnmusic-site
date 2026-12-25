@@ -14,7 +14,7 @@ import { h } from './parts.js';
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
     follow: the editor's, and pen and tuplets, what writing frets and those needs of it; hear(m) plays a measure; anew(m) is told when the
     key, time or tempo is another one, from measure m. Returns { chord(at), text(at),
-    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), clef(at), key(at), time(at), tempo(at), lay, el }, at being { m, t }, a time
+    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), clef(at), key(at), time(at), tempo(at), lay, done, el }, at being { m, t }, a time
     in a measure (and for text its staff's first line, v, or for a tuplet its line), or one of what the page has as its signs, and for words, fingers and frets a place in
     the tune's line v. s: the string, 1 the top line. chord(at, true) leaves an iPad's keyboard away until
     he taps what's written: idle, till then, is what a key goes to (when it's a box to type in) and what closes it. */
@@ -396,6 +396,8 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
     fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },
     clef: (at) => start(clef, at), key: (at) => start(key, at), time: (at, quiet) => start(time, at, quiet), tempo: (at, quiet) => start(tempo, at, quiet),
     lay: () => open?.lay(), get el() { return open?.el; },
+    /* He's gone on to something else: what's typed is kept, if it can be. */
+    done() { open?.keep(null, true); },
     /* The box, while it's open with nothing typed in it yet. */
     get idle() {
       const b = open;

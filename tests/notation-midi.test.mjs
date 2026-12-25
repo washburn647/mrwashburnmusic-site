@@ -127,6 +127,7 @@ test('what a file doesn’t say is worked out: the pickup, the key, the clef, an
   const named = (text, more = []) => music(read(file([[0, time(4, 4)]], heard([...run(text), ...more])))).join(' | ').replaceAll(':48', '');
   assert.equal(named('72:1 73:1 74:1 76:1 77:1 78:1 79:1 72:1 79:4'), 'C5 C#5 D5 E5 | F5 F#5 G5 C5 | G5:192');
   assert.equal(named('72:1 71:1 70:1 69:1 72:1 69:1 67:1 65:1 64:4'), 'C5 B4 Bb4 A4 | C5 A4 G4 F4 | E4:192');
+  assert.equal(named('63:4', [[0, 4, 64], [0, 4, 67]]), 'D#4+E4+G4:192', 'two that would be on one line');
 });
 
 test('a piano on two tracks is one part with two staves, and one that’s all on one track is shared between two hands', () => {

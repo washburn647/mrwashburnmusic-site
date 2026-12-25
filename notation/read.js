@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, putTimed, settle, starts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, apart, putTexts, putTimed, settle, starts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
 import { MARKS, DYNAMICS, marksFrom } from './marks.js';
 import { NAMES } from './names.js';
@@ -175,7 +175,7 @@ function readPart(part, lost) {
         if (q && fingerOf(x)) q.f = fingerOf(x);
         if (q && out.clefs.get(staff) === TAB) q.on = [num(x, 'technical > string'), num(x, 'technical > fret')];
         const tie = !!x.querySelector('tie[type="start"]'), with1 = chord && notes.at(-1);
-        if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n && y.id === q.id)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } join(x, with1, L); continue; }
+        if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n && y.a === q.a && y.id === q.id)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } join(x, with1, L); continue; }
         const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x) };
         if (L.graces.length) e.grace = L.graces.splice(0);
         join(x, e, L);
@@ -431,6 +431,7 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
     const to = (q) => shift(q, steps, semis);
     for (const L of lines.values()) for (const e of L.bars.flat()) { e.p = e.p.map(to); if (e.grace) e.grace = e.grace.map(to); }
   }
+  for (const { lines } of pitched) for (const L of lines.values()) L.bars.flat().forEach(apart);
   // The staves, from the top, and up to two voices on each, the second only if it has notes.
   const staves = read.flatMap((part) => Array.from({ length: part.staves }, (_, k) => {
     const staff = String(k + 1), sung = (notes) => notes?.some((e) => e.p.length);

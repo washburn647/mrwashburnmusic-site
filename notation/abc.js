@@ -295,7 +295,7 @@ export function fromABC(text, long = null) {
         if (all === '-') tied = true; else if (finger !== undefined) { if (/^[0-5]$/.test(finger)) fingers.push(finger); else decorate(finger); } else if (letter) {
           const q = pitch(bent, letter, octave);
           len ||= lengthOf(...long);
-          if (!p.some((y) => y.n === q.n)) p.push(q);
+          if (!p.some((y) => y.n === q.n && y.a === q.a)) p.push(q);
         }
       }
       if (!p.length) return;

@@ -1159,6 +1159,31 @@ export function shift({ n, a }, steps, semis) {
   return Math.abs(as.a) <= 2 ? as : other.sort((x, y) => Math.abs(x.a) - Math.abs(y.a))[0];
 }
 
+/** Puts each of a note's pitches on a line or space of its own, from the lowest, where two have landed on one (B flat and B): one's
+    spelled another way (A sharp and B). One that can't be, among seven in a row or more, is left out. What the note (e) has for each of
+    them, its finger or its string, goes with it. */
+export function apart(e) {
+  if (e.p.every((x, k) => !k || x.n > e.p[k - 1].n)) return e;
+  const all = e.p.map((x, k) => ({ x, k })).filter(({ x }, k) => e.p.findIndex((y) => y.n === x.n && y.a === x.a) === k).sort((u, w) => midi(u.x) - midi(w.x));
+  // The best way so far for each line the last one can be on.
+  let ways = [{ last: -1, cost: 0, list: [] }];
+  for (const { x, k } of all) {
+    const best = new Map(), add = (way) => { if (!(best.get(way.last)?.cost <= way.cost)) best.set(way.last, way); };
+    for (const { last, cost, list } of ways) {
+      add({ last, cost: cost + 100, list });
+      for (const by of [0, -1, 1, -2, 2]) {
+        const n = x.n + by, a = midi(x) - midi({ n, a: 0 });
+        if (n > last && Math.abs(a) <= 2) add({ last: n, cost: cost + a * a + (by ? 0.5 : 0), list: [...list, { k, x: { ...x, n, a } }] });
+      }
+    }
+    ways = [...best.values()];
+  }
+  const { list } = ways.reduce((a, b) => (b.cost < a.cost ? b : a));
+  for (const what of ['fing', 'str', 'on']) if (e[what]) e[what] = list.map(({ k }) => e[what][k] ?? EACH[what]);
+  e.p = list.map(({ x }) => x);
+  return e;
+}
+
 /* The key each measure is in, and the one it will be in when the tune's in another; and steps(m, by), how many
    letters it is to that, going by so many semitones. */
 function toKey(tune, key) {
@@ -1183,7 +1208,7 @@ export function moveTo(tune, key, by) {
   const { keys, steps } = toKey(tune, key), lines = pitched(tune);
   tune.measures.forEach((M, m) => {
     const k = steps(m, by), { to } = keys[m], mode = modeAt(tune, m);
-    for (const L of lines) for (const e of L.measures[m].ev) repitched(e, (x) => shift(x, k, by));
+    for (const L of lines) for (const e of L.measures[m].ev) { repitched(e, (x) => shift(x, k, by)); apart(e); }
     for (const c of M.chords) {
       c.name = c.name.replace(/^([A-G])([#b]?)|\/([A-G])([#b]?)$/g, (all, r, ra, b, ba) => {
         const x = shift({ n: 28 + 'CDEFGAB'.indexOf(r || b), a: { '#': 1, b: -1 }[ra || ba] || 0 }, k, by);

@@ -1160,6 +1160,19 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* To the line a press was on. */
   function take(s) { turn(s.v); s.v = v; }
+  /* Nothing's pressed on any more: the music is another now. */
+  function unpress() { clearTimeout(press?.hold); press = tapped = text = null; }
+  /* He's pressed on p, or on text: what he was typing is kept first, wherever that was. A tuplet can make p another of its measure's
+     notes, by count. Another time signature puts the notes after it in other measures: a press on one of those only ends the typing. */
+  function doneTyping(p) {
+    const bar = () => ({ ev: T.evOf(tune.measures[p.m], p.v) }), caps = () => tune.measures.map((M, m) => T.cap(tune, m));
+    const was = caps(), t = p && T.starts(bar())[p.i];
+    document.activeElement?.blur?.();
+    box.done();
+    const is = caps(), from = is.findIndex((x, m) => x !== was[m]), moved = (q) => from >= 0 && (q.m > from || (q.m === from && q.t >= is[from]));
+    if (text && moved(text)) text = null;
+    return p && !moved({ m: p.m, t }) ? { ...p, i: T.indexAt(bar(), t) } : null;
+  }
   function hold() {
     if (!press || press.does) return;
     text = null;
@@ -1171,12 +1184,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   area.addEventListener('pointerdown', (e) => {
     if (solo.on || e.button || !e.isPrimary || e.target.closest('.ns-box, .ns-callout, .ns-under')) return;
-    document.activeElement?.blur?.();
-    clearTimeout(press?.hold);
-    press = tapped = null;
+    unpress();
     text = job || e.target.dataset.grip ? null : textAt(e);
     const touch = e.pointerType === 'touch', end = e.target.dataset.grip;
-    const p = point(e, end || e.shiftKey || waiting() ? v : undefined), q = e.target === band && p?.v === v && target();
+    const p = doneTyping(point(e, end || e.shiftKey || waiting() ? v : undefined)), q = e.target === band && p?.v === v && target();
     if (!p || (job && p.v !== v)) { letGo(); refresh(); return; }
     press = { id: e.pointerId, touch, x: e.clientX, y: e.clientY, v: p.v, at: { m: p.m, i: p.i }, n: p.n, q,
       twice: tap && e.timeStamp - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < (touch ? 24 : 8) };
@@ -1215,6 +1226,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     }
     if (s.id !== e.pointerId) return;
     const p = point(e, s.v, s.dx, s.dy), dx = Math.abs(e.clientX - s.x), dy = Math.abs(e.clientY - s.y);
+    if (dx + dy) s.moved = true;
     if (dx + dy > 10) { clearTimeout(s.hold); text = null; }
     if (!p || s.does === 'done') return;
     if (!s.does && dx > 12 && dx > dy * 1.5 && !same(p, s.at)) {
@@ -1240,7 +1252,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     clearTimeout(s.hold);
     press = null;
     ghost.hidden = true;
-    const p = !s.does && !off && point(e, s.v);
+    // What was typed when he pressed may have moved the music since; it's still what he pressed on.
+    const p = !s.does && !off && (s.moved ? point(e, s.v) : { v: s.v, ...s.at, n: s.n });
     if (s.does || s.sign) tap = null;
     else if (p && s.touch) tapped = { ...s, p };
     else if (p) done(e, () => { if (!s.q) write({ ...s.at, n: p.n }); });
@@ -1472,6 +1485,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     }
     if (!does) return;
     e.preventDefault();
+    unpress();
     does();
   }
   document.addEventListener('keydown', keys);
@@ -1488,6 +1502,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   ready.catch(() => { root.dataset.drawn ||= ''; say('The music couldn’t be loaded. Check the connection and open it again.'); });
   function replace(other) {
     halt();
+    unpress();
     change(() => {
       for (const k of Object.keys(tune)) delete tune[k];
       Object.assign(tune, structuredClone(other));
