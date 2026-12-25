@@ -50,7 +50,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   `blocks.js`: what's along the bottom in place of the piano: the neck of the instrument a tab is for,
   and whole rhythms, a drum set's drums, or the few notes of an activity.
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
-  copy. `activity.js`: the box that makes one.
+  copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
@@ -251,6 +251,16 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
   whatever a change was made with, one that breaks a rule is taken back, and it says why (`wrong`).
 - How it's set up is kept with the tune (`task`), for the next time, and goes to Kyle's other devices with
   it, but isn't in the tune's own link, a file or ABC.
+- **By ear**, the first thing the box asks, has them write down the tune itself: all of it; its notes, with its
+  rhythm there on one line; or its rhythm, on one line in whole figures. The notes and rhythms that takes are always
+  out, and he can add more. He picks the measures they're shown: the first, to begin with, when there are more
+  than four. One they'd have no way to write (notes together, a note held over a barline, a triplet)
+  is always shown.
+  **Listen** (L) plays the tune, **Measure 3** (M) the measure the next note's for, or those that are selected,
+  and **Play mine** (P) what they have. The band's on the whole measure as it plays, so it doesn't give the rhythm away.
+  **Check** (Enter) marks each measure that has something in it: right when it sounds the same, however it's written, or
+  only its rhythm, or its notes. A mark goes when its measure is changed. The answer is in their copy's `task`, not its
+  music.
 - **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
   or all of them, or print them as a book without keeping any.
 

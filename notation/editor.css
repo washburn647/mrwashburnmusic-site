@@ -46,6 +46,11 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-marks div { margin: 0; background: #CFE0F2; border-radius: 8px; }
 /* What stays as it is in an activity. */
 .ns-stays div { background: #ECE8DC; }
+/* How the measures they wrote by ear are. */
+.ns-found div { background: #FADFBF; }
+.ns-found .right { background: #CDE6CB; }
+.ns-found span { position: absolute; top: calc(100% + 2px); left: 0; right: 0; font-size: 15px; font-weight: 600; line-height: 1.2; text-align: center; white-space: nowrap; color: #8A5A1C; }
+.ns-found .right span { color: #2F6B36; }
 .ns-grip { position: absolute; z-index: 1; width: 44px; height: 44px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50%; background: radial-gradient(circle, var(--blue) 8px, transparent 9px); box-shadow: none; touch-action: none; cursor: ew-resize; }
 .ns-band { background: #CFE0F2; border-radius: 8px; pointer-events: auto; touch-action: none; cursor: ns-resize; }
 .ns-line { background: #C46A5A; border-radius: 3px; animation: ns-blink 1.1s steps(1) infinite; }
@@ -200,6 +205,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns.few .ns-tools button { min-width: 46px; height: 50px; }
 .ns.few .ns-tools svg { height: 31px; max-width: 34px; }
 .ns.few .ns-tools .ns-play { min-width: 76px; }
+.ns-ears button { white-space: nowrap; }
 .ns.few .ns-piano, .ns.few .ns-neck, .ns.few .ns-blocks, .ns.few .ns-pads, .ns.few .ns-bars { flex: 1 0 100%; margin-top: 2px; }
 .ns.few .ns-piano .w { height: 126px; font-size: 18px; font-weight: 600; }
 .ns.few .ns-piano .b { height: 76px; }
@@ -303,6 +309,14 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-activity :is(textarea, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-activity textarea { padding: 10px 14px; resize: vertical; }
 .ns-activity :is(textarea, select):focus { outline: 2px solid #2F4A3A; }
+/* Eight to a line, as phrases go; a pickup has one to itself. */
+.ns-given { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.ns-given span, .ns-share-by .ns-given .long { grid-column: 1 / -1; }
+.ns-given span { margin: 4px 4px 0; font-size: 17px; }
+.ns-share-by .ns-given button { min-width: 0; min-height: 42px; padding: 0; }
+.ns-share-by .ns-given button[aria-pressed="true"] { background: #CFE0F2; }
+/* What there has to be stays pressed. */
+.ns-activity button[aria-pressed="true"]:disabled { opacity: 1; }
 .ns-pair { display: flex; gap: 10px; }
 .ns-pair > * { flex: 1 1 0; min-width: 0; }
 .ns-pair a { display: grid; place-items: center; min-height: 48px; border-radius: 12px; font-size: 17px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); color: inherit; text-decoration: none; }
@@ -385,6 +399,9 @@ body:has(> .ns-stage) { overflow: hidden; }
   .ns.few .ns-tools > .ns-bend { display: none; }
   .ns.few .ns-tools button { min-width: 0; flex: 1; }
   .ns.few .ns-tools .ns-play { min-width: 84px; }
+  .ns.few .ns-ears { gap: 4px; }
+  .ns.few .ns-ears > span { flex: 1 1 auto; }
+  .ns.few .ns-ears button { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
   .ns.few .ns-set .ns-menu:has(> .ns-look) { display: none; }
   /* A shared tune's: Play and how fast, and the rest under them. */
   .ns-view .ns-tools { flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }

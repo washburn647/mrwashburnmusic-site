@@ -8,20 +8,24 @@
      where Q is for rests), notes? (the only pitches there are, from the lowest: [{ n, a }]; any, when there's
      none), keep? (what's there already that stays: 'bars', the measures that have something in them, or
      'rhythm', all but which notes they are), size? (how many measures there are; as many as they like, when
-     it doesn't say), ask? (what to do, in words) }
-   and in a copy, kept: the measures of it that stay as they are. */
-import { beatOf, cap, compound, count, evOf, full, headOf, isBlank, isRest, keyAlter, keyAt, lastUsed, line, midi, next, onDrums, starts, topOf, within, addMeasure } from './tune.js';
-import { staves, staffOf, nothing } from './staves.js';
+     it doesn't say), ask? (what to do, in words),
+     hear? (they write down the tune, by ear: 'all'; 'notes', with its rhythm there to begin with; or 'rhythm',
+     only that, on one line), given? (then: the measures that are there already) }
+   and in a copy, kept: the measures of it that stay as they are; and answer: what they're to write down, a
+   measure at a time, which isn't in the copy's music. */
+import { beatOf, cap, compound, count, evOf, full, headOf, isBlank, isRest, keyAlter, keyAt, lastUsed, line, midi, next, onDrums, starts, tidy, topOf, within, addMeasure } from './tune.js';
+import { staves, staffOf, nothing, showRhythm } from './staves.js';
 import { inKit } from './sounds.js';
 import { eventsOf, figuresIn } from './blocks.js';
 
 /** The most measures, and characters of what to do. */
 export const MOST_BARS = 32, MOST_ASK = 300;
-const SINGLES = 'w h. h q. q e s', REST = 'Q', START = 4;     // START: how many measures a new one has
+const SINGLES = 'w h. h q. q e. e s', REST = 'Q', START = 4;     // START: how many measures a new one has
 const PITCH = { n: 34, a: 0 };
 
-/** The rhythms to choose from on a staff: [[its text, its events]]. */
-export const rhythmsOn = (tune, { rhythm }) => (rhythm ? figuresIn(tune) : [...SINGLES.split(' '), REST].map((text) => [text, eventsOf(text, PITCH)]).filter(([, [e]]) => e.len <= full(tune)));
+/** The rhythms to choose from on a staff: [[its text, its events]]. There's a dotted eighth only in a tune that has one. */
+export const rhythmsOn = (tune, { rhythm }) => (rhythm ? figuresIn(tune) : singles.filter(([text, [e]]) => e.len <= full(tune) && (text !== 'e.' || tune.measures.some((M) => [M.ev, ...(M.lines || [])].flat().some((x) => x.d === e.d && x.dots)))));
+const singles = [...SINGLES.split(' '), REST].map((text) => [text, eventsOf(text, PITCH)]);
 
 /* ---- Notes to choose from ---- */
 
@@ -34,19 +38,20 @@ export function setOn(tune, clef, steps) {
 }
 export const samePitches = (p, q) => p?.length === q?.length && p.every((x, k) => x.n === q[k].n && x.a === q[k].a);
 const byPitch = (p, q) => midi(p) - midi(q) || p.n - q.n;
+/* Each of them once, from the lowest. */
+const unique = (list) => [...new Map(list.map((x) => [`${x.n}.${x.a}`, { n: x.n, a: x.a }])).values()].sort(byPitch);
 /** Those a line of music has in it. */
-export function notesIn(tune, v) {
-  const all = new Map(line(tune, v).measures.flatMap((M) => M.ev.flatMap((e) => e.p)).map((x) => [`${x.n}.${x.a}`, { n: x.n, a: x.a }]));
-  return [...all.values()].sort(byPitch);
-}
+export const notesIn = (tune, v) => unique(line(tune, v).measures.flatMap((M) => M.ev.flatMap((e) => e.p)));
 
 /* ---- Setting one up ---- */
 
 /* The measures a line has something in. */
 const written = (tune, v) => tune.measures.flatMap((M, m) => (nothing(evOf(M, v)) ? [] : m));
-/** The one a tune has, or one to begin with for the staff line v is on: right for the tune as it is now. */
+/** The one a tune has, or one to begin with for the staff line v is on: right for the tune as it is now. One that has
+    only hear (and v and ask) gets what suits that. */
 export function taskFor(tune, v, was = tune.task) {
   const all = staves(tune), at = all.find((s) => s.v === (was ? was.v || 0 : headOf(tune, v))) || all[0], L = line(tune, at.v), used = written(tune, at.v);
+  if (was?.hear) return toHear(tune, at, was) || { ...taskFor(tune, at.v, null), ...(was.ask ? { ask: was.ask } : {}) };
   const there = rhythmsOn(tune, at), order = (some) => there.map(([text]) => text).filter((text) => some.has(text)).join(' ');
   const usual = at.rhythm ? (compound(tune) ? 'q. eee Q.' : 'q ee Q') : compound(tune) ? 'q. q e Q' : 'h q e Q';
   // What's written there already is there to use.
@@ -77,8 +82,128 @@ export function sized(tune, { size = Math.max(START, lastUsed(tune) + 2) }) {
   while (out.measures.length < size) addMeasure(out, out.measures.length);
   return out;
 }
-/** What stays as it is in someone's copy: the measures with something in them, when those do. */
-export const begun = (tune, task) => ({ ...task, kept: task.keep === 'bars' ? written(tune, task.v || 0) : [] });
+
+/* ---- Writing down what they hear ---- */
+
+/* What's heard in each measure of a line, however it's written: [[{ t, len, p (its pitches, as MIDI has them), on (it's held from
+   the measure before) }]]. */
+function heard(measures) {
+  let on = false;
+  return measures.map(({ ev }) => {
+    const out = [];
+    let t = 0;
+    for (const e of ev) {
+      if (isRest(e)) on = false;
+      else {
+        if (on && t) out.at(-1).len += e.len; else out.push({ t, len: e.len, p: e.p.map(midi).join(' '), on });
+        on = !!e.tie;
+      }
+      t += e.len;
+    }
+    return out;
+  });
+}
+/* The figures that make a rhythm, from t to the last of these notes; or null. dead: times there's no going on from. */
+function tiled(list, t, end, figures, dead = new Set()) {
+  if (!list.length) return [];
+  for (const [text, ev] of dead.has(t) ? [] : figures) {
+    let to = t;
+    const notes = ev.flatMap((e) => { const at = to; to += e.len; return isRest(e) ? [] : [[at, e.len]]; }), n = notes.length;
+    if (to > end || list[n]?.t < to || !notes.every(([at, len], k) => list[k]?.t === at && list[k].len === len)) continue;
+    const more = tiled(list.slice(n), to, end, figures, dead);
+    if (more) return [text, ...more];
+  }
+  dead.add(t);
+  return null;
+}
+/* What it takes to write each measure of a staff down: { with: its rhythms, notes: its pitches }; or null for one that can't
+   be, with what an activity has: it has notes together, or one that's held over a barline, or some other rhythm. */
+function takes(tune, at, hear) {
+  const L = line(tune, at.v), all = heard(L.measures), rhythm = at.rhythm || hear === 'rhythm', there = rhythmsOn(tune, { rhythm });
+  const single = (len) => there.find(([text, [e]]) => text !== REST && e.len === len)?.[0];
+  return L.measures.map(({ ev }, m) => {
+    const list = all[m], notes = ev.flatMap((e) => e.p);
+    if (!rhythm && ev.some((e) => e.p.length > 1)) return null;
+    if (hear === 'notes') return { with: [], notes };
+    if (list[0]?.on || ev.at(-1).tie) return null;
+    let t = 0;
+    const some = !list.length ? [] : !rhythm ? [...ev.flatMap((e) => { const before = isRest(e) && t < list.at(-1).t; t += e.len; return before ? [REST, single(e.len)] : []; }), ...list.map((x) => single(x.len))]
+      : beatOf(tune, m) === beatOf(tune) && compound(tune, m) === compound(tune) ? tiled(list, 0, cap(tune, m), there) : null;
+    return some?.every((x) => x) ? { with: some, notes } : null;
+  });
+}
+/* Some measures, and those that a note's held over into or from: they're given together, or not at all. */
+function joined(L, some) {
+  const all = new Set(some), held = (m) => L.measures[m].ev.at(-1).tie;
+  for (let m = 1; m < L.measures.length; m++) if (held(m - 1) && all.has(m - 1)) all.add(m);
+  for (let m = L.measures.length - 1; m > 0; m--) if (held(m - 1) && all.has(m)) all.add(m - 1);
+  return all;
+}
+/** For writing down what they hear, what there always is: { with: the rhythms it takes, notes: the pitches, given: the measures
+    that they couldn't write }. */
+export function needs(tune, { v = 0, hear, given = [] }) {
+  const at = staves(tune)[staffOf(tune, v)], all = takes(tune, at, hear), open = all.filter((x, m) => x && !given.includes(m));
+  return { with: open.flatMap((x) => x.with), notes: open.flatMap((x) => x.notes), given: joined(line(tune, v), all.flatMap((x, m) => (x ? [] : m))) };
+}
+/* A task for that; or null when there's nothing they could write. */
+function toHear(tune, at, was) {
+  const { v } = at, L = line(tune, v), hear = at.struck ? 'all' : was.hear, plain = at.rhythm || hear === 'rhythm', many = lastUsed(tune) + 1, must = needs(tune, { v, hear }).given;
+  // The beginning of a longer tune is there to start from.
+  const usual = hear === 'all' && !at.struck && many > 4 ? tune.pickup ? [0, 1] : [0] : [];
+  const some = (set) => heard(L.measures).some((list, m) => list.length && !set.has(m));
+  const given = [joined(L, [...must, ...(was.given || usual).filter((m) => m < many)]), must].find(some);
+  if (!given) return null;
+  const list = [...given].filter((m) => m < many).sort((a, b) => a - b), need = needs(tune, { v, hear, given: list }), there = rhythmsOn(tune, { rhythm: plain }).map(([text]) => text);
+  const task = { ...(v ? { v } : {}), with: there.filter((text) => need.with.includes(text) || was.with?.split(' ').includes(text)).join(' ') || there[0], size: many, hear };
+  const fits = (x) => (at.clef === 'drums' ? inKit(x) : within(L, x.n));
+  if (!plain && (was.notes || !was.with)) task.notes = unique(was.with ? [...was.notes.filter(fits), ...need.notes] : notesIn(tune, v));
+  if (list.length) task.given = list;
+  if (was.ask) task.ask = was.ask;
+  return task;
+}
+/** What they could write down by ear, of the staff line v is on: some of 'all', 'notes' and 'rhythm'. */
+export function hears(tune, v) {
+  const at = staves(tune)[staffOf(tune, v)];
+  return (at.struck ? ['all'] : ['all', 'notes', 'rhythm']).filter((hear) => toHear(tune, at, { hear }));
+}
+
+/** What someone begins with, from a tune as long as its task says: { tune, task }. What stays as it is in it is kept; and what
+    they're to write down isn't in it, but is in the task, as answer. */
+export function begun(tune, task) {
+  const { v = 0, hear, given = [] } = task, out = structuredClone(tune), L = line(out, v);
+  if (!hear) return { tune: out, task: { ...task, kept: task.keep === 'bars' ? written(tune, v) : [] } };
+  const answer = structuredClone(L.measures.map((M) => M.ev)), [first] = notesOf(answer);
+  L.measures.forEach((M, m) => {
+    if (given.includes(m)) return;
+    if (hear !== 'notes') M.ev = [{ len: cap(out, m), d: 0, dots: 0, p: [], full: true }];
+    // Its rhythm is all on the first note.
+    else for (const e of M.ev) if (!isRest(e)) { e.p = [{ ...first }]; for (const k of ['grace', 'slide', 'fing', 'str']) delete e[k]; }
+  });
+  tidy(L);
+  if (hear === 'rhythm') showRhythm(out, v, true);
+  return { tune: out, task: { ...task, kept: given, answer } };
+}
+const notesOf = (measures) => measures.flatMap((ev) => ev.flatMap((e) => e.p));
+/** What they're to write down, to hear: their copy, with that in it. */
+export function answered(tune, { v = 0, hear, answer }) {
+  const out = structuredClone(tune);
+  out.measures.forEach((M, m) => { if (v) M.lines[v - 1] = answer[m]; else M.ev = answer[m]; });
+  if (hear === 'rhythm') showRhythm(out, v, false);
+  return out;
+}
+/** How far they've got, for each measure: 'right'; 'rhythm' or 'notes' when only that is; 'none' when nothing's written there yet;
+    '' for anything else; and null for one that isn't theirs to write. It's right when it sounds the same, however it's written. */
+export function checked(tune, { v = 0, hear, answer, kept }) {
+  const flat = hear === 'rhythm' || staves(tune)[staffOf(tune, v)].rhythm, [theirs, mine] = [answer.map((ev) => ({ ev })), line(tune, v).measures].map(heard), first = midi(notesOf(answer)[0]);
+  const times = (list) => JSON.stringify(list.map(({ t, len, on }) => [t, len, on])), pitches = (list) => (flat ? '' : list.map((x) => x.p).join());
+  return theirs.map((list, m) => {
+    if (kept.includes(m)) return null;
+    const rhythm = times(list) === times(mine[m]), notes = pitches(list) === pitches(mine[m]);
+    if (rhythm && notes) return 'right';
+    if (hear === 'notes' ? mine[m].every((x) => x.p === String(first)) : !mine[m].length) return 'none';
+    return rhythm && hear !== 'notes' ? 'rhythm' : notes && !flat ? 'notes' : '';
+  });
+}
 
 /* ---- Writing in one ---- */
 
@@ -88,7 +213,7 @@ export const NO = { stays: 'That part stays as it is', rhythm: 'The rhythm stays
 const longs = (e) => `${e.d}.${e.dots}${e.tup ? 't' : ''}`;
 /** What goes in someone's copy, which is tune whatever becomes of it. */
 export function rules(task, tune) {
-  const v = task.v || 0, { notes, size } = task, steady = task.keep === 'rhythm', kept = new Set(task.kept), here = staves(tune)[staffOf(tune, v)];
+  const v = task.v || 0, { notes, size } = task, steady = task.keep === 'rhythm' || task.hear === 'notes', kept = new Set(task.kept), here = staves(tune)[staffOf(tune, v)];
   const own = () => line(tune, v), list = task.with.split(' ').map((text) => eventsOf(text, PITCH, here.rhythm && beatOf(tune) === 96));
   const long = new Set(list.flat().filter((e) => !isRest(e)).map(longs)), isOpen = (m) => !kept.has(m);
   const allowed = (x) => !notes || notes.some((y) => y.n === x.n && y.a === x.a);

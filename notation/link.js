@@ -12,7 +12,8 @@
        w: what's under the music, j: it's a round, [voices, measures apart, times through] (round.js),
        e: for an activity (task.js), what there is to write in it with: { v: the line of music that's written on, w: the
          rhythms, n: the notes, k: what stays ('b' the measures with something in them, 'r' all but the pitches),
-         m: 1 when there can be more measures, a: what to do },
+         m: 1 when there can be more measures, a: what to do, h: they write the tune down by ear (HEAR), g: the
+         measures they're given then },
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
@@ -33,7 +34,7 @@
 import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
-import { MOST } from './staves.js';
+import { MOST, staves, staffOf } from './staves.js';
 import { MOST_ASK } from './task.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { HOLES } from './holes.js';
@@ -52,8 +53,8 @@ const LOUD = 'abcdgi', MARKED = '0123456789u', CARRY = {
 /* A sign or a jump, by its character in b. */
 const SIGN = { S: 'segno', O: 'coda' }, JUMP = { d: 'dc', s: 'ds', f: 'fine', t: 'to' };
 const letterOf = (of, value) => Object.keys(of).find((k) => of[k] === value) || '';
-/* What stays in an activity. */
-const KEEP = { b: 'bars', r: 'rhythm' };
+/* What stays in an activity; and what's written down in one that's by ear: all of it, its notes, or its rhythm. */
+const KEEP = { b: 'bars', r: 'rhythm' }, HEAR = { a: 'all', n: 'notes', r: 'rhythm' };
 const carries = (e) => Object.keys(CARRY).filter((c) => { const [key, value] = CARRY[c]; return key === 'marks' ? e.marks?.includes(value) : e[key] === value; }).join('');
 
 const trimmed = (list, by) => list.join(by).replace(new RegExp(`${by}+$`), '');
@@ -87,7 +88,7 @@ export function toText(tune, task) {
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
-    e: task && some({ v: task.v, w: task.with, n: task.notes?.map(head(tune.key)).join(''), k: letterOf(KEEP, task.keep), m: task.size ? undefined : 1, a: task.ask }),
+    e: task && some({ v: task.v, w: task.with, n: task.notes?.map(head(tune.key)).join(''), k: letterOf(KEEP, task.keep), m: task.size ? undefined : 1, a: task.ask, h: letterOf(HEAR, task.hear), g: task.given }),
   }));
 }
 
@@ -174,7 +175,12 @@ function taskFrom(e, tune) {
   const v = whole(e?.v ?? 0, 0, count(tune) - 1), on = line(tune, v), all = e.n === undefined ? [] : NOTES.test(e.n) ? headsIn(e.n, tune.key) : no();
   if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x) : within(on, x.n)))) no();
   const notes = all.filter((x, k) => all.findIndex((y) => y.n === x.n && y.a === x.a) === k).sort((x, y) => midi(x) - midi(y));
-  return some({ v: v || undefined, with: e.w, notes: notes.length ? notes : undefined, keep: e.k === undefined ? undefined : named(e.k, KEEP) && KEEP[e.k], size: e.m === 1 ? undefined : tune.measures.length, ask: prose(e.a, MOST_ASK) });
+  const task = some({ v: v || undefined, with: e.w, notes: notes.length ? notes : undefined, size: e.m === 1 ? undefined : tune.measures.length, ask: prose(e.a, MOST_ASK) });
+  if (e.h === undefined) return some({ ...task, keep: e.k === undefined ? undefined : named(e.k, KEEP) && KEEP[e.k] });
+  // There's something to hear, and somewhere to write it.
+  const hear = named(e.h, HEAR) && HEAR[e.h], given = [...new Set((e.g === undefined ? [] : Array.isArray(e.g) ? e.g : no()).map((m) => whole(m, 0, tune.measures.length - 1)))].sort((x, y) => x - y);
+  if (!task.size || (hear !== 'all' && staves(tune)[staffOf(tune, v)].struck) || !on.measures.some((M, m) => !given.includes(m) && !M.ev.every(isRest))) no();
+  return some({ ...task, hear, given: given.length ? given : undefined });
 }
 
 /** The tune a text says, or an error when it isn't one. */

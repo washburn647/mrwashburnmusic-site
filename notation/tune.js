@@ -736,6 +736,8 @@ export function places(tune, a, b) {
 }
 /** All of a measure. */
 export const measureAt = (tune, m) => [{ m, i: 0 }, { m, i: tune.measures[m].ev.length - 1 }];
+/** What a measure's called, as they're counted: its number, with a b for the second half of a split one; or Pickup. */
+export const barName = (tune, m) => (m === 0 && tune.pickup ? 'Pickup' : `${tune.measures.slice(0, m + 1).filter((M, k) => !M.cont && (k || !tune.pickup)).length}${tune.measures[m].cont ? 'b' : ''}`);
 /* A pickup, or half of a measure split in two. */
 const half = (tune, m) => (m === 0 && !!tune.pickup) || !!tune.measures[m].cont || !!tune.measures[m + 1]?.cont;
 /** Is it whole measures? */

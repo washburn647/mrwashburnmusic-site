@@ -119,7 +119,7 @@ function shared(tune, packed, from) {
 /* An activity, from its link's text: a copy to write in, or if some have been written on this device already,
    those and a new one. */
 function activity({ task, ...tune }, from, all) {
-  const copy = sized(tune, task), start = () => edit({ id: crypto.randomUUID(), tune: copy, task: begun(copy, task), from, created: Date.now() }, true);
+  const start = () => edit({ id: crypto.randomUUID(), ...begun(sized(tune, task), task), from, created: Date.now() }, true);
   if (!all.length) { start(); return; }
   document.body.classList.remove('open');
   called(tune);

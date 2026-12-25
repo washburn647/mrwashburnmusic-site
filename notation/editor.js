@@ -19,7 +19,7 @@ import { paper as toPaper } from './paper.js';
 import { present } from './big.js';
 import { share, sharePicture, saveFile } from './share.js';
 import { activity } from './activity.js';
-import { rules, NO as WHY } from './task.js';
+import { rules, answered, checked, NO as WHY } from './task.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
@@ -54,6 +54,8 @@ const HELP = [[
   ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], ['Shift+P', 'Play or tap music in'], [`${CTRL}Z`, 'Undo'],
 ]];
 
+/* What's right in a measure they wrote by ear (task.js's checked). */
+const FOUND = { right: '✓', rhythm: 'Rhythm ✓', notes: 'Notes ✓' };
 /* What a key taps in, in an activity on a rhythm: the first of these it has. */
 const TAPS = { q: ['q', 'q.'], Q: ['Q', 'Q.'], e: ['ee', 'eee'], h: ['h', 'h.'], w: ['w'], s: ['ssss', 'ssssss'] };
 
@@ -63,7 +65,7 @@ const TAPS = { q: ['q', 'q.'], Q: ['Q', 'Q.'], e: ['ee', 'eee'], h: ['h', 'h.'],
     Returns { tune, ready, replace, destroy }; replace(other) puts another tune's music in place of
     this one's, as a change that can be undone. */
 export function editor(host, tune, { changed = () => {}, simple = false, lead = [], task = null } = {}) {
-  const job = task && rules(task, tune);
+  const job = task && rules(task, tune), ear = !!task?.answer;       // ear: they're writing down what they hear
   let v = job ? job.v : 0;      // the line of music he's on, of the tune's lines
   let c = { m: 0, i: 0 };       // where the next note goes, or the note he picked
   let typed = null;             // the note just written
@@ -106,6 +108,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const why = job && job.wrong(JSON.parse(before).tune);
     if (why) { restore(before); say(why); return false; }
     if (music !== JSON.stringify(tune)) {
+      if (say.stays) say('');
       if (!join) { past.push(before); if (past.length > 300) past.shift(); }
       future = [];
       changed(tune);
@@ -134,7 +137,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     refresh();
   }
   const undo = () => step(past, future), redo = () => step(future, past);
-  function say(text) { status.textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { status.textContent = ''; }, 3500); }
+  /* stays: till something else is said, or the music's changed. */
+  function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, 3500); }
 
   /* The pitch letters are found from: the last note written, or the one before here. */
   function near() {
@@ -152,6 +156,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const as = !T.isRest(here) && !chose && p.length ? { d: here.d, dots: here.dots } : len;
     if (job && !room(c, here.tup ? here.len : as.d * (as.dots ? 1.5 : 1))) return;
     if (!change(() => {
+      // One that's held on goes on being, where the rhythm's to stay.
+      const all = job?.steady && T.chain(own(), c);
+      if (all?.length > 1) {
+        const next = T.next(own(), all.at(-1));
+        [typed] = all;
+        c = next ? job.on(next, typed) : typed;
+        return T.repitch(own(), typed, () => p);
+      }
       if (s) Tab.begin(tune, v);
       const w = T.write(own(), c, { ...as, p, ...(p.length ? T.carried(here, p) : T.onward(here)), ...(s ? { str: [s] } : {}) });
       typed = p.length ? w.at : null;
@@ -237,7 +249,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   function dot() {
     const q = target();
     if (q) lengthen(ev(q).d, ev(q).dots ? 0 : 1);
-    else if (len.d >= 12) { len = { d: len.d, dots: len.dots ? 0 : 1 }; chose = true; refresh(); }
+    else if (job ? job.has({ d: len.d, dots: len.dots ? 0 : 1 }) : len.d >= 12) { len = { d: len.d, dots: len.dots ? 0 : 1 }; chose = true; refresh(); }
   }
   function triplet() {
     if (!one()) return;
@@ -552,7 +564,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
   const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
 
-  const playB = h('button', { type: 'button', class: 'primary ns-play', title: 'Play (P)', onclick: () => toggle() }, 'Play');
+  const plays = (name, key, act, kind = '') => h('button', { type: 'button', class: kind, title: `${name} (${key})`, onclick: act }, name);
+  const playB = plays('Play', 'P', () => toggle(), `${ear ? '' : 'primary '}ns-play`);
+  // For writing down what they hear.
+  const listenB = plays('Listen', 'L', () => listen(listenB), 'primary'), hereB = plays('This measure', 'M', () => listen(hereB, heard())), checkB = plays('Check', 'Enter', () => check());
   const undoB = btn('Undo', '↶', undo, { key: `${CTRL}Z`, id: 'undo' }), redoB = btn('Redo', '↷', redo, { id: 'redo' });
   /* A row over the tools that he shows or hides, which this device remembers. When one comes out, the
      other is put away. */
@@ -814,7 +829,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     h('span', {}, sameB, pasteB));
   const tools2 = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Music' },
     h('span', {}, chordB, wordsB, marksB, formB, rsB, reB, endB, menu),
-    h('span', { class: 'ns-go' }, goB, btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, moreB, playB));
+    h('span', { class: 'ns-go' }, goB, btn('Take out the note', '⌫', backspace, { key: 'Backspace', id: 'erase' }), undoB, redoB, moreB, !ear && playB));
+  const tools3 = ear && h('div', { class: 'ns-tools ns-ears', role: 'toolbar', 'aria-label': 'Listening' }, h('span', {}, listenB, tune.measures.length > 1 && hereB), h('span', {}, playB, checkB));
 
   let keyboard = null;
   const midiB = midi.here() && h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => (keyboard ? unplug() : plugIn()) }, 'MIDI');
@@ -904,12 +920,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const paper = h('div', { class: 'ns-paper' });
   const band = h('div', { class: 'ns-band', hidden: true }), line = h('div', { class: 'ns-line', hidden: true });
   const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true });
-  const marks = h('div', { class: 'ns-marks' }), stays = h('div', { class: 'ns-marks ns-stays' });
+  const marks = h('div', { class: 'ns-marks' }), stays = h('div', { class: 'ns-marks ns-stays' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
-  const area = h('div', { class: 'ns-sheet' }, stays, marks, band, now, others, line, paper, below, ghost, grips, callout);
-  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
+  const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, grips, callout);
+  const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, tools3, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
@@ -946,6 +962,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       area.querySelectorAll('.ns-quick').forEach((x) => x.remove());
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
       staying();
+      showFound();
       refresh();
       box.lay();
       follow();
@@ -1026,6 +1043,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     on(graceB, waiting());
     accB.forEach((b) => on(b, acc === b.a));
     on(fingersB, notes.length && notes.every((x) => x.fing));
+    if (ear) names();
     look.fill();
     arrange.fill();
     chords.fill(size());
@@ -1248,7 +1266,18 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* ---- Playing ---- */
 
   let asked = 0, loading = false;      // how many times something has begun or stopped, and is the last of them waiting for its sounds?
-  function halt() { asked++; loading = false; playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); playB.textContent = 'Play'; light(target() ? [ev(target())] : []); }
+  let stopB = null;                    // the button that stops what's playing, which is the one that began it
+  function halt() { asked++; loading = false; playing?.stop(); playing = stopB = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); names(); light(target() ? [ev(target())] : []); }
+  /* Stops what's playing. Was that what this button is for? */
+  function stopped(b) { const was = (playing || loading) && stopB; if (was) halt(); return was === b; }
+  /* What's on those buttons. */
+  function names() {
+    playB.textContent = stopB === playB ? 'Stop' : ear ? 'Play mine' : 'Play';
+    if (!ear) return;
+    listenB.textContent = stopB === listenB ? 'Stop' : 'Listen';
+    const [a, b] = heard().map((m) => T.barName(tune, m));
+    hereB.textContent = stopB === hereB ? 'Stop' : a !== b ? `${a === 'Pickup' ? '' : 'Measures '}${a}–${b}` : a === 'Pickup' ? a : `Measure ${a}`;
+  }
   /* The band goes along with the music, one for each voice of a round, and lights what's sounding on his staff. */
   function show(q) {
     if (gone) return;
@@ -1262,12 +1291,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     light((two ? [head, head + 1] : [head]).map((w) => { const list = T.evOf(M, w); return list[T.indexAt({ ev: list }, q.at)]; }));
   }
   /* Plays from measure m on, or only what's said (as play() has it), unless something else is asked for before its
-     sounds are in. */
-  async function start(m, what, music = tune) {
+     sounds are in. b: the button it's from. */
+  async function start(m, what, music = tune, b = playB) {
     halt();
     const mine = asked;
     loading = true;
-    playB.textContent = 'Stop';
+    stopB = b;
+    names();
     const it = await sound.play(music, m, { at: show, chord: (name) => { if (!gone) chords.light(name); }, done: halt, ...how, ...what });
     if (mine !== asked || gone) { it.stop(); return; }
     loading = false;
@@ -1275,11 +1305,43 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   async function toggle() {
     if (solo.on) { solo.stop(); return; }
-    if (playing || loading) { halt(); return; }
+    if (stopped(playB)) return;
     // What he selected, or everyone in those measures when it's all of them; or from the measure he
     // picked a note in; from the start while he's writing.
     const some = sel && span(), whole = some && T.isWhole(own(), ...some), from = whole ? some[0].m : !typed && !T.isRest(ev(c)) ? c.m : 0;
     await start(from, { only: !whole && some, bars: whole && some.map((q) => q.m) }, some && !whole ? own() : tune);
+  }
+
+  /* ---- Writing down what they hear (task.js) ---- */
+
+  /* The measures there's a button to hear by themselves: those that are selected, or the one the next note's for. */
+  const heard = () => (sel ? bars() : [c.m, c.m]);
+  /* Plays what they're to write down, all of it or some measures. The band's on the whole measure, or it would show the rhythm. */
+  function listen(b, some) {
+    if (stopped(b)) return;
+    const at = ({ m, voice, over }) => {
+      if (gone || voice) return;
+      const [r] = (!over && page?.around(own(), ...T.measureAt(own(), m))) || [];
+      now.hidden = !r;
+      if (r) { lay(now, r.x, r.top, r.x2 - r.x, r.bottom - r.top); follow(now); }
+    };
+    start(some ? some[0] : 0, { bars: some, at }, answered(tune, task), b);
+  }
+  let found = [];               // how each measure was when they last asked, till it's changed: [{ m, is, ev }]
+  const evIn = (m) => JSON.stringify(T.evOf(tune.measures[m], v));
+  function check() {
+    const all = checked(tune, task), theirs = all.filter((is) => is !== null), right = theirs.filter((is) => is === 'right').length;
+    found = all.flatMap((is, m) => (is === null || is === 'none' ? [] : { m, is, ev: evIn(m) }));
+    showFound();
+    say(right === theirs.length ? 'All of it is right!' : right ? `${right} of ${theirs.length} measures ${right > 1 ? 'are' : 'is'} right` : found.length ? 'Not yet. Listen again.' : 'Listen, then write what you hear', true);
+  }
+  function showFound() {
+    found = found.filter((x) => x.ev === evIn(x.m));
+    finds.replaceChildren(...found.flatMap(({ m, is }) => (page?.around(own(), ...T.measureAt(own(), m)) || []).map((r) => {
+      const el = h('div', { class: is === 'right' ? 'right' : '' }, FOUND[is] && h('span', {}, FOUND[is]));
+      lay(el, r.x, r.top, r.x2 - r.x, r.bottom - r.top);
+      return el;
+    })));
   }
 
   /* ---- Keys ---- */
@@ -1288,6 +1350,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   function ours(e, k, cmd) {
     if (cmd) return /^([zycxvap]|Arrow(Left|Right))$/i.test(k);
     if (e.altKey || (e.shiftKey && /^p$/i.test(k))) return false;
+    if (ear && /^(l|m|Enter)$/i.test(k)) return true;
+    if (k === '.') return job.lengths.some((x) => x.dots);
     if (k === ' ' && (!job.rests || job.steady)) { if (!e.target.closest?.('button, summary, a')) e.preventDefault(); return false; }
     return /^([rp ]|Arrow\w+|Backspace|Delete|Escape|Home|End)$/i.test(k) || (staff().rhythm ? /^[whqes]$/i : job.notes ? /^[a-g2-7]$/i : /^[a-g2-7#=+-]$/i).test(k);
   }
@@ -1324,7 +1388,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, 'Shift+K': () => arrange.suggest(false), I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, 'Shift+P': playAlong, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing || loading) halt(); else { letGo(); typed = gracing = null; refresh(); } },
-        ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])) }[name];
+        ...Object.fromEntries(Object.entries(MARK_KEY).map(([mark, key]) => [key, () => putMark(mark)])),
+        ...(ear ? { L: () => listenB.click(), M: () => hereB.click(), Enter: check } : {}) }[name];
     }
     if (!does) return;
     e.preventDefault();

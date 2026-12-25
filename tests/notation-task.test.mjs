@@ -114,7 +114,7 @@ test('what a link says there is to write with is checked too', () => {
 /* ---- Its rules ---- */
 
 test('the rules: the notes there are, where the next goes, and what can’t be changed', () => {
-  const [tune, task] = given('G4:48 E4:48 G4:96 r:192 A4:192', { notes: 'E4 G4 A4' }), copy = structuredClone(tune), job = K.rules(K.begun(tune, task), copy);
+  const [tune, task] = given('G4:48 E4:48 G4:96 r:192 A4:192', { notes: 'E4 G4 A4' }), copy = structuredClone(tune), job = K.rules(K.begun(tune, task).task, copy);
   assert.deepEqual([0, 1, 2, 3].map(job.open), [false, true, false, true]);
   assert.equal(named([job.near(n('F5').n), job.near(n('C4').n), job.by(n('E4'), 1), job.by(n('A4'), -1), job.letter(4, n('C6').n)]), 'A4 E4 G4 G4 G4');
   assert.equal(job.by(n('A4'), 1), null);
@@ -130,7 +130,7 @@ test('the rules: the notes there are, where the next goes, and what can’t be c
   assert.equal(tried(() => fill(copy, 'E4:12', { m: 1, i: 0 })), K.NO.others, 'nor a length there isn’t');
   assert.equal(tried(() => T.addMeasure(copy, 4)), K.NO.end);
   // With only its rhythm to go by.
-  const [full, steady] = given('G4:48 E4:48 G4:96 A4:192 A4:192 G4:192', { notes: 'E4 G4 A4' }), mine = structuredClone(full), only = K.rules(K.begun(full, steady), mine);
+  const [full, steady] = given('G4:48 E4:48 G4:96 A4:192 A4:192 G4:192', { notes: 'E4 G4 A4' }), mine = structuredClone(full), only = K.rules(K.begun(full, steady).task, mine);
   T.repitch(mine, { m: 0, i: 0 }, () => [n('A4')]);
   assert.equal(only.wrong(full), '');
   fill(mine, 'E4:96', { m: 1, i: 0 });
