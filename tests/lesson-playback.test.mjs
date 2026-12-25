@@ -97,3 +97,18 @@ test('a rhythm and drums under a melody are struck: they have no names or colors
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('a chord that comes in while a note is held is over its own beat, however a file says when that is', async () => {
+  const chord = (root, off = '') => `<harmony><root><root-step>${root}</root-step></root><kind text="7">dominant</kind>${off && `<offset>${off}</offset>`}</harmony>`;
+  const held = '<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>', move = (tag, long) => `<${tag}><duration>${long}</duration></${tag}>`;
+  const xml = XML.replace(/(<measure number="1">.*?tempo="240"\/>).*?<\/measure>/, `$1${chord('C')}${chord('D', 2)}${chord('E', 3)}${held}</measure>`)
+    .replace(/<measure number="2">.*?<\/measure>/, `<measure number="2">${chord('F')}${held}${move('backup', 2)}${chord('G')}${move('forward', 1)}${chord('A')}${move('forward', 1)}</measure>`);
+  const { page, errors } = await open({}, { xml });
+  const at = await page.$$eval('text', (all) => Object.fromEntries(all.filter((x) => /^[A-G]7$/.test(x.textContent)).map((x) => [x.textContent[0], x.getBoundingClientRect().left])));
+  for (const [a, b, c] of ['CDE', 'FGA']) {
+    const beat = at[c] - at[b];
+    assert.ok(beat > 20 && Math.abs(at[b] - at[a] - 2 * beat) < 6, `${a} ${b} ${c}: ${[a, b, c].map((x) => Math.round(at[x]))}`);
+  }
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});

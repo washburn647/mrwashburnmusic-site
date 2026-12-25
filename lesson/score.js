@@ -41,8 +41,54 @@ export async function loadOSMD() {
     const inTime = drawer.Tuplet.prototype, bracketed = inTime.shouldBeBracketed;
     inTime.shouldBeBracketed = function (...rules) { return !(this.ShowNumberNoneGivenInXml && this.BracketedXmlValue === false) && bracketed.apply(this, rules); };
     drawing.addVolta = function (x) { return brackets.call(this, x.endingIndices ? Object.assign(Object.create(x), { endingIndices: [x.says || x.endingIndices.map((n) => `${n}.`).join('')] }) : x); };
+    chordsInTime(drawer);
   }
   return drawer;
+}
+/* A chord that comes in while a note's held is squeezed in beside the one the note began with, whatever its beat. Here it's over its
+   own beat: where another staff has a note then, or so far along from the note before it to the next. */
+function chordsInTime(O) {
+  const reader = O.InstrumentReader.prototype, nextMeasure = reader.readNextXmlMeasure, readChord = O.ChordSymbolReader.readChordSymbol;
+  const layout = O.MusicSheetCalculator.prototype, place = layout.calculateChordSymbolsXPositions, widths = O.VexFlowMusicSheetCalculator.prototype, widen = widths.calculateElongationFactorFromStaffEntries;
+  let divisions = () => 1;
+  reader.readNextXmlMeasure = function (...of) { divisions = () => this.divisions; return nextMeasure.apply(this, of); };
+  O.ChordSymbolReader.readChordSymbol = function (xml, ...of) {
+    const chord = readChord.call(this, xml, ...of), offset = Number(xml.element('offset')?.value);
+    // In whole notes, as all its times are.
+    if (chord && offset) chord.off = offset / divisions() / 4;
+    return chord;
+  };
+  const chordsOf = (e) => e.graphicalChordContainers || [], time = (e) => e.relInMeasureTimestamp.RealValue, x = (e) => e.PositionAndShape.RelativePosition.x;
+  layout.calculateChordSymbolsXPositions = function (measure, index, system) {
+    place.call(this, measure, index, system);
+    const { rules } = this, gap = rules.ChordSymbolXSpacing, end = measure.PositionAndShape.Size.width - measure.endInstructionsWidth;
+    // Those there are, and which aren't with a note: where each is now (x, by what it's on: from), and how wide.
+    const list = measure.staffEntries.flatMap((e) => chordsOf(e).map((c) => {
+      const off = c.GetChordSymbolContainer.off || 0, { Parent, BorderLeft, BorderRight } = c.PositionAndShape, from = (Parent.DataObject === measure ? 0 : Parent.RelativePosition.x) + BorderLeft;
+      return { c, t: Math.max(0, time(e) + off), free: !!off || (time(e) > 0 && !e.graphicalVoiceEntries.length), from, x: from + x(c), wide: BorderRight - BorderLeft };
+    })).sort((a, b) => a.t - b.t);
+    if (!list.some((w) => w.free)) return;
+    // The first with a note is a little higher than any others with it, unless this says so.
+    rules.ChordSymbolYPadding = rules.ChordSymbolYOffset + 0.1;
+    const notes = new Map([[0, measure.beginInstructionsWidth]]);
+    for (const row of system.GraphicalMeasures[index]) for (const e of row?.staffEntries || []) if (e.graphicalVoiceEntries.some((v) => v.notes.some((n) => !n.sourceNote.isWholeRest()))) notes.set(time(e), x(e));
+    const cols = [...notes, [measure.parentSourceMeasure.Duration.RealValue, end]].sort((a, b) => a[0] - b[0]);
+    const at = (t) => { const k = Math.max(1, cols.findIndex(([s]) => s > t + 1e-4)), [[a, from], [b, to]] = cols.slice(k - 1); return from + (to - from) * Math.max(0, t - a) / (b - a); };
+    for (const w of list) if (w.free) w.x = at(w.t) + rules.ChordSymbolRelativeXOffset + (w.wide < rules.ChordSymbolExtraXShiftWidthThreshold ? rules.ChordSymbolExtraXShiftForShortChordSymbols : 0);
+    // None over the one before it or after it, or past the barline.
+    list.forEach((w, k) => { if (k && w.free) w.x = Math.max(w.x, list[k - 1].x + list[k - 1].wide + gap); });
+    list.reverse().forEach((w, k) => { if (w.free) w.x = Math.min(w.x, (k ? list[k - 1].x - gap : end) - w.wide); });
+    for (const w of list) if (w.free) w.c.PositionAndShape.RelativePosition.x = w.x - w.from;
+  };
+  // Room for all of a note's chords before the next note's.
+  widths.calculateElongationFactorFromStaffEntries = function (entries, ...of) {
+    const out = widen.call(this, entries, ...of), list = entries.filter((e) => chordsOf(e).length), left = (e) => x(e) + chordsOf(e)[0].PositionAndShape.BorderLeft;
+    list.slice(1).forEach((next, k) => {
+      const all = chordsOf(list[k]), room = left(next) - left(list[k]);
+      if (all.length > 1 && room > 0) out.factor = Math.max(out.factor, (all[all.length - 1].PositionAndShape.BorderRight - all[0].PositionAndShape.BorderLeft + this.rules.ChordSymbolXSpacing) / room);
+    });
+    return out;
+  };
 }
 /* The times through an ending is for: "1", "1, 2", "1-3". */
 const numbers = (text = '') => [...text.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)].flatMap(([, a, b = a]) => Array.from({ length: Math.min(20, Math.max(1, b - a + 1)) }, (_, k) => Number(a) + k));

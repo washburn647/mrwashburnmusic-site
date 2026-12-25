@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as T from '../notation/tune.js';
 import * as C from '../notation/chords.js';
 import * as Tab from '../notation/tab.js';
+import * as S from '../notation/staves.js';
 import { performance as perform } from '../notation/perform.js';
 import { pack, toText, fromText } from '../notation/link.js';
 import { toXML } from '../notation/xml.js';
@@ -114,6 +115,30 @@ const web = station();
 const row = (p) => p.$$eval('.ns-chords > button', (all) => all.map((b) => b.getAttribute('aria-label')).join(' | '));
 const chord = (name) => `.ns-chords > button[value="${name}"]`;
 const more = '.ns-chords .ns-ways';
+
+test('a chord that comes in while a note’s held is over its own beat, and none is on top of another', async () => {
+  const t = T.newTune({ key: 0, measures: 1 }), names = ['C C/E|96 Am7|144', 'Dm G7|144', 'F|48 Bb|96 Ebmaj7|144', 'C G/B|24 F|48 D7|72 G|96'];
+  fill(t, 'C5:192 D5:192 r:192 C5:48 D5:48 E5:96');
+  S.addStaff(t, 0, { clef: 'bass', brace: true });
+  fill(T.line(t, 1), 'C3:24 E3:24 G3:24 E3:24 C3:48 A2:48 D3:192 F3:192 C3:192');
+  t.measures.length = 4;
+  names.forEach((bar, m) => bar.split(' ').forEach((x) => { const [name, at = 0] = x.split('|'); assert.ok(T.setChord(t, { m, t: Number(at) }, name)); }));
+  const p = await web.page({ viewport: { width: 1200, height: 800 } });
+  await p.goto(web.mock.base + '/notation/#t=' + await pack(t));
+  await p.waitForSelector('.ns[data-drawn]');
+  const { labels, heads, bars } = await p.evaluate(() => {
+    const box = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom, says: el.textContent }; }, all = (what) => [...document.querySelectorAll(`.ns-sheet ${what}`)].map(box);
+    return { labels: all('text').filter((x) => /^[A-G]/.test(x.says)), heads: all('.vf-notehead'), bars: [...new Set(all('.vf-measure > rect').map((x) => Math.round(x.left)))].sort((a, b) => a - b) };
+  });
+  assert.deepEqual(labels.map((x) => x.says), names.flatMap((x) => x.split(' ').map((y) => y.split('|')[0])));
+  labels.forEach((x, k) => { const next = labels[k + 1]; if (next) assert.ok(x.right < next.left && Math.abs(x.top - next.top) < 1.5, JSON.stringify([x, next])); });
+  const low = heads.filter((x) => x.top > labels[0].bottom + 90).sort((a, b) => a.left - b.left), by = (says, k = 0) => labels.filter((x) => x.says === says)[k];
+  // Over the left hand's third beat and its fourth; and where it holds a note too, three quarters of the way along.
+  assert.ok(Math.abs(by('C/E').left - low[4].left) < 8 && Math.abs(by('Am7').left - low[5].left) < 8, JSON.stringify([by('C/E'), by('Am7'), low.slice(4, 6)]));
+  const from = by('Dm').left, to = bars.find((x) => x > by('G7').right), along = (by('G7').left - from) / (to - from);
+  assert.ok(along > 0.6 && along < 0.8, JSON.stringify([from, to, along]));
+  await web.done(p);
+});
 
 test('View puts the shapes over the music; a tap plays one and opens the others; a pick or a typed one stays, and undoes', async () => {
   const p = await web.fresh();

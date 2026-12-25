@@ -43,7 +43,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   narrow screen), so the lines stay put while he types, and cuts a line in half when that's too much to
   fit. A section, or a coda, starts a line of its own. It also puts right what OpenSheetMusicDisplay does with signs and
   tempos (`setSigns`, `untangle`), and draws the slides, a tremolo's strokes, breaths and caesuras, and a tab's hammer-ons
-  and pull-offs, itself (`drawJoins`).
+  and pull-offs, itself (`drawJoins`). What every page that draws music needs put right is in `loadOSMD`
+  (`lesson/score.js`): key signatures in modes, endings, and chords that come in while a note's held.
 - `editor.js`, `editor.css`: the page. The blue band is on the note that keys and buttons change
   (the one just written, or picked); the red line is where the next note goes. When part of the
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
