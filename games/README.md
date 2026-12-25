@@ -2,7 +2,8 @@
 
 Kyle's music games, served at `/games/`, K–2 first. The homepage's Games tile links here.
 
-- `index.html`, `hub.css`, `hub.js`: the games page, a card for each game. A game coming soon
+- `index.html`, `hub.css`, `hub.js`: the games page, a card for each game, in two sections: Musical
+  (listening, notes and rhythm) and Just for Fun (word games). A new game's card goes in one of them. A game coming soon
   (Game options, below) has its card, marked Coming soon, but no way in; Conductor is only a
   card for now. Installed, the games are one app (`manifest.webmanifest`).
 - `games.css`, `common.js`: what every game shares: the font and colours, buttons, the end of a
@@ -98,6 +99,37 @@ plays the whole groove, and the next word comes. The score is the words solved i
 - The computer's keys type letters; Enter or Space goes on to the next word.
 - For the tests, each letter's slot carries its letter (`data-letter`).
 
+## Cat on a Wire (`cat-on-a-wire/`)
+
+Mookie runs along telephone wires that are a staff, and the birds are notes (owls in the bass
+clef). Tap a bird's letter and he goes to its line or space, and catches it as it comes by. On a
+line he runs along the wire; in a space he rides a flying carpet. The score is the birds caught.
+
+- A round: random notes from the level's set, each one caught a little faster than the last,
+  while right answers fill a meter and mistakes empty it. When it's full a tune comes on at a
+  steady beat, the birds spaced in its rhythm, so catching them plays it. Then applause, a fish
+  back, and random notes again in the next place. A bird missed costs a fish (three to begin
+  with), except in a tune. Only the letters a section uses have buttons, and a bird where he
+  already is needs none. A ring round the next bird runs down, then the letters glow.
+- Levels: Easy starts on three notes and adds two after each of its first two tunes, Medium is
+  the whole staff, Hard adds a ledger line each way, and Super Hard is the grand staff. Each clef
+  and level has its own best and leaderboard.
+- The lesson: a device's first game starts with three birds that wait to be answered (a line, a
+  space, the line again), with Mookie's paw on the letter to tap. It costs and scores nothing. The
+  ? on the menu gives it again, and Skip goes straight to the game.
+- `notes.js`: the staves, the levels, the tunes, the lesson's birds and the chords. Pure: the
+  options and the leaderboards read it. To add a tune: its notes as `step:beats` (0 is do), a
+  chord for each beat of the band, and only one that's traditional or long out of copyright. It
+  comes up wherever it fits a section's notes with no sharps or flats (`fits`).
+- `cat-on-a-wire.js` is the game. Everything is on one canvas (`draw.js`'s helpers): `staff.js`
+  the wires and clefs, `cast.js` Mookie and the birds, `places.js` the city, farm, seaside and
+  snow, each painted once as strips that slide by at their own speeds.
+- `band.js` plays each place's groove under the random notes, fuller as the meter fills, and the
+  tune's backing. `sound.js` is the game's own sound desk, on the site's recorded instruments and
+  Musician Maker's `fx/` (`soundThrough` in `common.js` sends the shared sounds through it too).
+- For the tests, the page says what's going on (`data-screen` and `data-phase` on the body) and
+  the stage which letter is wanted next (`data-next`).
+
 ## Trivia (`trivia/`)
 
 Mookie asks a round of questions: Easy six, Medium seven, Hard eight. A question missed shows
@@ -136,8 +168,8 @@ first time, the best kept on the device. No leaderboard.
 ## Leaderboards
 
 A board for each Copy Cat keyboard (longest pattern) and drum level, each Music Memory deck and size (fewest
-turns), each Word Search kind and size (fastest, shown as m:ss by `scoreText`) and each Guess
-the Word level (most words), each with Today (Kyle's time zone) and All time, ten each. At the
+turns), each Word Search kind and size (fastest, shown as m:ss by `scoreText`), each Guess
+the Word level (most words) and each Cat on a Wire clef and level (most birds), each with Today (Kyle's time zone) and All time, ten each. At the
 end of a game a score good enough for either list asks for three initials and an icon; nothing
 else is asked.
 
@@ -153,6 +185,15 @@ else is asked.
   the games show no boards and ask for nothing. A game's own boards go off with Game options
   (below): the Worker keeps that game's list (`lbgames`) and shows and takes none of its scores.
 
+- `high-scores/`: every game's boards on one page, linked from the games page: the top score of each,
+  Today or All time, and a tap opens the whole list. It reads them all at once (`/api/scores/all`),
+  and takes its games and rows from `BOARDS` (a name like "Drums, Easy" is the Easy of the Drums row).
+  A new game's colour goes in `COLORS` in `high-scores.js`.
+- Kyle's own scores go in as MRW with the piano and show as Mr. Washburn, with a face from
+  `lesson/faces/` that's happier the higher he is (`shownAs` in `scores.js`). Only his: the Worker
+  marks a score `kyle` when it comes with his studio sign-in (`kyleCookie`), and counts the ones from
+  before it checked (`KYLE_SINCE`). Anyone else's MRW and piano show as just that.
+
 ## Game options
 
 Kyle sets each game On, Coming soon (its card on the games page, no way in) or Off, and tunes it,
@@ -167,13 +208,17 @@ games use `options.json`, the repo's copy (`tools/pull_live.py` brings it up to 
   - Music Memory: its decks and sizes, leaderboards.
   - Word Search: its kinds of word and sizes, which sizes have words on the diagonals, leaderboards.
   - Guess the Word: its levels and kinds of word, tries (3 to 10), leaderboards.
+  - Cat on a Wire: its levels, clefs, places and tunes, fish (1 to 5), how fast Mookie runs,
+    leaderboards.
   - Trivia: its levels and kinds of question, and questions in a round for each level (3 to 12).
   - Name That Tune (coming soon to begin with, `soon`): its levels, songs in a round (3 to 12).
   - Conductor (`ready: false`): only Coming soon or Off, until it's made.
 
   `complete` fills in anything missing or not right with the default (the games as they were
   before options), and a choice always keeps at least one thing on. A new game goes in `GAMES`,
-  and `options.json` is written again from `complete()` (the tests check it).
+  and `options.json` is written again from `complete()` (the tests check it). Until Kyle
+  publishes again, the site's options don't have it: it plays by the defaults, and the nightly
+  backup keeps the repo's (`keep_new_games` in `tools/pull_live.py`).
 - A game reads its own with `options(id)` (`common.js`) before it starts: off or coming soon,
   its page goes back to the games page (`playable`). The games page shows its list once it knows which games are on.
 - Try, by each game in the studio, opens the game with `?try` and the options on the studio's
@@ -184,10 +229,10 @@ games use `options.json`, the repo's copy (`tools/pull_live.py` brings it up to 
 
 `tests/games.test.mjs`: the rules and the Worker in Node, the songs and decks, Copy Cat's drum
 rhythms and how they're judged, the word list, Word Search's grids, Guess the Word's words and
-band, Trivia's questions, Name That Tune's songs and rounds, and the game options and Name That
+band, Cat on a Wire's notes and tunes, Trivia's questions, Name That Tune's songs and rounds, and the game options and Name That
 Tune's songs (published through the Worker with a sign-in); and in Chromium a Copy Cat Marathon
 and a game of Drums, a Music Memory game of each deck, that every card's picture fits its card, a
-game of Word Search, Guess the Word, Trivia and Name That Tune, that the word games fit a phone,
-a tablet and a phone on its side, the games playing by the options, coming soon, and the studio's
+game of Word Search, Guess the Word, Cat on a Wire (its lesson too), Trivia and Name That Tune,
+that the word games and Cat on a Wire fit a phone, a tablet and a phone on its side, the games playing by the options, coming soon, and the studio's
 Game options, Leaderboards and Name That Tune tools. A new game page also goes in the feedback test's
 `PAGES`, the apps test's `PARTS` and the prelaunch test's `SHUT`.

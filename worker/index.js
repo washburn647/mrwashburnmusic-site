@@ -49,7 +49,7 @@ import { cleanFame, famePics, sealed, keepSealed } from '../hall-of-fame/clean.j
 import { cleanLibrary, uploadOf } from '../library/clean.js';
 import { cleanOldTime, uploadsOf as oldTimeUploads } from '../oldtime/clean.js';
 import { cleanCourses, coursePics } from '../courses/clean.js';
-import { BOARDS, TOP, cleanScore, placeOf, today } from '../games/scores.js';
+import { BOARDS, TOP, cleanScore, isKyles, kyleMark, placeOf, today } from '../games/scores.js';
 import { clean as cleanGameOptions, boardsOff } from '../games/options.js';
 import { clean as cleanTunes } from '../games/name-that-tune/tunes.js';
 import { clean as cleanDonate } from '../donate/ledger.js';
@@ -1997,7 +1997,7 @@ export class Live extends DurableObject {
 
   /* Leaderboards (scoresApi), in the object named "scores":
      lb:<board> → { day, today: [entries], all: [entries] }, best first, TOP of each; an entry is
-       { id, i (initials), icon, s (score), at, who }. Today's list starts again each day (today()).
+       { id, i (initials), icon, s (score), at, who, kyle (true: sent with Kyle's sign-in) }. Today's list starts again each day (today()).
      lbwho:<who> → recent sends, to slow a flood (LB_MAX in LB_WINDOW); lboff → Kyle turned them off;
      lbgames → the games whose boards are off in Game options (games/options.js's boardsOff).
      A sender is known only by the keyed hash fbWho makes (its key is this object's own), never
@@ -2018,11 +2018,22 @@ export class Live extends DurableObject {
   async lbRead(board, now = Date.now()) {
     if (await this.lbOff(board)) return { off: true };
     const b = await this.lbBoard(board, now);
-    const shown = (list) => list.map(({ id, i, icon, s }) => ({ id, i, icon, s }));
+    const shown = (list) => list.map((e) => ({ id: e.id, i: e.i, icon: e.icon, s: e.s, ...(isKyles(e) ? { kyle: true } : {}) }));
     return { today: shown(b.today), all: shown(b.all) };
   }
 
-  async lbAdd(ip, board, { i, icon, s }, now = Date.now()) {
+  /* Every board that's on, as High Scores shows them. */
+  async lbShown(now = Date.now()) {
+    const got = await this.ctx.storage.get(['lboff', 'lbgames']);
+    if (got.get('lboff')) return { off: true };
+    const off = got.get('lbgames') || [];
+    const ids = Object.keys(BOARDS).filter((board) => !off.includes(BOARDS[board].gameId));
+    const boards = {};
+    await Promise.all(ids.map(async (board) => { boards[board] = await this.lbRead(board, now); }));
+    return { boards };
+  }
+
+  async lbAdd(ip, board, { i, icon, s, kyle }, now = Date.now()) {
     if (await this.lbOff(board)) return { off: true };
     const who = await this.fbWho(ip);
     const times = ((await this.ctx.storage.get(`lbwho:${who}`)) || []).filter((t) => now - t < LB_WINDOW);
@@ -2030,7 +2041,7 @@ export class Live extends DurableObject {
     times.push(now);
     const b = await this.lbBoard(board, now);
     const id = now.toString(36) + [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(36)).join('').slice(0, 6).padEnd(6, '0');
-    const entry = { id, i, icon, s, at: now, who };
+    const entry = { id, i, icon, s, at: now, who, ...(kyle ? { kyle: true } : {}) };
     const add = (list) => {
       const at = placeOf(board, list, s);
       if (at < 0) return 0;
@@ -2050,7 +2061,7 @@ export class Live extends DurableObject {
     const boards = {};
     for (const board of Object.keys(BOARDS)) {
       const b = await this.lbBoard(board, now);
-      const shown = (list) => list.map(({ who, ...e }) => e);
+      const shown = (list) => list.map(({ who, kyle, ...e }) => ({ ...e, ...(isKyles({ ...e, kyle }) ? { kyle: true } : {}) }));
       boards[board] = { day: b.day, today: shown(b.today), all: shown(b.all) };
     }
     // A sender with nothing sent lately needn't be remembered.
@@ -2699,6 +2710,7 @@ export async function feedbackStudio(request, env, path) {
    GET    /api/scores/:board              { today, all } (best first, TOP each), or { off: true }
    POST   /api/scores/:board              { initials, icon, score } → { placed: { today, all } (1 is
                                           the top, 0 not on it), id, today, all }
+   GET    /api/scores/all                 { boards: { board: { today, all } } }, the boards that are on, or { off: true }
    GET    /studio/api/scores/all          { off, games (whose boards are off), boards: { board: { day, today, all } } }
    DELETE /studio/api/scores/:board/:id   remove one score (from both lists)
    DELETE /studio/api/scores/:board       clear a board
@@ -2731,6 +2743,7 @@ export async function scoresApi(request, env, studio, path) {
     }
     return reply({ error: 'not found' }, 404);
   }
+  if (path === 'all' && method === 'GET') return reply(await box.lbShown());
   if (!BOARDS[path]) return reply({ error: 'not found' }, 404);
   if (method === 'GET') return reply(await box.lbRead(path));
   if (method !== 'POST') return reply({ error: 'method not allowed' }, 405);
@@ -2745,6 +2758,8 @@ export async function scoresApi(request, env, studio, path) {
   if (typeof score === 'string') return reply({ error: score }, 400);
   const ip = request.headers.get('CF-Connecting-IP') || '';
   if (env.SCORES_LIMIT && !(await env.SCORES_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
+  // Only Kyle, signed in to the studio, goes on a board as Mr. Washburn.
+  if (kyleMark(score) && await kyleCookie(request, env)) score.kyle = true;
   const out = await box.lbAdd(ip, path, score);
   if (out.busy) return reply({ error: 'busy' }, 429);
   return reply(out);

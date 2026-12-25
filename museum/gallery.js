@@ -7,7 +7,7 @@
 
 import { ROOMS, EXHIBITS } from './data.js';
 import { BOX } from './art.js';
-import { figure, paint, mix } from './plan.js';
+import { figure, paint, mix, NOTE } from './plan.js';
 
 const f = (n) => Math.round(n * 10) / 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -362,11 +362,11 @@ function overlay(L, { stop, stopNo, played }) {
     const w = Math.min(b.width - 2 * u, Math.max(b.dw + 6 * u, 130));
     const mine = played.has(b.ex.id);
     const isStop = stop === b.ex.id;
-    s += `<a class="bay${isStop ? ' stop' : ''}" href="#${b.ex.id}" style="left:${f(b.x - w / 2)}px;top:${f(dy + top)}px;width:${f(w)}px;height:${f(plaqueY - top + 9 * u)}px" aria-label="${esc(b.ex.name)}, ${esc(sizeText(b.ex.size))}${mine ? ', played' : ''}">`
+    s += `<a class="bay${isStop ? ' stop' : ''}" href="#${b.ex.id}" style="left:${f(b.x - w / 2)}px;top:${f(dy + top)}px;width:${f(w)}px;height:${f(plaqueY - top + 9 * u)}px" aria-label="${esc(b.ex.name)}, ${esc(sizeText(b.ex.size))}${mine ? ', played' : ', not played yet'}">`
       + `<span class="plaque" style="top:${f(plaqueY - top)}px">`
       + (isStop && stopNo ? `<span class="stopno" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="3" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="14" width="5" height="7" rx="2" fill="currentColor"/></svg>${stopNo}</span>` : '')
       + `<b>${esc(b.ex.name)}</b><small>${esc(sizeText(b.ex.size))}</small>`
-      + (mine ? '<i class="check" aria-hidden="true">✓</i>' : '')
+      + (mine ? '<i class="check" aria-hidden="true">✓</i>' : `<i class="unplayed" aria-hidden="true"><svg viewBox="0 0 24 24">${NOTE}</svg></i>`)
       + '</span></a>';
   }
   return s;

@@ -1,0 +1,193 @@
+/* Cat on a Wire (cat-on-a-wire.js): the scene fills the page (a canvas), with the menu, the score
+   and Mookie's speech bubble over it, and the letters along the bottom while he runs. */
+body.cw {
+  --ink: #1d2b2c;
+  --paper: #fff6df;
+  --sun: #ffc93c;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.cw #app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cw .g-top { position: absolute; inset: 0 env(safe-area-inset-right) auto env(safe-area-inset-left); z-index: 2; padding-inline: 12px; }
+.cw .g-round { font-size: 24px; font-weight: 600; }
+.cw .g-overlay { color: var(--forest); }
+.cw button { touch-action: manipulation; }
+.cw-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cw-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cw-hid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---- The menu ---- */
+.cw-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(9px, 2.1vh, 18px);
+  padding: max(clamp(14px, 6vh, 60px), env(safe-area-inset-top)) 16px max(clamp(10px, 3vh, 34px), env(safe-area-inset-bottom));
+  text-align: center;
+}
+.cw-menu h1 {
+  margin: 0 0 auto;
+  color: var(--sun);
+  font-size: clamp(46px, min(17vw, 17vh), 124px);
+  font-weight: 600;
+  line-height: .86;
+  -webkit-text-stroke: .17em var(--ink);
+  paint-order: stroke fill;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 .08em 0 var(--ink));
+}
+.cw-menu h1 span { display: block; color: #fff; }
+.cw-row { display: flex; flex-wrap: wrap; justify-content: center; gap: inherit; }
+.cw-seg { display: flex; gap: 6px; padding: 6px; border-radius: 22px; background: var(--ink); }
+.cw-seg button {
+  --hole: var(--ink);
+  min-height: 48px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--paper);
+  font-size: 19px;
+  font-weight: 500;
+}
+.cw-seg button[aria-checked="true"] { --hole: var(--sun); background: var(--sun); color: var(--ink); font-weight: 600; }
+.cw-place button { position: relative; display: grid; place-items: center; width: 52px; padding: 0; }
+.cw-place svg { display: block; width: 30px; height: 30px; }
+.cw-go { --c: #e0402f; min-height: 62px; padding: 8px 54px; font-size: 29px; }
+.cw-best { min-height: 1.2em; margin: 0; color: #fff; font-size: 24px; font-weight: 600; line-height: 1.2; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+
+/* ---- Along the top while he runs: the fish, the score, how near the next tune is ---- */
+.cw-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0;
+}
+.cw-hud .g-round { width: 44px; height: 44px; color: var(--ink); }
+.cw-hud .g-round svg { display: block; width: 24px; height: 24px; }
+.cw-fish { display: flex; gap: 3px; padding: 7px 10px; border-radius: 99px; background: #1d2b2cb0; }
+.cw-fish span { transition: opacity .2s, transform .3s cubic-bezier(.3, 2, .5, 1); }
+.cw-fish svg { display: block; width: 32px; height: 22px; }
+.cw-fish .gone { opacity: .2; transform: scale(.7) rotate(-25deg); }
+.cw-mid { display: grid; justify-items: center; gap: 3px; margin: 0 auto; }
+.cw-score { color: #fff; font-size: 36px; font-weight: 600; line-height: .95; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.cw-score.pop { animation: cw-pop .22s; }
+@keyframes cw-pop { 40% { transform: scale(1.28); } }
+.cw-meter { position: relative; width: clamp(70px, 20vw, 150px); height: 14px; padding: 3px; border-radius: 9px; background: var(--ink); }
+.cw-meter i { display: block; width: 0; height: 100%; border-radius: 6px; background: linear-gradient(#ffe58a, #ffb52e); transition: width .25s; }
+.cw-meter svg { position: absolute; top: -8px; right: -13px; width: 26px; height: 28px; }
+body.cw:not([data-phase="notes"]) .cw-meter { visibility: hidden; }
+
+/* ---- The lesson: what Mookie says, and his paw on the letter to tap ---- */
+.cw-skip { display: none; min-height: 44px; padding: 4px 18px; border: 0; border-radius: 99px; background: #fff; color: var(--ink); font-size: 19px; font-weight: 600; box-shadow: 0 3px 0 rgba(47, 74, 58, .2); }
+[data-phase="lesson"] .cw-skip { display: block; }
+[data-phase="lesson"] .cw-fish, [data-phase="lesson"] .cw-mid { visibility: hidden; }
+.cw-say {
+  position: absolute;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 20px 11px;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--ink), 0 7px 0 4px rgba(29, 43, 44, .35);
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.15;
+  transform-origin: var(--tail) 100%;
+  animation: cw-say .35s cubic-bezier(.3, 1.7, .5, 1);
+}
+.cw-say::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  left: calc(var(--tail) - 11px);
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(-45deg, var(--paper) 50%, transparent 50%);
+  border: solid var(--ink);
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg);
+}
+@keyframes cw-say { from { transform: scale(.3); opacity: 0; } }
+.cw-paw { position: absolute; top: 32%; left: 62%; width: 54px; pointer-events: none; animation: cw-tap .9s ease-in-out infinite; }
+.cw-paw svg { display: block; width: 100%; height: auto; }
+@keyframes cw-tap { 0%, 20%, 100% { transform: translate(14%, 15%) rotate(-16deg); } 60% { transform: rotate(-16deg); } }
+
+/* ---- The letters ---- */
+.cw-deck { background: linear-gradient(#2b4444, #1b2a2c); border-top: 5px solid #14201f; }
+.cw-keys {
+  --n: 7;
+  --u: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: clamp(5px, 1.2vw, 12px);
+  width: 100%;
+  max-width: calc(var(--n) * 132px + 20px);
+  margin: 0 auto;
+  padding: 12px 10px max(18px, env(safe-area-inset-bottom));
+}
+.cw-keys button {
+  position: relative;
+  height: clamp(52px, 11vh, 84px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 20px 20px;
+  background: linear-gradient(#fffdf4, #f8e9c4);
+  color: var(--ink);
+  font-size: clamp(26px, 5vh, 40px);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 #fff, 0 7px 0 #b89d62, 0 10px 12px #0006;
+  animation: cw-arrive .35s cubic-bezier(.3, 1.7, .5, 1);
+}
+@keyframes cw-arrive { from { transform: translateY(60%) scale(.6); opacity: 0; } }
+/* One is needed soon: they glow, from yellow to red (--u goes from 0 to 1). */
+.cw-keys.soon button:not(.right, .wrong, .out) {
+  background: linear-gradient(#fff3c0, color-mix(in srgb, #ff8a3c calc(var(--u) * 100%), #ffd35a));
+  box-shadow: inset 0 3px 0 #fff, 0 7px 0 #b8742c, 0 0 calc(8px + var(--u) * 18px) color-mix(in srgb, #ff4a2e calc(var(--u) * 100%), #ffd35a);
+}
+.cw-keys button:active { transform: translateY(5px); box-shadow: inset 0 2px 0 #fff, 0 2px 0 #b89d62; }
+.cw-keys button.right { background: linear-gradient(#d3f7a9, #8fdb68); }
+.cw-keys button.wrong { background: linear-gradient(#ffc0ae, #ef7d6b); }
+.cw-keys button.out { opacity: .3; }
+
+/* ---- Paused, and the end ---- */
+.cw-paused { width: auto; padding-inline: 34px; }
+.cw-paused h2 { font-size: 40px; }
+.cw-final-bird svg { display: block; width: 96px; height: auto; }
+.cw-tunes { margin: 0; font-size: 24px; font-weight: 600; }
+.g-end:has(.g-ask) .cw-final-bird svg { width: 62px; }
+
+@media (max-width: 700px) {
+  .cw-menu { padding-top: calc(max(10px, env(safe-area-inset-top)) + 58px); }
+}
+@media (max-width: 430px) {
+  .cw-seg button { padding: 6px 11px; font-size: 17px; }
+  .cw-fish { padding: 6px 7px; }
+  .cw-fish svg { width: 25px; height: 18px; }
+}
+@media (max-height: 460px) {
+  .cw-menu { gap: 8px; }
+  .cw-menu h1 span { display: inline; }
+  .cw-go { min-height: 48px; font-size: 22px; }
+  .cw-best { font-size: 18px; }
+  .cw-keys { padding-block: 8px 13px; }
+  .cw-keys button { height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cw * { animation: none !important; transition: none !important; }
+}
