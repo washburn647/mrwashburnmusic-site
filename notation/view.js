@@ -24,8 +24,9 @@ const TURNS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp
 
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change; from: whose part they
     read and what for (readers.js), and what they play along on, as the address says it; chose(as): when they've picked another; present(tune, as): shows
-    it on the big screen. On that, there's only close(): when they're done, and host is what scrolls. Returns { ready, destroy }. */
-export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close }) {
+    it on the big screen. On that, there's only close(): when they're done, and host is what scrolls. step: it's part of a lesson
+    (courses/steps.js), which says what it is, so there's only the music and what plays it. Returns { ready, destroy }. */
+export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close, step }) {
   let page = null, playing = null, starting = false, gone = false, here = 0;
   // Theirs to turn up and down, and to see another way; the tune, and a copy to edit, stay as they came.
   const mine = structuredClone(tune), as = picks(mine, from);
@@ -41,7 +42,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   });
   const status = h('p', { class: 'ns-status', role: 'status' }), say = (text) => { status.textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { status.textContent = ''; }, 3500); };
   /* What they play along on, and what the address says of that and of what they read. */
-  const along = playAlong({ from: from.on, say, at: (place) => still(place), sized() { chose(seen()); if (close) draw(); } }), seen = () => ({ ...as, on: along.is });
+  const along = playAlong({ from: from.on, wait: from.wait, say, at: (place) => still(place), sized() { chose(seen()); if (close) draw(); } }), seen = () => ({ ...as, on: along.is });
   const mix = mixer(mine, (fn, more, looks) => { fn(); playing?.mix(); if (!more) along.fit(mine, as); if (looks) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, !close && button('Save as MP3', () => { soundM.open = false; shareSound(mine, bars || undefined, how); }))));
   // On the big screen, as big as fits until they pick another size.
@@ -54,12 +55,12 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
   const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => shown.measures.length, title);
-  const under = tune.below && h('p', { class: 'ns-under' }, tune.below);
+  const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => toPaper(dressed(mine, as), bars || undefined, as));
   const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, cover?.el, under, grips);
-  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, along.button, cover?.tools));
-  const head = h('div', { class: 'ns-head' }, lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
-    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); along.shut(); present(mine, seen()); }, { class: 'ns-presents' })]);
-  const root = h('div', { class: `ns ns-view${close ? ' ns-big' : ''}` }, head, chords.el, area, foot);
+  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, along.button, step && printB, cover?.tools));
+  const head = h('div', { class: 'ns-head' }, step ? who : [lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
+    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), printB, button('Present', () => { halt(); along.shut(); present(mine, seen()); }, { class: 'ns-presents' })]].flat());
+  const root = h('div', { class: `ns ns-view${close ? ' ns-big' : step ? ' ns-step' : ''}` }, head, chords.el, area, foot);
   host.append(root);
   along.fit(mine, as);
 

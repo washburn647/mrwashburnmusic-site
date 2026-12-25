@@ -6,8 +6,7 @@
    kept on this device only. Nothing is locked: the map only points out what comes next. */
 import { cleanCourses, before, upNext } from './clean.js';
 import { drawMap } from './map.js';
-import { drawStep } from './steps.js';
-import { hush } from './sound.js';
+import { drawStep, leave } from './steps.js';
 import { confetti } from '/lesson/fun.js';
 
 const $ = (id) => document.getElementById(id);
@@ -109,7 +108,7 @@ function showLesson(c, t) {
 }
 
 function route() {
-  hush();
+  leave();
   const [cid, tid] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const c = courses.find((x) => x.id === cid && !x.soon) || (courses.length === 1 ? courses[0] : null);
   if (!c) { at = ''; showList(); return; }

@@ -52,6 +52,8 @@ button:disabled { opacity: .45; cursor: default; box-shadow: none; }
 .step-card .row { margin: 0; }
 .step-card .head strong { flex: 1; font-weight: 600; }
 .step-card > button { justify-self: start; }
+.glance { font-weight: 600; }
+.glance svg { display: block; width: 100%; max-width: 260px; height: auto; }
 .why { color: #A33B2B; }
 .why:empty { display: none; }
 

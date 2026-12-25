@@ -283,7 +283,9 @@ test('everything in a menu fits in it, and the menu’s on the screen', async ()
       const name = menus.nth(k).locator('> summary');
       if (!await name.isVisible()) continue;
       await name.click();
-      const out = await menus.nth(k).locator('> div').evaluate((box) => {
+      const out = await menus.nth(k).locator('> div').evaluate(async (box) => {
+        // One that would go off the side moves back once it's open.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         const r = box.getBoundingClientRect(), on = (x) => x.getBoundingClientRect().right <= r.right + 1 && (x.tagName !== 'BUTTON' || x.scrollWidth <= x.clientWidth + 1);
         return [...(r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? ['the menu'] : []), ...[...box.querySelectorAll('button, input, select')].filter((x) => x.offsetParent && !on(x)).map((x) => x.innerText || x.ariaLabel)];
       });

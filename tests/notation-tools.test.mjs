@@ -281,3 +281,28 @@ test('the Hall of Fame and Lesson pages: a tune comes in, and Update brings it i
   await p.context().close();
   assert.deepEqual(errors.splice(0), []);
 });
+
+test('the Courses: a tune is a step of a lesson, on its own instrument when it has tab, and Update brings it in again', async () => {
+  const p = await open('/studio/courses/', { r1: { ...RABBIT, tab: { is: 'guitar', tuning: 'standard', capo: 0 } }, r2: OTHERS.o1 });
+  const step = () => p.evaluate(async () => {
+    const { unpack } = await import('/notation/link.js'), { tune, ...s } = JSON.parse(localStorage.getItem('studio-courses-draft')).courses[0].tiles.find((t) => t.id === 'welcome').steps.at(-1);
+    const { title, measures } = await unpack(tune);
+    return { ...s, from: s.from.split('.')[0], tune: [title, measures.length] };
+  });
+  await p.click('[data-id="welcome"]');
+  await p.click('.adds button:has-text("Music")');
+  assert.equal(await p.locator('.step-card.bad .why:text-is("Pick a tune")').count(), 1);
+  await pick(p, '.step-card button:text-is("From Notation Station")', 'Rabit');
+  await p.waitForSelector('.glance:has-text("Rabit") svg');
+  assert.deepEqual(await step(), { type: 'music', title: 'Rabit', from: 'r1', on: 'own', tune: ['Rabit', 8] });
+  await p.check('label:has-text("Waits for each note") input');
+  await p.fill('.step-card >> nth=-1 >> [aria-label="Title"]', 'Play it');
+  await change(p, 'r1', tune({ title: 'Rabbit', measures: 5 }));
+  await update(p);
+  assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r1', on: 'own', wait: true, tune: ['Rabbit', 5] });
+  await pick(p, '.step-card button:text-is("Another tune")', 'Other 1');
+  await p.selectOption('[aria-label="Play along"]', '');
+  assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r2', tune: ['Other 1', 2] });
+  await p.context().close();
+  assert.deepEqual(errors.splice(0), []);
+});

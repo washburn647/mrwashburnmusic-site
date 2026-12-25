@@ -49,6 +49,11 @@ a.tile[href]:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, tran
 .result { min-height: 1.5em; margin: 14px 0 0; font-size: 19px; font-weight: 600; }
 .check, .foot .go { display: inline-block; padding: 13px 26px; border-radius: 16px; background: #2F4A3A; color: #F6F1E4; font-size: 19px; font-weight: 600; text-decoration: none; }
 .step .neck { margin-bottom: 16px; }
+/* A tune, as Notation Station shows one (/notation/editor.css), with this page's buttons. */
+.tune { min-height: 240px; }
+:where(.tune, dialog) button { padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+:where(.tune, dialog) button.primary { background: #2F4A3A; color: #F6F1E4; }
+:where(.tune, dialog) :is(select, input) { font: inherit; color: inherit; }
 .mic-wait { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; background: #fff; font-size: 18px; }
 .mic-wait span { font-size: 30px; }
 .mic-wait p { margin: 0; }

@@ -540,6 +540,8 @@ there's something in it; after that, on their tunes.
   Lesson pages have From Notation Station beside their file button. It gives them the tune as a
   MusicXML file, and `from` (`<id>.<version>`) to keep with it, so they can link back to the tune
   and show Update once it has changed. Update keeps what's set in the tool (a name, a picture).
+- **A step of a lesson** in the Courses takes the tune itself, as a link has it (`courses/steps.js` shows it with
+  `view.js`), so it has its tab and fingerings, and playing along.
 - **The Old Time Corner's chords** (`studio/oldtime/tune.js`): the title, key, parts, chords and form
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.

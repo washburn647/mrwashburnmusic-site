@@ -1,9 +1,9 @@
 /* One step of a lesson, drawn from what Kyle set in the studio (clean.js has what each may hold).
-   drawStep(step) gives the element; the studio's editor shows the same one as its preview. */
+   drawStep(step) gives the element, and leave() stops whatever the one on show is doing. */
 import { readLink } from '../videos/links.js';
 import { readNotes, readShape } from './clean.js';
 import { makeNeck, matches, sounds } from './neck.js';
-import { play } from './sound.js';
+import { hush, play } from './sound.js';
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -58,6 +58,19 @@ function neck(s) {
     } }, 'Check'), out];
 }
 
+/* A tune from Notation Station, to read, to hear at any speed and to play along with, as in one that's been shared
+   (notation/view.js). What draws it is only loaded once there's one to draw. */
+let open = null;
+export function leave() { hush(); open?.destroy(); open = null; }
+const styled = (href) => document.querySelector(`link[href="${href}"]`) || new Promise((done, no) => { document.head.append(h('link', { rel: 'stylesheet', href, onload: done, onerror: no })); });
+function music(s) {
+  const host = h('div', { class: 'tune' }), me = open = { destroy() {} };
+  Promise.all([import('/notation/view.js'), import('/notation/link.js').then(({ unpack }) => unpack(s.tune)), styled('/notation/editor.css')]).then(([{ view }, tune]) => {
+    if (open === me) open = view(host, tune, { step: true, from: { v: '', is: '', on: s.on, wait: s.wait } });
+  }).catch(() => host.replaceChildren(h('p', { class: 'result', role: 'status' }, 'The music couldn’t be loaded. Check the connection and open it again.')));
+  return [s.text ? h('p', { class: 'ask' }, h('span', {}, s.text)) : null, host];
+}
+
 /* The listening itself isn't here yet: it will come from the site's tuner and metronome, so a mic
    step shows what to play and can be heard, and the student goes on. */
 function mic(s) {
@@ -70,11 +83,13 @@ function mic(s) {
 export const MIC_WORDS = { tune: 'Tune all six strings.', notes: 'Play these notes.', strum: 'Strum on every beat.', chord: 'Play this chord.' };
 
 export function drawStep(s) {
+  leave();
   const kind = {
     video: () => video(s),
     words: () => [s.pic ? h('img', { class: 'pic', src: s.pic, alt: '' }) : null, ...(s.text || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => h('p', { class: 'para' }, p))],
     question: () => question(s),
     neck: () => neck(s),
+    music: () => music(s),
     mic: () => mic(s),
     page: () => [s.text ? h('p', { class: 'para' }, s.text) : null, h('a', { class: 'check', href: s.link }, s.title || 'Open')],
   }[s.type];

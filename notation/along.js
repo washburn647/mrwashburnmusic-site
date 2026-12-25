@@ -26,23 +26,25 @@ const REFUSED = { NotAllowedError: 'The browser won’t let this page use the mi
 const white = (key) => 7 * (Math.floor(key / 12) - 1) + [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][key % 12];
 
 /** What they play along on. from: what the address says it is (KINDS, or 'own' for what they've said they play), to have it out
-    from the start; sized(): it has come out, changed or gone, so there's more or less room; say(text) tells them something; at(place): waiting,
+    from the start; wait: it waits for them from the start too; sized(): it has come out, changed or gone, so there's more or less room; say(text) tells them something; at(place): waiting,
     the music's at { m, at }, or null when it doesn't. Returns { button (that brings it out), el, is ('' when it's away),
     fit(tune, as): makes it for a tune, all of it, as somebody reads it (readers.js), show(step): as play.js has it, rest(bars): nothing's
     playing, and it begins with those measures, waits: { m, at } if it does, to(m): it waits at that measure,
     key(letter): one from the computer's keyboard, 0 for C to 6 for B, shut(): closes the microphone, destroy() }. */
-export function playAlong({ from = '', sized, say, at: went }) {
+export function playAlong({ from = '', wait: waited, sized, say, at: went }) {
   let tune, staff, lines = [], reads = '';      // the tune, as it's dressed for them; whose staff it is; the lines of music on it: [{ v, hand: 1 for a piano's left }]; and which of READERS they are, if any
   let own = null, pick = '';             // what they've said they play: { is, name }; and what's out: one of KINDS, or 'own'
   let kind = Object.hasOwn(KINDS, recall('notation-along-on')) ? recall('notation-along-on') : 'piano', out = recall('notation-along') === 'true';
   let steps = [], k = 0, loop = null;    // each time something new begins, as play.js has it; which is next, when it waits; and the measures it's in
   let waits = false, playing = false, got = new Set(), last = null, keyboard = null, gone = false;      // got: what they've played of what's next; last: the last pitch they played
   if (Object.hasOwn(KINDS, from)) { kind = pick = from; out = true; } else if (from === 'own') { pick = from; out = true; }
+  if (waited) waits = out;
 
   const button = (label, act) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: act }, label), press = (b, on) => b.setAttribute('aria-pressed', on);
   const outB = button('Play along', () => { out = !out; remember('notation-along', out); turn(); sized(); });
   const pickS = h('select', { 'aria-label': 'Play along on', onchange: () => { pick = pickS.value; if (KINDS[pick]) remember('notation-along-on', kind = pick); pickS.blur(); make(); listen(); sized(); } });
   const waitB = button('Wait for me', () => { waits = !waits; press(waitB, waits); begin(); listen(); });
+  press(waitB, waits);
   const heardB = h('b'), micB = h('button', { type: 'button', class: 'ns-mic', 'aria-pressed': 'false', hidden: true, onclick: () => { if (hears) { shut(); remember('notation-mic', false); } else open(); } }, 'Mic', heardB);
   const midiB = keyboards.here() && button('MIDI', () => (keyboard ? unplug() : plug()));
   const board = h('div'), el = h('div', { class: 'ns-along', hidden: true }, h('div', { class: 'ns-along-by' }, pickS, waitB, micB, midiB), board);

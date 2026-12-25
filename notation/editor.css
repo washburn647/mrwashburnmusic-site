@@ -221,6 +221,9 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; white-space: nowrap; }
 .ns-view .ns-tools .ns-play { min-width: 120px; }
 .ns-view .ns-tools > span .ns-rate { min-width: 76px; }
+/* As a step of a lesson (courses/steps.js). */
+.ns-step { min-height: 0; }
+.ns-step .ns-head { margin: 0; }
 
 /* What they play along on (along.js): what sounds, and a ring on what comes next. */
 .ns-along { margin-bottom: 10px; }

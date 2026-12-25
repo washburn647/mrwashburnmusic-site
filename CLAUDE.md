@@ -274,7 +274,7 @@ form, chords and sheet music (with tab for the visitor's own instrument) followi
 ## Courses (`courses/`, `studio/courses/`)
 
 Kyle's online lessons, starting with guitar: each course is a map of lessons that branches and
-comes back together, and a lesson is a run of steps (videos, words, questions, places to find on
+comes back together, and a lesson is a run of steps (videos, words, questions, tunes from Notation Station, places to find on
 the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` first.
 
 - Kyle makes the maps his own at `/studio/courses/` and publishes them (`/api/live/courses.json`,
