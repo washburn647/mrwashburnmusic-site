@@ -1671,6 +1671,8 @@ test('Fish Finder: eight right are a song and a new place; a wrong answer or no 
   const { ctx, page, env } = await open('/games/fish-finder/', { viewport: { width: 390, height: 700 }, init: DIVE(true) });
   const d = dive(page);
   await page.click('.ff-go');
+  // No golden seahorse (a 0.4 chance): one that gets away costs no air.
+  await page.evaluate(() => { const random = Math.random; Math.random = () => 0.4 + random() * 0.6; });
   await page.evaluate(() => {
     window.player = setInterval(() => {
       const w = document.querySelector('.ff-stage').dataset.next;
