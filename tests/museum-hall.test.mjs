@@ -79,7 +79,7 @@ test('the floor plan shows every room and instrument, room by room as you walk r
           if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5) out.push(`${tags[i][0]} and ${tags[j][0]} overlap`);
         }
       }
-      const items = [...document.querySelectorAll('#plan a.ex')].map((a) => [a.dataset.id, a.getAttribute('href'), !!a.querySelector('.played')]);
+      const items = [...document.querySelectorAll('#plan a.ex')].map((a) => [a.dataset.id, a.getAttribute('href'), !!a.querySelector('.played'), !!a.querySelector('.unplayed')]);
       return { links: links.map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')]), out, tags: tags.length, items };
     });
     assert.deepEqual(got.links.map(([h]) => h), order, `the links, in order, at ${width}px`);
@@ -89,6 +89,7 @@ test('the floor plan shows every room and instrument, room by room as you walk r
     assert.equal(label['#room/strings'], 'Strings: walk through the room');
     assert.deepEqual(got.items.map(([id, href]) => [id, href]).sort(), EXHIBITS.map((e) => [e.id, `#room/${e.room}`]).sort(), 'each instrument walks into its room');
     assert.deepEqual(got.items.filter(([, , p]) => p).map(([id]) => id).sort(), ['congas', 'violin']);
+    for (const [id, , p, not] of got.items) assert.equal(not, !p, `${id} has a note only if it has not been played`);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   // the passport: a stamp for each room played in
@@ -113,7 +114,7 @@ test('each room shows its instruments in order, with their sizes, and a door to 
     const mine = EXHIBITS.filter((e) => e.room === r.id);
     assert.equal(got.name, r.name);
     assert.equal(got.wall, r.name);
-    mine.forEach((e, k) => assert.equal(got.bays[k].label, `${e.name}, ${sizeText(e.size)}`));
+    mine.forEach((e, k) => assert.equal(got.bays[k].label, `${e.name}, ${sizeText(e.size)}, not played yet`));
     for (let k = 1; k < got.bays.length; k++) assert.ok(got.bays[k].left >= got.bays[k - 1].right - 1, `${mine[k].id} stands clear of ${mine[k - 1].id}`);
     const [prev, next] = [ROOMS[(i + ROOMS.length - 1) % ROOMS.length], ROOMS[(i + 1) % ROOMS.length]];
     assert.deepEqual(got.doors, [`#room/${prev.id}`, `#room/${next.id}`]);
@@ -279,9 +280,18 @@ test('playing an instrument marks it in the passport and stamps its room', async
   await page.mouse.down();
   await page.mouse.up();
   assert.deepEqual((await passport()).played, ['congas']);
+  // back in its room, and on the plan, its note has turned into a check; the bongos keep theirs
+  await page.click('#exhibit .back');
+  await inRoom('world');
+  assert.match(await page.getAttribute('#track .bay[href="#congas"]', 'aria-label'), /, played$/);
+  assert.equal(await page.locator('#track .bay[href="#congas"] .check').count(), 1);
+  assert.equal(await page.locator('#track .bay[href="#congas"] .unplayed').count(), 0);
+  assert.equal(await page.locator('#track .bay[href="#bongos"] .unplayed').count(), 1);
   await page.evaluate(() => { location.hash = ''; });
   await inLobby();
   assert.equal(await page.locator('#plan a.ex[data-id="congas"] .played').count(), 1);
+  assert.equal(await page.locator('#plan a.ex[data-id="congas"] .unplayed').count(), 0);
+  assert.equal(await page.locator('#plan a.ex[data-id="bongos"] .unplayed').count(), 1);
   assert.equal(await page.getAttribute('#passport .stamp:nth-child(6)', 'class'), 'stamp stamp');
   assert.deepEqual(errors, []);
 });

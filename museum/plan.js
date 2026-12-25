@@ -185,7 +185,12 @@ export function layout(width) {
 
 /* ---------- drawing ---------- */
 
-/* played: ids of instruments the visitor has played (a gold check on the plaque). */
+/* The music note on the plaque of an instrument not yet played on this device, in a 24 by 24
+   box (the rooms' plaques use it too: gallery.js). */
+export const NOTE = '<g fill="#FFF"><ellipse cx="8.6" cy="17.4" rx="4.4" ry="3.4" transform="rotate(-18 8.6 17.4)"/><path d="M10.6 3.2h2.5c.5 3.4 5.6 4.3 5.6 8.6 0 1.5-.5 2.7-1.2 3.7.1-3.2-2.1-4.4-4.4-5v7h-2.5z"/></g>';
+
+/* played: ids of instruments the visitor has played (a gold check on the plaque; the others
+   have a red music note). */
 export function plan(width, { played = new Set() } = {}) {
   const L = layout(width);
   const { W, H, Hw } = L;
@@ -372,9 +377,11 @@ function item(it, L, played) {
   words.forEach((t, k) => {
     p += `<text x="${f(x)}" y="${f(py + 3 + fs * 0.88 + k * fs * 1.1)}" text-anchor="middle" font-size="${f(fs)}" font-weight="600" fill="${INK}">${esc(t)}</text>`;
   });
-  if (played) {
-    const cx = x + w / 2 - 1;
-    const cy = py + 1;
+  const cx = x + w / 2 - 1;
+  const cy = py + 1;
+  if (!played) {
+    p += `<g class="unplayed"><circle cx="${f(cx)}" cy="${f(cy)}" r="6.5" fill="#D1374A" stroke="#FFF" stroke-width="1"/><g transform="translate(${f(cx - 4.6)} ${f(cy - 4.6)}) scale(.38)">${NOTE}</g></g>`;
+  } else {
     p += `<g class="played"><circle cx="${f(cx)}" cy="${f(cy)}" r="6.5" fill="#E9B949" stroke="#8A6418" stroke-width="1"/><path d="M${f(cx - 3)} ${f(cy)}l2.1 2.2 3.9-4.2" fill="none" stroke="#3A2A08" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   }
   const top = y - s * ((BOX[ex.id][3] - BOX[ex.id][1]) / 120);
