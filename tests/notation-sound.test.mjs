@@ -285,7 +285,7 @@ test('in a shared tune the sounds are theirs to change, and a copy has the tuneâ
   await p.goto(`${at.mock.base}/notation/#t=${await pack(band())}`);
   await p.waitForSelector('.ns-view[data-drawn]');
   await p.click('summary:text-is("Sound")');
-  assert.deepEqual(await p.locator('.ns-mix select').evaluateAll((l) => l.map((x) => x.value)), ['violin', 'ukulele', 'piano', 'piano', '1']);
+  assert.deepEqual(await p.locator('.ns-mix select').evaluateAll((l) => l.map((x) => x.value)), ['violin', 'ukulele', 'piano', 'piano', '1', '0'], 'and it swings a little, and isnâ€™t a round');
   await p.selectOption('[aria-label="Staff 1: sound"]', 'flute');
   await p.selectOption('[aria-label="Chords: sound"]', 'none');
   await p.keyboard.press('Escape');
