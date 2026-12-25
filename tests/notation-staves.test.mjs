@@ -32,8 +32,8 @@ function trio() {
 test('a staff goes under his, a second voice on it, and each keeps its own clef, name and notes when another goes', () => {
   const t = trio();
   assert.deepEqual(St.staves(t), [
-    { v: 0, clef: 'treble', name: 'Fiddle', rhythm: false, struck: false, brace: false, two: false, sound: 'violin', level: 80, tab: null }, { v: 1, clef: 'treble', name: 'Piano', rhythm: false, struck: false, brace: false, two: true, sound: 'piano', level: 80, tab: null },
-    { v: 3, clef: 'bass', name: '', rhythm: false, struck: false, brace: true, two: false, sound: 'piano', level: 80, tab: null }]);
+    { v: 0, clef: 'treble', name: 'Fiddle', rhythm: false, struck: false, brace: false, two: false, sound: 'violin', level: 80, tab: null, holes: null }, { v: 1, clef: 'treble', name: 'Piano', rhythm: false, struck: false, brace: false, two: true, sound: 'piano', level: 80, tab: null, holes: null },
+    { v: 3, clef: 'bass', name: '', rhythm: false, struck: false, brace: true, two: false, sound: 'piano', level: 80, tab: null, holes: null }]);
   assert.deepEqual([0, 1, 2, 3].map((v) => St.staffOf(t, v)), [0, 1, 1, 2]);
   assert.equal(St.addStaff(t, 0, { clef: 'alto' }), 1);
   assert.deepEqual(lines(t).map((x) => x.split(' ')[0]), ['C5:48', 'r:192', 'E5:96', 'C4:96', 'C3:96']);
