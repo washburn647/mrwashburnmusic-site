@@ -32,7 +32,7 @@ const OPEN = ['/', '/index.html', '/favicon.svg', '/robots.txt', '/assets/fonts/
   '/songburner/', '/songburner/gate/', '/api/songburner/me', '/studio/', '/studio/api/live/home',
   '/api/class/state', '/api/live/units.json', '/api/live/voice/kyle.json'];
 const SHUT = ['/home/', '/videos/', '/videos/charlie/clips/a.mp4', '/museum/', '/musician-maker/', '/radio/',
-  '/games/', '/games/copy-cat/', '/games/memory/', '/games/word-search/', '/games/guess/', '/games/trivia/', '/games/name-that-tune/', '/games/high-scores/', '/api/scores/copy-cat-easy',
+  '/games/', '/games/copy-cat/', '/games/memory/', '/games/word-search/', '/games/guess/', '/games/cat-on-a-wire/', '/games/trivia/', '/games/name-that-tune/', '/games/high-scores/', '/api/scores/copy-cat-easy',
   '/api/live/home.json', '/api/live/news.json', '/api/live/videos.json', '/api/live/game-options.json', '/games/options.json',
   '/api/live/tunes.json', '/games/name-that-tune/tunes.json', '/subway/', '/lessons/', '/help/', '/api/live/help.json', '/donate/', '/api/live/donate.json',
   '/oldtime/', '/api/live/oldtime.json', '/api/live/oldtime/0123456789abcdef.mp3',

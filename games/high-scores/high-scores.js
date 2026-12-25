@@ -8,9 +8,9 @@ import { BOARDS, scoreText } from '../scores.js';
 import { overlay, player } from '../board.js';
 
 const app = document.getElementById('app');
-const COLORS = { 'copy-cat': 'var(--purple)', memory: 'var(--teal)', 'word-search': 'var(--orange)', guess: 'var(--pink)' };
+const COLORS = { 'copy-cat': 'var(--purple)', memory: 'var(--teal)', 'word-search': 'var(--orange)', guess: 'var(--pink)', 'cat-on-a-wire': 'var(--blue)' };
 /* What to call a row whose boards are only a level, in a game with other rows. */
-const PLAIN = { 'copy-cat': 'Keyboard' };
+const PLAIN = { 'copy-cat': 'Keyboard', 'cat-on-a-wire': 'Grand Staff' };
 
 /* Every game with boards: { id, name, rows: [{ name, boards: [{ id, name }] }] }. */
 const games = [];

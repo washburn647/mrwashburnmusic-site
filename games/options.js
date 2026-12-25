@@ -1,7 +1,7 @@
 /* Game options: what Kyle sets for each game in the studio (/studio/game-options/). Whether it's
    on the games page to play, there as coming soon or not there at all, what it offers
-   (keyboards, drums, decks, sizes, levels, kinds of words and questions), how hard it is (fish,
-   tries, Mookie's speed, questions in a round) and whether it has its leaderboards.
+   (keyboards, drums, decks, sizes, levels, clefs, places, kinds of words and questions), how hard
+   it is (fish, tries, Mookie's speed, questions in a round) and whether it has its leaderboards.
    "Publish to site" puts them on /api/live/game-options.json (liveApi in worker/index.js checks
    them with clean()); games/options.json is the repo's copy, which tools/pull_live.py brings up
    to date. A game reads its own with load(id) and plays by them; an option that is missing or not
@@ -10,8 +10,11 @@
    Pure: the Worker and the tests import it too. */
 
 import { SONGS } from './copy-cat/songs.js';
+import * as WIRE from './cat-on-a-wire/notes.js';
 
 const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const PACE = { slower: 'Slower', normal: 'Normal', faster: 'Faster' };
+const names = (list) => Object.fromEntries(list.map((s) => [s.id, s.name]));
 
 /* Each game's options, in the order the studio shows them (and the games page). A game is on (to
    play), coming soon (on, and soon: its card, not yet to play) or off. `soon` starts one as
@@ -24,10 +27,10 @@ export const GAMES = [
   { id: 'copy-cat', name: 'Copy Cat', fields: [
     { key: 'keyboards', type: 'set', name: 'Keyboards', items: LEVELS },
     { key: 'modes', type: 'set', name: 'Ways to play', items: { marathon: 'Marathon', songs: 'Songs', drums: 'Drums' } },
-    { key: 'songs', type: 'set', name: 'Songs', items: Object.fromEntries(SONGS.map((s) => [s.id, s.name])) },
+    { key: 'songs', type: 'set', name: 'Songs', items: names(SONGS) },
     { key: 'drums', type: 'set', name: 'Drums', items: LEVELS },
     { key: 'fish', type: 'number', name: 'Fish', min: 1, max: 5, value: 3 },
-    { key: 'speed', type: 'choice', name: 'Mookie plays', items: { slower: 'Slower', normal: 'Normal', faster: 'Faster' }, value: 'normal' },
+    { key: 'speed', type: 'choice', name: 'Mookie plays', items: PACE, value: 'normal' },
     { key: 'glow', type: 'set', name: 'Keys light up', items: LEVELS, value: ['easy'], none: true },
     { key: 'rhythm', type: 'set', name: 'Rhythm shows', items: LEVELS, value: ['easy'], none: true },
     { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
@@ -49,6 +52,15 @@ export const GAMES = [
     { key: 'tries', type: 'number', name: 'Tries', min: 3, max: 10, value: 6 },
     { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
   ] },
+  { id: 'cat-on-a-wire', name: 'Cat on a Wire', fields: [
+    { key: 'levels', type: 'set', name: 'Levels', items: Object.fromEntries(Object.entries(WIRE.LEVELS).map(([id, L]) => [id, L.name])) },
+    { key: 'clefs', type: 'set', name: 'Clefs', items: WIRE.CLEFS },
+    { key: 'places', type: 'set', name: 'Places', items: WIRE.PLACE_NAMES },
+    { key: 'songs', type: 'set', name: 'Tunes', items: names(WIRE.SONGS) },
+    { key: 'fish', type: 'number', name: 'Fish', min: 1, max: 5, value: 3 },
+    { key: 'speed', type: 'choice', name: 'Mookie runs', items: PACE, value: 'normal' },
+    { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
+  ] },
   { id: 'trivia', name: 'Trivia', fields: [
     { key: 'levels', type: 'set', name: 'Levels', items: LEVELS },
     { key: 'types', type: 'set', name: 'Questions', items: {
@@ -64,7 +76,8 @@ export const GAMES = [
   { id: 'conductor', name: 'Conductor', ready: false, fields: [] },
 ];
 
-/* How long Mookie takes over each note (or beat, on his drums), for each of Copy Cat's speeds. */
+/* How long Mookie takes over each note (or beat, on his drums) for each of Copy Cat's speeds, and
+   from bird to bird for each of Cat on a Wire's. */
 export const SPEEDS = { slower: 1.3, normal: 1, faster: 0.8 };
 
 export const TRY = 'game-options-try';

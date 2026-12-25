@@ -90,6 +90,41 @@
   "tries": 6,
   "board": true
  },
+ "cat-on-a-wire": {
+  "on": true,
+  "soon": false,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true,
+   "super": true
+  },
+  "clefs": {
+   "treble": true,
+   "bass": true
+  },
+  "places": {
+   "city": true,
+   "farm": true,
+   "sea": true,
+   "snow": true
+  },
+  "songs": {
+   "hot-cross-buns": true,
+   "mary": true,
+   "ode-to-joy": true,
+   "lightly-row": true,
+   "saints": true,
+   "twinkle": true,
+   "london-bridge": true,
+   "old-macdonald": true,
+   "row-your-boat": true,
+   "joy-to-the-world": true
+  },
+  "fish": 3,
+  "speed": "normal",
+  "board": true
+ },
  "trivia": {
   "on": true,
   "soon": true,

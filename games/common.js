@@ -83,6 +83,12 @@ function audio() {
   samples.setup(ctx, limit);
 }
 
+/** A game with a sound desk of its own (Cat on a Wire) plays the sounds here through it, too. */
+export function soundThrough(ctx, out) {
+  ready = true;
+  samples.setup(ctx, out);
+}
+
 /** Starts the sound (call it from a tap: browsers only let sound start from one). */
 export const wake = () => { audio(); return samples.now(); };
 export const now = wake;
