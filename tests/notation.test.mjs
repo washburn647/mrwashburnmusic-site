@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import * as T from '../notation/tune.js';
 import * as F from '../notation/form.js';
 import { NAMES } from '../notation/names.js';
+import * as C from '../notation/chords.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
@@ -187,8 +188,10 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       perform(all);
       // A link has all of it, but for strings that were for another tab.
       if (k % 10 === 9) {
-        const sent = structuredClone(all);
+        const sent = structuredClone(all), hand = Object.keys(C.HANDS)[R(5)];
         sent.measures.length = T.lastUsed(sent) + 1;
+        if (R(2)) sent.shapes = C.shapesFor(sent, hand);
+        if (sent.shapes && R(2)) C.pickShape(sent, 'G', C.ways(sent.shapes, 'G')[1]);
         for (const { v: head, two, tab } of St.staves(sent)) {
           const on = St.about(sent, head), put = sent.measures.flatMap((M) => (two ? [head, head + 1] : [head]).flatMap((w) => T.evOf(M, w))).filter((e) => e.str);
           if (!tab || !put.length || on.strung !== Tab.kind(tab)) { delete on.strung; for (const e of put) delete e.str; }

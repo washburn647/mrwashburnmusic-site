@@ -6,6 +6,7 @@ import * as sound from './play.js';
 import { printTune } from './print.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
+import { chordRow } from './shapes.js';
 import { staves } from './staves.js';
 import { h, menus } from './parts.js';
 
@@ -22,6 +23,7 @@ export function view(host, tune, { lead = [], edit }) {
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, clicks)));
   const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab) || { v: 0 }).v);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
+  const chords = chordRow(mine);
   const status = h('p', { class: 'ns-status', role: 'status' });
   const printB = button('Print', async () => {
     printB.disabled = true;
@@ -33,19 +35,19 @@ export function view(host, tune, { lead = [], edit }) {
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM));
   const root = h('div', { class: 'ns ns-view' },
     h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
-      button('Edit a copy', edit), printB), area, foot);
+      button('Edit a copy', edit), printB), chords.el, area, foot);
   host.append(root);
 
   const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);
 
-  function halt() { playing?.stop(); playing = null; now.hidden = true; playB.textContent = 'Play'; }
+  function halt() { playing?.stop(); playing = null; now.hidden = true; chords.light(null); playB.textContent = 'Play'; }
   async function start(from) {
     if (starting) return;
     starting = true;
     halt();
     playB.textContent = 'Stop';
     try {
-      playing = await sound.play(mine, from, { at: show, done: halt, ...how });
+      playing = await sound.play(mine, from, { at: show, chord: (name) => { if (!gone) chords.light(name); }, done: halt, ...how });
       if (gone) halt();
     } finally { starting = false; }
   }
@@ -76,6 +78,7 @@ export function view(host, tune, { lead = [], edit }) {
   let width = 0, busy = false, again = false;
   async function draw() {
     if (!page || gone) return;
+    chords.fill(look.size);
     if (busy) { again = true; return; }
     busy = true;
     try {

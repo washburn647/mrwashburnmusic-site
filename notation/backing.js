@@ -1,6 +1,6 @@
 /* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck. Pure,
    like tune.js; perform.js puts it in time with the rest. */
-import { Q, KINDS, chordOf, cap, full, phase, compound, timeAt } from './tune.js';
+import { Q, KINDS, chordOf, pcOf, cap, full, phase, compound, timeAt } from './tune.js';
 
 /** Who can play the chords (a guitar, unless the tune says): what they're called, their sound
     (sounds.js), their lowest bass note (0: only strums), the lowest note of their strums, how long
@@ -13,18 +13,17 @@ export const PLAYERS = {
 /** Who plays them in a tune: one of PLAYERS, or 'none'. */
 export const playerOf = (tune) => tune.chordsBy || 'guitar';
 
-const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /* The first note of a letter (0 C .. 11 B) from here up. */
 const up = (pc, from) => from + (((pc - from) % 12) + 12) % 12;
 
 /* A chord on an instrument: the two notes its bass takes in turn (the root and the fifth, or what's
    under the slash and the root), and its strum, four strings or more, from the bottom. */
 function shape(name, { bass, from }) {
-  const { root, kind, bass: under } = chordOf(name), pc = STEP[root.step] + root.alter;
+  const { root, kind, bass: under } = chordOf(name), pc = pcOf(root);
   const notes = KINDS.find(([k]) => k === kind)[2], fifth = notes.find((x) => x > 5 && x < 9);
   const strum = [...new Set(notes.map((x) => up(pc + x, from)))].sort((a, b) => a - b);
   for (let k = 0; strum.length < 4; k++) strum.push(strum[k] + 12);
-  return { bass: bass ? (under ? [STEP[under.step] + under.alter, pc] : [pc, pc + fifth]).map((x) => up(x, bass)) : [], strum };
+  return { bass: bass ? (under ? [pcOf(under), pc] : [pc, pc + fifth]).map((x) => up(x, bass)) : [], strum };
 }
 
 /* Where the booms (true) and chucks (false) are in a whole measure like measure m: [[ticks, boom]]. */

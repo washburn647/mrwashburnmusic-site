@@ -20,6 +20,7 @@ import { share, sharePicture, saveFile } from './share.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
+import { chordRow } from './shapes.js';
 import { neck as makeNeck } from './neck.js';
 import { blocks as makeBlocks, pads as makePads, eventsOf } from './blocks.js';
 import { inKit, kitFrom } from './sounds.js';
@@ -744,6 +745,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, clicks)));
   const look = looks(tune, (fn) => { change(fn); playing?.mix(); }, () => paint(), () => T.headOf(tune, v));
   const viewM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'View'), look.el);
+  const chords = chordRow(tune, (fn) => change(fn), say);
   // Enter goes back to the music.
   for (const box of [title, composer, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
   function fields() {
@@ -787,7 +789,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
       h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB),
-    area, foot, help);
+    chords.el, area, foot, help);
   host.append(root);
 
   // What a first tune doesn't need, put away at first on the public page.
@@ -883,6 +885,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     accB.forEach((b) => on(b, acc === b.a));
     on(fingersB, notes.length && notes.every((x) => x.fing));
     look.fill();
+    chords.fill(look.size);
     if (!playing) light(e ? [e] : []);
     const from = startBar(), N = tune.measures[from];
     on(rsB, N.rs); on(reB, M.re);
@@ -1098,7 +1101,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   /* ---- Playing ---- */
 
-  function halt() { playing?.stop(); playing = null; now.hidden = true; playB.textContent = 'Play'; light(target() ? [ev(target())] : []); }
+  function halt() { playing?.stop(); playing = null; now.hidden = true; chords.light(null); playB.textContent = 'Play'; light(target() ? [ev(target())] : []); }
   /* The band goes along with the music, and lights what's sounding on his staff. */
   function show(q) {
     if (gone) return;
@@ -1116,7 +1119,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const only = sel && span(), from = !typed && !T.isRest(ev(c)) ? c.m : 0;
     try {
       playB.textContent = 'Stop';
-      playing = await sound.play(only ? own() : tune, from, { only, at: show, done: halt, ...how });
+      playing = await sound.play(only ? own() : tune, from, { only, at: show, chord: (name) => { if (!gone) chords.light(name); }, done: halt, ...how });
       if (gone) halt();
     } finally { starting = false; }
   }
@@ -1158,7 +1161,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   document.addEventListener('keydown', keys);
   // After a click on a button or a menu, Space and Enter write music again rather than pressing it twice.
   root.addEventListener('pointerup', () => setTimeout(() => { const on = document.activeElement; if (root.contains(on) && on.matches('button, summary') && !on.closest('dialog')) on.blur(); }));
-  const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM, viewM], [soundM, viewM]);
+  const shutMenus = menus(root, [menu, hereM, transposeM, staffM, soundM, viewM, chords.pop], [soundM, viewM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; tall(); paint(); } });
 

@@ -43,6 +43,15 @@ export function run(events, sound, pace) {
   last = events.flatMap(({ p, len }) => { const at = t; t += len * pace; return (HITS[sound] ? p.slice(-1) : p).map((x) => strike(sound, midi(x), at, len * pace, 0.22)); });
 }
 
+/** A chord strummed from its lowest string, or on a piano played at once: keys, as MIDI has them. */
+export async function strum(keys, sound) {
+  wake();
+  await ready(sound, keys);
+  last.forEach((stop) => stop());
+  const t = snd.now() + 0.005;
+  last = keys.map((key, k) => strike(sound, key, t + (sound === 'piano' ? 0 : k * 0.035), 2.2, 0.22));
+}
+
 /* Who plays in a tune, and how loud: each staff in turn, then whoever has the chords. */
 function players(tune) {
   const by = PLAYERS[playerOf(tune)];
@@ -50,16 +59,17 @@ function players(tune) {
 }
 
 /** Plays from a measure, or only the stretch [a, b] of one line. at({ m, at }) as each note sounds,
-    at being its ticks into the measure; done() at the end. speed: 1 as the tempo says; again: from
-    the beginning once more at the end, until it's stopped; click: a metronome along with it; count:
-    a measure of clicks first. Returns { stop(), set({ speed, again, click }), mix() }: mix for when
-    the tune's sounds, or how loud they are, have changed. */
-export async function play(tune, from, { only, at, done, speed = 1, again = false, click = false, count = false }) {
+    at being its ticks into the measure; chord(name) as the chord changes; done() at the end. speed: 1
+    as the tempo says; again: from the beginning once more at the end, until it's stopped; click: a
+    metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
+    click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
+export async function play(tune, from, { only, at, chord = () => {}, done, speed = 1, again = false, click = false, count = false }) {
   const whole = tune.whole || tune;
-  let notes, steps, beats, length, who = players(whole);
+  let notes, steps, beats, length, who = players(whole), chords;
   /* What there is to play, from a measure on; each note's k is who plays it. */
   function set(start) {
-    ({ notes, steps, beats, length } = perform(tune, start, only));
+    ({ notes, steps, chords, beats, length } = perform(tune, start, only));
+    steps = [...steps, ...chords].sort((x, y) => x.t - y.t);
     for (const x of notes) x.k = x.v === undefined ? who.length - 1 : staffOf(whole, x.v);
   }
   const load = (list) => Promise.all(list.map(({ sound }, k) => { const keys = notes.filter((x) => x.k === k).map((x) => x.midi); return keys.length && ready(sound, new Set(keys)); }));
@@ -83,9 +93,10 @@ export async function play(tune, from, { only, at, done, speed = 1, again = fals
       stops.add(strike(who[x.k].sound, x.midi, when(x.t) + (x.late || 0), x.dur * beat / speed * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat / speed));
     }
     while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong); }
-    let shown = null;
-    while (s < steps.length && when(steps[s].t) <= now) shown = steps[s++];
+    let shown = null, on = null;
+    while (s < steps.length && when(steps[s].t) <= now) { const x = steps[s++]; if (x.name) on = x; else shown = x; }
     if (shown) at(shown);
+    if (on) chord(on.name);
     if (again && n === notes.length && when(length) < now + 0.3) {
       // The next time through begins as this one ends; what's left of this one is already on its way.
       const end = when(length), left = steps.slice(s).map((x) => ({ ...x, t: x.t - length }));

@@ -13,8 +13,9 @@
        keep their pitches, for when it isn't). On a staff whose clef is 'drums' a note is one of KIT's
        (sounds.js), n where it is and a how it's played
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
-       note), colors? (each note in its own); and tab? (what's under the staff for a guitar or the
-       like, tab.js), strung? (the instrument and tuning its notes were put on strings of)
+       note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
+       music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
+       (the instrument and tuning its notes were put on strings of)
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
@@ -923,6 +924,8 @@ export const KINDS = [
   ['augmented', ['aug', '+'], [0, 4, 8]], ['suspended-fourth', ['sus4', 'sus'], [0, 5, 7]], ['suspended-second', ['sus2'], [0, 2, 7]],
   ['major-sixth', ['6'], [0, 4, 7, 9]], ['minor-sixth', ['m6'], [0, 3, 7, 9]], ['dominant-ninth', ['9'], [0, 4, 7, 10, 14]], ['power', ['5'], [0, 7]],
 ];
+/** A chord's root, or what's under it, as a semitone: 0 C .. 11 B. */
+export const pcOf = ({ step, alter }) => (STEP_PC['CDEFGAB'.indexOf(step)] + alter + 12) % 12;
 /** A chord as typed ("d", "Bbm7", "D/F#") → { name, root, kind, bass }, or null. */
 export function chordOf(text) {
   const m = /^([A-Ga-g])([#♯b♭]?)([^/]*)(?:\/([A-Ga-g])([#♯b♭]?))?$/.exec(String(text).trim().replace(/\s+/g, ''));
@@ -945,6 +948,12 @@ export function setChord(tune, { m, t }, text) {
   return true;
 }
 export const chordAt = (tune, { m, t }) => tune.measures[m].chords.find((c) => c.t === t)?.name || '';
+/** The chord a measure starts with: its own there, or the last one before it. */
+export function chordOn(tune, m) {
+  const own = chordAt(tune, { m, t: 0 });
+  for (let k = m - 1; !own && k >= 0; k--) if (tune.measures[k].chords.length) return tune.measures[k].chords.at(-1).name;
+  return own;
+}
 /** The beat after a time in a measure, for the next chord (null at the end of the tune). */
 export function nextBeat(tune, { m, t }) {
   const beat = beatOf(tune, m), ph = phase(tune, m), to = (Math.floor((t + ph) / beat) + 1) * beat - ph;

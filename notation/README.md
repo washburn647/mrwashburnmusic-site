@@ -3,8 +3,8 @@
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, bowings, fingers and other
 marks, dynamics, repeats, first and second endings, sections, D.C., D.S. and codas, another key, time
-signature or tempo along the way, note names, tab, and playback, saved as MusicXML for the site's other
-tools (and Noteflight, MuseScore), and as ABC, the text that tune sites use.
+signature or tempo along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
+the site's other tools (and Noteflight, MuseScore), and as ABC, the text that tune sites use.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -20,7 +20,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
 - `names.js`: what the notes are called and their colors, worked out from the tune. `tab.js`: which
-  string and fret each one is on. `look.js`: the View menu, which has both.
+  string and fret each one is on. `chords.js`: the shapes for its chords, and how they're drawn;
+  `shapes.js`: the row of them over the music. `look.js`: the View menu, which has all of these.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -192,6 +193,24 @@ In a file a tab is a second staff of its part, as other programs have it, and th
 tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
 without it. In a shared tune it's the reader's to choose.
 
+## Chord shapes
+
+The View menu shows a shape for each of the tune's chords over the music, for a guitar, ukulele, banjo,
+mandolin or piano, with a tuning and a capo. As the tune plays, the chord it's on is lit, and a tap
+plays one.
+
+- **The usual one comes first**, found by `music-tools/shapes.js`, which the Chord Finder uses too: in
+  standard tuning the one in every chord book, and in any other the easiest to play. With a capo they're
+  the shapes to play from it, under the chords' own names. D/F♯ has the F♯ at the bottom, where the
+  instrument has a bass.
+- A tap in the editor opens the others there are for that chord, and a place to type one: a fret, or x,
+  for each string from the lowest (x32010, or 10 12 12 11 10 10). One he picks is kept with the tune
+  (`own`); the rest are found again each time.
+- They begin with the tuning and capo of the tab for the same instrument, if there is one. A banjo's
+  are for the key, and go with it as its tab does.
+- They're on the printed page under the title, in a picture, and in the link. A file only has a note of
+  them, for here. In a shared tune they're the reader's to choose.
+
 ## Rhythms and drums
 
 **New rhythm** beside New tune starts four measures on one line, with no key. Under Clefs in the Staff
@@ -267,5 +286,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-abc`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they
-share.
+`-tab`, `-chords`, `-abc`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is
+what they share.

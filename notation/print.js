@@ -1,8 +1,9 @@
-/* Prints a tune: clean pages with only the music on them and what's under it, and a QR code that opens
-   it if that's asked for. The print window can save them as a PDF. */
+/* Prints a tune: clean pages with only the music on them, its chords' shapes over it if it shows those and
+   what's under it, and a QR code that opens it if that's asked for. The print window can save them as a PDF. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
-import { h } from './parts.js';
+import { laid } from './chords.js';
+import { h, svg as drawing } from './parts.js';
 
 const WIDE = 816;                          // a Letter page's width, at 96 to the inch
 const PER_LINE = 4;                        // measures on a line, when that many fit
@@ -69,13 +70,20 @@ function under(host, text, size) {
   }
 }
 
+/** Puts the chords' shapes on some music that's drawn: row, as chords.js lays them, with its top left at x, y. */
+export function putShapes(svg, { body, height, width }, x, y) {
+  const el = drawing(`0 0 ${width} ${height}`, body);
+  for (const [k, v] of Object.entries({ x, y, width, height, fill: '#000', color: '#000' })) el.setAttribute(k, v);
+  svg.append(el);
+}
+
 /* Draws the tune's pages in host; the number of them. code: a QR code for the first one, at its top
    left: 22 mm of paper, or as many more as keep its squares big enough for a phone. */
 async function fill(O, host, tune, size, code) {
   host.replaceChildren();
-  const squares = code?.viewBox.baseVal.width, wide = code ? Math.max(22, squares * 0.35) * MM : 0, unit = 10 * size;
+  const squares = code?.viewBox.baseVal.width, wide = code ? Math.max(22, squares * 0.35) * MM : 0, unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
-    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
+    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
   });
   osmd.setCustomPageFormat(215.9, TALL / MM);
@@ -86,8 +94,8 @@ async function fill(O, host, tune, size, code) {
   if (code) r.TitleBottomDistance = Math.max(r.TitleBottomDistance, (wide - EDGE) / unit - TITLE + GAP);
   r.MinimumDistanceBetweenSystems = 6;
   r.MinSkyBottomDistBetweenSystems = 3.5;
-  // One without a title keeps the code's place at the top: the drawer would write a title of its own.
-  const shown = tune.title || !code ? tune : { ...tune, title: '\u00a0' };
+  // One without a title keeps their place at the top: the drawer would write a title of its own.
+  const shown = tune.title || !(code || row) ? tune : { ...tune, title: '\u00a0' };
   // The last line is as wide as the rest when it's as long.
   const draw = () => drawLines(O, osmd, shown, PER_LINE, { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
   await draw();
@@ -97,6 +105,14 @@ async function fill(O, host, tune, size, code) {
     r.SheetTitleHeight = TITLE * room / long;
     r.TitleBottomDistance += TITLE - r.SheetTitleHeight;
     await draw();
+  }
+  // The chords' shapes are under the title and the code, and push down the music, or who it's by when that's higher.
+  if (row) {
+    const { MusicPages: [{ MusicSystems: [music] }], Composer } = osmd.GraphicSheet, top = Math.min(...[music, Composer].filter(Boolean).map(({ PositionAndShape: p }) => p.AbsolutePosition.y + p.BorderTop));
+    const y = Math.max(r.TitleTopDistance + r.SheetTitleHeight + 1.5, code ? (EDGE + wide) / unit + 1 : 0);
+    r.TitleBottomDistance += Math.max(0, y + row.height / 10 + 1 - top);
+    await draw();
+    putShapes(host.querySelector('svg'), row, EDGE / size, y * 10);
   }
   if (code) {
     for (const [k, v] of Object.entries({ x: EDGE / size, y: EDGE / size, width: wide / size, height: wide / size })) code.setAttribute(k, v);

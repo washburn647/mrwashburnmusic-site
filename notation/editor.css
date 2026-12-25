@@ -22,6 +22,18 @@
 .ns-paper { position: relative; margin: 0 10px; min-height: 200px; pointer-events: none; }
 .ns-paper * { pointer-events: none; }
 .ns-paper svg { display: block; }
+/* The chords' shapes, over the music (shapes.js): the top of the same page. */
+.ns-chords { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 12px 14px 0; border-radius: 18px 18px 0 0; background: #fff; color: #000; }
+.ns-chords:not([hidden]) + .ns-sheet { border-radius: 0 0 18px 18px; }
+.ns-chords p { margin: 0 10px 0 6px; font: 17px "Times New Roman", Times, serif; }
+.ns-chords svg { display: block; fill: currentColor; }
+.ns-chords > button { padding: 5px 4px; border-radius: 10px; background: none; box-shadow: none; color: inherit; }
+.ns-chords > button.on { background: #CFE0F2; }
+.ns-chords > .ns-menu { position: static; }
+.ns-chords > .ns-menu > .ns-ways { grid-template-columns: repeat(4, auto); justify-content: start; width: max-content; padding: 8px; }
+.ns-chords > .ns-menu > .ns-ways button { padding: 4px 6px; background: #F6F1E4; }
+.ns-chords > .ns-menu > .ns-ways button[aria-pressed="true"] { background: var(--ink); }
+.ns-ways input { grid-column: 1 / -1; min-width: 0; min-height: 44px; border: 0; border-radius: 10px; font: inherit; color: inherit; text-align: center; letter-spacing: .12em; background: #fff; }
 /* What's under the music. */
 .ns-under { display: block; box-sizing: border-box; width: calc(100% - 16px); margin: 14px 8px 0; padding: 8px 12px; border: 0; border-radius: 10px; font: 17px/1.45 "Times New Roman", Times, serif; color: #000; background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; resize: none; overflow: hidden; cursor: text; user-select: text; -webkit-user-select: text; }
 textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline: none; }

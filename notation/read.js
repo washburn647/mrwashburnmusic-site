@@ -7,6 +7,7 @@ import { MOST } from './staves.js';
 import { TABS, tabLike, strings, putOn } from './tab.js';
 import { LEVEL, STICKS, KIT, soundFrom, soundCalled, hitFrom, kitFrom } from './sounds.js';
 import { PLAYERS } from './backing.js';
+import { readShapes } from './chords.js';
 
 const STEPS = 'CDEFGAB';
 const kid = (el, tag) => [...el.children].find((c) => c.nodeName === tag);
@@ -342,6 +343,8 @@ export function fromXML(doc) {
   const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
   if (Object.hasOwn(NAMES, own('names'))) said.names = own('names');
   if (own('colors') === 'yes') said.colors = true;
+  const hands = readShapes(own('shapes'));
+  if (hands) said.shapes = hands;
   if (own('below')) said.below = doc.querySelector('miscellaneous-field[name="below"]').textContent.trimEnd().slice(0, MOST_BELOW);
   if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) said.chordsBy = by;
   if (loud && Number(loud) !== LEVEL) said.chordsLevel = Math.min(100, Number(loud));

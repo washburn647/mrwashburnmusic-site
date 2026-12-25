@@ -195,7 +195,7 @@ const box = (p) => p.evaluate(() => { const i = document.querySelector('.ns-fret
 test('frets typed on a tab: click a string, a digit for each note, chords, other strings, lengths, undo', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
   await choose(p, 'Tab', 'guitar');
-  assert.equal(await look(p, 'Tuning').inputValue(), 'standard');
+  assert.equal(await look(p, 'Tab: tuning').inputValue(), 'standard');
   await p.mouse.click(...await spot(p, 0, 3, 0.3));
   await p.waitForSelector('.ns-frets');
   await p.keyboard.type('02');
@@ -235,7 +235,7 @@ test('a banjo tab is drawn in the tuning for the key, says so, and is played by 
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
   await type(p, '5 d f a d');
   await choose(p, 'Tab', 'banjo');
-  assert.deepEqual([await look(p, 'Tuning').inputValue(), await look(p, 'Capo').inputValue()], ['doublec', '2']);
+  assert.deepEqual([await look(p, 'Tab: tuning').inputValue(), await look(p, 'Tab: capo').inputValue()], ['doublec', '2']);
   const says = () => p.locator('.ns-paper text').filter({ hasText: /capo|Double/i }).allTextContents();
   assert.deepEqual(await says(), ['Double C (gCGCD), capo 2']);
   assert.deepEqual(await frets(p), ['0', '2', '0', '10']);
@@ -293,8 +293,8 @@ test('whoever opens a shared tune can see it as tab for what they play, and a du
   await settled(p);
   assert.deepEqual(await frets(p), ['0', '2', '6', '6+', '7']);
   await look(p, 'Tab').selectOption('guitar');
-  await look(p, 'Tuning').selectOption('dadgad');
-  await look(p, 'Capo').selectOption('2');
+  await look(p, 'Tab: tuning').selectOption('dadgad');
+  await look(p, 'Tab: capo').selectOption('2');
   await settled(p);
   assert.deepEqual(await frets(p), ['3', '2', '1', '2', '3']);
   // One that was shared with a tab has it from the start, in the copy too.

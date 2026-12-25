@@ -185,12 +185,13 @@ export function setTab(tune, v, tab) {
   if (on.sound === 'piano') delete on.sound;
 }
 /** Changes the tune's key by fn, and with it the tuning of a tab that was as its players have it for the
-    key there was, unless he has put notes on its strings. */
+    key there was, unless he has put notes on its strings; and of the chord shapes, unless he has picked one. */
 export function retune(tune, fn) {
-  const usually = ({ is }) => usual(is, tune.key, tune.mode);
+  const usually = ({ is }) => usual(is, tune.key, tune.mode), hands = tune.shapes, same = hands && hands.is !== 'piano' && !hands.own && sayTab(hands) === sayTab(usually(hands));
   const list = staves(tune).filter(({ v, tab }) => tab && sayTab(tab) === sayTab(usually(tab)) && about(tune, v).strung !== kind(tab));
   if (fn() === false) return false;
   for (const { v, tab } of list) setTab(tune, v, usually(tab));
+  if (same) tune.shapes = usually(hands);
   return true;
 }
 /** He puts notes on strings of the tab there is now, so those he put on another's are let go. */

@@ -1,10 +1,12 @@
-/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), and how
-   big the music is. All but the last are the tune's, so they go along when it's shared or printed; in
-   a shared one (view.js) they're the reader's to change. How big it is, is this device's. */
+/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), the
+   chords' shapes (chords.js), and how big the music is. All but the last are the tune's, so they go
+   along when it's shared or printed; in a shared one (view.js) they're the reader's to change. How
+   big it is, is this device's. */
 import { h, remember, recall } from './parts.js';
 import { NAMES } from './names.js';
 import { TABS, CAPO, usual, made, setTab } from './tab.js';
 import { staves, staffOf } from './staves.js';
+import { HANDS, chordsIn, shapesFor } from './chords.js';
 
 const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
 const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', ta: 'Rhythm syllables', count: 'Counting' };
@@ -17,10 +19,26 @@ export function looks(tune, change, sized, staff) {
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
   const its = () => staves(tune)[staffOf(tune, staff())], tab = () => its().tab;
-  const pick = (label, options, to) => h('select', { 'aria-label': label, onchange: (e) => { const { value } = e.target; change(() => setTab(tune, staff(), to(value))); e.target.blur(); } }, options.map(([k, name]) => h('option', { value: k }, name)));
-  const tabS = pick('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`])], (is) => is && usual(is, tune.key, tune.mode));
-  const tuningS = pick('Tuning', [], (tuning) => made({ ...tab(), tuning }));
-  const capoS = pick('Capo', Array.from({ length: CAPO + 1 }, (_, k) => [k, k ? `Capo ${k}` : 'No capo']), (capo) => made({ ...tab(), capo: Number(capo) }));
+  const pick = (label, options, put) => h('select', { 'aria-label': label, onchange: (e) => { const { value } = e.target; change(() => put(value)); e.target.blur(); } }, options.map(([k, name]) => h('option', { value: k }, name)));
+  const capos = Array.from({ length: CAPO + 1 }, (_, k) => [k, k ? `Capo ${k}` : 'No capo']);
+  /* An instrument, and its tuning and capo once there's one: get() and set(to) are for what the tune
+     has of it, and first(is) is what it has to begin with. */
+  function strung(what, options, get, set, first) {
+    const isS = pick(what, options, (is) => set(is && first(is)));
+    const tuningS = pick(`${what}: tuning`, [], (tuning) => set(made({ ...get(), tuning }))), capoS = pick(`${what}: capo`, capos, (capo) => set(made({ ...get(), capo: Number(capo) })));
+    function fill() {
+      const { is = '', tuning, capo = 0 } = get() || {}, all = TABS[is] && Object.entries(TABS[is].tunings);
+      isS.value = is;
+      tuningS.hidden = capoS.hidden = !all;
+      if (!all) return;
+      if (tuningS.dataset.is !== is) { tuningS.dataset.is = is; tuningS.replaceChildren(...all.map(([k, [name]]) => h('option', { value: k }, name))); }
+      tuningS.value = tuning || all[0][0];
+      capoS.value = capo;
+    }
+    return { all: [isS, tuningS, capoS], isS, fill };
+  }
+  const tabs = strung('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`])], tab, (to) => setTab(tune, staff(), to), (is) => usual(is, tune.key, tune.mode));
+  const hands = strung('Chord shapes', [['', 'No chord shapes'], ...Object.entries(HANDS).map(([k, name]) => [k, `${name} chords`])], () => tune.shapes, (to) => { if (to) tune.shapes = to; else delete tune.shapes; }, (is) => shapesFor(tune, is));
   const at = button('', () => go(1), { class: 'ns-rate' });
   const step = (by) => go(SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(look.size) + by))]);
   const smaller = button('−', () => step(-1), { 'aria-label': 'Smaller' }), bigger = button('+', () => step(1), { 'aria-label': 'Bigger' });
@@ -33,18 +51,14 @@ export function looks(tune, change, sized, staff) {
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, tabS, tuningS, capoS, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, tabs.all, hands.all, h('span', {}, smaller, at, bigger)),
     fill() {
       for (const [k, b] of names) b.setAttribute('aria-pressed', tune.names === k);
       colors.setAttribute('aria-pressed', !!tune.colors);
-      const { is = '', tuning, capo = 0 } = tab() || {}, all = is && Object.entries(TABS[is].tunings);
-      tabS.value = is;
-      tabS.hidden = its().struck;
-      tuningS.hidden = capoS.hidden = !is;
-      if (!is) return;
-      if (tuningS.dataset.is !== is) { tuningS.dataset.is = is; tuningS.replaceChildren(...all.map(([k, [name]]) => h('option', { value: k }, name))); }
-      tuningS.value = tuning || all[0][0];
-      capoS.value = capo;
+      tabs.fill();
+      tabs.isS.hidden = its().struck;
+      hands.fill();
+      hands.isS.hidden = !tune.shapes && !chordsIn(tune).length;
     },
   };
   say();
