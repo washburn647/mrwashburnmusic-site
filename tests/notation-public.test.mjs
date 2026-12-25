@@ -184,6 +184,7 @@ test('only the first tools are out, till More; and the piano has its letters', a
   await p.tap('.ns-piano [aria-label="C4"]'); await p.tap('.ns-piano [aria-label="F4 sharp"]');
   await p.click('button:text-is("More")');
   for (const id of ['triplet', 'slur', 'chord', 'lyrics', 'rs', 'Transpose', 'Pickup', 'Staff']) assert.ok((await seen()).includes(id), id);
+  assert.ok((await p.locator('.ns-under').boundingBox()).height > 36, 'room to write under the music');
   await saved(p);
   assert.equal(music((await mine(p))[0])[0], 'C4:48 F#4:48 r:96');
   await p.reload();

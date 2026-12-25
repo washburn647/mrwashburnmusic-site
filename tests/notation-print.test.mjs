@@ -67,7 +67,7 @@ test('the box shows the pages, for everyone or for one player, as big as he like
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => window.sent);
   assert.equal(await p.evaluate(() => window.sent), 'Reel');
-  assert.equal(await p.locator('dialog').count(), 0);
+  await p.waitForSelector('dialog', { state: 'detached' });
   assert.equal(await staves(p), 1);
   await p.click('.ns-head button:text-is("Print")');
   await ready(p);

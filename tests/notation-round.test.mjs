@@ -139,8 +139,7 @@ test('the Sound menu makes it a round, as far apart as sounds best, with a numbe
   await type(p, ROUND);
   await p.click('summary:text-is("Sound")');
   // All of it on the screen.
-  const box = await p.locator('.ns-sound').boundingBox();
-  assert.ok(box.x >= 0 && box.x + box.width <= 1180, JSON.stringify(box));
+  await p.waitForFunction(() => { const r = document.querySelector('.ns-sound').getBoundingClientRect(); return r.width && r.left >= 0 && r.right <= innerWidth; });
   assert.equal(await p.locator('[aria-label="Measures apart"]').count(), 0);
   await p.selectOption('[aria-label="Round"]', '3');
   /* Their numbers are over these notes. */

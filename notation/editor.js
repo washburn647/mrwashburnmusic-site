@@ -801,7 +801,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   const goB = [btn('Move left', '←', left, { key: '←', id: 'left' }), btn('Move right', '→', right, { key: '→', id: 'right' })];
   /* Puts away all but the first tools, or gets them out again. */
-  const moreB = simple && !job && h('button', { type: 'button', onclick: () => { few = !few; remember('notation-more', !few); fewer(); refresh(); } }, 'More');
+  const moreB = simple && !job && h('button', { type: 'button', onclick: () => { few = !few; remember('notation-more', !few); fewer(); tall(); refresh(); } }, 'More');
   const fewer = () => { root.classList.toggle('few', few); if (moreB) moreB.setAttribute('aria-pressed', !few); };
   const tools = h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Notes' },
     h('span', {}, lengths, dotB, tripB, restB),
