@@ -65,3 +65,29 @@ Extra dynamic levels and alternate takes, for the instrument museum (piano/v3/, 
   hits and round robins of the Salamander Drumkit (as above, CC BY-SA 3.0, shared under the same
   licence), and of VSCO 2: Community Edition's snare drum, bass drum, crash and suspended
   cymbals, tambourine, triangle and gong (CC0). Trimmed and converted to mono.
+
+Harpsichord, its lute stop, and harmonica (harpsichord/, harpsichord-lute/, harmonica/):
+  Versilian Community Sample Library by Versilian Studios LLC and its contributors (an English
+  harpsichord, and a Hohner Special 20 harmonica in C). Licence: CC0 1.0 (public domain).
+  Source: https://github.com/sgossner/VCSL. Trimmed, retuned where measured off, converted to mono.
+
+Mountain dulcimer (mountain-dulcimer/): Mountain Dulcimer soundfont by Jeff Rocchio, played from
+  the notes at https://michaeleskin.com/abctools/soundfonts/mds_1/. Licence: Creative Commons
+  Attribution 3.0, https://creativecommons.org/licenses/by/3.0/ (as listed at
+  https://musical-artifacts.com; its author's own page at https://www.polyphone.io calls it public
+  domain). Trimmed, retuned where measured off, converted to mono.
+
+Hammered dulcimer (hammered-dulcimer/): from the Fluid R3 GM soundfont by Frank Wen,
+  https://packages.debian.org/fluid-soundfont-gm. Trimmed and converted to mono. MIT License:
+  Copyright (c) 2000-2002, 2008 Frank Wen. Copyright (c) 2008 Toby Smithe.
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions: The above copyright notice and this
+  permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+  OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

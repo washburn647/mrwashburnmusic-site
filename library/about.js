@@ -22,25 +22,11 @@ const ABOUT = {
       'It has the same three valves as a trumpet, and it often carries the tune in older bands and early jazz.',
     ],
   },
-  harpsichord: {
-    id: 'piano', name: 'Harpsichord', facts: [
-      'Press a key and a tiny pick, called a plectrum, plucks the string. A piano hits its strings with hammers.',
-      'Pressing a key harder hardly makes it any louder.',
-      'It was a favorite keyboard in the time of Bach and Handel, before the piano took over.',
-    ],
-  },
   pianola: {
     id: 'piano', name: 'Player piano', facts: [
       'This piano plays by itself. A long roll of paper with holes in it tells it which notes to play.',
       'Air passing through each hole sets off the hammer for that note.',
       'Pianists, Scott Joplin among them, made rolls that people could play at home.',
-    ],
-  },
-  harmonica: {
-    name: 'Harmonica', facts: [
-      'Blow out or breathe in, and little metal reeds inside vibrate.',
-      'On most harmonicas, blowing and drawing through the same hole give two different notes.',
-      'It fits in a pocket, so it has traveled everywhere with folk and blues players.',
     ],
   },
   singer: {
