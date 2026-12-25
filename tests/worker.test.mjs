@@ -2,6 +2,7 @@
    cookie, and the Vault that keeps each tester's library. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { register } from 'node:module';
 
 register('./cf-loader.mjs', import.meta.url);
@@ -106,6 +107,68 @@ test('a tester removed in the studio is signed out of the app', async () => {
   await env.VAULTS.get('songburner:' + await sha256('kid@example.org')).remove();
   assert.equal((await get(env, '/songburner/', tok)).status, 401);
   assert.equal((await get(env, '/api/songburner/me', tok)).status, 401);
+});
+
+/* Song Burner's sign-in, as Cloudflare Access gives it to /songburner/account/ (its keys answered here). */
+async function accessSignIn(email, iat) {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const kid = 'sb-test-' + Math.random().toString(36).slice(2);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url) === 'https://example.cloudflareaccess.com/cdn-cgi/access/certs'
+    ? new Response(JSON.stringify({ keys: [jwk] })) : real(url, init));
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const h = enc({ alg: 'RS256', kid });
+  const p = enc({ aud: ['test-aud'], iss: 'https://example.cloudflareaccess.com', email, iat, exp: Math.floor(Date.now() / 1000) + 3600 });
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(h + '.' + p));
+  return { jwt: `${h}.${p}.${Buffer.from(sig).toString('base64url')}`, done: () => { globalThis.fetch = real; } };
+}
+const signInPage = (env, jwt) => get(env, '/songburner/account/', null, { headers: { 'Cf-Access-Jwt-Assertion': jwt } });
+const cookieOf = (r) => (/sb_session=([^;]+)/.exec(r.headers.get('Set-Cookie') || '') || [])[1];
+
+test('a removed tester can’t sign back in with the Access sign-in they already had', async () => {
+  const env = makeEnv();
+  const now = Math.floor(Date.now() / 1000);
+  // Signed in to Access an hour ago; Access keeps that sign-in after the policy changes.
+  const old = await accessSignIn('kid@example.org', now - 3600);
+  try {
+    let r = await signInPage(env, old.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'ok');
+    const tok = cookieOf(r);
+    assert.equal((await get(env, '/songburner/', tok)).status, 200);
+    await env.VAULTS.get('songburner:' + await sha256('kid@example.org')).remove();
+    // Signing in again with that same Access sign-in gives no new cookie…
+    r = await signInPage(env, old.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'removed');
+    assert.equal(r.headers.get('Set-Cookie'), null);
+    // …and the cookie it gave before is over.
+    assert.equal((await get(env, '/songburner/', tok)).status, 401);
+    assert.equal((await get(env, '/api/songburner/me', tok)).status, 401);
+  } finally { old.done(); }
+  // Let back in from the studio later: a new Access sign-in works.
+  const fresh = await accessSignIn('kid@example.org', now + 5);
+  try {
+    const r = await signInPage(env, fresh.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'ok');
+    assert.equal((await get(env, '/songburner/', cookieOf(r))).status, 200);
+  } finally { fresh.done(); }
+});
+
+test('a cookie made before the sign-in time was kept in it still goes by when it was made', async () => {
+  const env = makeEnv();
+  const tok = await W.sbMint(env, 'kid@example.org');
+  const [payload] = tok.split('.');
+  assert.equal(typeof JSON.parse(Buffer.from(payload, 'base64url')).i, 'number');
+  // An older cookie, without i, as the Worker made them before.
+  const key = await crypto.subtle.importKey('raw', await env.VAULTS.get('songburner-signing-key').signingKey(),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const body = Buffer.from(JSON.stringify({ e: 'kid@example.org', x: Math.floor(Date.now() / 1000) + 30 * 86400 })).toString('base64url');
+  const sig = Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body))).toString('base64url');
+  assert.equal((await get(env, '/songburner/', body + '.' + sig)).status, 200);
+  await new Promise((r) => setTimeout(r, 5));
+  await env.VAULTS.get('songburner:' + await sha256('kid@example.org')).remove();
+  assert.equal((await get(env, '/songburner/', body + '.' + sig)).status, 401);
 });
 
 test('deleting your own cloud copy does not undo a removal', async () => {
@@ -429,3 +492,87 @@ test('a video player\'s clips come by byte range (iPads play nothing else)', asy
   assert.equal(r.headers.get('Accept-Ranges'), null);
   assert.deepEqual(seen, ['/videos/charlie/player.js']);
 });
+
+/* Lesson students' boxes and the radio's lookups: held to a few tries a minute per address. */
+function boxEnv(allow = Infinity) {
+  const objects = new Map(), asked = [];
+  const limiter = (name) => {
+    const left = new Map();
+    return { async limit({ key }) {
+      asked.push(name);
+      const n = left.has(key) ? left.get(key) : allow;
+      left.set(key, n - 1);
+      return { success: n > 0 };
+    } };
+  };
+  const BOXES = {
+    idFromName: (n) => n,
+    get(id) {
+      if (!objects.has(id)) objects.set(id, new W.Box({ storage: memStorage() }, {}));
+      return objects.get(id);
+    }
+  };
+  return { asked, objects, env: { BOXES, LESSON_LIMIT: limiter('open'), LESSON_SEND_LIMIT: limiter('send'),
+    RADIO_LIMIT: limiter('now'), RADIO_FIND_LIMIT: limiter('find') } };
+}
+const site = (env, path, init = {}) => worker.fetch(new Request('https://mrwashburnmusic.com' + path,
+  { ...init, headers: { 'CF-Connecting-IP': '198.51.100.4', ...(init.headers || {}) } }), env, ctx);
+
+test('a lesson code can’t be guessed by trying one after another', async () => {
+  const { env, objects } = boxEnv(3);
+  const id = (i) => i.toString(16).padStart(32, '0');
+  const codes = [];
+  for (let i = 0; i < 5; i++) codes.push((await site(env, `/api/s/${id(i)}`)).status);
+  assert.deepEqual(codes, [404, 404, 404, 429, 429]);
+  assert.equal(objects.size, 3, 'past the limit, no box is even asked');
+  // Another address still gets in.
+  assert.equal((await site(env, `/api/s/${id(9)}`, { headers: { 'CF-Connecting-IP': '203.0.113.9' } })).status, 404);
+});
+
+test('a result with a wrong token is let go with the same answer as one kept', async () => {
+  const { env } = boxEnv();
+  const id = 'ab'.repeat(16);
+  const token = 'secret-token';
+  const box = env.BOXES.get(id);
+  assert.equal((await box.publish(JSON.stringify({ iv: 'i', ct: 'c', token: await sha256(token) }))).status, 200);
+  const send = (tok, at = id) => site(env, `/api/s/${at}/r`, { method: 'POST', headers: { 'X-Token': tok }, body: JSON.stringify({ iv: 'x', ct: 'y' }) });
+  for (const [tok, at] of [['wrong', id], [token, 'cd'.repeat(16)]]) {
+    const r = await send(tok, at);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true });
+  }
+  assert.equal((await (await box.results()).json()).results.length, 0, 'nothing kept');
+  assert.equal((await send(token)).status, 200);
+  assert.equal((await (await box.results()).json()).results.length, 1);
+  assert.equal((await site(env, `/api/s/${id}/r`, { method: 'POST', headers: { 'X-Token': 'wrong' }, body: 'nope' })).status, 400);
+});
+
+test('results have their own, roomier limit, and the studio has none', async () => {
+  const { env, asked } = boxEnv(1);
+  const id = 'ef'.repeat(16);
+  await site(env, `/api/s/${id}`);
+  await site(env, `/api/s/${id}/r`, { method: 'POST', headers: { 'X-Token': 't' }, body: '{"iv":"a","ct":"b"}' });
+  assert.deepEqual(asked, ['open', 'send']);
+  await site(env, `/studio/api/s/${id}`);
+  assert.deepEqual(asked, ['open', 'send'], 'Kyle’s side isn’t counted');
+  const limits = fs.readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  const of = (name) => Number(new RegExp(`"${name}".*?"limit": (\\d+)`).exec(limits)?.[1]);
+  assert.ok(of('LESSON_LIMIT') > 0 && of('LESSON_LIMIT') <= 20, 'opening: a handful a minute');
+  assert.ok(of('LESSON_SEND_LIMIT') >= 30, 'results: room for a practice session');
+});
+
+test('the radio’s lookups are held to a few a minute per address', async () => {
+  const { env } = boxEnv(0);
+  const real = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = async () => { fetched++; return new Response('', { status: 404 }); };
+  try {
+    let r = await site(env, '/api/radio/find?u=' + encodeURIComponent('https://radio.example/'));
+    assert.equal(r.status, 429);
+    r = await site(env, '/api/radio/now?u=' + encodeURIComponent('https://radio.example/stream'));
+    assert.equal(r.status, 429);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*', 'Kyle’s dashboard still reads it');
+    assert.equal(fetched, 0, 'nothing was fetched for them');
+  } finally { globalThis.fetch = real; }
+});
+

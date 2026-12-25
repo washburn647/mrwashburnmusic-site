@@ -122,10 +122,14 @@ export default {
       return res;
     }
     if (url.pathname === '/api/radio/find' && request.method === 'GET') {
+      // Each find can fetch about 15 pages for whoever asks: a few a minute per address.
+      if (env.RADIO_FIND_LIMIT && !(await env.RADIO_FIND_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || '' })).success) {
+        return reply({ error: 'busy' }, 429);
+      }
       const found = await radioFind(url.searchParams.get('u') || '').catch(() => null);
       return found ? reply(found) : reply({ error: 'not found' }, 404);
     }
-    if (url.pathname === '/api/radio/now' && request.method === 'GET') return radioNowApi(url, ctx);
+    if (url.pathname === '/api/radio/now' && request.method === 'GET') return radioNowApi(url, ctx, request, env);
     if (url.pathname === '/api/radio/search' && request.method === 'GET') {
       const list = await radioSearch(url.searchParams.get('q') || '').catch(() => null);
       if (!list) return reply({ error: 'unavailable' }, 502);
@@ -168,7 +172,7 @@ export default {
     }
     if (url.pathname === '/api/count') {
       try {
-        return await countPost(request, env);
+        return await countPost(request, env, accessKeys, ctx);
       } catch (err) {
         return reply({ error: 'server error' }, 500);
       }
@@ -849,8 +853,18 @@ const CHUNK = 1024 * 1024;
 async function boxApi(request, env, [, studio, id, results]) {
   if (!BOX_ID.test(id)) return reply({ error: 'not found' }, 404);
   if (studio && !(env.ACCESS_TEAM && env.ACCESS_AUD && await signedIn(request, env))) return reply({ error: 'sign in' }, 401);
-  const box = env.BOXES.get(env.BOXES.idFromName(id));
   const method = request.method;
+  /* A student's side is held to a few tries a minute per address, before any box is asked:
+     the box's id comes from the code, so without this someone who knows a student's first name
+     could try code after code. Opening the page is a handful of tries at most (LESSON_LIMIT);
+     results come one by one as a student practises (LESSON_SEND_LIMIT), and one that's turned
+     away waits on the device for next time. */
+  if (!studio) {
+    const ip = request.headers.get('CF-Connecting-IP') || 'here';
+    const limit = results ? env.LESSON_SEND_LIMIT : env.LESSON_LIMIT;
+    if (limit && !(await limit.limit({ key: ip })).success) return reply({ error: 'Too many tries. Wait a minute and try again.' }, 429);
+  }
+  const box = env.BOXES.get(env.BOXES.idFromName(id));
   if (!studio && !results && method === 'GET') return box.read();
   if (!studio && results && method === 'POST') {
     const body = await request.text();
@@ -1514,12 +1528,19 @@ export async function radioFind(raw, fetcher = fetch) {
    Each radio asks every 20 s or so while it sits on a station; the answer is kept 15 s, so
    many listeners make one ask. Any page may read it (Kyle's dashboard does). Nothing about
    the listener is kept or passed on. */
-async function radioNowApi(url, ctx) {
+export async function radioNowApi(url, ctx, request, env = {}) {
   const raw = url.searchParams.get('u') || '';
   const key = new Request('https://radio-now.internal/?u=' + encodeURIComponent(raw));
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const hit = cache && await cache.match(key).catch(() => null);
   if (hit) return hit;
+  /* Only an answer that has to be fetched counts, per address: a classroom of radios on one
+     school network asks every 20 s each, mostly answered from the cache. */
+  if (env.RADIO_LIMIT && !(await env.RADIO_LIMIT.limit({ key: request?.headers.get('CF-Connecting-IP') || '' })).success) {
+    const busy = reply({ error: 'busy' }, 429);
+    busy.headers.set('Access-Control-Allow-Origin', '*');
+    return busy;
+  }
   const now = await radioNow(raw).catch(() => ({}));
   const res = new Response(JSON.stringify(now), { headers: headers({ 'Content-Type': 'application/json' }) });
   res.headers.set('Cache-Control', 'public, max-age=15');
@@ -1869,7 +1890,14 @@ export class Live extends DurableObject {
   /* Page feedback (feedbackPost, feedbackStudio), in the object named "feedback":
      fb:<id> → { id, at, path, part, message, name, who, read }; ids sort by time.
      fbwho:<who> → { times: [the last day's sends], until: blocked until (Infinity: for good) }
-     fbkey → the key the senders' IPs are hashed with. */
+     fbkey → the key the senders' IPs are hashed with.
+     fbn → how many fb: there are, so a new message needn't list the inbox to keep it to FB_KEEP
+       (every row listed is a row read, and the free plan allows only so many a day). */
+  async fbCount() {
+    const n = await this.ctx.storage.get('fbn');
+    return typeof n === 'number' ? n : (await this.ctx.storage.list({ prefix: 'fb:' })).size;
+  }
+
   async fbWho(ip) {
     let key = await this.ctx.storage.get('fbkey');
     if (!key) {
@@ -1894,9 +1922,15 @@ export class Live extends DurableObject {
     // Ids sort in the order messages came, even two in one millisecond.
     const t = this.fbLast = Math.max(now, (this.fbLast || 0) + 1);
     const id = t.toString(36).padStart(9, '0') + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(36)).join('').slice(0, 6).padEnd(6, '0');
-    await this.ctx.storage.put({ [`fbwho:${who}`]: seen, [`fb:${id}`]: { id, at: now, path, part, message, name, who, read: false } });
-    const all = await this.ctx.storage.list({ prefix: 'fb:' });
-    if (all.size > FB_KEEP) await this.fbDrop([...all.keys()].slice(0, all.size - FB_KEEP));
+    let n = (await this.fbCount()) + 1;
+    await this.ctx.storage.put({ [`fbwho:${who}`]: seen, [`fb:${id}`]: { id, at: now, path, part, message, name, who, read: false }, fbn: n });
+    if (n > FB_KEEP) {
+      // Only the oldest ones over the limit are read, to drop them.
+      const old = await this.ctx.storage.list({ prefix: 'fb:', limit: n - FB_KEEP });
+      await this.fbDrop([...old.keys()]);
+      n -= old.size;
+      await this.ctx.storage.put('fbn', n);
+    }
     return true;
   }
 
@@ -1907,6 +1941,8 @@ export class Live extends DurableObject {
   /* Who sent a message stays in here: the studio sees messages without it. */
   async fbAll(now = Date.now()) {
     const items = (await this.fbItems()).reverse().map(({ who, ...item }) => item);
+    // The inbox is listed whole here anyway, so the count is put right if it ever drifted.
+    if ((await this.ctx.storage.get('fbn')) !== items.length) await this.ctx.storage.put('fbn', items.length);
     const senders = await this.ctx.storage.list({ prefix: 'fbwho:' });
     const blocked = [...senders.values()].filter((s) => s.until > now).length;
     // A sender who is neither blocked nor sent anything today needn't be remembered.
@@ -1934,15 +1970,20 @@ export class Live extends DurableObject {
   }
 
   async fbDelete(id) {
+    if (!(await this.ctx.storage.get(`fb:${id}`))) return;
+    const n = await this.fbCount();
     await this.ctx.storage.delete(`fb:${id}`);
+    await this.ctx.storage.put('fbn', Math.max(0, n - 1));
   }
 
   async fbBlock(id) {
     const f = await this.ctx.storage.get(`fb:${id}`);
     if (!f) return 0;
     await this.ctx.storage.put(`fbwho:${f.who}`, { times: [], until: Infinity });
-    const gone = (await this.fbItems()).filter((x) => x.who === f.who).map((x) => `fb:${x.id}`);
+    const items = await this.fbItems();
+    const gone = items.filter((x) => x.who === f.who).map((x) => `fb:${x.id}`);
     await this.fbDrop(gone);
+    await this.ctx.storage.put('fbn', items.length - gone.length);
     return gone.length;
   }
 
@@ -1953,25 +1994,30 @@ export class Live extends DurableObject {
   /* Site counts (countPost, /studio/api/stats/all), in the object named "stats":
      st:<YYYY-MM-DD> → that day's counts (a blank stDay()), kept ST_KEEP days;
      mo:<YYYY-MM> → the counts of the month's days that are older than that, added up.
-     Only counts: no sender, address or time of day is kept, or ever reaches here. */
-  async stAdd({ kind, path, key, fresh, back, device, app }, now = Date.now()) {
-    const day = today(now);
-    const d = { ...stDay(), ...(await this.ctx.storage.get(`st:${day}`)) };
-    const bump = (map, k) => {
-      if (k in map || Object.keys(map).length < ST_KEYS) map[k] = (map[k] || 0) + 1;
-    };
-    if (kind === 'v') {
-      bump(d.v, path);
-      if (fresh) d.new++;
-      if (fresh && back) d.back++;
-      bump(d.dev, device);
-      if (app) d.app++;
-    } else if (kind === 'grade' || kind === 'class') bump(d[kind], key);
-    else bump(d[kind], key ? `${path}#${key}` : path);
-    await this.ctx.storage.put(`st:${day}`, d);
-    if (this.stDayDone !== day) {
-      this.stDayDone = day;
-      await this.stFold(day);
+     Only counts: no sender or address ever reaches here, and a note's time (countPost batches
+     them) only says which day it goes in; it is never kept. */
+  async stAdd(note, now = Date.now()) {
+    return this.stAddAll([{ ...note, at: now }]);
+  }
+
+  /* A batch of notes (countPost sends them so), each with when it was sent: a read and a write
+     of each day's tallies for the whole batch. */
+  async stAddAll(notes) {
+    const days = new Map();
+    for (const n of notes) {
+      const day = today(Number(n.at) || Date.now());
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(n);
+    }
+    for (const [day, list] of days) {
+      const d = { ...stDay(), ...(await this.ctx.storage.get(`st:${day}`)) };
+      for (const n of list) stBump(d, n);
+      await this.ctx.storage.put(`st:${day}`, d);
+    }
+    const last = [...days.keys()].sort().pop();
+    if (last && this.stDayDone !== last) {
+      this.stDayDone = last;
+      await this.stFold(last);
     }
   }
 
@@ -2126,11 +2172,14 @@ export class Box extends DurableObject {
   }
 
   async add(token, text) {
-    const meta = await this.ctx.storage.get('meta');
-    if (!meta || meta.token !== await sha256(token)) return reply({ error: 'forbidden' }, 403);
     let r;
     try { r = JSON.parse(text); } catch { return reply({ error: 'bad result' }, 400); }
-    if (typeof r.iv !== 'string' || typeof r.ct !== 'string') return reply({ error: 'bad result' }, 400);
+    if (!r || typeof r.iv !== 'string' || typeof r.ct !== 'string') return reply({ error: 'bad result' }, 400);
+    /* A result for no box, or with the wrong token, is let go with the same answer as one kept:
+       a different answer would tell someone trying codes that they had found a real one. Only
+       the code's own device has the token, so a real student's results are never let go. */
+    const meta = await this.ctx.storage.get('meta');
+    if (!meta || meta.token !== await sha256(token)) return reply({ ok: true });
     const count = (await this.ctx.storage.get('count')) || 0;
     if (count >= MAX_RESULTS) return reply({ error: 'full' }, 507);
     const key = `r:${String(Date.now()).padStart(15, '0')}:${crypto.randomUUID().slice(0, 8)}`;
@@ -2200,8 +2249,11 @@ async function sbKey(env) {
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-export async function sbMint(env, email) {
-  const body = JSON.stringify({ e: email, x: Math.floor(Date.now() / 1000) + SB_DAYS * 86400 });
+/* A cookie for email, good for SB_DAYS. `since` (seconds) is when Access signed them in: the
+   removal check (Vault.allowed) goes by that, not by when the cookie was made, so a sign-in
+   Access gave out before Kyle removed a tester can't buy a fresh cookie afterwards. */
+export async function sbMint(env, email, since = Math.floor(Date.now() / 1000)) {
+  const body = JSON.stringify({ e: email, x: Math.floor(Date.now() / 1000) + SB_DAYS * 86400, i: since });
   const payload = b64url(new TextEncoder().encode(body));
   const sig = await crypto.subtle.sign('HMAC', await sbKey(env), new TextEncoder().encode(payload));
   return payload + '.' + b64url(sig);
@@ -2216,7 +2268,9 @@ async function sbSession(request, env) {
     if (!ok) return null;
     const body = part(m[1]);
     if (typeof body.e !== 'string' || !(body.x > Date.now() / 1000)) return null;
-    return { email: body.e, iat: body.x - SB_DAYS * 86400, token: m[1] + '.' + m[2], exp: body.x };
+    // Cookies made before `i` was added were dated from when they were made.
+    const iat = typeof body.i === 'number' ? body.i : body.x - SB_DAYS * 86400;
+    return { email: body.e, iat, token: m[1] + '.' + m[2], exp: body.x };
   } catch (e) {
     return null;
   }
@@ -2264,7 +2318,9 @@ export async function songBurnerGate(request, env) {
 /** The sign-in landing page. Behind Access, so a valid token here starts a session.
     X-SB-Signin says how it went, as a short code the page shows if sign-in fails:
     ok, off, page (the page itself did not load), no-token (Access sent nothing),
-    bad-token (a token, but not for this application), no-email. */
+    bad-token (a token, but not for this application), no-email, removed (Kyle removed this
+    tester in the studio after Access signed them in: Access keeps a sign-in it gave out until
+    it runs out, even once the address is off the policy). */
 async function songBurnerSignIn(request, env) {
   // a plain GET, so the asset never comes back as a 304 with no page to put the cookie on
   const page = await env.ASSETS.fetch(new Request(new URL('/songburner/account/', request.url)));
@@ -2282,7 +2338,10 @@ async function songBurnerSignIn(request, env) {
   if (!who) return done('bad-token');
   const email = typeof who.email === 'string' ? who.email.trim().toLowerCase() : '';
   if (!email) return done('no-email');
-  return done('ok', await sbMint(env, email));
+  const since = Number(who.iat) || 0;
+  const vault = env.VAULTS.get(env.VAULTS.idFromName('songburner:' + await sha256(email)));
+  if (!(await vault.allowed(since))) return done('removed');
+  return done('ok', await sbMint(env, email, since));
 }
 
 async function songBurnerApi(request, env, path, ctx) {
@@ -2626,6 +2685,21 @@ export function stMerge(into, d) {
   return into;
 }
 
+/* One note into a day's tallies. A map holds at most ST_KEYS names, so made-up ones can't fill it. */
+function stBump(d, { kind, path, key, fresh, back, device, app }) {
+  const bump = (map, k) => {
+    if (k in map || Object.keys(map).length < ST_KEYS) map[k] = (map[k] || 0) + 1;
+  };
+  if (kind === 'v') {
+    bump(d.v, path);
+    if (fresh) d.new++;
+    if (fresh && back) d.back++;
+    bump(d.dev, device);
+    if (app) d.app++;
+  } else if (kind === 'grade' || kind === 'class') bump(d[kind], key);
+  else bump(d[kind], key ? `${path}#${key}` : path);
+}
+
 /* A public page's path, without index.html, or null. */
 export function countPage(raw) {
   let path = '';
@@ -2635,7 +2709,30 @@ export function countPage(raw) {
   return path === '/home/' ? '/' : path;
 }
 
-export async function countPost(request, env, keys = accessKeys) {
+/* Notes are sent to the stats object in batches: the first note waits COUNT_WAIT for the ones
+   that come after it, and they go in one call. On the free plan every call to a Durable Object
+   is a request, and every row it reads or writes counts, each with a daily limit for the whole
+   site; one call per note let one busy address (or a script) use up the day for Song Burner,
+   lessons, leaderboards and everything published from the studio. Counts in a batch whose
+   Worker is stopped before it sends are lost: they are only tallies. */
+export const COUNT_WAIT = 20e3;
+const COUNT_BATCH = 500;
+let countQueue = null;            // { live, notes }
+
+function countSend(q) {
+  if (countQueue === q) countQueue = null;
+  return q.live.stAddAll(q.notes);
+}
+
+function countLater(env, ctx, note, wait) {
+  // Without a way to wait past the answer (tests), each note goes straight away.
+  if (!ctx || typeof ctx.waitUntil !== 'function') return countSend({ live: env.LIVE.get(env.LIVE.idFromName('stats')), notes: [note] });
+  if (countQueue && countQueue.notes.length < COUNT_BATCH) { countQueue.notes.push(note); return; }
+  const q = countQueue = { live: env.LIVE.get(env.LIVE.idFromName('stats')), notes: [note] };
+  ctx.waitUntil(new Promise((ok) => setTimeout(ok, wait)).then(() => countSend(q)).catch(() => {}));
+}
+
+export async function countPost(request, env, keys = accessKeys, ctx = null, wait = COUNT_WAIT) {
   if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
   if (!env.LIVE) return reply({ error: 'not set up' }, 503);
   const origin = request.headers.get('Origin');
@@ -2665,7 +2762,8 @@ export async function countPost(request, env, keys = accessKeys) {
   if (env.COUNT_LIMIT && !(await env.COUNT_LIMIT.limit({ key: ip })).success) return reply({ error: 'busy' }, 429);
   // Kyle, signed in to the studio, isn't counted.
   if (request.headers.get('Cookie')?.includes('CF_Authorization=') && await kyleCookie(request, env, keys)) return reply({ ok: true });
-  await env.LIVE.get(env.LIVE.idFromName('stats')).stAdd(note);
+  note.at = Date.now();   // only to put it in the right (New York) day; never kept
+  await countLater(env, ctx, note, wait);
   return reply({ ok: true });
 }
 

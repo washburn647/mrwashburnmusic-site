@@ -27,9 +27,9 @@ function memStorage() {
       m.set(k, clone(v));
     },
     async delete(k) { for (const x of [].concat(k)) m.delete(x); },
-    async list({ prefix = '' } = {}) {
+    async list({ prefix = '', limit } = {}) {
       const keys = [...m.keys()].filter((k) => k.startsWith(prefix)).sort();
-      return new Map(keys.map((k) => [k, clone(m.get(k))]));
+      return new Map(keys.slice(0, limit || keys.length).map((k) => [k, clone(m.get(k))]));
     }
   };
 }
@@ -114,6 +114,45 @@ test('the Worker’s own limit answers busy before the inbox is asked', async ()
   env.FEEDBACK_LIMIT = { limit: async () => ({ success: false }) };
   assert.equal((await send(env, { page: '/museum/', message: 'hi' })).status, 429);
   assert.equal((await live.fbAll()).items.length, 0);
+});
+
+test('a full inbox drops its oldest message without reading the whole inbox', async () => {
+  const { live, storage } = makeEnv();
+  // 3,000 already kept (FB_KEEP), as the inbox had them before it counted.
+  const id = (i) => i.toString(36).padStart(9, '0') + '000000';
+  for (let i = 1; i <= 3000; i++) storage.m.set(`fb:${id(i)}`, { id: id(i), at: i, path: '/', part: 'other', message: 'm' + i, name: '', who: 'x', read: true });
+  const listed = [];
+  const list = storage.list;
+  storage.list = (o = {}) => list(o).then((got) => { listed.push(got.size); return got; });
+  const msg = { path: '/museum/', part: 'museum', message: 'new one', name: '' };
+  assert.equal(await live.fbAdd('1.1.1.1', msg), true);
+  // Counted once, the first time (the inbox had no count yet), then only the one to drop.
+  assert.deepEqual(listed, [3000, 1]);
+  assert.equal(storage.m.get('fbn'), 3000);
+  assert.ok(!storage.m.has(`fb:${id(1)}`), 'the oldest went');
+  listed.length = 0;
+  assert.equal(await live.fbAdd('2.2.2.2', msg), true);
+  assert.deepEqual(listed, [1], 'from now on, no more than the one it drops');
+  assert.ok(!storage.m.has(`fb:${id(2)}`));
+  assert.equal([...storage.m.keys()].filter((k) => k.startsWith('fb:')).length, 3000);
+});
+
+test('the inbox’s count follows deletes and blocks, and the studio puts it right', async () => {
+  const { live, storage } = makeEnv();
+  const msg = (message) => ({ path: '/museum/', part: 'museum', message, name: '' });
+  await live.fbAdd('1.1.1.1', msg('one'));
+  await live.fbAdd('2.2.2.2', msg('two'));
+  await live.fbAdd('2.2.2.2', msg('three'));
+  assert.equal(storage.m.get('fbn'), 3);
+  const items = (await live.fbAll()).items;
+  await live.fbDelete(items.find((f) => f.message === 'one').id);
+  await live.fbDelete('nosuchid00');
+  assert.equal(storage.m.get('fbn'), 2);
+  await live.fbBlock(items.find((f) => f.message === 'two').id);
+  assert.equal(storage.m.get('fbn'), 0);
+  storage.m.set('fbn', 99);
+  await live.fbAll();
+  assert.equal(storage.m.get('fbn'), 0);
 });
 
 test('the studio side needs the studio sign-in', async () => {

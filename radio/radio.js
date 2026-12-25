@@ -1094,6 +1094,7 @@
     let j = null;
     try { j = await r.json(); } catch (e) { /* not the finder: keep the link */ }
     if (!j) return { url };
+    if (r.status === 429) throw new Error('Too many tries. Wait a minute and try again.');
     if (!r.ok || !j.url) throw new Error('No station found at that link.');
     return j;
   }
