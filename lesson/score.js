@@ -18,9 +18,17 @@ export function loadScript(src) {
   return scripts[src];
 }
 
+let drawer = null;
 export async function loadOSMD() {
   await loadScript(OSMD_SRC);
-  return window.opensheetmusicdisplay;
+  if (!drawer) {
+    drawer = window.opensheetmusicdisplay;
+    // It leaves the key signature out in any mode but major and minor, and many fiddle tunes are in
+    // others: they're drawn with the one their notes have, as a major key would be.
+    const { VexFlowConverter: C, KeyEnum: K } = drawer, own = C.keySignature;
+    C.keySignature = (key) => own.call(C, key && key.Mode !== K.minor ? { Key: key.Key, Mode: K.major } : key);
+  }
+  return drawer;
 }
 
 /* ---------- Reading files: .musicxml / .xml, or compressed .mxl (a zip) ---------- */

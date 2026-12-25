@@ -376,3 +376,20 @@ test('a tune can start with a triplet, or a section can: its name and the tempo 
   assert.deepEqual((await p.locator('.ns-paper text').allTextContents()).filter((x) => /^[AB]$/.test(x)), ['A', 'B']);
   await at.done(p);
 });
+
+test('a key signature is drawn in every mode, at the start of each line and where it changes', async () => {
+  const p = await at.page();
+  let major = null;
+  for (const mode of Object.keys(T.MODES)) {
+    const tune = T.newTune({ title: mode, key: 2, mode, measures: 8 });
+    fill(tune, Array(8).fill('D5:96 A4:96').join(' '));
+    T.setKey(tune, -1, mode, 2);
+    T.setKey(tune, 3, mode, 4);
+    await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+    await p.waitForFunction((x) => document.querySelector('.ns-view[data-drawn] h1')?.textContent === x, mode);
+    const drawn = await p.evaluate(() => [...document.querySelectorAll('.ns-paper .vf-keysignature')].map((k) => k.children.length));
+    major = major || drawn;                                // two sharps, then naturals and a flat, then a natural and three sharps
+    assert.deepEqual([drawn[0], drawn.length > 2, drawn], [2, true, major], mode);
+  }
+  await at.done(p);
+});
