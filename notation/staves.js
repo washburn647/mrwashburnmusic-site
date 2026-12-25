@@ -8,20 +8,21 @@ export const MOST = 8;
 
 /** The staves from the top: [{ v (its first line), two (it has a second voice, line v + 1), clef,
     name, rhythm (it shows only that), struck (that, or a drum set's: it has no notes to name), tab (tab.js) or
-    null, brace (joined to the one above, as a piano's are), sound (one of SOUNDS; of HITS, for a rhythm; or 'drums')
-    and level (how loud, out of 100), which staves that are joined share }]. */
+    null, holes (whose fingerings are under it, holes.js) or null, brace (joined to the one above, as a piano's
+    are), sound (one of SOUNDS; of HITS, for a rhythm; or 'drums') and level (how loud, out of 100), which
+    staves that are joined share }]. */
 export function staves(tune) {
   const out = [];
   [tune, ...(tune.lines || [])].forEach((l, v) => {
     if (l.voice) { out.at(-1).two = true; return; }
     const rhythm = !!l.rhythm, struck = rhythm || l.clef === 'drums', brace = !!l.brace && !struck && !out.at(-1).struck;
     const { sound, level } = brace ? out.at(-1) : { sound: rhythm ? l.hit || STICKS : struck ? 'drums' : l.sound || usualSound(l), level: l.level ?? LEVEL };
-    out.push({ v, clef: l.clef || 'treble', name: l.name || '', rhythm, struck, tab: (!struck && l.tab) || null, brace, two: false, sound, level });
+    out.push({ v, clef: l.clef || 'treble', name: l.name || '', rhythm, struck, tab: (!struck && l.tab) || null, holes: (!struck && l.holes) || null, brace, two: false, sound, level });
   });
   return out;
 }
-/* What a staff sounds like until he picks something: what its tab is for, or a piano. */
-const usualSound = ({ tab }) => (tab && soundCalled(tab.is)) || 'piano';
+/** What a staff sounds like until he picks something: what its tab or its fingerings are for, or a piano. */
+export const usualSound = ({ tab, holes }) => (tab ? soundCalled(tab.is) : holes && 'flute') || 'piano';
 /** As they're drawn, with the tab under each that has one: [{ k (which staff), tab (is this its tab?) }]. */
 export const rows = (tune) => staves(tune).flatMap(({ tab }, k) => [{ k, tab: false }, ...(tab ? [{ k, tab: true }] : [])]);
 /** Which of them a line is on. */
@@ -44,6 +45,13 @@ export function setSound(tune, v, { sound, level }) {
   const on = about(tune, list[k].v), [what, usual] = list[k].rhythm ? ['hit', STICKS] : ['sound', usualSound(on)];
   if (sound === usual) delete on[what]; else if (sound) on[what] = sound;
   if (level === LEVEL) delete on.level; else if (level !== undefined) on.level = level;
+}
+/** Puts someone's fingerings (one of HOLES) under the staff line v is on, in place of a tab; tab.js's
+    setTab() takes them off. */
+export function setHoles(tune, v, is) {
+  const on = about(tune, headOf(tune, v));
+  delete on.tab;
+  on.holes = is;
 }
 
 const rest = (tune, m) => ({ len: cap(tune, m), d: 0, dots: 0, p: [], full: true });
@@ -90,7 +98,7 @@ export function removeStaff(tune, v) {
   if (two) drop(tune, head + 1);
   if (head) { drop(tune, head); return true; }
   // The next one is the first now.
-  for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung', 'rhythm', 'hit']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
+  for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung', 'holes', 'rhythm', 'hit']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
   // What's over it goes, and what's over the next one is over it.
   textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));

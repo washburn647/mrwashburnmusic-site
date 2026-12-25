@@ -2,11 +2,13 @@
    and wherever he has said to; and where that's too many to fit, that line in two (and in four). So most
    lines are as long, and one full of notes or words isn't left with a measure over. */
 import { parseXML } from '/lesson/score.js';
-import { toXML } from './xml.js';
+import { toXML, NAME_LINES, HOLE_LINES } from './xml.js';
 import { lastUsed, count, evOf } from './tune.js';
 import { jumpText } from './form.js';
 import { staves, rows } from './staves.js';
 import { strings } from './tab.js';
+import { picture } from './holes.js';
+import { drawn } from './parts.js';
 
 /* The line each measure would be on, if they all fit; which it is on that line; and whether a line
    can start with it. A pickup, or the second half of a measure split in two, goes with the measure
@@ -46,7 +48,7 @@ function setSigns({ RepetitionInstruction, RepetitionInstructionEnum: is, Alignm
     S.printNewSystemXml = lines.has(m);
   });
 }
-/* What's said for each fret of its tabs, which on some instruments isn't how many semitones up it is. */
+/* What's said for each fret of its tabs, which xml.js gives by where it is on the neck and on the staff. */
 function setFrets(osmd, tune) {
   const list = staves(tune);
   rows(tune).forEach(({ k, tab }, i) => {
@@ -54,7 +56,7 @@ function setFrets(osmd, tune) {
     if (!on) return;
     for (const row of osmd.GraphicSheet.MeasureList) for (const e of row[i]?.staffEntries || []) for (const { vfStaveNote: note } of e.graphicalVoiceEntries) {
       if (!note?.positions) continue;
-      for (const at of note.positions) at.fret = on[at.str - 1].say(at.fret);
+      for (const at of note.positions) at.fret = on[at.str - 1].say(at.fret % 100, Math.floor(at.fret / 100));
       note.updateWidth();
     }
   });
@@ -109,17 +111,32 @@ function untangle(host) {
 
 /* Is this one of the names under the notes (names.js), and not a word that's sung? */
 export const isName = ({ LyricsEntry }) => LyricsEntry.VerseNumber[0] === '0';
-/* They're in the site's own letters, so nobody sings them, each under the middle of its note. */
-function dressNames(osmd) {
-  for (const row of osmd.GraphicSheet.MeasureList) for (const gm of row) for (const e of gm?.staffEntries || []) {
-    for (const x of e.LyricsEntries) {
+const INK = '#2F4A3A';
+/* They're in the site's own letters, so nobody sings them, each under the middle of its note; and a
+   fingering's three lines are its picture. On a worksheet there's a line to write each on, or a picture to fill in, and
+   on the one with the answers they're there. */
+function dressNames(osmd, tune) {
+  const list = staves(tune), all = rows(tune), { blank, answers } = tune, r = osmd.EngravingRules, under = (r.LyricsHeight + r.VerticalBetweenLyricsDistance) * 10;
+  for (const row of osmd.GraphicSheet.MeasureList) row.forEach((gm, j) => {
+    for (const e of gm?.staffEntries || []) for (const x of e.LyricsEntries) {
       const el = isName(x) && x.GraphicalLabel.SVGNode?.querySelector('text');
       if (!el) continue;
+      const at = e.PositionAndShape.AbsolutePosition.x * 10, line = HOLE_LINES.indexOf(x.LyricsEntry.VerseNumber[1]);
+      if (line >= 0) {
+        const g = drawn('g', { class: 'ns-holes', transform: `translate(${at} ${el.getAttribute('y') - 13})`, color: INK });
+        if (line % 3 === 0) { g.innerHTML = picture(list[all[j].k].holes, Number(el.textContent), blank === 'holes' && !answers); el.replaceWith(g); } else el.remove();
+        continue;
+      }
+      if (blank === 'names') {
+        if (NAME_LINES.indexOf(x.LyricsEntry.VerseNumber[1]) % 2) { const wide = el.textContent.length * 13; el.replaceWith(drawn('path', { class: 'ns-blank', d: `M${at - wide / 2} ${el.getAttribute('y')}h${wide}`, stroke: '#000' })); continue; }
+        if (!answers) { el.remove(); continue; }
+        el.setAttribute('y', Number(el.getAttribute('y')) + under - 5);
+      }
       el.setAttribute('class', 'ns-name');
-      el.setAttribute('x', e.PositionAndShape.AbsolutePosition.x * 10);
-      Object.assign(el.style, { font: '600 17px Fredoka, sans-serif', fill: '#2F4A3A', textAnchor: 'middle' });
+      el.setAttribute('x', at);
+      Object.assign(el.style, { font: '600 17px Fredoka, sans-serif', fill: INK, textAnchor: 'middle' });
     }
-  }
+  });
 }
 
 /** Draws a tune with OpenSheetMusicDisplay (O), per measures to a line at most. tight: a Map this keeps
@@ -155,7 +172,8 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   }
   // The measure after a pickup needs no 1 over it, which looks like a finger.
   for (const x of osmd.GraphicSheet.MusicPages[0].MusicSystems[0].MeasureNumberLabels) if (x.Label.text === '1') x.SVGNode?.remove();
-  if (tune.names) dressNames(osmd);
+  if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
+  if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
   trimTabs(osmd, tune);
   untangle(osmd.container);
 }

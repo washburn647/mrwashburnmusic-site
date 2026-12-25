@@ -4,7 +4,7 @@
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as F from './form.js';
-import { TABS, strings, fretAt, putFret, otherString } from './tab.js';
+import { TABS, strings, fretAt, putFret, otherString, place } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { h } from './parts.js';
 
@@ -184,7 +184,7 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
   /* ---- Frets ----
      On one string of the tab. A fret is written as it's typed, and heard, and the next one is for the next
      note, unless he goes to another string of this one first. A 1 may be the start of 10 to 19, so what
-     comes after it is part of it, till Space. */
+     comes after it is part of it, till Space. On a fiddle it's a finger, which goes where the key has it. */
 
   let string = 1, said = '';
   const lines = () => { const { tab, clef } = staves(tune)[staffOf(tune, v)]; return tab ? strings(tab, clef) : []; };
@@ -209,15 +209,25 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
     if (to) string = to; else say(b.input.value ? 'It’s only on this string' : 'There’s no note on that string');
     there(b);
   }
-  function put(b, text, more) {
+  function put(b, text, more, q) {
     const over = !T.isRest(T.at(line(), b.at));
     let w = null;
-    change(() => { w = putFret(tune, v, b.at, string, text, pen.len); if (!w) return false; pen.wrote(w, !!text, over); }, { join: more });
+    change(() => { w = putFret(tune, v, b.at, string, text, pen.len, q); if (!w) return false; pen.wrote(w, !!text, over); }, { join: more });
     if (!w) { b.el.classList.add('bad'); say(`${text} doesn’t go there`); return; }
     b.go(pen.at);
     said = text;
   }
+  const its = () => TABS[staves(tune)[staffOf(tune, v)].tab?.is] || {};
+  /* A finger, or the one that's there moved (by), as place() has it. */
+  function finger(b, x, by) {
+    const to = x && place(lines()[string - 1], x, T.keyAt(tune, b.at.m), by);
+    if (to) put(b, to.text, by !== undefined && !!said, to.q); else if (by === undefined) put(b, x);
+  }
   function type(b, x) {
+    if (its().fingers) {
+      if (/\d/.test(x)) { if (pen.next) b.go(pen.next); finger(b, x); } else finger(b, b.input.value, x === '+' ? 1 : -1);
+      return;
+    }
     const l = lines()[string - 1], more = (said || (x === '+' ? b.input.value : '')) + x;
     if (/^1\d$|\+$/.test(more) && l.from(more) !== null) { put(b, more, !!said); return; }
     if (pen.next) b.go(pen.next);
@@ -247,9 +257,9 @@ export function boxes({ tune, area, page, change, say, follow, pen }) {
       b.input.addEventListener('beforeinput', (e) => {
         e.preventDefault();
         if (e.inputType.startsWith('delete')) { put(b, ''); return; }
-        for (const x of (e.data || '').toLowerCase()) if (/[\d+]/.test(x)) type(b, x); else if (x === ' ') along(b); else if (LENGTHS[x] || '[].,'.includes(x)) does(x);
+        for (const x of (e.data || '').toLowerCase()) if (/[\d+]/.test(x) || (/[-−]/.test(x) && its().fingers)) type(b, x); else if (x === ' ') along(b); else if (LENGTHS[x] || '[].,'.includes(x)) does(x);
       });
-      return [b.input, h('span', {}, TABS[staves(tune)[staffOf(tune, v)].tab.is].frets && button('Half a fret more (+)', '+', () => type(b, '+')), button('Another string (Ctrl+↑ ↓)', '⇅', () => other(b)), button('Next note (Space)', '›', () => along(b)))];
+      return [b.input, h('span', {}, its().fingers ? button('Lower or higher (− +)', '±', () => finger(b, b.input.value, 0)) : its().frets && button('Half a fret more (+)', '+', () => type(b, '+')), button('Another string (Ctrl+↑ ↓)', '⇅', () => other(b)), button('Next note (Space)', '›', () => along(b)))];
     },
   };
 

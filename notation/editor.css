@@ -226,8 +226,9 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-pages svg + svg { margin-top: 14px; }
 .ns-pages svg svg { background: none; border-radius: 0; box-shadow: none; }
 .ns-pages.wait { opacity: .5; }
+.ns-printing .ns-share-by { width: 250px; }
 .ns-printing .ns-share-by > span { display: flex; gap: 6px; }
-.ns-printing .ns-share-by > span button { flex: 1; }
+.ns-printing .ns-share-by > span button { flex: 1 0 auto; padding: 0 9px; }
 .ns-printing .ns-share-by select { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-printing .ns-share-by [hidden] { display: none; }
 .ns-printing .ns-share-by button[aria-pressed="true"] { background: #CFE0F2; }

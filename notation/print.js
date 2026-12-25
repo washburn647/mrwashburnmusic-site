@@ -1,10 +1,14 @@
 /* A tune's printed pages, with only the music on them, its chords' shapes over it if it shows those and what's
-   under it, and a QR code that opens it if that's asked for. paper.js is the box they're printed from. */
+   under it, and a QR code that opens it if that's asked for; or as a worksheet, with something left to fill
+   in. paper.js is the box they're printed from. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { perLine } from './tune.js';
 import { laid } from './chords.js';
-import { h, svg as drawing } from './parts.js';
+import { HOLES } from './holes.js';
+import { NAMES } from './names.js';
+import { staves, setHoles, keyless } from './staves.js';
+import { h, drawn, svg as drawing } from './parts.js';
 
 export const WIDE = 816;                   // a Letter page's width, at 96 to the inch
 const SIZES = [0.8, 0.72, 0.65];           // the music's size: a staff 8.5 mm tall, 7.6 or 6.9
@@ -12,6 +16,7 @@ const EDGE = 52;                           // the margin, as WIDE
 const TITLE = 4, GAP = 2;                  // how tall a title is, and how far under the code the music starts, in staff spaces
 const MM = WIDE / 215.9;
 export const TALL = 275 * MM;              // a little shorter than the paper, so a page never runs over onto another
+const HEAD = 34;                           // what's over a worksheet's title, as WIDE
 const WORDS = { size: 15.5, line: 21, gap: 11, above: 34, between: 44, font: '"Times New Roman", Times, serif' };   // what's under the music, as WIDE
 
 /* What's under the music, as lines that fit across the page, '' being the gap between verses; and how
@@ -79,24 +84,26 @@ export function putShapes(svg, { body, height, width }, x, y) {
 }
 
 /* Draws the tune's pages in host; the number of them. code: a QR code for the first one, at its top
-   left: 22 mm of paper, or as many more as keep its squares big enough for a phone. */
-async function fill(O, host, tune, size, code) {
+   left: 22 mm of paper, or as many more as keep its squares big enough for a phone. head: what's over the
+   title: Name, with a line for it, or Answers. */
+async function fill(O, host, tune, size, code, head) {
   host.replaceChildren();
   const squares = code?.viewBox.baseVal.width, wide = code ? Math.max(22, squares * 0.35) * MM : 0, unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
-    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
+    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: false, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
   });
   osmd.setCustomPageFormat(215.9, TALL / MM);
   const r = osmd.EngravingRules;
-  r.PageLeftMargin = r.PageRightMargin = r.PageTopMargin = r.PageBottomMargin = r.TitleTopDistance = EDGE / unit;
+  r.PageLeftMargin = r.PageRightMargin = r.PageTopMargin = r.PageBottomMargin = EDGE / unit;
+  r.TitleTopDistance = (EDGE + (head ? HEAD : 0)) / unit;
   r.TitleBottomDistance = tune.composer ? -2 : 0;
   // The music starts under the code.
   if (code) r.TitleBottomDistance = Math.max(r.TitleBottomDistance, (wide - EDGE) / unit - TITLE + GAP);
   r.MinimumDistanceBetweenSystems = 6;
   r.MinSkyBottomDistBetweenSystems = 3.5;
   // One without a title keeps their place at the top: the drawer would write a title of its own.
-  const shown = tune.title || !(code || row) ? tune : { ...tune, title: '\u00a0' };
+  const shown = tune.title || !(code || row || head) ? tune : { ...tune, title: '\u00a0' };
   // The last line is as wide as the rest when it's as long.
   const draw = () => drawLines(O, osmd, shown, perLine(tune), { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
   await draw();
@@ -119,6 +126,10 @@ async function fill(O, host, tune, size, code) {
     for (const [k, v] of Object.entries({ x: EDGE / size, y: EDGE / size, width: wide / size, height: wide / size })) code.setAttribute(k, v);
     host.querySelector('svg').append(code);
   }
+  if (head) {
+    const text = drawn('text', { x: EDGE / size, y: (EDGE + 12) / size, 'font-size': 17 / size, 'font-family': WORDS.font, fill: '#000' }, head);
+    host.querySelector('svg').append(text, ...(head === 'Name' ? [drawn('path', { d: `M${(EDGE + 48) / size} ${(EDGE + 14) / size}h${260 / size}`, stroke: '#000', 'stroke-width': 1 / size })] : []));
+  }
   if (tune.below) under(host, tune.below, size);
   return host.children.length;
 }
@@ -132,13 +143,29 @@ export function stage() {
   return host;
 }
 /** Puts a tune's pages in host, the music so big (size), or as big as keeps them to the fewest. code: a
-    QR code to put on the first (share.js). */
-export async function pages(host, tune, { size, code = null } = {}) {
-  const O = await loadOSMD(), most = await fill(O, host, tune, size || SIZES[0], code);
+    QR code to put on the first (share.js); head: what's over the title. */
+export async function pages(host, tune, { size, code = null, head = '' } = {}) {
+  const O = await loadOSMD(), draw = (is) => fill(O, host, tune, is, code, head), most = await draw(size || SIZES[0]);
   if (size || most < 2) return;
   let best = SIZES[0], fewest = most;
-  for (const is of SIZES.slice(1)) { const k = await fill(O, host, tune, is, code); if (k < fewest) { best = is; fewest = k; } if (k === 1) break; }
-  if (host.children.length !== fewest || best !== SIZES.at(-1)) await fill(O, host, tune, best, code);
+  for (const is of SIZES.slice(1)) { const k = await draw(is); if (k < fewest) { best = is; fewest = k; } if (k === 1) break; }
+  if (host.children.length !== fewest || best !== SIZES.at(-1)) await draw(best);
+}
+
+/** What there is to fill in on a worksheet of a tune: { is: what it's called }. */
+export const blanks = (tune) => Object.fromEntries([...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)), ...(keyless(tune) ? [] : Object.entries(HOLES).map(([k, { name }]) => [k, name])), ['notes', 'Notes']]);
+/** Puts a worksheet of a tune in host: with lines to write what its notes are called on, a recorder's holes to
+    fill in, or its notes left out to be written from their names (is, one of blanks()). answers: with a
+    page of those too, just like the first. */
+export async function worksheet(host, tune, { is, answers, size }) {
+  const sheet = structuredClone(tune), top = staves(sheet).find((s) => !s.struck);
+  delete sheet.colors;
+  if (Object.hasOwn(HOLES, is)) { sheet.blank = 'holes'; setHoles(sheet, top.v, is); } else if (is === 'notes') { sheet.blank = 'notes'; sheet.names ||= keyless(tune) ? 'du' : 'abc'; } else { sheet.blank = 'names'; sheet.names = is; }
+  await pages(host, sheet, { size, head: 'Name' });
+  if (!answers) return;
+  const made = [...host.children];
+  await pages(host, { ...sheet, answers }, { size, head: 'Answers' });
+  host.prepend(...made);
 }
 /** Opens the print window on what's there. A PDF is called what it's named. */
 export function print(name) {

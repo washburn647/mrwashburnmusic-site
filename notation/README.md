@@ -20,8 +20,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
 - `names.js`: what the notes are called and their colors, worked out from the tune. `tab.js`: which
-  string and fret each one is on. `chords.js`: the shapes for its chords, and how they're drawn;
-  `shapes.js`: the row of them over the music. `look.js`: the View menu, which has all of these.
+  string and fret each one is on. `holes.js`: which holes a recorder or a tin whistle covers for it.
+  `chords.js`: the shapes for its chords, and how they're drawn; `shapes.js`: the row of them over the
+  music. `look.js`: the View menu, which has all of these.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -55,7 +56,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
-  a QR code that opens the tune if that's asked for. `cards.js`: measures as cards to cut out.
+  a QR code that opens the tune if that's asked for; and worksheets. `cards.js`: measures as cards to cut out.
   `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
@@ -207,10 +208,16 @@ more than one staff, every part or one player's (`partOf` in `staves.js`: a pian
 the music as big as keeps it to the fewest pages, or a size he picks; and a **QR code** that opens the
 tune, where the link is short enough. Enter prints it, and the print window can save it as a PDF.
 
+**Worksheet** has a line for a name at the top, and something to fill in: a line under each note for its
+letter, do re mi, how its rhythm is said or how it's counted; a recorder's or a whistle's holes to color;
+or the notes themselves, to be written on the empty staff from their names. Everything else the tune shows
+is there too, so a recorder's fingerings with blank letters are a worksheet as well. **Answers** adds the
+same page filled in.
+
 **Cards** are its measures to cut out, one, two or four to a card and up to 16 cards to a page: only the
 notes, each measure once, without the empty ones. A rhythm has no line. **Backs** puts the same card on
-the other side of the paper with what its notes are called, for printing on both sides (turned over like
-the page of a book, "long edge").
+the other side of the paper with what its notes are called, or a recorder's fingerings, for printing on
+both sides (turned over like the page of a book, "long edge").
 
 **Print a book**, over the list in the studio and under it at `/notation/`, takes several tunes, in the
 order they're picked (All takes the rest, from A to Z, or those the search finds). As many go on a page as
@@ -218,8 +225,8 @@ fit whole, or one to a page. It has page numbers, and a first page with its titl
 
 ## Tab
 
-The View menu puts a tab under the staff he's on, for a guitar, banjo, ukulele, mandolin, bass or
-mountain dulcimer, with its tuning and a capo, which are written over it when they aren't the usual
+The View menu puts a tab under the staff he's on, for a guitar, banjo, ukulele, mandolin, fiddle, bass
+or mountain dulcimer, with its tuning and a capo, which are written over it when they aren't the usual
 ones. The staff sounds like that instrument then. A tab is the same notes, so it follows them.
 
 - **Where a note goes is worked out** (`places` in `tab.js`): low on the neck, open strings first, the
@@ -237,12 +244,25 @@ ones. The staff sounds like that instrument then. A tab is the same notes, so it
 - **Neck** has the instrument along the bottom, with its strings in the tab's order and its frets
   numbered as the tab has them. A tap writes that note on that string, two at once are played together,
   and Shift with a click adds to the note before. It lights the note he's on, and what's playing.
+- **A fiddle's tab** has fingers: 0 to 4, with L or H for one that's lower or higher than it usually goes
+  (L2 and H3, as people type them). Which finger goes by the note's letter, so G♯ on the D string is H3 and
+  A♭ is L4. A finger that's typed goes where the key has it (2 on the A string is C♯ in D, and L2 in G);
+  then `+` and `-`, or ±, move it. What's above first position isn't on it.
 - **A dulcimer's frets** skip notes, and are said as its players count them. A note there's no fret for
   (or that's below the lowest string of anything) isn't on the tab.
 
 In a file a tab is a second staff of its part, as other programs have it, and theirs comes in as the
 tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
 without it. In a shared tune it's the reader's to choose.
+
+## Fingerings
+
+In the same list as the tabs are a recorder's fingerings (soprano or alto), and a tin whistle's (in D): a
+picture under each note of the holes it covers, below its name if that's shown and above the words. They're
+the Baroque (English) ones, and `holes.js` has them all; a pinched thumb, or one of the two little holes, is
+half filled. A note that's held on has none, nor has one the instrument can't play. They're for the notes as
+they're written, as these sound an octave higher. A staff has these or a tab, sounds like a flute with them,
+and keeps them (`holes`) in the link and the file as it does a tab.
 
 ## Chord shapes
 
@@ -349,5 +369,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-tab`, `-holes`, `-chords`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

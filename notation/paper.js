@@ -1,20 +1,19 @@
 /* The box music is printed from, with its pages as they'll come out. For a tune: whose part it is, how
-   big, and with a QR code that opens it, or not (print.js); or its measures on cards, and what's on
-   their backs (cards.js). For several: which of them, in a book (book.js). The print window can save
+   big, and with a QR code that opens it, or not; or a worksheet, and what there is to fill in on it
+   (print.js); or its measures on cards, and what's on their backs (cards.js). For several: which of them, in a book (book.js). The print window can save
    what's in it as a PDF. */
-import { stage, pages, print } from './print.js';
+import { stage, pages, print, worksheet, blanks } from './print.js';
 import { cards, pieces, ON_A_PAGE } from './cards.js';
 import { book } from './book.js';
 import { linkTo, qrCode } from './share.js';
 import { finder } from './search.js';
-import { NAMES } from './names.js';
 import { excerpt, full, beatOf } from './tune.js';
 import { pinned } from './tab.js';
-import { players, partOf, keyless } from './staves.js';
+import { players, partOf, staves } from './staves.js';
 import { h } from './parts.js';
 
 const SIZES = [['', 'Fewest pages'], [0.55, 'Small'], [0.72, 'Medium'], [1, 'Large'], [1.35, 'Extra large']];
-const last = { size: '', many: 8, back: '' };      // what was chosen the time before
+const last = { size: '', many: 8, back: '', is: '' };      // what was chosen the time before
 
 const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
 const codeOf = (tune) => linkTo(tune).then(qrCode).catch(() => null);
@@ -60,29 +59,36 @@ const pick = (as, put) => (label, name, options) => h('select', { 'aria-label': 
 
 /** Prints a tune. bars: the first and last measure of what's selected. */
 export function paper(tune, bars) {
-  const as = { ...last, cards: false, some: '', v: '', coded: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 };
+  const as = { ...last, kind: 'Pages', some: '', v: '', coded: false, answers: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 }, there = blanks(tune);
+  if (!there[as.is]) as.is = tune.names || staves(tune).find((s) => s.holes)?.holes || Object.keys(there)[0];
   const all = players(tune), toCode = codeOf(tune), choose = pick(as, () => it.make());
-  const kinds = [['Pages', false], ['Cards', true]].map(([label, is]) => [is, button(label, () => { as.cards = is; fill(); it.make(); })]);
-  const codeB = button('QR code', () => { as.coded = !as.coded; fill(); it.make(); });
+  const kinds = ['Pages', 'Worksheet', 'Cards'].map((kind) => [kind, button(kind, () => { as.kind = kind; fill(); it.make(); })]);
+  const [codeB, answersB] = [['QR code', 'coded'], ['Answers', 'answers']].map(([label, k]) => button(label, () => { as[k] = !as[k]; fill(); it.make(); }));
   const some = bars && choose('Which measures', 'some', [['', 'All of it'], ['yes', 'What’s selected']]);
   const whose = all.length > 1 && choose('Whose part', 'v', [['', 'Every part'], ...all.map(({ v, name }) => [v, name])]);
-  const forPages = [choose('Size', 'size', SIZES), codeB];
+  const sizeS = choose('Size', 'size', SIZES), isS = choose('What to fill in', 'is', Object.entries(there).map(([k, says]) => [k, `Fill in: ${says}`]));
   const forCards = [choose('Measures on a card', 'per', [1, 2, 4].map((k) => [k, `${k} measure${k > 1 ? 's' : ''} a card`])), choose('Cards on a page', 'many', Object.keys(ON_A_PAGE).map((k) => [k, `${k} card${k > 1 ? 's' : ''} a page`])),
-    choose('Backs', 'back', [['', 'Blank backs'], ...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)).map(([k, says]) => [k, `Backs: ${says}`])])];
+    choose('Backs', 'back', [['', 'Blank backs'], ...Object.entries(there).filter(([k]) => k !== 'notes').map(([k, says]) => [k, `Backs: ${says}`])])];
   function fill() {
-    for (const [is, b] of kinds) b.setAttribute('aria-pressed', as.cards === is);
-    for (const x of forPages) x.hidden = as.cards;
-    for (const x of forCards) x.hidden = !as.cards;
+    const { kind } = as;
+    for (const [is, b] of kinds) b.setAttribute('aria-pressed', kind === is);
+    sizeS.hidden = kind === 'Cards';
+    isS.hidden = answersB.hidden = kind !== 'Worksheet';
+    for (const x of forCards) x.hidden = kind !== 'Cards';
     codeB.setAttribute('aria-pressed', as.coded);
-    toCode.then((code) => { codeB.hidden = as.cards || !code; });
+    answersB.setAttribute('aria-pressed', as.answers);
+    codeB.hidden = kind !== 'Pages';
+    toCode.then((code) => { if (!code) codeB.hidden = true; });
   }
   async function draw(host) {
     const whole = as.v === '' ? tune : partOf(pinned(tune), Number(as.v)), only = as.some ? bars : undefined;
-    if (as.cards) await cards(host, pieces(pinned(whole), Number(as.per), only), Number(as.many), as.back);
-    else await pages(host, only ? excerpt(pinned(whole), ...only) : whole, { size: Number(as.size), code: as.coded ? (await toCode)?.cloneNode(true) : null });
+    if (as.kind === 'Cards') { await cards(host, pieces(pinned(whole), Number(as.per), only), Number(as.many), as.back); return; }
+    const piece = only ? excerpt(pinned(whole), ...only) : whole, size = Number(as.size);
+    if (as.kind === 'Worksheet') await worksheet(host, piece, { is: as.is, answers: as.answers, size });
+    else await pages(host, piece, { size, code: as.coded ? (await toCode)?.cloneNode(true) : null });
   }
   fill();
-  const it = box(draw, () => tune.title || 'Tune', h('span', {}, kinds.map(([, b]) => b)), some, whose, forPages, forCards);
+  const it = box(draw, () => tune.title || 'Tune', h('span', {}, kinds.map(([, b]) => b)), some, whose, isS, sizeS, answersB, codeB, forCards);
 }
 
 const FEW = 8;                             // a list no longer than this needs no box to look through it

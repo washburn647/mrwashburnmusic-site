@@ -12,7 +12,8 @@
        w: what's under the music,
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
-         ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on), s: strings,
+         ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
+         are under it ('recorder'), s: strings,
          o: 1 when only its rhythm is shown, h: what that's tapped on }] }
    b: each measure's own things, between commas: '[' ']' repeats, '1' '2' endings, 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
@@ -30,6 +31,7 @@ import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST } from './staves.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
+import { HOLES } from './holes.js';
 import { SOUNDS, HITS, LEVEL, inKit } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { sayShapes, readShapes } from './chords.js';
@@ -64,7 +66,7 @@ export function toText(tune) {
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
       f: trimmed(sung.map((e) => (e.fing || []).join('&')), ' '),
       // A second voice's strings are for the tab of the staff it's on.
-      t: about.tab && sayTab(about.tab), s: strung(headOf(tune, v)) ? trimmed(sung.map((e) => (e.str || []).join('&')), ' ') : undefined,
+      t: about.tab ? sayTab(about.tab) : about.holes, s: strung(headOf(tune, v)) ? trimmed(sung.map((e) => (e.str || []).join('&')), ' ') : undefined,
     });
   });
   /* What some of the measures have: [[measure, …]], or nothing. */
@@ -164,7 +166,7 @@ export function fromText(text) {
   x.l.forEach((l, v) => {
     const second = l?.v === 2;
     if (!l || (second && (!v || x.l[v - 1].v === 2))) no();
-    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, rhythm: l.o === 1, hit: known(l.h, HITS) });
+    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, holes: known(l.t, HOLES), rhythm: l.o === 1, hit: known(l.h, HITS) });
     if (v) (tune.lines ||= []).push(about); else Object.assign(tune, about);
     const line = eventsOf(string(l.r), string(l.p)), next = (m) => line.bar(cap(tune, m), keyAt(tune, m));
     if (v) M.forEach((bar, m) => (bar.lines ||= []).push(next(m)));

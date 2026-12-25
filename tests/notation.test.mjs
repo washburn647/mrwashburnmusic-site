@@ -143,7 +143,8 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => m && F.toggle(all, m, 'nl'), () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
-        () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3))][R(46)]();
+        () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(47)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {

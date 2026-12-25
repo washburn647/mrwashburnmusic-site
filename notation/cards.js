@@ -1,10 +1,11 @@
 /* A tune's measures as cards to cut out, one on each, or two or four together: only their notes, and all as
    big as each other. The other side of the paper can have the same notes with what they're called under
-   them, each where it's on the back of its own card. */
+   them, or a recorder's fingerings, each where it's on the back of its own card. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { excerpt, every, lastUsed, isRest } from './tune.js';
-import { staves, about, keyless } from './staves.js';
+import { staves, about, keyless, setHoles } from './staves.js';
+import { NAMES } from './names.js';
 import { WIDE, TALL } from './print.js';
 import { h, drawn } from './parts.js';
 
@@ -20,6 +21,15 @@ function bare(piece) {
   for (const M of piece.measures) { for (const k of OF_MEASURE) delete M[k]; M.chords = []; }
   for (const { measures } of every(piece)) for (const { ev } of measures) for (const e of ev) for (const k of OF_NOTE) delete e[k];
   return piece;
+}
+/* What's on one side of its card: only the notes, or what they're called too, or whose fingerings (is: one of
+   NAMES or HOLES). */
+function side(piece, is) {
+  const out = structuredClone(piece), all = staves(out);
+  for (const { v } of all) delete about(out, v).holes;
+  delete out.names;
+  if (Object.hasOwn(NAMES, is)) out.names = is; else if (is) setHoles(out, all.find((s) => !s.struck).v, is);
+  return out;
 }
 /* What can be seen of it, to tell two that are the same. */
 const seen = (piece) => JSON.stringify([piece.key, every(piece).map((L, v) => [L.rhythm, L.clef, v, L.measures.map(({ ev, key }) => [key, ev.map(({ len, d, dots, tie, tup, p }) => [len, d, dots, !!tie, tup, L.rhythm ? !!p.length : p])])])]);
@@ -50,7 +60,7 @@ async function draw(O, osmd, piece) {
 }
 
 /** Puts pages of them in host, so many cards (many) to a page. back: what's on the other side, one of
-    NAMES, every other page being that; or nothing. */
+    NAMES or HOLES, every other page being that; or nothing, and they show what the tune does. */
 export async function cards(host, list, many, back) {
   const O = await loadOSMD(), away = h('div');
   away.style.width = '4000px';
@@ -61,8 +71,8 @@ export async function cards(host, list, many, back) {
     followCursor: false, newSystemFromXML: true, drawMeasureNumbers: false, drawMetronomeMarks: false, drawTimeSignatures: false,
   });
   osmd.EngravingRules.RenderClefsAtBeginningOfStaffline = !keyless(list[0]);
-  const sides = back ? [undefined, back] : [list[0].names], made = [];
-  for (const names of sides) for (const piece of list) made.push(await draw(O, osmd, { ...piece, names }));
+  const sides = back ? ['', back] : [null], made = [];
+  for (const is of sides) for (const piece of list) made.push(await draw(O, osmd, is === null ? piece : side(piece, is)));
   const [across, down, turned] = ON_A_PAGE[many], w = WIDE / across, t = TALL / down, [wide, tall] = turned ? [t, w] : [w, t], edge = EDGE * wide;
   const by = Math.min(...made.map((x) => Math.min((wide - 2 * edge) / x.width, (tall - 2 * edge) / x.height)));
   const pages = [];

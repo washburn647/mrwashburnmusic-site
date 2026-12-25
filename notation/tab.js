@@ -1,7 +1,7 @@
 /* Tablature: the instruments it can be for, the string and fret of every note, and writing music by
    them. He can put a note on a string (its str, tune.js); where the rest go is worked out, low on the
    neck and without the hand moving more than it has to. Pure, like tune.js. */
-import { midi, starts, heldFrom, line, at, after, headOf, chain, repitch, write, erase, spell, within, keyAt, modeAt, isRest, evOf } from './tune.js';
+import { midi, starts, heldFrom, line, at, after, headOf, chain, repitch, write, erase, spell, within, keyAt, modeAt, keyAlter, isRest, evOf } from './tune.js';
 import { staves, staffOf, about } from './staves.js';
 
 /* Its strings as the lines of the tab have them, from the top, as MIDI numbers, and as its music is
@@ -10,7 +10,8 @@ import { staves, staffOf, about } from './staves.js';
    its bass string, the farthest from the player, and its frets skip notes as its players count them.
    reach: how far up the neck the hand gets from its place at the bottom; span: how many frets it
    covers besides its first finger's. short: the fret a string begins at. dots: the frets marked on
-   its neck. */
+   its neck. frets: what's said for each place on a string, when that isn't how many semitones up it is.
+   fingers: a fiddle's tab says which finger, and how many semitones up each usually goes. */
 export const TABS = {
   guitar: { name: 'Guitar', clefs: { treble8: -12, bass: -12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: {
     standard: ['Standard', [76, 71, 67, 62, 57, 52]], dropd: ['Drop D', [76, 71, 67, 62, 57, 50]], doubled: ['Double drop D', [74, 71, 67, 62, 57, 50]], dadgad: ['DADGAD', [74, 69, 67, 62, 57, 50]], opend: ['Open D', [74, 69, 66, 62, 57, 50]], openg: ['Open G', [74, 71, 67, 62, 55, 50]] } },
@@ -18,6 +19,7 @@ export const TABS = {
     openg: ['Open G (gDGBD)', [74, 71, 67, 62, 79]], doublec: ['Double C (gCGCD)', [74, 72, 67, 60, 79]], sawmill: ['Sawmill (gDGCD)', [74, 72, 67, 62, 79]], openc: ['C (gCGBD)', [74, 71, 67, 60, 79]], opend: ['Open D (f♯DF♯AD)', [74, 69, 66, 62, 78]] } },
   ukulele: { name: 'Ukulele', reach: 5, span: 4, most: 15, dots: [5, 7, 10, 12, 15], tunings: { standard: ['GCEA', [69, 64, 60, 67]], lowg: ['Low G', [69, 64, 60, 55]], baritone: ['Baritone (DGBE)', [64, 59, 55, 50]] } },
   mandolin: { name: 'Mandolin', reach: 7, span: 6, most: 17, dots: [3, 5, 7, 10, 12, 15], tunings: { standard: ['GDAE', [76, 69, 62, 55]], crossa: ['AEAE', [76, 69, 64, 57]], highbass: ['ADAE', [76, 69, 62, 57]] } },
+  fiddle: { name: 'Fiddle', reach: 7, span: 6, most: 8, dots: [], fingers: [0, 2, 4, 5, 7], tunings: { standard: ['GDAE', [76, 69, 62, 55]], crossa: ['AEAE', [76, 69, 64, 57]], highbass: ['ADAE', [76, 69, 62, 57]], crossg: ['GDGD', [74, 67, 62, 55]], calico: ['AEAC♯', [73, 69, 64, 57]], ddad: ['DDAD', [74, 69, 62, 50]] } },
   bass: { name: 'Bass', clefs: { treble: 12 }, reach: 4, span: 3, most: 20, dots: [3, 5, 7, 9, 12, 15, 17, 19], tunings: { standard: ['EADG', [55, 50, 45, 40]] } },
   dulcimer: { name: 'Mountain dulcimer', drones: true, most: 24, dots: [], tunings: { dad: ['DAD', [50, 57, 62]], daa: ['DAA', [50, 57, 57]], dgd: ['DGD', [50, 55, 62]] },
     frets: { 0: '0', 2: '1', 3: '1+', 4: '2', 5: '3', 7: '4', 9: '5', 10: '6', 11: '6+', 12: '7', 14: '8', 15: '8+', 16: '9', 17: '10', 19: '11', 21: '12', 22: '13', 23: '13+', 24: '14' } },
@@ -48,26 +50,55 @@ export function readTab(text) {
 export const tuningOf = ({ is, tuning }) => TABS[is].tunings[tuning] || Object.values(TABS[is].tunings)[0];
 /** What a player does before playing from it, or '': "Double C (gCGCD), capo 2". */
 export const setUp = ({ is, tuning, capo }) => [tuning && tuningOf({ is, tuning })[0], capo && `${tuning ? 'c' : 'C'}apo ${capo}`].filter(Boolean).join(', ');
-/** The tab for some strings in another program's file, or null: opens, from the top line, as MIDI has
-    them without the capo, in any octave (null for one that isn't known); name: what the part's called. */
-export function tabLike(opens, capo, name) {
+/** The tab for some strings in a file, or null: opens, from the top line, as MIDI has them without the capo,
+    in any octave (null for one that isn't known); name: what the part's called; is: the instrument, when
+    the file says. */
+export function tabLike(opens, capo, name, is = '') {
   const all = Object.entries(TABS).flatMap(([is, { tunings }]) => Object.entries(tunings).map(([tuning, [, list]]) => ({ is, tuning, list }))).filter(({ list }) => {
     const by = new Set(opens.map((x, s) => x !== null && x - list[s]).filter((x) => x !== false));
     return list.length === opens.length && by.size < 2 && [...by].every((x) => x % 12 === 0);
   });
-  const to = all.find(({ is }) => name.toLowerCase().includes(is)) || all[0];
+  const to = all.find((x) => x.is === is) || all.find((x) => name.toLowerCase().replace('violin', 'fiddle').includes(x.is)) || all[0];
   return to && capo >= 0 && capo <= CAPO ? made({ ...to, capo }) : null;
 }
 
-/** The lines of a tab from the top, on a staff in some clef: [{ open (the string, as MIDI has it), say(k)
-    (what's written k semitones up it, or null), from(text) (how many that is, or null), fret(k) (how far up the neck) }]. */
+/* What a fiddle's tab says k semitones up a string: the finger, with L or H when it's lower or higher
+   than it usually goes. That goes by the note's letter, line of them above the string's own, so G sharp
+   on the D string is a high third finger, and A flat a low fourth. */
+function finger(usual, k, line) {
+  const by = (f) => k - usual[f], can = (f) => f > 0 && f < usual.length && (!by(f) || by(f) === -1 || (by(f) === 1 && f > 2));
+  const f = !k ? 0 : can(line) ? line : usual.findLastIndex((x, g) => can(g) && x - 1 <= k && (x <= k || g < 3));
+  return `${['L', '', 'H'][by(f) + 1]}${f}`;
+}
+/** The lines of a tab from the top, on a staff in some clef: [{ open (the string, as MIDI has it), n (the line
+    or space it's written on), say(k, line) (what's written k semitones up it, or null; line: how many lines
+    and spaces above its own the note is, which matters to a fiddle), from(text) (how many that is, or
+    null), fret(k) (how far up the neck) }]. */
 export function strings(tab, clef = 'treble') {
-  const { clefs, frets, short = {}, most } = TABS[tab.is], by = clefs?.[clef] || 0;
-  return tuningOf(tab)[1].map((open, s) => {
-    const begins = short[s] || 0, up = most - begins - (tab.capo || 0);
-    const say = (k) => (k < 0 || k > up ? null : frets ? frets[k] ?? null : String(k && k + begins));
-    return { open: open + by + (tab.capo || 0), say, fret: (k) => k && k + begins, from: (text) => { for (let k = 0; k <= up; k++) if (say(k) === text) return k; return null; } };
+  const { clefs, frets, fingers, short = {}, most } = TABS[tab.is], by = clefs?.[clef] || 0;
+  return tuningOf(tab)[1].map((string, s) => {
+    const begins = short[s] || 0, up = most - begins - (tab.capo || 0), open = string + by + (tab.capo || 0);
+    const say = (k, line) => (k < 0 || k > up ? null : fingers ? finger(fingers, k, line) : frets ? frets[k] ?? null : String(k && k + begins));
+    const from = (text) => { for (let k = 0; k <= up; k++) if (say(k, Number(text.at(-1))) === text) return k; return null; };
+    return { open, n: spell(open, 0).n, say, from, fret: (k) => k && k + begins };
   });
+}
+/** What the tab says for a note that's at a place on one of them. */
+export const sayOn = (l, k, q) => l.say(k, q.n - l.n);
+
+/** Puts a finger on a fiddle's string (l, one of strings()): { text (what the tab says), q (the note) }, or null when it
+    doesn't go there. now: which finger, for where the key has it; or what's there ('L2') and by, to move that
+    down (-1) or up (1), or to the next of its places and round again (0). */
+export function place(l, now, key, by) {
+  const f = Number(now.at(-1)), n = l.n + f, home = midi({ n, a: 0 }) - l.open;
+  // Its places, from the lowest.
+  const all = Array.from({ length: 13 }, (_, k) => k).filter((k) => l.say(k, f)?.at(-1) === String(f)), at = all.indexOf(l.from(now));
+  const own = all.includes(home + keyAlter(key, n)) ? home + keyAlter(key, n) : l.from(String(f)), k = by === undefined ? own : by ? all[at + by] : all[(at + 1) % all.length];
+  if (k === undefined || k === null) return null;
+  const a = k - home, next = n + a;
+  // C and not B sharp, but in a key that has one.
+  const plain = a && a !== keyAlter(key, n) && midi({ n: next, a: 0 }) === l.open + k;
+  return { text: l.say(k, f), q: plain ? { n: next, a: 0 } : { n, a } };
 }
 
 /* How hard a note is k semitones up string s of an instrument, on its own. */
@@ -177,9 +208,11 @@ export function tabOf(tune, v) {
   const lines = strings(tab, clef);
   return { lines, at: places((two ? [head, head + 1] : [head]).map((w) => line(tune, w)), tab, lines, about(tune, head).strung === kind(tab)) };
 }
-/** Another tab for it, or none (null). The strings he put notes on are kept, for when it's this one again. */
+/** Another tab for it, or none (null), in place of any fingerings (staves.js). The strings he put notes on
+    are kept, for when it's this one again. */
 export function setTab(tune, v, tab) {
   const on = about(tune, headOf(tune, v));
+  delete on.holes;
   if (tab) { on.tab = made(tab); return; }
   delete on.tab;
   if (on.sound === 'piano') delete on.sound;
@@ -242,21 +275,21 @@ export function pinned(tune) {
 }
 /** What's written on a string (1 the top line) at a place of line v, '' for nothing. */
 export function fretAt(tune, v, pos, s) {
-  const { lines, at: where } = tabOf(tune, v), x = where.get(at(line(tune, v), pos))?.find((y) => y?.s === s - 1);
-  return x ? lines[s - 1].say(x.k) : '';
+  const { lines, at: where } = tabOf(tune, v), e = at(line(tune, v), pos), j = (where.get(e) || []).findIndex((y) => y?.s === s - 1);
+  return j < 0 ? '' : sayOn(lines[s - 1], where.get(e)[j].k, e.p[j]);
 }
 /** Writes a fret there: another note in place of what that string has, one more with the others, or
     where there's a rest, a note as long as as says. '' takes off what's there. What the other strings
-    have stays on them. Returns { at, next } as write() does (next the same place when it's taken off);
+    have stays on them. q: the note that is, if it's to be written some way. Returns { at, next } as write() does (next the same place when it's taken off);
     false when there's no such fret, or the staff doesn't go there, or that note is there already. */
-export function putFret(tune, v, pos, s, text, as) {
+export function putFret(tune, v, pos, s, text, as, q) {
   const L = line(tune, v), e = at(L, pos), { lines, at: where } = tabOf(tune, v), k = lines[s - 1].from(text);
   if (text && k === null) return false;
-  const x = text && spell(lines[s - 1].open + k, keyAt(tune, pos.m), modeAt(tune, pos.m));
+  const x = text && (q || spell(lines[s - 1].open + k, keyAt(tune, pos.m), modeAt(tune, pos.m)));
   if (x && !within(L, x.n)) return false;
   begin(tune, v);
   if (isRest(e)) return x ? write(L, pos, { ...as, p: [x], str: [s] }) : { at: pos, next: pos };
-  const now = where.get(e), rest = e.p.map((q, j) => ({ q, s: now[j] ? now[j].s + 1 : 0 })).filter((y) => y.s !== s);
+  const now = where.get(e), rest = e.p.map((y, j) => ({ q: y, s: now[j] ? now[j].s + 1 : 0 })).filter((y) => y.s !== s);
   if (!x && !rest.length) { const to = erase(L, pos); return { at: to, next: to }; }
   if (x && rest.some((y) => y.q.n === x.n)) return false;
   return put(L, pos, [...rest, ...(x ? [{ q: x, s }] : [])]) && { at: pos, next: x ? after(L, chain(L, pos).at(-1)) : pos };

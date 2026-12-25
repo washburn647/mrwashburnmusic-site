@@ -16,7 +16,7 @@
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
        note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
        music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
-       (the instrument and tuning its notes were put on strings of)
+       (the instrument and tuning its notes were put on strings of), or holes? (whose fingerings, holes.js)
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
@@ -27,8 +27,8 @@
      From a measure on, till the next that says so, there can be another time?, tempo?, or key? and
        mode?. The first has none: the tune's are its own.
    ev is the first line of music. A tune with more staves, or a second voice on one, has more lines
-   (staves.js): its lines says what each is, { clef?, name?, sound?, level?, tab?, strung?, rhythm?, hit?, brace? } for a staff
-   (brace: joined to the one above, as a piano's are, and sharing its sound) or { voice: 2 } for a
+   (staves.js): its lines says what each is, { clef?, name?, sound?, level?, tab?, strung?, holes?, rhythm?,
+   hit?, brace? } for a staff (brace: joined to the one above, as a piano's are, and sharing its sound) or { voice: 2 } for a
    second voice on the staff before it, and each measure's lines has their events, in the same
    order. What changes the notes takes one line, which line() gives as if it were a tune by itself;
    what changes measures takes the tune.
