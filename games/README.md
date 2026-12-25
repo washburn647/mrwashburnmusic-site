@@ -2,7 +2,8 @@
 
 Kyle's music games, served at `/games/`, K–2 first. The homepage's Games tile links here.
 
-- `index.html`, `hub.css`, `hub.js`: the games page, a card for each game. A game coming soon
+- `index.html`, `hub.css`, `hub.js`: the games page, a card for each game, in two sections: Musical
+  (listening, notes and rhythm) and Just for Fun (word games). A new game's card goes in one of them. A game coming soon
   (Game options, below) has its card, marked Coming soon, but no way in; Conductor is only a
   card for now. Installed, the games are one app (`manifest.webmanifest`).
 - `games.css`, `common.js`: what every game shares: the font and colours, buttons, the end of a
@@ -183,6 +184,15 @@ else is asked.
 - Kyle removes a score, clears a board or turns them all off at `/studio/scores/`. Turned off,
   the games show no boards and ask for nothing. A game's own boards go off with Game options
   (below): the Worker keeps that game's list (`lbgames`) and shows and takes none of its scores.
+
+- `high-scores/`: every game's boards on one page, linked from the games page: the top score of each,
+  Today or All time, and a tap opens the whole list. It reads them all at once (`/api/scores/all`),
+  and takes its games and rows from `BOARDS` (a name like "Drums, Easy" is the Easy of the Drums row).
+  A new game's colour goes in `COLORS` in `high-scores.js`.
+- Kyle's own scores go in as MRW with the piano and show as Mr. Washburn, with a face from
+  `lesson/faces/` that's happier the higher he is (`shownAs` in `scores.js`). Only his: the Worker
+  marks a score `kyle` when it comes with his studio sign-in (`kyleCookie`), and counts the ones from
+  before it checked (`KYLE_SINCE`). Anyone else's MRW and piano show as just that.
 
 ## Game options
 

@@ -5,7 +5,7 @@
    With the boards turned off in the studio, or no connection, nothing shows. */
 
 import { el, fx, confetti } from './common.js';
-import { ICONS, TOP, initials as okInitials, placeOf, scoreText } from './scores.js';
+import { ICONS, TOP, initials as okInitials, placeOf, scoreText, shownAs } from './scores.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -33,6 +33,15 @@ async function send(board, entry, score) {
   }
 }
 
+/** An entry's icon and name, k places down its list. */
+export function player(e, k) {
+  const { name, icon, face } = shownAs(e, k);
+  return [
+    el('span', { class: 'g-icon', 'aria-hidden': 'true' }, face ? el('img', { src: face, alt: '' }) : icon),
+    el('span', { class: `g-initials${face ? ' g-kyle' : ''}` }, name),
+  ];
+}
+
 /** A board's two lists, Today and All time, the score `lit` lit up. */
 export function view(board, data, { lit = null, tab = 'today' } = {}) {
   const box = el('div', { class: 'g-board' });
@@ -44,8 +53,7 @@ export function view(board, data, { lit = null, tab = 'today' } = {}) {
     body.replaceChildren(list.length
       ? el('ol', { class: 'g-board-list' }, list.map((e, k) => el('li', { class: e.id === lit ? 'lit' : '' },
         el('span', { class: 'g-rank' }, String(k + 1)),
-        el('span', { class: 'g-icon', 'aria-hidden': 'true' }, ICONS[e.icon] || ''),
-        el('span', { class: 'g-initials' }, e.i),
+        player(e, k),
         el('span', { class: 'g-score' }, scoreText(board, e.s)))))
       : el('p', { class: 'g-board-empty', 'aria-label': 'No scores yet' }, '🏆'));
   };
@@ -139,8 +147,9 @@ export async function finish(host, board, score) {
   host.append(view(board, out, { lit: out.id, tab: out.placed?.today ? 'today' : 'all' }));
 }
 
-/** Leaderboards over the page: a title, and a switch when there are several boards ([{ id, name }]). */
-export function overlay(title, boards, at = 0) {
+/** Leaderboards over the page: a title, and a switch when there are several boards ([{ id, name }]).
+    tab: the list it opens on, today or all. */
+export function overlay(title, boards, at = 0, tab = 'today') {
   const spot = el('div', { class: 'g-overlay-board' });
   const tabs = boards.length > 1 ? el('div', { class: 'g-switch', role: 'tablist' },
     boards.map((b, k) => el('button', { type: 'button', role: 'tab', onclick: () => show(k) }, b.name))) : null;
@@ -155,7 +164,7 @@ export function overlay(title, boards, at = 0) {
     at = k;
     if (tabs) [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', String(j === k)));
     const data = await load(boards[k].id);
-    if (at === k) spot.replaceChildren(data ? view(boards[k].id, data) : el('p', { class: 'g-board-empty' }, '🏆'));
+    if (at === k) spot.replaceChildren(data ? view(boards[k].id, data, { tab }) : el('p', { class: 'g-board-empty' }, '🏆'));
   }
   document.body.append(box);
   addEventListener('keydown', esc);

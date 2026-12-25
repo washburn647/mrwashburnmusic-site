@@ -652,7 +652,7 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   // The games page has the same games, and the repo's copy is whole options as tools/pull_live.py writes them
   // (what Kyle last published, so not always the defaults).
   const hub = fs.readFileSync(new URL('games/index.html', ROOT), 'utf8');
-  assert.deepEqual([...hub.matchAll(/data-game="([^"]+)"/g)].map((m) => m[1]), O.GAMES.map((g) => g.id));
+  assert.deepEqual([...hub.matchAll(/data-game="([^"]+)"/g)].map((m) => m[1]).sort(), O.GAMES.map((g) => g.id).sort());
   const repo = fs.readFileSync(new URL('games/options.json', ROOT), 'utf8');
   assert.equal(repo, JSON.stringify(O.complete(JSON.parse(repo)), null, 1) + '\n');
 
@@ -796,8 +796,10 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   const { ctx, page } = await open('/games/');
   await page.waitForSelector('.hub-pic svg');
   assert.deepEqual(await page.locator('.hub-link').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')])),
-    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Word Search', 'word-search/'], ['Guess the Word', 'guess/'], ['Cat on a Wire', 'cat-on-a-wire/'],
-      ['Trivia', 'trivia/'], ['Name That Tune', null], ['Conductor', null]]);
+    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Cat on a Wire', 'cat-on-a-wire/'], ['Trivia', 'trivia/'], ['Name That Tune', null], ['Conductor', null],
+      ['Word Search', 'word-search/'], ['Guess the Word', 'guess/']]);
+  assert.deepEqual(await page.locator('.hub-section').evaluateAll((s) => s.map((x) => [x.querySelector('h2').textContent, x.querySelectorAll('.hub-game').length])),
+    [['Musical', 6], ['Just for Fun', 2]]);
   // Coming soon: the card, with no way in.
   assert.deepEqual(await page.locator('.hub-game.soon').evaluateAll((li) => li.map((x) => [x.dataset.game, x.querySelector('.hub-soon').textContent])),
     [['name-that-tune', 'Coming soon'], ['conductor', 'Coming soon']]);
@@ -810,6 +812,94 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   assert.equal(await page.locator('[data-game="trivia"] .hub-ask-cat').count(), 1);
   await ctx.close();
   assert.deepEqual(errors, []);
+});
+
+test('the games page: a section with no games on isn’t there, nor High Scores with no boards on', async () => {
+  const { env, live } = makeEnv();
+  await live.putText('game-options', JSON.stringify(O.complete({ 'word-search': { on: false }, guess: { on: false }, memory: { board: false }, 'copy-cat': { board: false }, 'cat-on-a-wire': { board: false } })));
+  const { ctx, page } = await open('/games/', { env });
+  await page.waitForSelector('.hub-games.ready');
+  assert.deepEqual(await page.locator('.hub-section h2:visible').allTextContents(), ['Musical']);
+  assert.equal(await page.locator('.hub-scores').isVisible(), false);
+  await ctx.close();
+});
+
+test('High Scores: every game’s top scores, today and all time, Mr. Washburn by name and face, a whole list on a tap, and no boards that are off', async () => {
+  const { env, live } = makeEnv();
+  const add = (board, i, icon, s, at) => live.lbAdd('203.0.113.7', board, { i, icon, s }, at);
+  const before = Date.now() - 3 * DAY;
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 20, kyle: true }, before);
+  await add('copy-cat-easy', 'KAY', 'owl', 9);
+  await add('copy-cat-drums-hard', 'ZED', 'drum', 7, before);
+  await add('word-search-song-easy', 'KAY', 'owl', 75);
+  await add('guess-easy', 'KAY', 'owl', 5);
+  for (const [i, s] of [['AAA', 9], ['BBB', 8], ['CCC', 7]]) await add('guess-hard', i, 'star', s);
+  await live.lbSetGames(['memory']);
+  const all = await (await get(env, 'all')).json();
+  assert.equal(Object.keys(all.boards).length, Object.values(S.BOARDS).filter((b) => b.gameId !== 'memory').length);
+  assert.deepEqual(all.boards['copy-cat-easy'].all.map((e) => Object.keys(e).sort().join()), ['i,icon,id,kyle,s', 'i,icon,id,s']);
+
+  const { ctx, page } = await open('/games/', { env });
+  await page.click('.hub-scores');
+  await page.waitForSelector('.hs-game');
+  assert.deepEqual(await page.locator('.hs-game h2').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Cat on a Wire']);
+  assert.deepEqual(await page.locator('[data-game="copy-cat"] h3').allTextContents(), ['Keyboard', 'Drums']);
+  assert.equal(await page.locator('.hs-top').count(), Object.keys(all.boards).length);
+  const top = (board) => page.locator(`[data-board="${board}"] > span:not(.hs-level)`).allTextContents();
+  assert.deepEqual(await top('copy-cat-easy'), ['', 'Mr. Washburn', '20']);
+  assert.match(await page.getAttribute('[data-board="copy-cat-easy"] img', 'src'), /excited\.webp$/);
+  assert.deepEqual(await top('copy-cat-drums-hard'), ['🥁', 'ZED', '7']);
+  assert.deepEqual(await top('word-search-song-easy'), ['🦉', 'KAY', '1:15']);
+  assert.deepEqual(await top('copy-cat-medium'), ['–']);
+  await page.click('[data-tab="today"]');
+  assert.deepEqual(await top('copy-cat-easy'), ['🦉', 'KAY', '9']);
+  assert.deepEqual(await top('copy-cat-drums-hard'), ['–']);
+  await page.click('[data-tab="all"]');
+  await page.click('[data-board="copy-cat-easy"]');
+  await page.waitForSelector('.g-overlay .g-board-list li');
+  assert.deepEqual(await page.locator('.g-overlay .g-initials').allTextContents(), ['Mr. Washburn', 'KAY']);
+  assert.ok(await page.locator('.g-overlay img').evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
+  await ctx.close();
+
+  await live.lbSetOff(true);
+  assert.deepEqual(await (await get(env, 'all')).json(), { off: true });
+  const shut = await open('/games/high-scores/', { env });
+  await shut.page.waitForSelector('.hs-say');
+  assert.equal(await shut.page.locator('.hs-say .g-btn').count(), 0);
+  await shut.ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('only Kyle, signed in to the studio, goes on a board as Mr. Washburn; his scores from before that still do', async () => {
+  const { env, live } = makeEnv();
+  const send = (score, headers = {}, body = {}) => W.default.fetch(new Request('https://mrwashburnmusic.com/api/scores/copy-cat-easy', { method: 'POST',
+    headers: { Origin: 'https://mrwashburnmusic.com', 'CF-Connecting-IP': '203.0.113.7', ...headers },
+    body: JSON.stringify({ initials: 'MRW', icon: 'piano', score, ...body }) }), env, {}).then((r) => r.json());
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 40 }, S.KYLE_SINCE - 1000);
+  await live.lbAdd('203.0.113.7', 'copy-cat-easy', { i: 'MRW', icon: 'piano', s: 39 }, S.KYLE_SINCE + 1000);
+  const kyle = await signIn();
+  try {
+    const cookie = { Cookie: `a=b; CF_Authorization=${kyle.headers['Cf-Access-Jwt-Assertion']}` };
+    await send(30);
+    await send(29, { Cookie: 'CF_Authorization=junk' }, { kyle: true });
+    await send(28, cookie);
+    const out = await send(27, cookie, { initials: 'KAY' });
+    const want = [[40, true], [39, undefined], [30, undefined], [29, undefined], [28, true], [27, undefined]];
+    assert.deepEqual(out.all.map((e) => [e.s, e.kyle]), want);
+    assert.deepEqual((await (await get(env, 'all')).json()).boards['copy-cat-easy'].all.map((e) => [e.s, e.kyle]), want);
+    assert.deepEqual((await (await studio(env, 'all')).json()).boards['copy-cat-easy'].all.map((e) => [e.s, e.kyle]), want);
+  } finally {
+    kyle.done();
+  }
+});
+
+test('Mr. Washburn’s face is happier the higher he is; anyone else is their initials and icon', () => {
+  const kyle = { i: 'MRW', icon: 'piano', kyle: true };
+  const faces = [0, 1, 2, 3, 9].map((k) => S.shownAs(kyle, k).face);
+  assert.deepEqual(faces.map((f) => f.match(/(\w+)\.webp$/)[1]), ['excited', 'happy', 'calm', 'worried', 'worried']);
+  for (const f of faces) assert.ok(fs.existsSync(new URL(f.slice(1), ROOT)), f);
+  assert.deepEqual(S.shownAs({ i: 'MRW', icon: 'piano' }, 0), { name: 'MRW', icon: '🎹' });
+  assert.deepEqual(S.shownAs({ i: 'KAY', icon: 'piano' }, 0), { name: 'KAY', icon: '🎹' });
 });
 
 test('Copy Cat: copy Mookie’s notes, lose three fish, and put initials on the board', async () => {
@@ -1516,7 +1606,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   // The games page without Music Memory; its own page goes back there.
   let { ctx, page } = await open('/games/', { env });
   await page.waitForSelector('.hub-games.ready');
-  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Cat on a Wire', 'Trivia', 'Name That Tune', 'Conductor']);
+  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Cat on a Wire', 'Trivia', 'Name That Tune', 'Conductor', 'Word Search', 'Guess the Word']);
   await page.goto(mock.base + '/games/memory/');
   await page.waitForURL(/\/games\/$/);
   await page.waitForSelector('.hub-games.ready');
