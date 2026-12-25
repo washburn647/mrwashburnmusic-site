@@ -63,8 +63,8 @@ function players(tune) {
   return [...staves(tune), by ? { sound: by.sound, level: tune.chordsLevel ?? LEVEL } : { sound: 'guitar', level: 0 }];
 }
 /* What there is to play, from a measure on (perform.js); each note's k is who plays it. */
-function score(tune, from, only) {
-  const whole = tune.whole || tune, all = perform(tune, from, only), last = staves(whole).length;
+function score(tune, from, only, bars) {
+  const whole = tune.whole || tune, all = perform(tune, from, only, bars), last = staves(whole).length;
   for (const x of all.notes) x.k = x.v === undefined ? last : staffOf(whole, x.v);
   return all;
 }
@@ -78,17 +78,18 @@ function countIn(tune, m) {
 /* One of the notes: at t, with a quarter note lasting beat seconds. */
 const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], x.ring && x.ring * beat);
 
-/** Plays from a measure, or only the stretch [a, b] of one line. at({ m, at }) as each note sounds,
-    at being its ticks into the measure; chord(name) as the chord changes; done() at the end. speed: 1
-    as the tempo says; again: from the beginning once more at the end, until it's stopped; click: a
-    metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
-    click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
-export async function play(tune, from, { only, at, chord = () => {}, done, speed = 1, again = false, click = false, count = false }) {
+/** Plays from a measure, or only the stretch [a, b] of one line, or no further than the measures bars,
+    [first, last]. at({ m, at }) as each note sounds, at being its ticks into the measure; chord(name) as
+    the chord changes; done() at the end. speed: 1 as the tempo says; again: from the beginning (of
+    those measures) once more at the end, until it's stopped, and lap() is asked how fast each time;
+    click: a metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed,
+    again, click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
+export async function play(tune, from, { only, bars, at, chord = () => {}, done, speed = 1, again = false, lap = () => speed, click = false, count = false }) {
   const whole = tune.whole || tune;
   let notes, steps, beats, length, who = players(whole);
   function set(start) {
     let chords;
-    ({ notes, steps, chords, beats, length } = score(tune, start, only));
+    ({ notes, steps, chords, beats, length } = score(tune, start, only, bars));
     steps = [...steps, ...chords].sort((x, y) => x.t - y.t);
   }
   set(from);
@@ -114,9 +115,10 @@ export async function play(tune, from, { only, at, chord = () => {}, done, speed
     if (again && n === notes.length && when(length) < now + 0.3) {
       // The next time through begins as this one ends; what's left of this one is already on its way.
       const end = when(length), left = steps.slice(s).map((x) => ({ ...x, t: x.t - length }));
-      set(only ? from : 0);
+      set(only ? from : bars ? bars[0] : 0);
       steps = [...left, ...steps];
       t0 = end; p0 = 0; n = 0; s = 0; b = 0;
+      speed = lap();
     } else if (now > when(length) + 0.2) { stop(); done(); }
   };
   const timer = setInterval(tick, 40);

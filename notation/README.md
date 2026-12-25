@@ -251,10 +251,17 @@ Swing is for eighths in time signatures of quarters and halves. Triplets stay ev
 In a shared tune the menu is the listener's: turning the tune down to play it over the chords
 changes nothing for anybody else, nor in a copy they make.
 
-**An MP3** is in Share (of what's selected, when something is) and in a shared tune's Sound menu. It's
-as the tune sounds just then, at the speed it's playing and with the same clicks; the box it opens in
-can change those, and has it up to six times through. It's made on the device, a good deal faster than
-it plays (`render` in `play.js`), and has its title and composer in it for a music app to show.
+**Loop** goes round the tune. In the editor it's what's selected that plays, and goes round: whole
+measures with the chords and the other staves, and anything less by itself. In a shared tune, with Loop
+on, a press on a measure goes round that one. Handles at its ends take in more (or a mouse dragged over
+some does), and a press somewhere else takes it there, as long as it was. **Faster each time** goes round
+5% faster every time, up to full speed.
+
+**An MP3** is in Share (of what's selected, when something is) and in a shared tune's Sound menu (of
+what's looped). It's as the tune sounds just then, at the speed it's playing and with the same clicks;
+the box it opens in can change those, and has it up to six times through. It's made on the device, a
+good deal faster than it plays (`render` in `play.js`), and has its title and composer in it for a
+music app to show.
 
 ## For everyone
 

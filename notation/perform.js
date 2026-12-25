@@ -73,19 +73,28 @@ function timing(tune, m, list) {
 /** What a metronome clicks in a measure: the beat, or in 5/8 and the like each eighth. */
 export const pulse = (tune, m) => (timeAt(tune, m)[1] > 4 && !compound(tune, m) ? Q / 2 : beatOf(tune, m));
 
+const run = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+/* The measures from a to b as they're played the first time from one to the other, without any that aren't
+   between them (a D.C. on the way); from is the one to begin with. all: the tune's, as they're played. */
+function within(all, [a, b], from) {
+  const start = all.indexOf(a), end = all.indexOf(b, start), list = start < 0 || end < 0 ? run(a, b) : all.slice(start, end + 1).filter((m) => m >= a && m <= b);
+  return list.slice(Math.max(0, list.indexOf(from)));
+}
+
 /** What to play: { notes: [{ t, dur, gate, vol, midi, m, i, v }], steps: [{ t, m, at (ticks into the
     measure) }], chords: [{ t, name }], beats: [{ t, strong }], length }, in quarter notes (as long as
     the tune's first tempo has them) from the start of measure `from`, to the last one that has any
     music; or just the stretch only: [a, b] of one line (tune is that line then), once, without the
-    chords. Tied notes are one; gate is how much of its length a note sounds for, and vol how loud it
-    is (1 as usual). The chords' notes have late, how many seconds after t they are, instead of a
-    line; and an open hi-hat's has ring, how long till the hi-hat's played again. */
-export function performance(tune, from = 0, only = null) {
+    chords; or no further than the measures bars, [first, last]. Tied notes are one; gate is how much
+    of its length a note sounds for, and vol how loud it is (1 as usual). The chords' notes have late,
+    how many seconds after t they are, instead of a line; and an open hi-hat's has ring, how long till
+    the hi-hat's played again. */
+export function performance(tune, from = 0, only = null, bars = null) {
   const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], chords = [], beats = [];
   const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v);
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   let t = 0, held = new Map(), was = -1;
-  const list = only ? Array.from({ length: only[1].m - only[0].m + 1 }, (_, k) => only[0].m + k) : all.slice(Math.max(0, all.indexOf(from)));
+  const list = only ? run(only[0].m, only[1].m) : bars ? within(all, bars, from) : all.slice(Math.max(0, all.indexOf(from)));
   for (const [nth, m] of list.entries()) {
     if (m !== was + 1) held = new Map();       // a tie doesn't follow a repeat back
     was = m;
@@ -129,7 +138,7 @@ export function performance(tune, from = 0, only = null) {
     if (!only) {
       const on = chordOn(whole, m);
       for (const c of [...(on ? [{ t: 0, name: on }] : []), ...M.chords.filter((x) => x.t)]) chords.push({ t: (t + when(c.t)) / Q, name: c.name });
-      const sung = nth === list.length - 1 ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
+      const sung = nth === list.length - 1 && !bars ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
       for (const { t: at, len, midi: key, vol, late } of strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
     }
     const beat = pulse(whole, m), ph = phase(whole, m);

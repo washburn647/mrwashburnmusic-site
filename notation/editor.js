@@ -740,9 +740,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const toKeys = h('div', { class: 'ns-keys' });
   const transposeM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'Transpose'), h('div', {}, toKeys,
     h('button', { type: 'button', onclick: () => octave(7) }, 'Up an octave'), h('button', { type: 'button', onclick: () => octave(-7) }, 'Down an octave')));
-  const { how, rate, loop, clicks } = controls((x) => playing?.set(x));
+  const { how, rate, loop, quicker, clicks } = controls((x) => playing?.set(x));
   const mix = mixer(tune, (fn, join) => { change(fn, { join, heard: true }); playing?.mix(); });
-  const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, clicks)));
+  const soundM = h('details', { class: 'ns-menu down', ontoggle: () => { if (soundM.open) mix.fill(); } }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, rate, loop, quicker, clicks)));
   const look = looks(tune, (fn) => { change(fn); playing?.mix(); }, () => paint(), () => T.headOf(tune, v));
   const viewM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(tune, (fn) => change(fn), say);
@@ -1115,11 +1115,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (playing) { halt(); return; }
     if (starting) return;
     starting = true;
-    // What he selected; or from the measure he picked a note in; from the start while he's writing.
-    const only = sel && span(), from = !typed && !T.isRest(ev(c)) ? c.m : 0;
+    // What he selected, or everyone in those measures when it's all of them; or from the measure he
+    // picked a note in; from the start while he's writing.
+    const some = sel && span(), whole = some && T.isWhole(own(), ...some), from = whole ? some[0].m : !typed && !T.isRest(ev(c)) ? c.m : 0;
     try {
       playB.textContent = 'Stop';
-      playing = await sound.play(only ? own() : tune, from, { only, at: show, chord: (name) => { if (!gone) chords.light(name); }, done: halt, ...how });
+      playing = await sound.play(some && !whole ? own() : tune, from, { only: !whole && some, bars: whole && some.map((q) => q.m), at: show, chord: (name) => { if (!gone) chords.light(name); }, done: halt, ...how });
       if (gone) halt();
     } finally { starting = false; }
   }

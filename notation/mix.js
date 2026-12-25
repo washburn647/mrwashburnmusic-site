@@ -42,14 +42,20 @@ export function mixer(tune, change) {
 
 const SPEEDS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 /** How it's played back, to begin with as first has it. set(what) when they've changed it, for what's
-    playing now. Returns { how (play.js's speed, again, click and count), rate, loop, clicks }: its buttons. */
+    playing now. Returns { how (play.js's speed, again, lap, click and count), rate, loop, quicker,
+    clicks }: its buttons. */
 export function controls(set, first = {}) {
-  const how = { speed: 1, again: false, click: false, count: false, ...first };
+  const how = { speed: 1, again: false, quicker: false, click: false, count: false, ...first, lap };
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
-  const flip = (label, key) => { const b = button(label, () => { how[key] = !how[key]; b.setAttribute('aria-pressed', how[key]); set({ [key]: how[key] }); }, { 'aria-pressed': String(how[key]) }); return b; };
+  const flip = (label, key, then = () => {}) => { const b = button(label, () => { how[key] = !how[key]; b.setAttribute('aria-pressed', how[key]); set({ [key]: how[key] }); then(); }, { 'aria-pressed': String(how[key]) }); return b; };
   const at = button('', () => go(1), { class: 'ns-rate' });
-  const step = (by) => go(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(how.speed) + by))]);
-  const slower = button('−', () => step(-1), { 'aria-label': 'Slower' }), faster = button('+', () => step(1), { 'aria-label': 'Faster' });
+  const slower = button('−', () => go(SPEEDS.findLast((x) => x < how.speed)), { 'aria-label': 'Slower' }), faster = button('+', () => go(SPEEDS.find((x) => x > how.speed)), { 'aria-label': 'Faster' });
+  // Faster each time is for going round and round, up to the speed it goes at.
+  const loop = flip('Loop', 'again'), quicker = flip('Faster each time', 'quicker', () => { if (how.quicker && !how.again) loop.click(); });
+  function lap() {
+    if (how.quicker && how.speed < 1) { how.speed = Math.min(1, Math.round(how.speed * 100 + 5) / 100); say(); }
+    return how.speed;
+  }
   function say() {
     at.textContent = `${Math.round(how.speed * 100)}%`;
     at.setAttribute('aria-label', `Speed: ${at.textContent}`);
@@ -58,5 +64,5 @@ export function controls(set, first = {}) {
   }
   function go(speed) { how.speed = speed; say(); set({ speed }); }
   say();
-  return { how, rate: h('span', {}, slower, at, faster), loop: flip('Loop', 'again'), clicks: [flip('Click', 'click'), flip('Count in', 'count')] };
+  return { how, rate: h('span', {}, slower, at, faster), loop, quicker, clicks: [flip('Click', 'click'), flip('Count in', 'count')] };
 }

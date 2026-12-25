@@ -7,12 +7,13 @@ import fs from 'node:fs';
 import * as T from '../notation/tune.js';
 import * as S from '../notation/staves.js';
 import * as K from '../notation/marks.js';
+import * as F from '../notation/form.js';
 import { SOUNDS, soundFrom } from '../notation/sounds.js';
 import { PLAYERS, strums } from '../notation/backing.js';
 import { performance as perform } from '../notation/perform.js';
 import { toXML } from '../notation/xml.js';
 import { pack, unpack } from '../notation/link.js';
-import { fill, station, kept, type } from './notation-page.mjs';
+import { fill, station, kept, type, settled } from './notation-page.mjs';
 
 const LETTERS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const say = (m) => LETTERS[m % 12] + (Math.floor(m / 12) - 1);
@@ -113,6 +114,22 @@ test('eighths swing when the tune does: a triplet and longer notes stay as they 
   near(perform(other).notes.map((x) => x.t), [0, 1 / 3]);
   T.setTime(other, [6, 8]);
   near(perform(other).notes.map((x) => x.t).slice(0, 2), [0, 0.5]);
+});
+
+test('some measures by themselves: every line and the chords, through the repeats between them and nothing outside', () => {
+  const t = T.newTune({ time: [2, 4], measures: 6, key: 0 });
+  fill(t, 'C5:96 D5:96 E5:96 F5:96 G5:96 A5:96');
+  const under = S.addStaff(t, 0, { clef: 'bass' });
+  fill(T.line(t, under), 'C3:96 D3:96 E3:96 F3:96 G3:96 A3:96');
+  T.setChord(t, { m: 0, t: 0 }, 'G');
+  T.toggleRepeat(t, 0, 'rs');
+  T.setEnding(t, 2, 1);
+  T.setEnding(t, 3, 2);
+  F.toggle(t, 5, 'jump', 'dc');
+  const go = (bars, from = bars[0]) => perform(t, from, null, bars).steps.map((x) => x.m).join(' ');
+  assert.deepEqual([go([0, 3]), go([1, 3]), go([1, 1]), go([2, 2]), go([4, 5]), go([3, 5], 4)], ['0 1 2 0 1 3', '1 2 1 3', '1', '2', '4 5', '4 5']);
+  const one = perform(t, 1, null, [1, 1]);
+  assert.deepEqual([one.length, one.chords, [...new Set(one.notes.map((x) => x.v))]], [2, [{ t: 0, name: 'G' }], [0, 1, undefined]]);
 });
 
 test('a metronome clicks the beats, the first of a measure stronger, and a pickup’s where it is', () => {
@@ -367,5 +384,108 @@ test('a shared tune’s MP3 is as it sounds there, and hearing it stops the tune
   assert.equal(await p.textContent('.ns-play'), 'Stop');
   await p.$eval('.ns-share audio', (a) => a.play());
   await p.waitForFunction(() => document.querySelector('.ns-play').textContent === 'Play');
+  await at.done(p);
+});
+
+/* A tune of so many measures, each a whole note, shared; and what's looped in it, what's been lit since, and where a measure is. */
+async function shared(measures, more = {}) {
+  const p = await at.page({ viewport: { width: 1000, height: 700 } }), tune = T.newTune({ title: 'Round', key: 0, measures, tempo: 300, ...more });
+  fill(tune, Array.from({ length: measures }, () => 'C5:192').join(' '));
+  await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+  await p.waitForSelector('.ns-view[data-drawn]');
+  await p.evaluate(() => {
+    const now = document.querySelector('.ns-now'), bars = [...document.querySelectorAll('.vf-measure')].map((e) => e.getBoundingClientRect());
+    window.where = (m) => [bars[m].x + bars[m].width * 0.6, bars[m].y + bars[m].height / 2];
+    window.under = (r) => bars.findIndex((b) => r.x + r.width / 2 > b.x && r.x + r.width / 2 < b.right && r.y < b.bottom && r.bottom > b.y);
+    window.saw = [];
+    new MutationObserver(() => { const m = now.hidden ? -1 : window.under(now.getBoundingClientRect()); if (m >= 0 && window.saw.at(-1) !== m) window.saw.push(m); }).observe(now, { attributes: true });
+  });
+  return { p, tune, where: (m) => p.evaluate((k) => window.where(k), m), saw: () => p.evaluate(() => window.saw.splice(0).join(' ')),
+    looped: () => p.evaluate(() => { const all = [...document.querySelectorAll('.ns-marks div')].map((e) => e.getBoundingClientRect()), a = all[0], b = all.at(-1); return a ? [window.under({ ...a.toJSON(), width: 40 }), window.under({ ...b.toJSON(), x: b.right - 40, width: 40 })] : null; }) };
+}
+
+test('Loop and a press on a measure plays that one again and again; its handles take in more, and a press elsewhere takes it there', async () => {
+  const { p, where, saw, looped } = await shared(8), press = async (m) => p.mouse.click(...await where(m));
+  const until = (list) => p.waitForFunction((x) => window.saw.join(' ').endsWith(x), list);
+  await p.click('button:text-is("Loop")');
+  assert.equal(await looped(), null, 'all of it');
+  await press(1);
+  assert.deepEqual(await looped(), [1, 1]);
+  await p.waitForTimeout(1300);
+  assert.equal(await saw(), '1', 'the same one, a second later');
+  const [, end] = await p.locator('.ns-grip').all(), box = await end.boundingBox();
+  await p.mouse.move(box.x + 22, box.y + 22);
+  await p.mouse.down();
+  for (const m of [2, 3, 2]) await p.mouse.move(...await where(m), { steps: 2 });
+  await p.mouse.up();
+  assert.deepEqual(await looped(), [1, 2]);
+  await until('1 2 1 2');
+  await press(5);
+  assert.deepEqual(await looped(), [5, 6], 'as long as it was');
+  await until('5 6 5 6');
+  // By the keyboard, one end never past the other.
+  await end.focus();
+  await type(p, 'ArrowLeft ArrowLeft');
+  assert.deepEqual(await looped(), [5, 5]);
+  // Let go, it goes on to the end.
+  await p.click('button:text-is("Loop")');
+  assert.equal(await looped(), null);
+  await p.waitForSelector('.ns-play:text-is("Play")');
+  assert.match(await saw(), /5 6 7$/);
+  await at.done(p);
+});
+
+test('a mouse dragged over some measures loops them, and an MP3 is of those', async () => {
+  const { p, where, looped } = await shared(8);
+  await p.mouse.move(...await where(6));
+  await p.mouse.down();
+  await p.mouse.move(...await where(5), { steps: 3 });
+  await p.mouse.up();
+  assert.deepEqual([await looped(), await p.textContent('.ns-play'), await p.getAttribute('button:text-is("Loop")', 'aria-pressed')], [[5, 6], 'Stop', 'true']);
+  await p.click('.ns-play');
+  await p.click('summary:text-is("Sound")');
+  await p.click('button:text-is("Save as MP3")');
+  await p.waitForSelector('.ns-share audio');
+  const secs = await p.$eval('.ns-share audio', async (a) => { if (!a.duration) await new Promise((r) => { a.onloadedmetadata = r; }); return a.duration; });
+  assert.ok(secs > 1.6 && secs < 2.6, `two measures: ${secs}`);
+  await at.done(p);
+});
+
+test('Faster each time goes round, a little faster every time, up to full speed', async () => {
+  const { p } = await shared(1);
+  await p.click('[aria-label="Slower"]');
+  await p.click('[aria-label="Slower"]');
+  await p.click('summary:text-is("Sound")');
+  await p.click('button:text-is("Faster each time")');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.getAttribute('button:text-is("Loop")', 'aria-pressed'), 'true');
+  await p.evaluate(() => { const rate = document.querySelector('.ns-rate'); window.rates = [rate.textContent]; new MutationObserver(() => window.rates.push(rate.textContent)).observe(rate, { childList: true }); });
+  await p.click('.ns-play');
+  await p.waitForFunction(() => window.rates.length === 5);
+  await p.waitForTimeout(1200);
+  assert.deepEqual(await p.evaluate(() => window.rates), ['80%', '85%', '90%', '95%', '100%']);
+  await at.done(p);
+});
+
+test('whole measures selected in the editor are played with the chords and the other staves; less than that, by itself', async () => {
+  const p = await at.fresh();
+  await p.evaluate(() => { window.struck = 0; const { start } = AudioBufferSourceNode.prototype; AudioBufferSourceNode.prototype.start = function (...a) { window.struck++; return start.apply(this, a); }; });
+  await p.fill('[aria-label="Tempo"]', '240');
+  await p.press('[aria-label="Tempo"]', 'Enter');
+  await type(p, '5 D F A D Home k');
+  await p.keyboard.type('D');
+  await type(p, 'Enter Home');
+  await settled(p);
+  const played = async () => {
+    await p.evaluate(() => { window.struck = 0; });
+    await p.click('.ns-play');
+    await p.waitForSelector('.ns-play:text-is("Play")');
+    return p.evaluate(() => window.struck);
+  };
+  await type(p, 'Shift+ArrowRight');
+  assert.equal(await played(), 2);
+  await type(p, 'Shift+ArrowRight Shift+ArrowRight');
+  // Four notes, two of the bass and two strums.
+  assert.ok(await played() > 12);
   await at.done(p);
 });
