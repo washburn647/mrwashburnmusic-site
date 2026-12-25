@@ -1,7 +1,7 @@
 /* A tune someone shared: its music to read, with names under the notes or not, for whatever they play
    (readers.js), hear at any speed with any of it turned down, and print; and a copy of it to make one's own.
    A tap on a measure plays from there; or with Loop on, plays that one again and again, and as many more as its handles are pulled
-   over (dragging a mouse over some does it at once). On the big screen (big.js) it's as big as fits, the arrows or a
+   over (dragging a mouse over some does it at once). There can be an instrument under it to play along on (along.js). On the big screen (big.js) it's as big as fits, the arrows or a
    clicker turn its pages, and measures can be covered up (cover.js). */
 import { sheet } from './draw.js';
 import * as sound from './play.js';
@@ -10,6 +10,7 @@ import { mixer, controls } from './mix.js';
 import { shareSound } from './share.js';
 import { looks, SIZES } from './look.js';
 import { covers } from './cover.js';
+import { playAlong } from './along.js';
 import { READERS, reading, dressed, picks } from './readers.js';
 import { chordRow } from './shapes.js';
 import { about, foundOn } from './found.js';
@@ -22,7 +23,7 @@ import { h, letGoOf, menus, voices } from './parts.js';
 const TURNS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }, EASY = SIZES.indexOf(1.5), LEAST = SIZES.indexOf(1.15);
 
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change; from: whose part they
-    read and what for (readers.js), as the address says it; chose(as): when they've picked another; present(tune, as): shows
+    read and what for (readers.js), and what they play along on, as the address says it; chose(as): when they've picked another; present(tune, as): shows
     it on the big screen. On that, there's only close(): when they're done, and host is what scrolls. Returns { ready, destroy }. */
 export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close }) {
   let page = null, playing = null, starting = false, gone = false, here = 0;
@@ -31,37 +32,41 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   let shown = mine;             // what's on the page: all of that, or somebody's part of it
 
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
-  const playB = button('Play', () => (playing ? halt() : start(bars ? bars[0] : 0)), { class: 'primary ns-play' });
+  const playB = button('Play', () => (playing ? halt() : start(along.waits?.m ?? bars?.[0] ?? 0)), { class: 'primary ns-play' });
   let bars = null;              // the measures that are looped, [first, last], when it isn't all of them
   const { how, rate, loop, quicker, clicks } = controls((x) => {
     playing?.set(x);
     // Let go, it goes on from there to the end.
-    if (x.again !== undefined && bars) { bars = null; mark(); if (playing) start(here); }
+    if (x.again !== undefined && bars) { bars = null; mark(); if (playing) start(here); else along.rest(null); }
   });
-  const mix = mixer(mine, (fn, more, seen) => { fn(); playing?.mix(); if (seen) { draw(); if (playing) start(0); } });
+  const status = h('p', { class: 'ns-status', role: 'status' }), say = (text) => { status.textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { status.textContent = ''; }, 3500); };
+  /* What they play along on, and what the address says of that and of what they read. */
+  const along = playAlong({ from: from.on, say, at: (place) => still(place), sized() { chose(seen()); if (close) draw(); } }), seen = () => ({ ...as, on: along.is });
+  const mix = mixer(mine, (fn, more, looks) => { fn(); playing?.mix(); if (!more) along.fit(mine, as); if (looks) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, !close && button('Save as MP3', () => { soundM.open = false; shareSound(mine, bars || undefined, how); }))));
   // On the big screen, as big as fits until they pick another size.
   let fits = !!close;
-  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); chose(as); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); along.fit(mine, as); chose(seen()); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
-  const status = h('p', { class: 'ns-status', role: 'status' }), who = h('p', { class: 'ns-by', hidden: true });
+  const who = h('p', { class: 'ns-by', hidden: true });
 
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
   const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => shown.measures.length, title);
   const under = tune.below && h('p', { class: 'ns-under' }, tune.below);
   const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, cover?.el, under, grips);
-  const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, cover?.tools));
+  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, along.button, cover?.tools));
   const head = h('div', { class: 'ns-head' }, lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
-    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); present(mine, as); }, { class: 'ns-presents' })]);
+    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); present(mine, seen()); }, { class: 'ns-presents' })]);
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : ''}` }, head, chords.el, area, foot);
   host.append(root);
+  along.fit(mine, as);
 
   const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);
   letGoOf(root);
 
-  function halt() { playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); cover?.rest(); playB.textContent = 'Play'; }
+  function halt() { playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); cover?.rest(); playB.textContent = 'Play'; along.rest(bars); }
   async function start(from) {
     if (starting) return;
     starting = true;
@@ -77,14 +82,24 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   function show(q) {
     const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && page?.moment(shown, q, q.voice !== undefined);
     if (!q.voice && !q.over) { here = q.m; cover?.reach(q.m); }
+    if (!gone) along.show(q);
     // One player's part can have nothing new then, and there can be no other voices of a round in it.
     if (!k && !q.over && page) return;
     el.hidden = !k || (q.voice > 0 && !shown.round);
-    if (el.hidden) return;
+    if (!el.hidden) bandOn(el, k);
+  }
+  function bandOn(el, k) {
     Object.assign(el.style, { left: `${k.x - 1.3 * k.sp}px`, top: `${k.top}px`, width: `${2.6 * k.sp}px`, height: `${k.bottom - k.top}px` });
     if (el !== [now, ...others].find((x) => !x.hidden)) return;
     const r = el.getBoundingClientRect();
     if (r.bottom + r.height > foot.getBoundingClientRect().top || r.top < 10) (close ? host : window).scrollBy({ top: r.top - 60, behavior: 'smooth' });
+  }
+  /* It isn't playing, but waits for them there, if it does. */
+  function still(place) {
+    if (playing || starting || gone) return;
+    const k = place && page?.moment(shown, place);
+    now.hidden = !k;
+    if (k) bandOn(now, k);
   }
 
   /* What's looped, a box on each line of music it's on, down all of its staves, with a handle at each end. */
@@ -100,7 +115,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     if (!how.again) loop.click();
     bars = [a, b];
     mark();
-    if (go) start(a);
+    if (go) start(a); else if (!playing) along.rest(bars);
   }
   /* A handle that's being pulled, or the mouse over some measures: { end (0 or 1, the one that moves), m (where the other is), from (where the mouse was) }. */
   let pull = null, pulled = false;
@@ -125,6 +140,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     if (cover?.on) { cover.tap(m); return; }
     // With Loop on: that measure; or what's looped goes there, as long as it was.
     if (how.again && !(bars && m >= bars[0] && m <= bars[1])) round(m, Math.min(mine.measures.length - 1, m + (bars ? bars[1] - bars[0] : 0)), true);
+    else if (along.waits) along.to(m);
     else start(m);
   });
   /* A handle by the keyboard: the arrows take it a measure along. */
@@ -140,6 +156,8 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     // A button or link they tabbed to keeps Space.
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select') || document.querySelector('dialog[open]')) return;
     if (close && TURNS[e.key] && !e.target.closest?.('.ns-grip')) { e.preventDefault(); go(TURNS[e.key]); return; }
+    // F is the big screen's own.
+    if (!close && /^[a-g]$/i.test(e.key)) { if (!e.repeat && along.key('CDEFGAB'.indexOf(e.key.toUpperCase()))) e.preventDefault(); return; }
     if (!(/^p$/i.test(e.key) || (e.key === ' ' && !e.target.closest?.('button, a, summary')))) return;
     e.preventDefault();
     playB.click();
@@ -219,6 +237,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
       who.hidden = !shown.part;
       who.textContent = shown.part ? shown.name : '';
       mark();
+      still(along.waits);
       // Whose it is and how much is right aren't for a whole room to see.
       if (!close && !shown.part) finds.replaceChildren(...foundOn(page, shown)); else finds.replaceChildren();
       cover?.lay(page, shown);
@@ -226,15 +245,15 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     } catch (e) { console.error(e); status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }
   }
   let height = 0;
-  const seen = new ResizeObserver(() => {
+  const size = new ResizeObserver(() => {
     const w = paper.clientWidth, tall = fits ? host.clientHeight : 0;
     if (!w || (Math.abs(w - width) <= 2 && tall === height)) return;
     width = w;
     height = tall;
     draw();
   });
-  const ready = sheet(paper).then((s) => { if (gone) return; page = s; seen.observe(paper); if (close) seen.observe(host); });
+  const ready = sheet(paper).then((s) => { if (gone) return; page = s; size.observe(paper); if (close) size.observe(host); });
   ready.catch(() => { status.textContent = 'The music couldn’t be loaded. Check the connection and open it again.'; });
 
-  return { ready, destroy() { gone = true; halt(); seen.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
+  return { ready, destroy() { gone = true; halt(); along.destroy(); size.disconnect(); document.removeEventListener('keydown', keys); root.remove(); } };
 }

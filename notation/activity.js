@@ -5,6 +5,7 @@
 import { MOST_ASK, MOST_BARS, SETS, hears, needs, notesIn, rhythmsOn, samePitches, setOn, sized, sounds, taskFor } from './task.js';
 import { button, codeBox, copier, linkSender, linkTo, open } from './share.js';
 import { pads, pictured } from './blocks.js';
+import { pianoKeys } from './piano.js';
 import { hear } from './play.js';
 import { staves, staffOf } from './staves.js';
 import { barName, isRest, keyAt, lastUsed, line, midi, modeAt, onDrums, spell, topOf } from './tune.js';
@@ -53,10 +54,7 @@ export function activity(tune, v, keep) {
     }
     const top = topOf(own()), low = Math.min(top - 13, ...(task.notes || []).map((x) => x.n)), high = Math.max(top + 4, ...(task.notes || []).map((x) => x.n));
     const key = (at, name, kind) => h('button', { type: 'button', class: kind, value: at, 'aria-label': name, onclick: () => set(() => flip((task.notes || []).find((x) => midi(x) === at) || { ...spell(at, keyAt(tune), modeAt(tune)) })) }, kind === 'w' && h('i', {}, name[0]));
-    return h('div', { class: 'ns-piano', role: 'group', 'aria-label': 'Which notes' }, Array.from({ length: high - low + 1 }, (_, k) => low + k).map((n) => {
-      const name = 'CDEFGAB'[n % 7] + Math.floor(n / 7);
-      return h('span', {}, key(midi({ n, a: 0 }), name, 'w'), [0, 1, 3, 4, 5].includes(n % 7) && n < high && key(midi({ n, a: 1 }), `${name} sharp`, 'b'));
-    }));
+    return h('div', { class: 'ns-piano', role: 'group', 'aria-label': 'Which notes' }, pianoKeys(low, high, key));
   }
 
   /* ---- Showing it ---- */

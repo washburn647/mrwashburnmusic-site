@@ -52,6 +52,17 @@ export function run(events, sound, pace) {
   last = events.flatMap(({ p, len }) => { const at = t; t += len * pace; return (HITS[sound] ? p.slice(-1) : p).map((x) => strike(sound, midi(x), at, len * pace, 0.22)); });
 }
 
+/** Gets what a sound needs to play these keys, before it's asked to. */
+export const prepare = (sound, keys) => ready(sound, keys);
+const TAP = 400;                 // how long the quickest press lasts, in ms
+/** A pitch for as long as it's held down: what lets it go. Bars, strings that are plucked, and drums ring on. */
+export function hold(pitch, sound) {
+  wake();
+  ready(sound, [midi(pitch)]);
+  const { group } = SOUNDS[sound] || {}, stop = strike(sound, midi(pitch), snd.now() + 0.005, 5, 0.22), from = performance.now();
+  return () => { if (group && group !== 'Bars' && group !== 'Plucked') setTimeout(stop, TAP - performance.now() + from); };
+}
+
 /** A chord strummed from its lowest string, or on a piano played at once: keys, as MIDI has them. */
 export async function strum(keys, sound) {
   wake();
@@ -83,11 +94,11 @@ function countIn(tune, m) {
 const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], { ring: x.ring && x.ring * beat, soft: x.soft, bend: x.bend?.map(([at, by]) => [at * beat, by]) });
 
 /** Plays from a measure, or only the stretch [a, b] of one line, or no further than the measures bars,
-    [first, last]. at({ m, at, voice, over }) as each note sounds, at being its ticks into the measure,
-    and in a round voice which one it is, from 0, and over that that one is done; chord(name) as the
-    chord changes; done() at the end. speed: 1 as the tempo says; again: from the beginning (of those
-    measures) once more at the end, until it's stopped, and lap() is asked how fast each time; click: a
-    metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
+    [first, last]. at({ m, at, voice, over, after }) as each note sounds, at being its ticks into the measure,
+    and in a round voice which one it is, from 0, and over that that one is done; after(is) is that voice's next one
+    that is() says yes to; chord(name) as the chord changes; done() at the end. speed: 1 as the tempo says; again:
+    from the beginning (of those measures) once more at the end, until it's stopped, and lap() is asked how fast each
+    time; click: a metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
     click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
 export async function play(tune, from, { only, bars, at, chord = () => {}, done, speed = 1, again = false, lap = () => speed, click = false, count = false }) {
   const whole = tune.whole || tune;
@@ -116,7 +127,7 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
     let on = null;
     const shown = [];                    // the last of each voice's
     while (s < steps.length && when(steps[s].t) <= now) { const x = steps[s++]; if (x.name) on = x; else shown[x.voice || 0] = x; }
-    shown.forEach((x) => at(x));
+    shown.forEach((x) => at({ ...x, after: (is) => steps.slice(s).find((y) => !y.name && !y.over && y.voice === x.voice && is(y)) }));
     if (on) chord(on.name);
     if (again && n === notes.length && when(length) < now + 0.3) {
       // The next time through begins as this one ends; what's left of this one is already on its way.

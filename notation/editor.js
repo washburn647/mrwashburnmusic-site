@@ -27,6 +27,7 @@ import { looks } from './look.js';
 import { chordRow } from './shapes.js';
 import { arranger } from './arrange.js';
 import { neck as makeNeck } from './neck.js';
+import { pianoKeys } from './piano.js';
 import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } from './blocks.js';
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
@@ -637,11 +638,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const top = T.topOf(own());
     if (Number(piano.dataset.top) === top) return;
     piano.dataset.top = top;
-    piano.replaceChildren(...Array.from({ length: 18 }, (_, k) => top - 13 + k).map((n, k) => {
-      const name = 'CDEFGAB'[n % 7] + Math.floor(n / 7);
-      return h('span', {}, h('button', { type: 'button', class: n % 7 ? 'w' : 'w c', tabIndex: -1, 'aria-label': name, value: T.midi({ n, a: 0 }) }, h('i', {}, name[0]), h('i', {}, name[1])),
-        [0, 1, 3, 4, 5].includes(n % 7) && k < 17 ? h('button', { type: 'button', class: 'b', tabIndex: -1, 'aria-label': `${name} sharp`, value: T.midi({ n, a: 1 }) }) : null);
-    }));
+    piano.replaceChildren(...pianoKeys(top - 13, top + 4, (key, name, is) => h('button', { type: 'button', class: is === 'w' && name[0] === 'C' ? 'w c' : is, tabIndex: -1, 'aria-label': name, value: key }, is === 'w' && [...name].map((x) => h('i', {}, x)))));
   }
   const neck = makeNeck();
   /* Where it all fits on the screen a press writes the moment it's touched; a narrow one scrolls, so

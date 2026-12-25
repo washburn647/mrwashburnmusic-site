@@ -8,8 +8,8 @@
 .ns-composer { flex: 0 1 auto; min-width: 0; font: inherit; color: inherit; border: 0; border-radius: 10px; padding: 9px 8px; background: transparent; text-align: right; }
 .ns-title:hover, .ns-title:focus, .ns-composer:hover, .ns-composer:focus { background: #fff; outline: none; }
 .ns-set { margin: 8px 0 12px; }
-.ns-set select, .ns-set input { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 7px 10px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-height: 40px; box-sizing: border-box; }
-.ns-set select:focus-visible, .ns-set input:focus-visible { outline: 2px solid var(--ink); }
+.ns-set select, .ns-set input, .ns-along-by select { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 7px 10px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); min-height: 40px; box-sizing: border-box; }
+.ns-set select:focus-visible, .ns-set input:focus-visible, .ns-along-by select:focus-visible { outline: 2px solid var(--ink); }
 .ns-set select[aria-label="Key"] { width: 142px; }
 .ns-set select[aria-label="Pickup"] { width: 148px; }
 .ns-set button { min-height: 40px; }
@@ -144,7 +144,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-piano .b.on { background: var(--blue); }
 .ns-piano i { font-style: normal; }
 .ns-piano .w { grid-auto-flow: column; justify-content: center; }
-.ns:not(.few) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
+.ns:not(.few, .ns-view) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
 /* A neck (neck.js): its strings from the top as on a tab, the open ones to the left of the nut. */
 .ns-neck { --row: 32px; display: grid; grid-template-rows: repeat(var(--strings), var(--row)) 20px; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ns-neck .board { grid-area: 1 / 2 / calc(var(--strings) + 1) / -1; border-left: 5px solid #E2D6BC; border-radius: 0 8px 8px 0; background: #6B4630; }
@@ -152,11 +152,11 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-neck .dot.two { box-shadow: 0 calc(var(--row) * 1.1) #E9DFC8, 0 calc(var(--row) * -1.1) #E9DFC8; background: none; }
 .ns-neck button { position: relative; min-width: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; border-right: 2px solid #CDBFA2; touch-action: manipulation; }
 .ns-neck button::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - var(--thick) / 2); height: var(--thick); background: #C9B98F; }
-.ns-neck button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #E9B44C; box-shadow: 0 0 0 2px #fff; opacity: 0; }
+.ns-neck button::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--row) * .75); height: calc(var(--row) * .75); translate: -50% -50%; border-radius: 50%; background: #E9B44C; box-shadow: 0 0 0 2px #fff; opacity: 0; }
 .ns-neck button:active::after { opacity: .6; }
 .ns-neck button.on::after { opacity: 1; }
 .ns-neck .open { border: 0; }
-.ns-neck b { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #F6F1E4; font-size: 15px; font-weight: 600; }
+.ns-neck b { position: relative; z-index: 1; display: inline-grid; place-items: center; width: calc(var(--row) * .82); height: calc(var(--row) * .82); border-radius: 50%; background: #F6F1E4; font-size: calc(var(--row) * .47); font-weight: 600; }
 .ns-neck .open.on b { background: #E9B44C; }
 .ns-neck .open::after { display: none; }
 .ns-neck .late { justify-self: end; width: calc(100% - 46px); padding-right: 12px; text-align: right; background: #F6F1E4; border-radius: 0 12px 0 0; }
@@ -216,9 +216,64 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-view .ns-head { margin-bottom: 12px; }
 .ns-view .ns-sheet { cursor: pointer; }
 .ns-view .ns-tools { justify-content: center; }
-.ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; }
+.ns-view .ns-tools button, .ns-view .ns-tools summary { height: 52px; min-width: 52px; white-space: nowrap; }
 .ns-view .ns-tools .ns-play { min-width: 120px; }
 .ns-view .ns-tools > span .ns-rate { min-width: 76px; }
+
+/* What they play along on (along.js): what sounds, and a ring on what comes next. */
+.ns-along { margin-bottom: 10px; }
+.ns-along-by { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+.ns-along-by select { min-width: 110px; max-width: 200px; }
+.ns-along .ns-piano { justify-content: safe center; margin: 0; padding-bottom: 3px; scrollbar-width: none; }
+.ns-along .ns-piano span { flex: 1 0 26px; max-width: max(62px, var(--tall, 0px) * .46); }
+.ns-along .ns-piano .w { height: var(--tall, 116px); font-size: 17px; font-weight: 600; }
+.ns-along .ns-piano .b { height: calc(var(--tall, 116px) * .6); display: grid; place-items: end center; padding-bottom: 5px; font-size: 12px; color: #fff; }
+.ns-along .ns-piano .b:not(.held, .hit, .miss, .on) { background: #26302A; }
+.ns-along .ns-piano .held { background: #CFE0F2; }
+.ns-along .ns-piano .b.held { background: #5B7C9C; }
+.ns-along .ns-piano .miss { background: #C9C2B2; }
+.ns-along .ns-piano .b.miss { background: #7A7468; }
+.ns-along .ns-piano :is(.on, .hit) { background: var(--lit, var(--blue)); color: #fff; }
+.ns-along .ns-piano .left.on { background: var(--lit, #3E8E5A); }
+.ns-along .ns-piano .next { box-shadow: inset 0 0 0 4px #E9B44C; }
+.ns-along .ns-bars { gap: clamp(3px, 0.8vw, 10px); height: var(--tall, 132px); margin: 0; }
+.ns-along .ns-bars button { font-size: clamp(12px, calc(70vw / var(--many)), 26px); }
+.ns-along .ns-bars button:active { box-shadow: inset 0 -5px 0 rgba(0,0,0,.18); }
+.ns-along .ns-bars .held { filter: brightness(1.12); }
+.ns-along .ns-bars .miss { filter: brightness(.65); }
+.ns-along .ns-bars :is(.on, .hit) { transform: scale(1.06); filter: brightness(1.12); box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 0 0 4px var(--ink); }
+.ns-along .ns-bars .next:not(.on, .hit) { box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 0 0 4px #E9B44C; }
+.ns-along .ns-pads { justify-content: center; margin: 0; }
+.ns-along .ns-pads .miss { background: #C9C2B2; }
+.ns-along .ns-pads :is(.on, .hit), .ns-along .ns-pads :is(.on, .hit) i { background: var(--blue); color: #fff; }
+.ns-along .ns-pads .next:not(.on, .hit) { box-shadow: inset 0 0 0 3px #E9B44C; }
+.ns-along .ns-neck { margin: 0; }
+.ns-along .ns-neck button:is(.on, .hit)::after { opacity: 1; background: var(--lit, #E9B44C); }
+.ns-along .ns-neck .open:is(.on, .hit) b { background: var(--lit, #E9B44C); }
+.ns-along .ns-neck .miss::after { opacity: 1; background: #A89B87; }
+.ns-along .ns-neck .open.miss b { background: #C9C2B2; }
+.ns-along .ns-neck .next:not(.on, .hit, .miss)::after { opacity: 1; background: none; box-shadow: inset 0 0 0 3px #E9B44C; }
+.ns-along .ns-neck .open.next:not(.on, .hit) b { box-shadow: 0 0 0 3px #E9B44C; }
+.ns-blown { display: flex; justify-content: center; align-items: center; gap: 28px; min-height: 190px; }
+.ns-blown div { display: grid; justify-items: center; gap: 2px; min-width: 70px; }
+.ns-blown svg { height: var(--tall, 150px); }
+.ns-blown b { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.ns-blown .next { opacity: .4; scale: .7; }
+/* The big screen's are to be seen across a room; one that isn't tall keeps some of itself for the music. */
+.ns-big .ns-along { --tall: clamp(116px, 19vh, 260px); }
+.ns-big .ns-along .ns-neck { --row: clamp(32px, 4.4vh, 60px); }
+.ns-big .ns-along .ns-piano .w { font-size: max(17px, 2.2vh); }
+.ns-big .ns-along .ns-bars button { font-size: clamp(14px, calc(60vw / var(--many)), 2.4vw); }
+.ns-big .ns-along .ns-pads button { flex: 0 1 220px; max-width: none; height: clamp(58px, 11vh, 130px); font-size: max(16px, 2.4vh); }
+.ns-big .ns-blown { --tall: clamp(150px, 26vh, 340px); }
+.ns-big .ns-blown b { font-size: max(26px, 3.4vh); }
+@media (max-height: 520px) {
+  .ns-along { --tall: 78px; margin-bottom: 6px; }
+  .ns-along-by { margin-bottom: 4px; }
+  .ns-along .ns-neck { --row: 22px; }
+  .ns-blown { --tall: 96px; min-height: 0; }
+  .ns-blown b { font-size: 18px; }
+}
 
 /* The big screen (big.js): over everything, and white, for a projector. */
 .ns-stage { position: fixed; inset: 0; z-index: 2147483600; overflow: auto; scrollbar-width: none; background: #fff; color: #2F4A3A; }
@@ -235,9 +290,9 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-big .ns-chords { justify-content: center; }
 .ns-big .ns-under { width: auto; margin: 1.6vw 12px 0; padding: 0; font-size: clamp(20px, 2vw, 40px); }
 .ns-big .ns-foot { margin: 0; padding: 8px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; }
-.ns-big .ns-tools :is(button, summary) { background: #F6F1E4; box-shadow: none; }
-.ns-big .ns-tools .ns-play, .ns-big .ns-tools button[aria-pressed="true"] { background: var(--ink); }
-.ns-big .ns-tools :is(button, summary):is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
+.ns-big :is(.ns-tools, .ns-along-by) :is(button, summary, select) { background: #F6F1E4; box-shadow: none; }
+.ns-big .ns-tools .ns-play, .ns-big :is(.ns-tools, .ns-along-by) button[aria-pressed="true"] { background: var(--ink); }
+.ns-big :is(.ns-tools, .ns-along-by) :is(button, summary):is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
 .ns-big .ns-menu > div { background: #fff; }
 .ns-covers div { position: absolute; margin: 10px 0 0 10px; border-radius: 12px; background: #E6DDC8; }
 .ns-big h1.covered { color: transparent; background: #E6DDC8; }
@@ -405,7 +460,7 @@ body:has(> .ns-stage) { overflow: hidden; }
   .ns.few .ns-set .ns-menu:has(> .ns-look) { display: none; }
   /* A shared tune's: Play and how fast, and the rest under them. */
   .ns-view .ns-tools { flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
-  .ns-view .ns-tools > :not(span) { flex: 1; }
+  .ns-view .ns-tools > :not(span) { flex: 1 1 auto; }
   .ns-view .ns-tools .ns-play { flex: 1 0 calc(100% - 196px); min-width: 0; }
   .ns-view .ns-tools summary { box-sizing: border-box; width: 100%; }
 }

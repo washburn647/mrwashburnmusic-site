@@ -46,8 +46,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js` and
-  `blocks.js`: what's along the bottom in place of the piano: the neck of the instrument a tab is for,
+- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `piano.js`: the keys along
+  the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
   and whole rhythms, a drum set's drums, or the few notes of an activity.
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
   copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
@@ -74,7 +74,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
   to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
-  speed and print. `big.js` puts that over the whole screen, and `cover.js` covers up measures there.
+  speed and print. `along.js` is what they can play along on, under it. `big.js` puts it all over the whole
+  screen, and `cover.js` covers up measures there.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
   `find.js`, its box over both lists.
@@ -232,6 +233,20 @@ the screen stays awake.
 - **Cover** hides what's tapped, a measure or the title, for a class to sing it from memory. One more covers another
   one anywhere, All covers them all, and then the arrows or a clicker show them one after another. As it plays
   covers each one as the music gets to it, so they read ahead.
+
+## Playing along
+
+**Play along**, on a shared tune and on the big screen, has an instrument out under the music (`along.js`): a piano, as
+much of one as the tune takes; bars, like a xylophone with only the tune's notes on it, colored and named as the
+notes are; or what they've said they play in View, its neck or its fingerings, big. A drum set has its pads. What
+sounds is lit as it plays, a piano's left hand in green, and what comes next has a ring on it.
+
+- They can play it too: by a tap, by the letters on a computer (the nearest one with that name; on the big screen F is
+  for the full screen), or with a MIDI keyboard or drums.
+- **Wait for me** has the music stay where it is until they've played what's next, however long that takes. All of a chord
+  has to be played, in any order. What isn't it does no harm. A tap on a measure waits there, Loop keeps to those
+  measures, and Play lets them hear it from there.
+- The address has what's out (`&on=bars`), so a link can come with it. Otherwise it's as they last had it, on that device.
 
 ## Activities
 

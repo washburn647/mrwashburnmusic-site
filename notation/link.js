@@ -275,10 +275,10 @@ export async function unpack(packed) {
 }
 
 /** What goes after a tune's text for a link that opens it as somebody reads it, as readers.js has that: what it's for (is),
-    and the first line of whose part it is (v). */
-export const forPlayer = ({ v, is }) => (is ? `&for=${is}` : '') + (v === '' ? '' : `&part=${v}`);
-/** What's after a link's #t= as the tune's text, and who it's for: [packed, { v, is }]. */
+    and the first line of whose part it is (v); and what's out to play along on (along.js). */
+export const forPlayer = ({ v, is, on }) => (is ? `&for=${is}` : '') + (v === '' ? '' : `&part=${v}`) + (on ? `&on=${on}` : '');
+/** What's after a link's #t= as the tune's text, and who it's for: [packed, { v, is, on }]. */
 export function split(text) {
   const [packed, ...more] = text.split('&'), has = new URLSearchParams(more.join('&'));
-  return [packed, { is: has.get('for') || '', v: has.has('part') ? Number(has.get('part')) : '' }];
+  return [packed, { is: has.get('for') || '', v: has.has('part') ? Number(has.get('part')) : '', ...(has.get('on') ? { on: has.get('on') } : {}) }];
 }
