@@ -108,6 +108,68 @@ test('a tester removed in the studio is signed out of the app', async () => {
   assert.equal((await get(env, '/api/songburner/me', tok)).status, 401);
 });
 
+/* Song Burner's sign-in, as Cloudflare Access gives it to /songburner/account/ (its keys answered here). */
+async function accessSignIn(email, iat) {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const kid = 'sb-test-' + Math.random().toString(36).slice(2);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url) === 'https://example.cloudflareaccess.com/cdn-cgi/access/certs'
+    ? new Response(JSON.stringify({ keys: [jwk] })) : real(url, init));
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const h = enc({ alg: 'RS256', kid });
+  const p = enc({ aud: ['test-aud'], iss: 'https://example.cloudflareaccess.com', email, iat, exp: Math.floor(Date.now() / 1000) + 3600 });
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(h + '.' + p));
+  return { jwt: `${h}.${p}.${Buffer.from(sig).toString('base64url')}`, done: () => { globalThis.fetch = real; } };
+}
+const signInPage = (env, jwt) => get(env, '/songburner/account/', null, { headers: { 'Cf-Access-Jwt-Assertion': jwt } });
+const cookieOf = (r) => (/sb_session=([^;]+)/.exec(r.headers.get('Set-Cookie') || '') || [])[1];
+
+test('a removed tester can’t sign back in with the Access sign-in they already had', async () => {
+  const env = makeEnv();
+  const now = Math.floor(Date.now() / 1000);
+  // Signed in to Access an hour ago; Access keeps that sign-in after the policy changes.
+  const old = await accessSignIn('kid@example.org', now - 3600);
+  try {
+    let r = await signInPage(env, old.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'ok');
+    const tok = cookieOf(r);
+    assert.equal((await get(env, '/songburner/', tok)).status, 200);
+    await env.VAULTS.get('songburner:' + await sha256('kid@example.org')).remove();
+    // Signing in again with that same Access sign-in gives no new cookie…
+    r = await signInPage(env, old.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'removed');
+    assert.equal(r.headers.get('Set-Cookie'), null);
+    // …and the cookie it gave before is over.
+    assert.equal((await get(env, '/songburner/', tok)).status, 401);
+    assert.equal((await get(env, '/api/songburner/me', tok)).status, 401);
+  } finally { old.done(); }
+  // Let back in from the studio later: a new Access sign-in works.
+  const fresh = await accessSignIn('kid@example.org', now + 5);
+  try {
+    const r = await signInPage(env, fresh.jwt);
+    assert.equal(r.headers.get('X-SB-Signin'), 'ok');
+    assert.equal((await get(env, '/songburner/', cookieOf(r))).status, 200);
+  } finally { fresh.done(); }
+});
+
+test('a cookie made before the sign-in time was kept in it still goes by when it was made', async () => {
+  const env = makeEnv();
+  const tok = await W.sbMint(env, 'kid@example.org');
+  const [payload] = tok.split('.');
+  assert.equal(typeof JSON.parse(Buffer.from(payload, 'base64url')).i, 'number');
+  // An older cookie, without i, as the Worker made them before.
+  const key = await crypto.subtle.importKey('raw', await env.VAULTS.get('songburner-signing-key').signingKey(),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const body = Buffer.from(JSON.stringify({ e: 'kid@example.org', x: Math.floor(Date.now() / 1000) + 30 * 86400 })).toString('base64url');
+  const sig = Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body))).toString('base64url');
+  assert.equal((await get(env, '/songburner/', body + '.' + sig)).status, 200);
+  await new Promise((r) => setTimeout(r, 5));
+  await env.VAULTS.get('songburner:' + await sha256('kid@example.org')).remove();
+  assert.equal((await get(env, '/songburner/', body + '.' + sig)).status, 401);
+});
+
 test('deleting your own cloud copy does not undo a removal', async () => {
   const env = makeEnv();
   const vault = env.VAULTS.get('songburner:x');

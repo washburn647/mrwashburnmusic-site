@@ -32,7 +32,8 @@ is live and the repo stays a full copy:
   - the courses → courses/courses.json, each lesson's picture → courses/pics/<id>.jpg
   - the Hall of Fame → hall-of-fame/fame.json, each inductee's picture → hall-of-fame/pics/<id>.jpg
     (only the classes already revealed: the site sends the others sealed, without who is in them)
-Anything not published is left as it is.
+Anything not published is left as it is. Each part is backed up on its own (PARTS): one that
+fails is named at the end and the script exits with an error, but the others are still written.
 """
 
 import json
@@ -59,6 +60,19 @@ def get(base, path):
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def size(base, path):
+    """The length of a file on the live site, from a HEAD request, or None."""
+    req = urllib.request.Request(base + path, method='HEAD', headers={'User-Agent': 'mrwashburnmusic-site pull_live'})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            n = r.headers.get('Content-Length')
+            return int(n) if n and n.isdigit() else None
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -107,21 +121,21 @@ def keep_new_games(data):
     return {gid: data[gid] for gid in [*repo, *(g for g in data if g not in repo)]}
 
 
-def main():
-    base = (sys.argv[1] if len(sys.argv) > 1 else 'https://mrwashburnmusic.com').rstrip('/')
+def pull_tool(base, name, tool):
+    """Grooves, the game workshop's options and the shop, each checked by its own tool."""
+    data = get(base, f'/api/live/{name}.json')
+    if not data:
+        print(f'{name}: none published')
+        return
+    with tempfile.NamedTemporaryFile('wb', suffix='.json', delete=False) as f:
+        f.write(data)
+    try:
+        subprocess.run([sys.executable, os.path.join(ROOT, 'tools', tool), f.name], check=True)
+    finally:
+        os.unlink(f.name)
 
-    for name, tool in (('grooves', 'add_grooves.py'), ('games', 'add_games.py'), ('shop', 'add_shop.py')):
-        data = get(base, f'/api/live/{name}.json')
-        if not data:
-            print(f'{name}: none published')
-            continue
-        with tempfile.NamedTemporaryFile('wb', suffix='.json', delete=False) as f:
-            f.write(data)
-        try:
-            subprocess.run([sys.executable, os.path.join(ROOT, 'tools', tool), f.name], check=True)
-        finally:
-            os.unlink(f.name)
 
+def pull_radio(base):
     radio = get(base, '/api/live/radio.json')
     if radio:
         with open(os.path.join(ROOT, 'radio', 'stations.json'), 'w', encoding='utf-8', newline='\n') as f:
@@ -131,6 +145,8 @@ def main():
     else:
         print('radio: none published')
 
+
+def pull_game_options(base):
     options = get(base, '/api/live/game-options.json')
     if options:
         options = keep_new_games(json.loads(options))
@@ -141,6 +157,8 @@ def main():
     else:
         print('game options: none published')
 
+
+def pull_tunes(base):
     tunes = get(base, '/api/live/tunes.json')
     if tunes:
         with open(os.path.join(ROOT, 'games', 'name-that-tune', 'tunes.json'), 'w', encoding='utf-8', newline='\n') as f:
@@ -150,6 +168,8 @@ def main():
     else:
         print('name that tune: none published')
 
+
+def pull_donate(base):
     donate = get(base, '/api/live/donate.json')
     if donate:
         with open(os.path.join(ROOT, 'donate', 'donate.json'), 'w', encoding='utf-8', newline='\n') as f:
@@ -159,6 +179,8 @@ def main():
     else:
         print('donation station: none published')
 
+
+def pull_videos(base):
     videos = get(base, '/api/live/videos.json')
     if videos:
         with open(os.path.join(ROOT, 'videos', 'videos.json'), 'w', encoding='utf-8', newline='\n') as f:
@@ -168,6 +190,8 @@ def main():
     else:
         print('videos: none published')
 
+
+def pull_library(base):
     library = get(base, '/api/live/library.json')
     if library:
         data = json.loads(library)
@@ -177,8 +201,11 @@ def main():
                 continue
             name = t['id'] + '.mp3'
             path = os.path.join(audio, name)
-            if os.path.exists(path):
-                raise SystemExit(f'library/audio/{name} is already there: rename the track in the studio')
+            # Saved on an earlier night: the live library keeps pointing at the upload, so the
+            # same recording comes round again. Its size says whether it is the one saved.
+            if os.path.exists(path) and os.path.getsize(path) == size(base, t['file']):
+                t['file'] = name
+                continue
             mp3 = get(base, t['file'])
             if mp3 is None:
                 raise SystemExit(f'Missing {t["file"]}')
@@ -216,6 +243,8 @@ def main():
     else:
         print('library: none published')
 
+
+def pull_oldtime(base):
     oldtime = get(base, '/api/live/oldtime.json')
     if oldtime:
         data = json.loads(oldtime)
@@ -257,6 +286,8 @@ def main():
     else:
         print('oldtime: none published')
 
+
+def pull_home(base):
     home = get(base, '/api/live/home.json')
     if home:
         data = json.loads(home)
@@ -291,6 +322,8 @@ def main():
     else:
         print('home: none published')
 
+
+def pull_courses(base):
     courses = get(base, '/api/live/courses.json')
     if courses:
         data = json.loads(courses)
@@ -315,6 +348,8 @@ def main():
     else:
         print('courses: none published')
 
+
+def pull_news(base):
     news = get(base, '/api/live/news.json')
     if news:
         data = json.loads(news)
@@ -339,6 +374,8 @@ def main():
     else:
         print('news: none published')
 
+
+def pull_museum(base):
     museum = get(base, '/api/live/museum.json')
     if museum:
         data = json.loads(museum)
@@ -363,6 +400,8 @@ def main():
     else:
         print('museum: none published')
 
+
+def pull_help(base):
     help_ = get(base, '/api/live/help.json')
     if help_:
         data = json.loads(help_)
@@ -388,6 +427,8 @@ def main():
     else:
         print('help: none published')
 
+
+def pull_fame(base):
     fame = get(base, '/api/live/fame.json')
     if fame:
         data = json.loads(fame)
@@ -413,6 +454,8 @@ def main():
     else:
         print('hall of fame: none published')
 
+
+def pull_units(base):
     units = get(base, '/api/live/units.json')
     if units:
         data = json.loads(units)
@@ -423,6 +466,8 @@ def main():
     else:
         print('units: none published')
 
+
+def pull_voices(base):
     index_path = os.path.join(SOUNDS, 'index.json')
     index = json.load(open(index_path))
     for voice in VOICES:
@@ -460,6 +505,44 @@ def main():
     with open(index_path, 'w') as f:
         json.dump(index, f, indent=1)
         f.write('\n')
+
+
+# Each part is backed up on its own: one that fails (a file missing on the site, a network
+# error) is named at the end, and the others are still written, for the nightly job to commit.
+PARTS = [
+    ('grooves', lambda base: pull_tool(base, 'grooves', 'add_grooves.py')),
+    ('games', lambda base: pull_tool(base, 'games', 'add_games.py')),
+    ('shop', lambda base: pull_tool(base, 'shop', 'add_shop.py')),
+    ('radio', pull_radio),
+    ('game options', pull_game_options),
+    ('name that tune', pull_tunes),
+    ('donation station', pull_donate),
+    ('videos', pull_videos),
+    ('library', pull_library),
+    ('oldtime', pull_oldtime),
+    ('home', pull_home),
+    ('courses', pull_courses),
+    ('news', pull_news),
+    ('museum', pull_museum),
+    ('help', pull_help),
+    ('hall of fame', pull_fame),
+    ('units', pull_units),
+    ('voice takes', pull_voices),
+]
+
+
+def main():
+    base = (sys.argv[1] if len(sys.argv) > 1 else 'https://mrwashburnmusic.com').rstrip('/')
+    failed = []
+    for name, part in PARTS:
+        try:
+            part(base)
+        except (Exception, SystemExit) as e:
+            failed.append(name)
+            print(f'{name}: NOT backed up: {e}', file=sys.stderr)
+    if failed:
+        raise SystemExit('Not backed up: ' + ', '.join(failed))
+
 
 
 if __name__ == '__main__':
