@@ -171,6 +171,9 @@ the one just written; with something picked, both are for that.
   4 unless he picks another (`per`): fewer when that's too many to fit, and on a narrow screen.
 - **From here** has the key, time signature and tempo from that measure to the next change. Another
   time signature bars the notes again up to there. The row over the music has what the tune starts in.
+- **Start one here**, under Measure, puts a barline before the note he's on and bars what comes after again, for a MIDI
+  file, or something played in, with its barlines a beat off. What's before it stays as it was; when that's less than a
+  measure, it's the pickup.
 
 Sections, text and changes go along when measures are added and taken out, and are kept in the file
 and the link. A file that has another time signature for a measure or three has crooked measures, not
@@ -210,7 +213,8 @@ most, or open them all. **MIDI**, in Share, is the tune as it plays: repeats tak
   say), what each note is called, the clef, a pianist's two hands, a second voice where something's held, swing, staccato
   and grace notes.
 - **What can't be kept is said**: a tempo that never settles, words with no notes to go under, staves after the eighth, and rhythms
-  that weren't played to a click, which are only roughly right. The barlines are where the file has them.
+  that weren't played to a click, which are only roughly right. The barlines are where the file has them (Start one here,
+  under Measure, moves them).
 - It was checked by sending thousands of tunes and several hundred whole scores out and back, as they're written and as
   though they'd been played by hand, and with two hundred files from other places. Do it again after a change to it: 99 in 100
   measures came back just as they were, and 96 in 100 of those played by hand (12 thousandths of a second off, give or take).

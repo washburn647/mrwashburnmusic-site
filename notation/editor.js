@@ -508,6 +508,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const add = (m) => { change(() => goIn(T.addMeasure(tune, m))); follow(); };
   const deleteMeasures = () => { const [a, b] = bars(); change(() => { for (let m = b; m >= a; m--) T.deleteMeasure(tune, m); goIn(a); }); };
   const splitting = () => { const q = sel ? span()[0] : typed || c; if (change(() => { const r = T.split(own(), q); if (r) goIn(q.m); return r; }) === false) say('Pick the note the second half starts on'); };
+  function startHere() {
+    let m = null;
+    if (change(() => { m = T.startHere(own(), sel ? span()[0] : typed || c); if (!Number.isInteger(m)) return false; goIn(m); })) { fields(); follow(); }
+    else say(m === false ? 'That note starts a measure already' : 'Pick the first note of the triplet');
+  }
   /* A sign, a jump or a double bar on one of them, or off it. */
   const putSign = (sign) => change(() => F.toggle(tune, startBar(), 'sign', sign));
   const putJump = (jump) => change(() => F.putJump(tune, bars()[1], jump));
@@ -540,6 +545,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     h('button', { type: 'button', onclick: () => add(bars()[0]) }, 'Add before'),
     h('button', { type: 'button', onclick: () => add(bars()[1] + 1) }, 'Add after'),
     h('button', { type: 'button', onclick: deleteMeasures }, 'Delete'),
+    h('button', { type: 'button', onclick: startHere }, 'Start one here'),
     splitB,
     h('button', { type: 'button', onclick: () => sizeBy(-1) }, 'A beat shorter'),
     h('button', { type: 'button', onclick: () => sizeBy(1) }, 'A beat longer')));

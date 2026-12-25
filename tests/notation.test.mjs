@@ -132,7 +132,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
       [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
-        () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m),
+        () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m), () => T.startHere(t, pos),
         () => T.setEnding(all, m, 1 + R(2)), () => T.setChord(all, { m, t: 0 }, 'G'),
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
@@ -144,7 +144,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
-        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(48)]();
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(49)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -274,6 +274,26 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.click('button:text-is("Sure?")');
   await p.waitForSelector('.nt-list li', { state: 'detached' });
   await done(p);
+});
+
+test('everything in a menu fits in it, and the menu’s on the screen', async () => {
+  for (const viewport of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+    const p = await fresh({ viewport }), menus = p.locator('.ns-menu'), seen = [];
+    for (let k = 0; k < await menus.count(); k++) {
+      const name = menus.nth(k).locator('> summary');
+      if (!await name.isVisible()) continue;
+      await name.click();
+      const out = await menus.nth(k).locator('> div').evaluate((box) => {
+        const r = box.getBoundingClientRect(), on = (x) => x.getBoundingClientRect().right <= r.right + 1 && (x.tagName !== 'BUTTON' || x.scrollWidth <= x.clientWidth + 1);
+        return [...(r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? ['the menu'] : []), ...[...box.querySelectorAll('button, input, select')].filter((x) => x.offsetParent && !on(x)).map((x) => x.innerText || x.ariaLabel)];
+      });
+      seen.push(await name.innerText());
+      assert.deepEqual(out, [], `${seen.at(-1)} at ${viewport.width}`);
+      await name.click();
+    }
+    assert.deepEqual(seen, ['Staff', 'Transpose', 'Arrange', 'Sound', 'View', 'Measure']);
+    await done(p);
+  }
 });
 
 test('the mouse: a click on the staff writes, a click on a note picks it, a drag moves it, and typing over it keeps its rhythm', async () => {

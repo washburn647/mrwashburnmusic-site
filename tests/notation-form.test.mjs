@@ -11,7 +11,7 @@ import { performance as perform } from '../notation/perform.js';
 import { toXML } from '../notation/xml.js';
 import { toABC } from '../notation/abc.js';
 import { pack, unpack, toText, fromText } from '../notation/link.js';
-import { music, chords, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, chords, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 /* A tune with these on its measures, a comma between two: '|:' and ':|', '1' or '2' for an ending,
    a sign or a jump. */
@@ -100,6 +100,53 @@ test('another time signature from a measure on bars only what’s before the nex
   T.setPickup(tune, 48);
   T.setTime(tune, [3, 4], 1);
   assert.deepEqual([tune.time, tune.measures[1].time, T.cap(tune, 0)], [[3, 4], undefined, 48]);
+});
+
+test('a measure can start on any note: what’s after it is barred again, what’s before it isn’t, and it sounds as it did', () => {
+  // The barlines are a beat late: from the note that should start one, and what's before it is the pickup.
+  const late = T.newTune({ key: 0, measures: 3 });
+  fill(late, 'G4:48 C5:48 D5:48 E5:48 F5:48 G5:96 A5:48 G5:192');
+  late.measures.length = 3;
+  T.setChord(late, { m: 0, t: 48 }, 'C');
+  T.setChord(late, { m: 1, t: 144 }, 'F');
+  F.section(late, 1);
+  assert.equal(T.startHere(late, { m: 0, i: 1 }), 1);
+  assert.deepEqual([late.pickup, music(late), chords(late), sections(late)], [48, ['G4:48', 'C5:48 D5:48 E5:48 F5:48', 'G5:96 A5:48 G5:48~', 'G5:144 r:48'], ['', '0C', '96F', ''], '- - A -']);
+  assert.equal(T.startHere(late, { m: 2, i: 0 }), false, 'it starts one already');
+  // A longer pickup, one that's a whole measure after all, and one that's only a rest.
+  assert.equal(T.startHere(late, { m: 1, i: 1 }), 1);
+  assert.deepEqual([late.pickup, music(late)[1]], [96, 'D5:48 E5:48 F5:48 G5:48~']);
+  assert.equal(T.startHere(late, { m: 1, i: 2 }), 1);
+  assert.deepEqual([late.pickup, music(late).slice(0, 2)], [0, ['G4:48 C5:48 D5:48 E5:48', 'F5:48 G5:96 A5:48']]);
+  const rest = T.newTune({ key: 0, measures: 2 });
+  fill(rest, 'r:96 C5:48 D5:48 E5:96 F5:96');
+  rest.measures.length = 2;
+  assert.deepEqual([T.startHere(rest, { m: 0, i: 1 }), rest.pickup, music(rest)], [0, 0, ['C5:48 D5:48 E5:96', 'F5:96 r:96']]);
+  // Further on, the measure it was in is as short as it takes; and another time signature comes in when it did.
+  const on = T.newTune({ key: 0, measures: 6 });
+  fill(on, Array(6).fill('C5:48 D5:48 E5:48 F5:48').join(' '));
+  on.measures.length = 6;
+  T.setTime(on, [3, 4], 4);
+  assert.equal(T.startHere(on, { m: 2, i: 1 }), 3);
+  assert.deepEqual(music(on).slice(0, 7), ['C5:48 D5:48 E5:48 F5:48', 'C5:48 D5:48 E5:48 F5:48', 'C5:48', 'D5:48 E5:48 F5:48 C5:48', 'D5:48 E5:48 F5:48', 'C5:48 D5:48 E5:48', 'F5:48 C5:48 D5:48']);
+  assert.deepEqual(on.measures.map((M) => M.time?.join('/')).filter(Boolean), ['3/4']);
+  // On any note of any staff, nothing moves, and that note's at a barline.
+  const tune = T.newTune({ key: 0, measures: 5 }), heard = (t) => perform(t).notes.map((x) => [Math.round(x.t * 48), Math.round(x.dur * 48), x.midi]).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+  fill(tune, 'C5:72 D5:24 E5:48 F5:48 G5:36 A5:12 G5:48 E5:96 C5:192 D5:24 E5:24 F5:96 D5:48 C5:192');
+  S.addStaff(tune, 0, { clef: 'bass' });
+  fill(T.line(tune, 1), 'C3:192 G2:96 C3:96 E3:48 D3:96 C3:48 G2:192 C3:192');
+  tune.measures.length = 5;
+  T.setPickup(tune, 48);
+  T.write(tune, { m: 0, i: 0 }, { d: 48, p: [n('G4')] });
+  T.setTime(tune, [3, 4], 4);
+  const was = heard(tune), barlines = (t) => t.measures.reduce((all, _, m) => [...all, all.at(-1) + T.cap(t, m)], [0]);
+  for (const v of [0, 1]) tune.measures.forEach((_, m) => T.line(tune, v).measures[m].ev.forEach((e, i) => {
+    const copy = structuredClone(tune), at = barlines(tune)[m] + T.starts(T.line(tune, v).measures[m])[i], got = T.startHere(T.line(copy, v), { m, i });
+    assert.equal(got === false, !i);
+    assert.ok(barlines(copy).includes(at), `${v} ${m} ${i}`);
+    assert.deepEqual(heard(copy), was);
+    assert.deepEqual(barlines(copy).filter((x) => x < at).slice(1), barlines(tune).filter((x) => x < at).slice(got === 1 && copy.pickup !== tune.pickup ? 2 : 1), 'what’s before it is as it was');
+  }));
 });
 
 test('another key or tempo from a measure on, and what follows it', () => {
@@ -284,6 +331,21 @@ test('from the keyboard: a section where the next note goes, words over the note
   assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'Chorus fine ||', 'dc ||', '-']);
   await type(p, 'Control+z Control+z');
   assert.deepEqual(shape(await kept(p)).slice(0, 4), ['A', 'B fine ||', 'dc || 0"rit."', '-']);
+  await at.done(p);
+});
+
+test('Start one here, under Measure: the note he’s on starts a measure, and it undoes in one', async () => {
+  const p = await at.fresh(), press = async () => { await p.click('summary:text-is("Measure")'); await p.click('button:text-is("Start one here")'); await settled(p); };
+  await type(p, '5 g d e f g a b d');
+  await type(p, Array(7).fill('ArrowLeft').join(' '));
+  await press();
+  const now = await kept(p);
+  assert.deepEqual([now.pickup, music(now).slice(0, 3)], [48, ['G4:48', 'D4:48 E4:48 F#4:48 G4:48', 'A4:48 B4:48 D5:48 r:48']]);
+  assert.equal(await p.inputValue('[aria-label="Pickup"]'), '48');
+  await press();
+  assert.equal(await p.innerText('.ns [role="status"]'), 'That note starts a measure already');
+  await p.keyboard.press('Control+z');
+  assert.equal((await kept(p)).pickup, 0);
   await at.done(p);
 });
 

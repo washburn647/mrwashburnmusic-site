@@ -102,7 +102,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-menu { position: relative; }
 .ns-menu summary { list-style: none; cursor: pointer; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-menu summary::-webkit-details-marker { display: none; }
-.ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
+.ns-menu > div { position: absolute; bottom: 50px; right: 0; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(47,74,58,.25); }
 .ns-menu > div button { justify-content: start; box-shadow: none; white-space: nowrap; font-size: 16px; }
 .ns-menu.down summary { min-height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: grid; place-items: center; }
 .ns-menu.down > div { top: 46px; bottom: auto; left: 0; right: auto; z-index: 4; }

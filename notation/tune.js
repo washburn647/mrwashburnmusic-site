@@ -648,13 +648,39 @@ function reach(tune, m, what) {
 export function setTime(tune, time, m = 0) {
   const [from, to] = reach(tune, tune.measures[m].cont ? m - 1 : m, 'time');
   if (String(time) === String(timeAt(tune, from))) return;
-  const part = { ...(tune.lines ? { lines: tune.lines } : {}), time: timeAt(tune, from), pickup: from ? 0 : tune.pickup, measures: tune.measures.slice(from, to) };
+  const part = piece(tune, from, to);
   barAgain(part, time);
   tune.measures.splice(from, to - from, ...part.measures);
   if (from) part.measures[0].time = time; else Object.assign(tune, { time, pickup: part.pickup });
   settle(tune);
   tidyAll(tune);
 }
+/** A barline before an event of a line, with what comes after barred again from there, up to the next change of time signature. What's
+    before it stays as it was; or when it's less than a measure from where the tune starts, that's the pickup. Returns the measure it
+    starts, or false when it starts one already, or null when it can't: it's inside a triplet. */
+export function startHere(from, { m, i }) {
+  const tune = from.whole || from, t = starts(from.measures[m])[i], M = tune.measures[m];
+  if (!t && !M.cont) return false;
+  if (inTriplet(from.measures[m], t)) return null;
+  const [, to] = reach(tune, m, 'time'), whole = full(tune, m), first = m === 1 && tune.pickup && tune.pickup + t <= whole ? 0 : m;
+  const part = piece(tune, first, to), lead = first < m ? tune.pickup + t : t, total = part.measures.reduce((sum, _, k) => sum + cap(tune, first + k), 0);
+  barAgain(part, timeAt(tune, m), lead, !first && lead < whole);
+  // Another time signature still comes in when it did.
+  const last = part.measures.length - 1, over = part.measures.reduce((sum, _, k) => sum + cap(part, k), 0) - total;
+  if (to < tune.measures.length && over > 0) resize(part, last, cap(part, last) - over);
+  // A pickup with nothing in it isn't one.
+  const none = !first && lead > 0 && isBlank(part.measures[0]);
+  if (none) { handOn(...part.measures); part.measures.shift(); part.pickup = 0; }
+  tune.measures.splice(first, to - first, ...part.measures);
+  if (!first) tune.pickup = part.pickup;
+  if (first && M.time) part.measures[0].time = M.time;
+  if (t && M.cont) part.measures[0].cont = true;
+  settle(tune);
+  tidyAll(tune);
+  return first + (lead > 0 && !none);
+}
+/* Some of its measures, as a tune. */
+const piece = (tune, from, to) => ({ ...(tune.lines ? { lines: tune.lines } : {}), time: timeAt(tune, from), pickup: from ? 0 : tune.pickup, measures: tune.measures.slice(from, to) });
 /* Its measures' events in a row, a note that a barline had cut in two as one again if there's a
    note that long. */
 function inARow(measures) {
@@ -668,20 +694,23 @@ function inARow(measures) {
 }
 /* What a measure has where it starts, and where it ends. */
 const STARTS = ['sec', 'sign', 'nl', 'key', 'mode', 'tempo'], ENDS = ['jump', 'dbl'];
-function barAgain(tune, time) {
-  const old = tune.measures, pickup = tune.pickup, streams = every(tune).map((L) => inARow(L.measures));
+/* All of it in measures of this time signature. lead: how long the first one is, when that's not a whole one; early: it's a pickup, which there's
+   only one of when it's shorter than they are. */
+function barAgain(tune, time, lead = tune.pickup, early = true) {
+  const old = tune.measures, streams = every(tune).map((L) => inARow(L.measures));
   let total = 0;
   const was = old.map((M, m) => ({ M, a: total, b: total += cap(tune, m) }));
   tune.time = time;
-  tune.pickup = pickup && pickup < full(tune) ? pickup : 0;
-  tune.measures = tune.pickup ? [blank(tune, tune.pickup, true)] : [];
-  const many = Math.max(1, Math.ceil((total - tune.pickup) / full(tune)));
+  const own = lead === full(tune) || (early && lead > full(tune)) ? 0 : lead;
+  tune.pickup = early ? own : 0;
+  tune.measures = own ? [blank(tune, own, true)] : [];
+  const many = Math.max(1, Math.ceil((total - own) / full(tune)));
   // With nothing in it, it keeps its number of measures.
   const empty = old.every(isBlank);
-  for (let k = 0; k < (empty ? old.length - (pickup ? 1 : 0) : many); k++) grow(tune);
+  for (let k = 0; k < (empty ? old.length - (lead ? 1 : 0) : many); k++) grow(tune);
   if (empty) { old.forEach((M, m) => { for (const k of ['rs', 're', 'end', ...STARTS, ...ENDS]) if (M[k] !== undefined && tune.measures[m]) tune.measures[m][k] = M[k]; }); return; }
   streams.forEach((stream, v) => pour(line(tune, v), { m: 0, i: 0 }, stream));
-  while (tune.measures.length > 1 && tune.measures.length > many + (tune.pickup ? 1 : 0) && isBlank(tune.measures.at(-1))) tune.measures.pop();
+  while (tune.measures.length > 1 && tune.measures.length > many + (own ? 1 : 0) && isBlank(tune.measures.at(-1))) tune.measures.pop();
   const lines = every(tune), here = (list, a, b) => list.filter((x) => x.t >= a && x.t < b).map((x) => ({ ...x, t: x.t - a }));
   const chords = was.flatMap(({ M, a }) => M.chords.map((c) => ({ ...c, t: a + c.t }))), texts = was.flatMap(({ M, a }) => (M.texts || []).map((x) => ({ ...x, t: a + x.t })));
   let t = 0;
