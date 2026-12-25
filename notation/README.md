@@ -52,9 +52,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   out so that none drowns another, and which is nearest to what another program's file asks for; what a
   rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
-- `print.js`: clean pages with only the music, on Letter paper, as big as keeps them to the fewest
-  pages, and with a QR code that opens the tune if that's asked for. The print window can save them as a
-  PDF. `picture.js`: the tune, or some measures of it, as a picture.
+- `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
+  a QR code that opens the tune if that's asked for. `cards.js`: measures as cards to cut out.
+  `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
@@ -62,8 +62,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy, send or print, a picture, an MP3, the MusicXML file and the ABC. `view.js` is a tune someone shared: to read,
-  play at any speed and print.
+  to copy or send, a picture, an MP3, the MusicXML file and the ABC. `view.js` is a tune someone shared: to
+  read, play at any speed and print.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
@@ -173,9 +173,21 @@ are. They're never typed: they follow the notes. They're the tune's own, so they
 its printed page, but a file's music has none of them, only a note of which were on. In a shared tune
 they're the reader's to change. The size of the music is there too, and stays with the device.
 
-Share has **Print with the code**, a page of the music with a QR code that opens it, to hear and slow
-down at home, and **Picture**, the music alone for a slide: with something selected, only those
-measures, which the buttons over a selection have as well.
+Share has **Picture**, the music alone for a slide: with something selected, only those measures, which
+the buttons over a selection have as well. Print has a page with a QR code, to hear and slow down at
+home, and cards.
+
+## On paper
+
+**Print** opens a box with the pages as they'll come out. It has the whole tune, or what's selected; with
+more than one staff, every part or one player's (`partOf` in `staves.js`: a piano's two hands are one);
+the music as big as keeps it to the fewest pages, or a size he picks; and a **QR code** that opens the
+tune, where the link is short enough. Enter prints it, and the print window can save it as a PDF.
+
+**Cards** are its measures to cut out, one, two or four to a card and up to 16 cards to a page: only the
+notes, each measure once, without the empty ones. A rhythm has no line. **Backs** puts the same card on
+the other side of the paper with what its notes are called, for printing on both sides (turned over like
+the page of a book, "long edge").
 
 ## Tab
 
@@ -310,5 +322,5 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-chords`, `-abc`, `-search`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-tab`, `-chords`, `-abc`, `-search`, `-print`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

@@ -15,7 +15,7 @@ import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
 import * as Tab from '../notation/tab.js';
 import { toText, fromText } from '../notation/link.js';
-import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
   const t = T.newTune({ measures: 2, key: 0 });
@@ -395,21 +395,17 @@ test('a MIDI keyboard writes, spelled in the key, and keys down together are a c
 
 test('Print makes clean pages of just the music, on one page if it can be', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  await p.evaluate(() => { window.print = () => { window.printed = document.title; window.dispatchEvent(new Event('afterprint')); }; });
   await p.fill('[aria-label="Title"]', 'Cluck Old Hen');
   await p.fill('[aria-label="Composer"]', 'Traditional');
   await p.keyboard.press('Enter');
   await type(p, '4 a b a g e g a b Control+Shift+ArrowLeft r r r');
   const pages = async (how) => {
-    await p.evaluate(() => { window.printed = ''; });
-    await how();
-    await p.waitForFunction(() => window.printed);
+    assert.equal(await printed(p, undefined, how), 'Cluck Old Hen');
     return p.evaluate(() => [...document.querySelectorAll('.ns-print > div')].map((x) => ({ staves: x.querySelectorAll('.staffline').length, size: x.querySelector('svg').getAttribute('viewBox').split(' ')[2], text: [...x.querySelectorAll('text')].map((y) => y.textContent).join('|') })));
   };
-  const one = await pages(() => p.click('button:text-is("Print")'));
+  const one = await pages();
   assert.deepEqual(one.map((x) => [x.staves, x.size]), [[1, '1020']]);
   assert.match(one[0].text, /Cluck Old Hen.*Traditional/);
-  assert.equal(await p.evaluate(() => window.printed), 'Cluck Old Hen');
   assert.equal(await p.title(), 'Cluck Old Hen · Notation Station');
   // On paper there's nothing else, and it's the width of the page.
   await p.emulateMedia({ media: 'print' });

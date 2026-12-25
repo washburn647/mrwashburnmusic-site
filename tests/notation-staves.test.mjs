@@ -6,7 +6,7 @@ import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
-import { music, chords, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, chords, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /** Each line of a tune, as text. */
@@ -340,9 +340,7 @@ test('Print has every staff, by name; the studio’s tools take the first as the
   const t = trio();
   await p.setInputFiles('input[type="file"]', { name: 'trio.musicxml', mimeType: 'application/xml', buffer: Buffer.from(toXML(t)) });
   await p.waitForSelector('.ns[data-drawn]');
-  await p.evaluate(() => { window.print = () => { document.body.dataset.printed = 'yes'; }; });
-  await p.click('button:text-is("Print")');
-  await p.waitForSelector('body[data-printed]');
+  await printed(p);
   const names = await p.$$eval('.ns-print text', (l) => l.map((x) => x.textContent));
   assert.deepEqual(['Trio', 'Fiddle', 'Piano'].filter((x) => !names.includes(x)), []);
   assert.equal(await p.locator('.ns-print .staffline').count(), 3);

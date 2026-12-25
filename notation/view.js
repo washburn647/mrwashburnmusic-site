@@ -4,7 +4,7 @@
    over (dragging a mouse over some does it at once). */
 import { sheet } from './draw.js';
 import * as sound from './play.js';
-import { printTune } from './print.js';
+import { paper as toPaper } from './paper.js';
 import { mixer, controls } from './mix.js';
 import { shareSound } from './share.js';
 import { looks } from './look.js';
@@ -34,10 +34,6 @@ export function view(host, tune, { lead = [], edit }) {
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(mine);
   const status = h('p', { class: 'ns-status', role: 'status' });
-  const printB = button('Print', async () => {
-    printB.disabled = true;
-    try { await printTune(mine); } catch (e) { console.error(e); status.textContent = 'That couldn’t be printed'; } finally { printB.disabled = false; }
-  });
 
   const paper = h('div', { class: 'ns-paper' }), now = h('div', { class: 'ns-now', hidden: true }), marks = h('div', { class: 'ns-marks' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
@@ -45,7 +41,7 @@ export function view(host, tune, { lead = [], edit }) {
   const foot = h('div', { class: 'ns-foot' }, status, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM));
   const root = h('div', { class: 'ns ns-view' },
     h('div', { class: 'ns-head' }, lead, h('h1', {}, tune.title || 'Untitled'), tune.composer && h('p', { class: 'ns-by' }, tune.composer),
-      button('Edit a copy', edit), printB), chords.el, area, foot);
+      button('Edit a copy', edit), button('Print', () => toPaper(mine, bars || undefined))), chords.el, area, foot);
   host.append(root);
 
   const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);

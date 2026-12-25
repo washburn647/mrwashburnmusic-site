@@ -206,6 +206,19 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-share button:disabled { opacity: .35; cursor: default; }
 .ns-share-by p { margin: 4px 0 0; font-size: 15px; color: #5B6B5F; }
 .ns-share .ns-x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
+/* The box to print from (paper.js), with its pages as they'll be. */
+.ns-share .ns-pages { box-sizing: border-box; width: min(420px, 100vw - 68px); height: min(560px, 100dvh - 98px); padding: 14px; overflow: auto; border-radius: 14px; background: #E3DCCB; -webkit-overflow-scrolling: touch; }
+.ns-pages svg { display: block; width: 100%; height: auto; background: #fff; border-radius: 3px; box-shadow: 0 1px 4px rgba(47,74,58,.25); }
+.ns-pages svg + svg { margin-top: 14px; }
+.ns-pages svg svg { background: none; border-radius: 0; box-shadow: none; }
+.ns-pages.wait { opacity: .5; }
+.ns-printing .ns-share-by > span { display: flex; gap: 6px; }
+.ns-printing .ns-share-by > span button { flex: 1; }
+.ns-printing .ns-share-by select { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.ns-printing .ns-share-by [hidden] { display: none; }
+.ns-printing .ns-share-by button[aria-pressed="true"] { background: #CFE0F2; }
+.ns-printing .ns-share-by .primary { margin-top: 10px; }
+@media (max-width: 620px) { .ns-share .ns-pages { height: min(420px, 100dvh - 420px); min-height: 180px; } .ns-printing .ns-share-by { width: 100%; } }
 /* A box to choose tunes from a book of them, or to paste one in (open.js). */
 .ns-pick { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: min(760px, calc(100dvh - 24px)); border: 0; border-radius: 22px; padding: 52px 18px 18px; background: #F6F1E4; color: #2F4A3A; font: inherit; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
 .ns-pick[open] { display: flex; flex-direction: column; gap: 12px; }

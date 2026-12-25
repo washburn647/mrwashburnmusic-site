@@ -1,16 +1,17 @@
-/* Prints a tune: clean pages with only the music on them, its chords' shapes over it if it shows those and
-   what's under it, and a QR code that opens it if that's asked for. The print window can save them as a PDF. */
+/* A tune's printed pages, with only the music on them, its chords' shapes over it if it shows those and what's
+   under it, and a QR code that opens it if that's asked for. paper.js is the box they're printed from. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { perLine } from './tune.js';
 import { laid } from './chords.js';
 import { h, svg as drawing } from './parts.js';
 
-const WIDE = 816;                          // a Letter page's width, at 96 to the inch
+export const WIDE = 816;                   // a Letter page's width, at 96 to the inch
 const SIZES = [0.8, 0.72, 0.65];           // the music's size: a staff 8.5 mm tall, 7.6 or 6.9
 const EDGE = 52;                           // the margin, as WIDE
 const TITLE = 4, GAP = 2;                  // how tall a title is, and how far under the code the music starts, in staff spaces
-const MM = WIDE / 215.9, TALL = 275 * MM;  // a little shorter than the paper, so a page never runs over onto another
+const MM = WIDE / 215.9;
+export const TALL = 275 * MM;              // a little shorter than the paper, so a page never runs over onto another
 const WORDS = { size: 15.5, line: 21, gap: 11, above: 34, between: 44, font: '"Times New Roman", Times, serif' };   // what's under the music, as WIDE
 
 /* What's under the music, as lines that fit across the page, '' being the gap between verses; and how
@@ -122,23 +123,27 @@ async function fill(O, host, tune, size, code) {
   return host.children.length;
 }
 
-/** Makes the pages, as big as keeps them to the fewest, and opens the print window. code: a QR code
-    to put on the first (share.js). */
-export async function printTune(tune, code = null) {
-  const O = await loadOSMD();
+/** Where pages are drawn: off to the side, and all there is on paper (editor.css). */
+export function stage() {
   document.querySelector('.ns-print')?.remove();
   const host = h('div', { class: 'ns-print', 'aria-hidden': 'true' });
   host.style.width = `${WIDE}px`;
   document.body.append(host);
-  const most = await fill(O, host, tune, SIZES[0], code);
-  if (most > 1) {
-    let best = SIZES[0], fewest = most;
-    for (const size of SIZES.slice(1)) { const k = await fill(O, host, tune, size, code); if (k < fewest) { best = size; fewest = k; } if (k === 1) break; }
-    if (host.children.length !== fewest || best !== SIZES.at(-1)) await fill(O, host, tune, best, code);
-  }
-  // A PDF is named after the page.
+  return host;
+}
+/** Puts a tune's pages in host, the music so big (size), or as big as keeps them to the fewest. code: a
+    QR code to put on the first (share.js). */
+export async function pages(host, tune, { size, code = null } = {}) {
+  const O = await loadOSMD(), most = await fill(O, host, tune, size || SIZES[0], code);
+  if (size || most < 2) return;
+  let best = SIZES[0], fewest = most;
+  for (const is of SIZES.slice(1)) { const k = await fill(O, host, tune, is, code); if (k < fewest) { best = is; fewest = k; } if (k === 1) break; }
+  if (host.children.length !== fewest || best !== SIZES.at(-1)) await fill(O, host, tune, best, code);
+}
+/** Opens the print window on what's there. A PDF is called what it's named. */
+export function print(name) {
   const was = document.title;
-  document.title = tune.title || 'Tune';
+  document.title = name;
   addEventListener('afterprint', () => { document.title = was; }, { once: true });
-  print();
+  window.print();
 }

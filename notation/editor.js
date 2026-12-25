@@ -15,7 +15,7 @@ import * as Tab from './tab.js';
 import { sheet } from './draw.js';
 import * as sound from './play.js';
 import * as midi from './midi.js';
-import { printTune } from './print.js';
+import { paper as toPaper } from './paper.js';
 import { share, sharePicture, saveFile } from './share.js';
 import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
@@ -767,12 +767,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     mix.fill();
   }
 
-  const printB = h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: () => paperCopy() }, 'Print');
-  async function paperCopy() {
-    if (printB.disabled) return;
-    printB.disabled = true;
-    try { await printTune(tune); } catch (e) { console.error(e); say('That couldn’t be printed'); } finally { printB.disabled = false; }
-  }
+  const paperCopy = () => toPaper(tune, sel ? bars() : undefined);
   const status = h('p', { class: 'ns-status', role: 'status' });
   const help = h('dialog', { class: 'ns-help', 'aria-label': 'Keys', onclick: (e) => { if (e.target === help) help.close(); } },
     h('div', {}, HELP.map((list) => h('dl', {}, list.map(([k, what]) => h('div', {}, h('dt', {}, k), h('dd', {}, what)))))),
@@ -788,7 +783,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, tools, tools2, piano, neck.el, blocks.el, pads.el);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, 'Download MusicXML'),
-      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how) }, 'Share'), printB, h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
+      h('button', { type: 'button', onclick: () => share(tune, sel ? bars() : undefined, how) }, 'Share'),
+      h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
     h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB),
     chords.el, area, foot, help);
   host.append(root);

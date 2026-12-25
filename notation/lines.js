@@ -129,8 +129,8 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   const measures = keepBlank ? tune.measures : tune.measures.slice(0, lastUsed(tune) + 1);
   const list = groups(tune, measures, per), weights = weigh(tune, measures, list);
   const size = (line) => Math.max(1, Math.ceil(per / 2 ** (tight.get(line)?.cuts || 0)));
-  // The staves are named once there's more than one.
-  osmd.EngravingRules.RenderPartNames = staves(tune).length > 1;
+  // The staves are named once there's more than one, and so is one that's by itself on paper.
+  osmd.EngravingRules.RenderPartNames = !!tune.part || staves(tune).length > 1;
   for (const [line, was] of tight) if (!(weights[line] >= was.weight)) tight.delete(line);
   for (;;) {
     const lines = new Set([...list.keys()].filter((m) => list[m].starts && list[m].nth % size(list[m].line) === 0));

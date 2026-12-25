@@ -1,7 +1,7 @@
 /* A tune's staves, and the second voice there can be on one. tune.js says how a tune keeps them: as
    more lines of music, after the first. Pure, like tune.js. */
 import { count, evOf, headOf, silent, cap, putTexts, keyName, newTune } from './tune.js';
-import { LEVEL, STICKS, soundCalled, hitCalled } from './sounds.js';
+import { LEVEL, STICKS, SOUNDS, HITS, soundCalled, hitCalled } from './sounds.js';
 
 /** The most staves there can be. */
 export const MOST = 8;
@@ -96,6 +96,19 @@ export function removeStaff(tune, v) {
   textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
   drop(tune, 1);
   return true;
+}
+/* What a staff is called, or else what plays it. */
+const called = ({ name, struck, sound }) => name || SOUNDS[sound]?.name || HITS[sound]?.name || (struck ? 'Drums' : 'Melody');
+/** Who plays it: [{ v (their first line), name }], one for staves that are joined. */
+export function players(tune) {
+  const list = staves(tune).filter((s) => !s.brace).map((s) => ({ v: s.v, name: called(s) }));
+  return list.map(({ v, name }, k) => ({ v, name: list.filter((x) => x.name === name).length > 1 ? `${name} (${k + 1})` : name }));
+}
+/** A copy with only what one of them plays, by name (part: though there's nobody else there). */
+export function partOf(tune, v) {
+  const out = structuredClone(tune), list = staves(tune), k = staffOf(tune, v), next = list.findIndex((s, j) => j > k && !s.brace);
+  for (let j = list.length - 1; j >= 0; j--) if (j < k || (next > 0 && j >= next)) removeStaff(out, list[j].v);
+  return Object.assign(out, { name: called(list[k]), part: true });
 }
 /** What a staff is called, in the score and in the file. One that's called Fiddle sounds like one,
     unless it had some other sound picked for it. */

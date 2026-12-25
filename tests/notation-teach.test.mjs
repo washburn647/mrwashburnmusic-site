@@ -8,7 +8,7 @@ import * as St from '../notation/staves.js';
 import { called, NAMES } from '../notation/names.js';
 import { toXML } from '../notation/xml.js';
 import { toText, fromText, pack } from '../notation/link.js';
-import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /** A measure or two of notes, and what each kind of name says under them. */
@@ -225,39 +225,32 @@ test('someone with the link has names and colors of their own; its copy to edit 
   await web.done(p);
 });
 
-test('Print with the code: a code in the corner of the first page, over the music and clear of the title', async () => {
+test('Print with a QR code: it’s in the corner of the first page, over the music and clear of the title', async () => {
   const p = await web.fresh();
-  await p.evaluate(() => { window.print = () => { window.printed = true; }; });
   await p.fill('.ns-title', 'The Long and Winding Reel of Old Uncle Somebody from Up the Road');
   await p.press('.ns-title', 'Enter');
   await type(p, 'D F A D');
-  const paper = async () => {
-    await p.waitForFunction(() => window.printed);
+  const coded = () => p.click('.ns-printing button:text-is("QR code")');
+  const paper = async (does) => {
+    await printed(p, does);
     return p.evaluate(() => {
-      window.printed = false;
       const page = document.querySelector('.ns-print > div'), box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
       const code = page.querySelector('svg svg'), title = [...page.querySelectorAll('text')].find((x) => x.textContent.startsWith('The Long'));
       return { codes: document.querySelectorAll('.ns-print svg svg').length, code: code && box(code), title: title && box(title), staff: box(page.querySelector('.staffline')), page: box(page) };
     });
   };
-  await p.click('button:text-is("Print")');
   const plain = await paper();
   assert.equal(plain.codes, 0);
-  await p.click('button:text-is("Share")');
-  await p.click('button:text-is("Print with the code")');
-  const { codes, code, title, staff, page } = await paper(), mm = (page.right - page.left) / 215.9;
+  const { codes, code, title, staff, page } = await paper(coded), mm = (page.right - page.left) / 215.9;
   assert.equal(codes, 1);
   assert.ok(code.right - code.left > 19 * mm, 'big enough for a phone');
   assert.ok(title.left > code.right && title.right < page.right - 10 * mm, 'the title fits beside it');
   assert.ok(staff.top > code.bottom && staff.top < code.bottom + 30 * mm);
   assert.ok(title.right - title.left < plain.title.right - plain.title.left);
   // A tune with no title isn't given one.
-  await p.click('.ns-share [aria-label="Close"]');
   await p.fill('.ns-title', '');
   await p.press('.ns-title', 'Enter');
-  await p.click('button:text-is("Share")');
-  await p.click('button:text-is("Print with the code")');
-  const bare = await paper();
+  const bare = await paper(coded);
   assert.deepEqual([bare.codes, bare.title], [1, undefined]);
   assert.doesNotMatch((await texts(p, '.ns-print text')).join(' '), /Untitled/);
   await web.done(p);

@@ -1,10 +1,8 @@
-/* Sharing a tune: a link that has all of it (link.js), to copy, send, scan with a phone or print on a
-   page of the music; a picture of it (picture.js); an MP3 (mp3.js); and the MusicXML file or ABC
-   (abc.js) for other programs and sites. A link opens in view.js, on the public page (page.js). */
+/* Sharing a tune: a link that has all of it (link.js), to copy, send or scan with a phone; a picture of
+   it (picture.js); an MP3 (mp3.js); and the MusicXML file or ABC (abc.js) for other programs and sites. A link opens in view.js, on the public page (page.js). */
 import { pack } from './link.js';
 import { toXML } from './xml.js';
 import { toABC } from './abc.js';
-import { printTune } from './print.js';
 import { picture } from './picture.js';
 import { mp3, seconds } from './mp3.js';
 import { hush } from './play.js';
@@ -66,8 +64,7 @@ export async function share(tune, bars, how) {
   let link = '';
   const copyB = copier('Copy link', () => navigator.clipboard.writeText(link), { class: 'primary', disabled: true });
   const sendB = navigator.share && button('Send', () => navigator.share({ title: tune.title || 'A tune', url: link }).catch(letGo), { disabled: true });
-  const printB = button('Print with the code', () => printTune(tune, code.firstChild.cloneNode(true)), { hidden: true });
-  const box = open('Share', code, copyB, sendB, printB,
+  const box = open('Share', code, copyB, sendB,
     button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }),
     button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); }),
     button('Download MusicXML', () => saveFile(tune)),
@@ -77,7 +74,6 @@ export async function share(tune, bars, how) {
   for (const b of [copyB, sendB]) if (b) b.disabled = false;
   const squares = await qrCode(link).catch(() => null);
   if (squares) code.append(squares); else code.hidden = true;
-  printB.hidden = !squares;
 }
 
 /** Opens a box with a picture of it, or of some measures, to copy, save or send. */

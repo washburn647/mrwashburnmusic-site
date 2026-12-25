@@ -58,3 +58,12 @@ export const kept = async (p) => {
 };
 /** Once it's drawn as it is now. */
 export const settled = async (p) => { for (let was = null; ;) { const now = await p.getAttribute('.ns', 'data-drawn'); if (now === was) return; was = now; await p.waitForTimeout(250); } };
+/** Prints it: opens the box, does what's asked there and presses Print, but no print window opens. A PDF would be called what it gives back. */
+export async function printed(p, does = () => {}, open = () => p.click('.ns-head button:text-is("Print")')) {
+  await p.evaluate(() => { window.sent = ''; window.print = () => { window.sent = document.title; dispatchEvent(new Event('afterprint')); }; });
+  await open();
+  await does();
+  await p.click('.ns-printing button:text-is("Print")');
+  await p.waitForFunction(() => window.sent);
+  return p.evaluate(() => window.sent);
+}

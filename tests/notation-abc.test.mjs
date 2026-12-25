@@ -10,7 +10,7 @@ import * as S from '../notation/staves.js';
 import { fromABC, toABC, tunesIn } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
 import { pack, fromText, toText } from '../notation/link.js';
-import { music, chords, n, fill, station, kept, settled } from './notation-page.mjs';
+import { music, chords, n, fill, station, kept, settled, printed } from './notation-page.mjs';
 
 /* The tune in some ABC, with nothing left out. */
 function read(text) {
@@ -364,13 +364,11 @@ test('a link and a file keep it; someone with the link sees it, and it’s on th
   tune.below = Array.from({ length: 6 }, (_, k) => verse(k + 1)).join('\n\n');
   assert.equal(fromText(toText(tune)).below, tune.below);
   const p = await at.page();
-  await p.addInitScript(() => { window.print = () => { window.printed = true; }; });
   await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
   await p.waitForSelector('.ns-view .ns-paper svg');
   assert.equal(await p.innerText('.ns-under'), tune.below);
   assert.equal(await p.evaluate(async (xml) => (await import('/notation/read.js')).fromXML((await import('/lesson/score.js')).parseXML(xml)).tune.below, toXML(tune)), tune.below);
-  await p.click('button:text-is("Print")');
-  await p.waitForFunction(() => window.printed);
+  await printed(p);
   const { pages, lines, low } = await p.evaluate(() => {
     const page = document.querySelector('.ns-print > div'), box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), said: e.textContent }; };
     return { pages: document.querySelectorAll('.ns-print > div').length, low: page.querySelector('.staffline').getBoundingClientRect().bottom, lines: [...page.querySelectorAll('text')].filter((x) => /line|more$/.test(x.textContent)).map(box) };

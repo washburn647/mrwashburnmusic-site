@@ -193,9 +193,8 @@ test('on paper they’re under the title and over the music; a picture has them,
   await p.goto(`${web.mock.base}/notation/#t=${await pack(song('D G/A7 Bm D|F#', { shapes: { is: 'guitar', capo: 2, own: { D: 'x32013' } }, composer: 'Trad.' }))}`);
   await p.waitForSelector('.ns[data-drawn]');
   const paper = (code) => p.evaluate(async (code) => {
-    window.print = () => {};
-    const { unpack } = await import('/notation/link.js'), { printTune } = await import('/notation/print.js'), { svg } = await import('/notation/parts.js'), tune = await unpack(location.hash.slice(3));
-    await printTune(tune, code ? svg('0 0 45 45', '<path d="M0 0h45v45h-45z"/>') : null);
+    const { unpack } = await import('/notation/link.js'), { stage, pages } = await import('/notation/print.js'), { svg } = await import('/notation/parts.js'), tune = await unpack(location.hash.slice(3));
+    await pages(stage(), tune, { code: code ? svg('0 0 45 45', '<path d="M0 0h45v45h-45z"/>') : null });
     const page = document.querySelector('.ns-print > div'), box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
     const said = (text) => box([...page.querySelectorAll('text')].find((x) => x.textContent === text && !x.closest('svg svg'))), [shapes, corner] = page.querySelectorAll('svg svg');
     return { names: [...shapes.querySelectorAll('text')].map((x) => x.textContent), color: getComputedStyle(shapes).fill, shapes: box(shapes), corner: corner && box(corner), title: said('Angeline'), by: said('Trad.'), staff: box(page.querySelector('.staffline')), page: box(page) };
