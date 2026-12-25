@@ -54,7 +54,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
   a QR code that opens the tune if that's asked for. `cards.js`: measures as cards to cut out.
-  `picture.js`: the tune, or some measures of it, as a picture.
+  `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
 - `midi.js`: a MIDI keyboard writes notes where the browser can hear one (Chrome, Edge and Firefox,
@@ -188,6 +188,10 @@ tune, where the link is short enough. Enter prints it, and the print window can 
 notes, each measure once, without the empty ones. A rhythm has no line. **Backs** puts the same card on
 the other side of the paper with what its notes are called, for printing on both sides (turned over like
 the page of a book, "long edge").
+
+**Print a book**, over the list in the studio and under it at `/notation/`, takes several tunes, in the
+order they're picked (All takes the rest, from A to Z, or those the search finds). As many go on a page as
+fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it.
 
 ## Tab
 

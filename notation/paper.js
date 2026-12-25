@@ -1,9 +1,12 @@
-/* The box music is printed from, with its pages as they'll come out: whose part it is, how big, and with a
-   QR code that opens it, or not (print.js); or its measures on cards, and what's on their backs
-   (cards.js). The print window can save them as a PDF. */
+/* The box music is printed from, with its pages as they'll come out. For a tune: whose part it is, how
+   big, and with a QR code that opens it, or not (print.js); or its measures on cards, and what's on
+   their backs (cards.js). For several: which of them, in a book (book.js). The print window can save
+   what's in it as a PDF. */
 import { stage, pages, print } from './print.js';
 import { cards, pieces, ON_A_PAGE } from './cards.js';
+import { book } from './book.js';
 import { linkTo, qrCode } from './share.js';
+import { finder } from './search.js';
 import { NAMES } from './names.js';
 import { excerpt, full, beatOf } from './tune.js';
 import { pinned } from './tab.js';
@@ -11,28 +14,61 @@ import { players, partOf, keyless } from './staves.js';
 import { h } from './parts.js';
 
 const SIZES = [['', 'Fewest pages'], [0.55, 'Small'], [0.72, 'Medium'], [1, 'Large'], [1.35, 'Extra large']];
-const last = { size: '', many: 8, back: '' };      // what was chosen for the tune before this one
+const last = { size: '', many: 8, back: '' };      // what was chosen the time before
 
-/** Opens it. bars: the first and last measure of what's selected. */
-export function paper(tune, bars) {
-  const as = { ...last, cards: false, some: false, v: '', coded: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 };
-  const all = players(tune), toCode = linkTo(tune).then(qrCode).catch(() => null);
+const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
+const codeOf = (tune) => linkTo(tune).then(qrCode).catch(() => null);
+
+/* The box. draw(host) puts what's to be printed in host; name() is what a PDF of it is called; and kids
+   are what there is to choose. Returns { make: draws it again }. */
+function box(draw, name, ...kids) {
   const host = stage(), look = h('div', { class: 'ns-pages' });
   let turn = 0, done = Promise.resolve(), sent = false;
-
-  const pick = (label, name, options) => h('select', { 'aria-label': label, onchange: (e) => { as[name] = e.target.value; if (name in last) last[name] = as[name]; make(); } }, options.map(([k, says]) => h('option', { value: k, selected: String(k) === String(as[name]) }, says)));
-  const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
-  const kinds = [['Pages', false], ['Cards', true]].map(([label, is]) => [is, button(label, () => { as.cards = is; fill(); make(); })]);
-  const codeB = button('QR code', () => { as.coded = !as.coded; fill(); make(); });
-  const some = bars && pick('Which measures', 'some', [['', 'All of it'], ['yes', 'What’s selected']]);
-  const whose = all.length > 1 && pick('Whose part', 'v', [['', 'Every part'], ...all.map(({ v, name }) => [v, name])]);
-  const forPages = [pick('Size', 'size', SIZES), codeB];
-  const forCards = [pick('Measures on a card', 'per', [1, 2, 4].map((k) => [k, `${k} measure${k > 1 ? 's' : ''} a card`])), pick('Cards on a page', 'many', Object.keys(ON_A_PAGE).map((k) => [k, `${k} card${k > 1 ? 's' : ''} a page`])),
-    pick('Backs', 'back', [['', 'Blank backs'], ...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)).map(([k, says]) => [k, `Backs: ${says}`])])];
+  /* One drawing at a time, and the last that was asked for. */
+  async function make() {
+    const me = ++turn;
+    look.classList.add('wait');
+    await done.catch(() => {});
+    if (me !== turn) return;
+    done = draw(host);
+    try { await done; } catch (e) { console.error(e); if (me === turn) look.textContent = 'That couldn’t be drawn'; return; }
+    if (me !== turn) return;
+    const { scrollTop } = look;
+    look.replaceChildren(...[...host.children].map((page) => page.firstElementChild.cloneNode(true)));
+    if (!look.children.length) look.textContent = 'There’s nothing in it yet';
+    look.scrollTop = scrollTop;
+    look.classList.remove('wait');
+  }
+  async function go() {
+    for (let was = null; was !== done;) { was = done; try { await was; } catch { return; } }
+    if (!host.children.length) return;
+    sent = true;
+    el.close();
+    print(name());
+  }
   const goB = button('Print', go, { class: 'primary' });
-  const box = h('dialog', { class: 'ns-share ns-printing', 'aria-label': 'Print', onclick: (e) => { if (e.target === box) box.close(); }, onclose: () => { turn++; box.remove(); if (!sent) done.catch(() => {}).then(() => host.remove()); } },
-    look, h('div', { class: 'ns-share-by' }, h('span', {}, kinds.map(([, b]) => b)), some, whose, forPages, forCards, goB, button('×', () => box.close(), { class: 'ns-x', 'aria-label': 'Close' })));
+  const el = h('dialog', { class: 'ns-share ns-printing', 'aria-label': 'Print', onclick: (e) => { if (e.target === el) el.close(); }, onclose: () => { turn++; el.remove(); if (!sent) done.catch(() => {}).then(() => host.remove()); } },
+    look, h('div', { class: 'ns-share-by' }, ...kids, goB, button('×', () => el.close(), { class: 'ns-x', 'aria-label': 'Close' })));
+  document.body.append(el);
+  el.showModal();
+  goB.focus();
+  make();
+  return { make };
+}
+/* A list to choose from, for one of the things in as; put() once it's chosen. */
+const pick = (as, put) => (label, name, options) => h('select', { 'aria-label': label, onchange: (e) => { as[name] = e.target.value; if (name in last) last[name] = as[name]; put(); } }, options.map(([k, says]) => h('option', { value: k, selected: String(k) === String(as[name]) }, says)));
 
+/** Prints a tune. bars: the first and last measure of what's selected. */
+export function paper(tune, bars) {
+  const as = { ...last, cards: false, some: '', v: '', coded: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 };
+  const all = players(tune), toCode = codeOf(tune), choose = pick(as, () => it.make());
+  const kinds = [['Pages', false], ['Cards', true]].map(([label, is]) => [is, button(label, () => { as.cards = is; fill(); it.make(); })]);
+  const codeB = button('QR code', () => { as.coded = !as.coded; fill(); it.make(); });
+  const some = bars && choose('Which measures', 'some', [['', 'All of it'], ['yes', 'What’s selected']]);
+  const whose = all.length > 1 && choose('Whose part', 'v', [['', 'Every part'], ...all.map(({ v, name }) => [v, name])]);
+  const forPages = [choose('Size', 'size', SIZES), codeB];
+  const forCards = [choose('Measures on a card', 'per', [1, 2, 4].map((k) => [k, `${k} measure${k > 1 ? 's' : ''} a card`])), choose('Cards on a page', 'many', Object.keys(ON_A_PAGE).map((k) => [k, `${k} card${k > 1 ? 's' : ''} a page`])),
+    choose('Backs', 'back', [['', 'Blank backs'], ...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)).map(([k, says]) => [k, `Backs: ${says}`])])];
   function fill() {
     for (const [is, b] of kinds) b.setAttribute('aria-pressed', as.cards === is);
     for (const x of forPages) x.hidden = as.cards;
@@ -40,33 +76,54 @@ export function paper(tune, bars) {
     codeB.setAttribute('aria-pressed', as.coded);
     toCode.then((code) => { codeB.hidden = as.cards || !code; });
   }
-  async function draw() {
+  async function draw(host) {
     const whole = as.v === '' ? tune : partOf(pinned(tune), Number(as.v)), only = as.some ? bars : undefined;
     if (as.cards) await cards(host, pieces(pinned(whole), Number(as.per), only), Number(as.many), as.back);
     else await pages(host, only ? excerpt(pinned(whole), ...only) : whole, { size: Number(as.size), code: as.coded ? (await toCode)?.cloneNode(true) : null });
   }
-  /* One drawing at a time, the last that was asked for. */
-  async function make() {
-    const me = ++turn;
-    look.classList.add('wait');
-    await done.catch(() => {});
-    if (me !== turn) return;
-    done = draw();
-    try { await done; } catch (e) { console.error(e); if (me === turn) look.textContent = 'That couldn’t be drawn'; return; }
-    if (me !== turn) return;
-    look.replaceChildren(...[...host.children].map((page) => page.firstElementChild.cloneNode(true)));
-    if (!look.children.length) look.textContent = 'There’s nothing in it yet';
-    look.classList.remove('wait');
-  }
-  async function go() {
-    for (let was = null; was !== done;) { was = done; try { await was; } catch { return; } }
-    sent = true;
-    box.close();
-    print(tune.title || 'Tune');
-  }
-  document.body.append(box);
-  box.showModal();
-  goB.focus();
   fill();
-  make();
+  const it = box(draw, () => tune.title || 'Tune', h('span', {}, kinds.map(([, b]) => b)), some, whose, forPages, forCards);
+}
+
+const FEW = 8;                             // a list no longer than this needs no box to look through it
+/** Prints some of these tunes as a book: list is the records there are (store.js). They're in the order
+    they're chosen in, or from A to Z when all of them are at once. */
+export function paperBook(list) {
+  const as = { ...last, coded: false, each: false, contents: true }, made = new Map(), codes = new Map(), chosen = [];
+  const again = () => { fill(); it.make(); };
+  const called = (r) => r.tune.title || 'Untitled', sorted = [...list].sort((a, b) => called(a).localeCompare(called(b), undefined, { numeric: true, sensitivity: 'base' }));
+  let wait = 0;
+  const title = h('input', { type: 'text', placeholder: 'Title', 'aria-label': 'Title of the book', maxLength: 120, oninput: () => { clearTimeout(wait); wait = setTimeout(() => it.make(), 250); } });
+  const find = h('input', { type: 'search', placeholder: 'Find a tune', 'aria-label': 'Find a tune', hidden: list.length <= FEW, autocomplete: 'off', oninput: () => fill() });
+  const rows = sorted.map((r) => {
+    const at = h('span'), tick = h('input', { type: 'checkbox', onchange: () => { if (tick.checked) chosen.push(r); else chosen.splice(chosen.indexOf(r), 1); again(); } });
+    return { r, at, tick, el: h('li', {}, h('label', {}, tick, at, h('strong', {}, called(r)))) };
+  });
+  const allB = button('All', () => {
+    const shown = rows.filter((x) => !x.el.hidden).map((x) => x.r), more = shown.filter((r) => !chosen.includes(r));
+    if (more.length) chosen.push(...more); else for (const r of shown) chosen.splice(chosen.indexOf(r), 1);
+    again();
+  });
+  const toggles = [['contents', 'Contents'], ['each', 'A page each'], ['coded', 'QR codes']].map(([k, label]) => [k, button(label, () => { as[k] = !as[k]; again(); })]);
+  function fill() {
+    const found = finder(find.value);
+    for (const { r, at, tick, el } of rows) {
+      const k = chosen.indexOf(r);
+      el.hidden = !found(r.tune);
+      tick.checked = k >= 0;
+      at.textContent = k < 0 ? '' : k + 1;
+    }
+    for (const [k, b] of toggles) b.setAttribute('aria-pressed', as[k]);
+  }
+  async function draw(host) {
+    const some = [];
+    for (const { id, tune } of [...chosen]) {
+      if (as.coded && !codes.has(id)) codes.set(id, await codeOf(tune));
+      some.push({ id, tune, code: as.coded ? codes.get(id) : null });
+    }
+    await book(host, some, { title: title.value.trim(), contents: as.contents, each: as.each, size: Number(as.size), made });
+  }
+  const it = box(draw, () => title.value.trim() || 'Tunes', title, h('div', { class: 'ns-tunes' }, h('span', {}, find, allB), h('ul', {}, rows.map((x) => x.el))), pick(as, () => it.make())('Size', 'size', SIZES), h('span', {}, toggles.map(([, b]) => b)));
+  fill();
+  title.focus();
 }

@@ -6,7 +6,7 @@ import { drawLines } from './lines.js';
 import { excerpt, every, lastUsed, isRest } from './tune.js';
 import { staves, about, keyless } from './staves.js';
 import { WIDE, TALL } from './print.js';
-import { h } from './parts.js';
+import { h, drawn } from './parts.js';
 
 /** How many cards there can be on a page: how many across and down, and whether they're on their sides. */
 export const ON_A_PAGE = { 1: [1, 1, true], 2: [1, 2, false], 4: [2, 2, true], 8: [2, 4, false], 16: [4, 4, true] };
@@ -21,8 +21,6 @@ function bare(piece) {
   for (const { measures } of every(piece)) for (const { ev } of measures) for (const e of ev) for (const k of OF_NOTE) delete e[k];
   return piece;
 }
-const drawn = (name, has, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', name); for (const [k, v] of Object.entries(has)) el.setAttribute(k, v); el.append(...kids); return el; };
-
 /* What can be seen of it, to tell two that are the same. */
 const seen = (piece) => JSON.stringify([piece.key, every(piece).map((L, v) => [L.rhythm, L.clef, v, L.measures.map(({ ev, key }) => [key, ev.map(({ len, d, dots, tie, tup, p }) => [len, d, dots, !!tie, tup, L.rhythm ? !!p.length : p])])])]);
 

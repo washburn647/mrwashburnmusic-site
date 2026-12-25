@@ -1,5 +1,5 @@
 /* What Notation Station prints from its box (notation/paper.js): the pages, how big they are and for
-   whom, and a tune's measures as cards, with what's on their backs. */
+   whom; a tune's measures as cards, with what's on their backs; and a book of several tunes. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../notation/tune.js';
@@ -152,5 +152,60 @@ test('a rhythm’s cards are four beats, with no line; and a pickup goes with it
   await choose(p, 'Backs', 'ta');
   assert.deepEqual((await cards(p)).map((c) => c.said), ['', '', 'ti ta ti ti ta-a', 'ti ti ti ti ta']);
   assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.ns-print .vf-measure')].map((x) => [x.querySelectorAll(':scope > path').length, x.querySelectorAll(':scope > rect').length].join())), ['0,1', '0,1', '0,0', '0,1', '0,0', '0,1', '0,1', '0,0', '0,1', '0,0'], 'a barline between two, and none at the end');
+  await web.done(p);
+});
+
+test('a book: the tunes in the order they’re chosen, as many on a page as fit, with their pages listed first', async () => {
+  const p = await web.page({ viewport: { width: 1000, height: 760 } });
+  await p.goto(web.mock.base + '/404.html');
+  const store = (tunes) => p.evaluate(async (tunes) => { const s = (await import('/notation/store.js')).store('mwm-tunes'); for (const tune of tunes) await s.put({ id: crypto.randomUUID(), tune, created: Date.now() }); }, tunes);
+  const short = (title, k = 4) => { const t = T.newTune({ title, key: 0, measures: k }); fill(t, Array(k).fill('C5:96 E5:96').join(' ')); return t; };
+  await store([short('Solo')]);
+  await p.goto(web.mock.base + '/notation/#tunes');
+  await p.waitForSelector('.tile');
+  assert.equal(await p.locator('button:text-is("Print a book")').count(), 0, 'not with one');
+  await store(['Tune 10', 'Tune 9', 'Alpha', 'Beta', 'Gamma', 'Delta', ''].map((title) => short(title)));
+  await store([short('Long', 80)]);
+  await p.reload();
+  await p.click('button:text-is("Print a book")');
+  await p.waitForFunction(() => document.querySelector('.ns-pages:not(.wait)')?.textContent === 'There’s nothing in it yet');
+  const names = () => p.$$eval('.ns-tunes li:not([hidden]) strong', (l) => l.map((x) => x.textContent).join(', '));
+  assert.equal(await names(), 'Alpha, Beta, Delta, Gamma, Long, Solo, Tune 9, Tune 10, Untitled');
+  // Each page as what's written on it, but for the tempos.
+  const pages = async () => { await ready(p); return p.$$eval('.ns-print > div', (l) => l.map((x) => [...x.querySelectorAll('text')].map((y) => y.textContent).filter((y) => y !== ' = 100').join('|'))); };
+  const add = (name) => p.click(`.ns-tunes label:has(strong:text-is("${name}"))`);
+  await add('Tune 9'); await add('Alpha');
+  await p.fill('[aria-label="Title of the book"]', 'Our Tunes');
+  await p.waitForFunction(() => document.querySelector('.ns-pages')?.textContent.startsWith('Our Tunes'));
+  let [front, ...rest] = await pages();
+  assert.deepEqual([front, rest.length, rest[0]], ['Our Tunes|Tune 9|1|Alpha|1', 1, 'Tune 9|Alpha']);
+  // One that isn't short goes on pages of its own, and what's after it under its last one, if there's room.
+  await add('Long'); await add('Beta');
+  await p.waitForFunction(() => document.querySelectorAll('.ns-print > div').length > 3);
+  [front, ...rest] = await pages();
+  assert.match(front, /^Our Tunes\|Tune 9\|1\|Alpha\|1\|Long\|2\|Beta\|[34]$/);
+  assert.ok(rest[1].endsWith('|Long|2') && rest.at(-1).endsWith(`|${rest.length}`), rest.join(' / '));
+  assert.deepEqual(await p.$$eval('.ns-tunes :checked + span', (l) => l.map((x) => x.textContent).join()), '2,4,3,1');
+  // All adds the others from A to Z; those found, when he's looking for some.
+  await add('Long');
+  await p.fill('.ns-tunes [type="search"]', 'tune');
+  assert.equal(await names(), 'Tune 9, Tune 10');
+  await p.click('.ns-tunes button:text-is("All")');
+  await p.fill('.ns-tunes [type="search"]', '');
+  await p.click('.ns-printing button:text-is("A page each")');
+  await p.waitForFunction(() => document.querySelectorAll('.ns-print > div').length === 5);
+  assert.deepEqual(await pages(), ['Our Tunes|Tune 9|1|Alpha|2|Beta|3|Tune 10|4', 'Tune 9|1', 'Alpha|2', 'Beta|3', 'Tune 10|4']);
+  await p.click('.ns-tunes button:text-is("All")');
+  await p.click('.ns-printing button:text-is("Contents")');
+  await p.fill('[aria-label="Title of the book"]', '');
+  await p.click('.ns-printing button:text-is("QR codes")');
+  await p.waitForFunction(() => document.querySelectorAll('.ns-print svg svg svg').length === 9 && document.querySelectorAll('.ns-print > div').length > 9);
+  const all = await pages();
+  assert.deepEqual([all[0], all[3], all[4]], ['Tune 9|1', 'Tune 10|4', 'Delta|5']);
+  assert.ok(!all.some((x) => x.includes('Untitled')), 'and one with no title isn’t given one');
+  await p.evaluate(() => { window.print = () => { window.sent = document.title; }; });
+  await p.click('.ns-printing .primary');
+  await p.waitForFunction(() => window.sent);
+  assert.equal(await p.evaluate(() => window.sent), 'Tunes');
   await web.done(p);
 });

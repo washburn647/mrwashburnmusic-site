@@ -13,6 +13,7 @@ import { store } from './store.js';
 import { unpack } from './link.js';
 import { openFiles, openPasted, welcome, KINDS } from './open.js';
 import { finds } from './find.js';
+import { paperBook } from './paper.js';
 
 const main = document.getElementById('main');
 const tunes = store('mwm-tunes');
@@ -44,6 +45,7 @@ function list(all, said = '') {
   const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
   main.replaceChildren(news, find, tiles,
     h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC'),
+      all.length > 1 && h('button', { type: 'button', onclick: () => paperBook(all) }, 'Print a book'),
       all.length > 0 && h('p', {}, 'Your tunes are only on this device. Share one to have a link that keeps a copy.')));
 }
 

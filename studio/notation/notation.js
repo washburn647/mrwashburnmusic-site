@@ -11,6 +11,7 @@ import { inShort, newRhythm } from '/notation/staves.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import { finds } from '/notation/find.js';
 import { mini } from '/notation/mini.js';
+import { paperBook } from '/notation/paper.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
@@ -50,6 +51,7 @@ function list(all) {
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC'),
+      all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),

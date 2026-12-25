@@ -14,6 +14,14 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** The same for something that's drawn, with only what's set on it (has) and what's in it. */
+export function drawn(name, has, ...kids) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k, v] of Object.entries(has)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+
 /** What this device remembers for the editor (nothing, in a private window). */
 export const remember = (name, value) => { try { localStorage.setItem(name, value); } catch { /* private window */ } };
 export const recall = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
