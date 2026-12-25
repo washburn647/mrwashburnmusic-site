@@ -8,6 +8,7 @@ import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
 import { newTune } from '/notation/tune.js';
 import { inShort, newRhythm } from '/notation/staves.js';
+import { pickStart, copyOf } from '/notation/starts.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import { finds } from '/notation/find.js';
 import { mini } from '/notation/mini.js';
@@ -46,12 +47,14 @@ function list(all) {
   const ul = h('ul', { class: 'nt-list' });
   const row = ({ r, at }) => h('li', { dataset: { id: r.id } },
     h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled'), at.from ? mini(r.tune, at) : '', h('small', {}, inShort(r.tune))),
+    h('button', { 'aria-label': `Make a copy of ${r.tune.title || 'Untitled'}`, onclick: () => start(copyOf(r.tune)) }, 'Copy'),
     confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(
     h('div', { class: 'bar' }, h('h1', { class: 'grow' }, 'Notation Station'), cloud,
       h('button', { onclick: () => file.click() }, 'Open MusicXML or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
+      h('button', { onclick: async () => { const got = await pickStart(all.map((r) => r.tune)); if (got) start(got.tune); } }, 'New score'),
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),

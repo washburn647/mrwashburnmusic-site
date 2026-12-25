@@ -75,7 +75,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
   speed and print. `big.js` puts that over the whole screen, and `cover.js` covers up measures there.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
-  copied, on both pages. `search.js`: what finds a tune, and `find.js`, its box over both lists.
+  copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
+  `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
 
 ## Keys
@@ -190,6 +191,14 @@ in Share.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
   knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
   and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
+
+## A new score
+
+**New score**, beside New tune and New rhythm, has the staves ready for a piano, a guitar with its tab, a
+choir, Orff instruments, a band and others (`STARTS`), each with its clef, name and sound. At `/notation/` each
+has an address (`#new-orff`). When some of their own tunes are for other players than those, they come first:
+"Like Winter Song" has the same staves, key, time and tempo, with nothing on them. A tune can be copied whole,
+too, from its place on the list.
 
 ## Finding a tune
 
@@ -472,6 +481,6 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-abc`, `-search`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and
-`-tools.test.mjs`;
+`-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-abc`, `-search`, `-starts`, `-print`, `-playin`, `-public`,
+`-task`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

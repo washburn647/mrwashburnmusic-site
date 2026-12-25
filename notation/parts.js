@@ -64,6 +64,19 @@ export function menus(root, list, stay = []) {
   return () => { const open = list.filter((x) => x.open); for (const x of open) x.open = false; return open.length > 0; };
 }
 
+/** A box with something in it, over the page: resolves with what's chosen (choose(what)), or null. */
+export function box(name, build, long) {
+  return new Promise((done) => {
+    let got = null;
+    const el = h('dialog', { class: `ns-pick${long ? ' long' : ''}`, 'aria-label': name, onclick: (e) => { if (e.target === el) el.close(); }, onclose: () => { el.remove(); done(got); } });
+    el.append(...build((what) => { got = what; el.close(); }), h('button', { type: 'button', class: 'ns-x', 'aria-label': 'Close', onclick: () => el.close() }, '×'));
+    document.body.append(el);
+    el.showModal();
+    // A keyboard would come up over the list on a phone or tablet, before anyone has looked at it.
+    if (long && matchMedia('(pointer: coarse)').matches) document.activeElement?.blur();
+  });
+}
+
 /* ---- Pictures for the buttons ---- */
 export function svg(box, body) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -109,6 +122,8 @@ export function figure(ev, beams, names) {
 export const TIE = '<path d="M4 12q12 11 24 0q-12 7-24 0z"/><ellipse cx="4" cy="7" rx="4" ry="3"/><ellipse cx="28" cy="7" rx="4" ry="3"/>';
 export const TRIPLET = '<path d="M3 13V8h9M20 8h9v5" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="16" y="13" text-anchor="middle" font-size="13" font-weight="600">3</text><ellipse cx="5" cy="29" rx="4" ry="3"/><ellipse cx="16" cy="29" rx="4" ry="3"/><ellipse cx="27" cy="29" rx="4" ry="3"/><path d="M8 17h1.4v12H8zM19 17h1.4v12H19zM30 17h1.4v12H30z"/>';
 export const REST = RESTS[48];
+/* Two pages, one over the other: a copy. */
+export const TWO = '<path d="M7 2.5h8.5a2 2 0 0 1 2 2V13M4.5 6h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
 export const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
 export const DOUBLE = '<path d="M8.5 4h1.8v24H8.5zM13.7 4h1.8v24h-1.8z"/>';
 /* Play the last measure again: the sign for it in a part. */

@@ -166,7 +166,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
   assert.equal(await p.inputValue('.ns-title'), 'From a file');
   await p.click('text=My tunes');
   await p.waitForSelector('.tile');
-  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'New rhythm', 'From a file', 'Untitled']);
+  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'New rhythm', 'New score', 'From a file', 'Untitled']);
   await p.setInputFiles('input[type=file]', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await p.waitForSelector('.news:has-text("Couldn’t open x.txt")');
   assert.equal((await mine(p)).length, 2);

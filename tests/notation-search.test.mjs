@@ -84,7 +84,7 @@ test('the public list: a box once there are nine, with the notes that were found
   await p.waitForSelector('.find');
   assert.deepEqual([await p.inputValue('.find'), await shown()], ['baker', 'Angeline the Baker']);
   await p.fill('.find', '');
-  assert.equal(await p.locator('.tile.new').count(), 2);
+  assert.equal(await p.locator('.tile.new').count(), 3);
   // One that's deleted is gone from what it looks through. With two gone there are only eight, and no box.
   for (const name of ['Tune 1', 'Tune 2']) {
     await p.click(`[aria-label="Delete ${name}"]`);

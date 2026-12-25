@@ -1,15 +1,16 @@
 /* Notation Station for everyone (/notation/): a visitor's own tunes, kept on this device and
-   nowhere else; the editor on one of them (#<id>) or on a new one (#new, #rhythm), with only its
+   nowhere else; the editor on one of them (#<id>) or on a new one (#new, #rhythm, or #new-piano and the rest of starts.js), with only its
    first tools out until they ask for more; and a tune someone shared, which is all in its link
    (#t=…, link.js), or an activity (task.js), which opens on a copy to write in. The first time
    there's no list to see, so it opens on an empty tune, which is kept once there's something in it. */
-import { h } from './parts.js';
+import { h, svg, TWO } from './parts.js';
 import { editor } from './editor.js';
 import { view } from './view.js';
 import { present } from './big.js';
 import { mini } from './mini.js';
 import { newTune } from './tune.js';
 import { inShort, newRhythm } from './staves.js';
+import { STARTS, startFor, pickStart, copyOf } from './starts.js';
 import { begun, sized } from './task.js';
 import { store } from './store.js';
 import { unpack, split, forPlayer } from './link.js';
@@ -35,7 +36,9 @@ const tiler = (all, news) => (r, at, name = r.tune.title || 'Untitled', about = 
     li.remove();
     news.replaceChildren(`Deleted ${name} `, h('button', { type: 'button', onclick: async () => { await tunes.putAsIs(r); route(); } }, 'Undo'));
   };
+  const again = async () => { const { id, u, updated, ...rec } = r, copy = { ...rec, id: crypto.randomUUID(), tune: copyOf(r.tune), created: Date.now() }; await tunes.put(copy); location.hash = copy.id; };
   const li = h('li', {}, h('a', { class: 'tile', href: `#${r.id}` }, mini(r.tune, at), h('strong', {}, name), h('small', {}, about)),
+    h('button', { type: 'button', class: 'again', title: 'Make a copy', 'aria-label': `Make a copy of ${name}`, onclick: again }, svg('0 0 20 20', TWO)),
     h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: remove }, '×'));
   return li;
 };
@@ -46,7 +49,8 @@ function list(all, said = '') {
   called();
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
   const news = h('p', { class: 'news', role: 'status' }, said), tile = tiler(all, news);
-  const begin = h('li', { class: 'begin' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'));
+  const score = async () => { const got = await pickStart(all.map((r) => r.tune)); if (got?.k) location.hash = `new-${got.k}`; else if (got) keep(got.tune); };
+  const begin = h('li', { class: 'begin' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'), plus(score, 'New score'));
   const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
   main.replaceChildren(news, find, tiles,
     h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC or links'),
@@ -135,10 +139,10 @@ async function route() {
     if (me !== turn) return;
     if (tune) { if (tune.task) activity(tune, from, some); else shared(tune, packed, who); return; }
   }
-  const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at);
+  const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at), [, start] = at.match(/^new-(\w+)$/) || [];
   if (me !== turn) return;
   if (rec) edit(rec);
-  else if (at === 'new' || at === 'rhythm' || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: at === 'rhythm' ? newRhythm() : newTune({ key: 0 }), created: Date.now() }, true);
+  else if (at === 'new' || at === 'rhythm' || Object.hasOwn(STARTS, start) || (!at && !all.length)) edit({ id: crypto.randomUUID(), tune: start ? startFor(start) : at === 'rhythm' ? newRhythm() : newTune({ key: 0 }), created: Date.now() }, true);
   else { list(all, at.startsWith('t=') ? 'That link can’t be opened. Part of it may be missing, so ask for it again.' : told); told = ''; }
 }
 

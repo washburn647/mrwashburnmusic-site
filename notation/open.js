@@ -7,7 +7,7 @@ import { fromABC, tunesIn } from './abc.js';
 import { unpack } from './link.js';
 import { inShort } from './staves.js';
 import { paperBook } from './paper.js';
-import { h } from './parts.js';
+import { h, box } from './parts.js';
 
 /** What a file box takes. */
 export const KINDS = '.musicxml,.xml,.mxl,.abc,.txt';
@@ -35,18 +35,6 @@ async function inside(file) {
   return [{ title: name, about: '', read: reading(() => fromXML(doc)) }];
 }
 
-/* A box with something in it, over the page: resolves with what's chosen (choose(what)), or null. */
-function box(name, build, long) {
-  return new Promise((done) => {
-    let got = null;
-    const el = h('dialog', { class: `ns-pick${long ? ' long' : ''}`, 'aria-label': name, onclick: (e) => { if (e.target === el) el.close(); }, onclose: () => { el.remove(); done(got); } });
-    el.append(...build((what) => { got = what; el.close(); }), h('button', { type: 'button', class: 'ns-x', 'aria-label': 'Close', onclick: () => el.close() }, '×'));
-    document.body.append(el);
-    el.showModal();
-    // A keyboard would come up over the list on a phone or tablet, before anyone has looked at it.
-    if (long && matchMedia('(pointer: coarse)').matches) document.activeElement?.blur();
-  });
-}
 /* Which of a book's tunes: a list of them, with a search for more than fit in it. Those from links can be
    printed there and then, without keeping any. */
 const long = (list) => list.length > 10;
