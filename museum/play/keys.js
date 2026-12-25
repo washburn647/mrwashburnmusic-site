@@ -1,4 +1,4 @@
-/* Keyboards and mallet bars: piano, organ, glockenspiel, xylophone, marimba.
+/* Keyboards and mallet bars: piano, harpsichord, organ, glockenspiel, xylophone, marimba.
    A map of the whole range sits on top; drag it to move along the keyboard.
    Slide a finger across the keys for a glissando. Nearer the front of a key (or the middle of
    a bar) plays louder. On a computer, the letter keys play (A is C, W is C♯, ...), Z and X move
@@ -10,7 +10,9 @@
    is wide; black keys a little over half as wide and two thirds as long, leaning the way they
    do), and when there is room above them, you look inside: a grand piano's strings, hammers
    and dampers (the strings ring while a key or the pedal holds the damper up), or an organ's
-   pipes. The strings and pipes play too. Mallet bars shorten from low to high, on rails
+   pipes. A harpsichord has one string to a note, plucked by a quill in a little wooden jack
+   that hops up when its key goes down, just as loud however hard the key is pressed; its lute
+   stop slides soft leather against the strings. The strings and pipes play too. Mallet bars shorten from low to high, on rails
    through the points where a bar doesn't move, over resonator tubes on a marimba and a
    xylophone; a glockenspiel's steel bars sit in a felt-lined case. */
 
@@ -31,11 +33,14 @@ const whitesBelow = (n) => Math.floor(n / 12) * 7 + WB[((n % 12) + 12) % 12];
 
 const LOOKS = {
   piano: { natural: '#FBF9F4', sharp: '#151312', felt: '#7A1F23', mini: '#E9E4D8' },
+  harpsichord: { natural: '#2B221C', sharp: '#F1E7D0', felt: '#7E2A24', mini: '#4A3B30', miniSharp: '#F1E7D0', dark: true },
   organ: { natural: '#F2EAD6', sharp: '#1F1511', felt: '#3B5E48', mini: '#EFE6CF', held: true },
   glock: { bars: true, metal: true, ratio: 0.52, maxLen: 5.2, mallet: 'brass', mini: '#CDD4DA' },
   xylo: { bars: true, wood: 'padauk', ratio: 0.5, maxLen: 8.5, res: 0.17, tubes: 'silver', tube: 0.6, mallet: 'rubber', mini: '#C8683A' },
   marimba: { bars: true, wood: 'honduras', ratio: 0.46, maxLen: 7.4, res: 0.27, tubes: 'bronze', tube: 0.78, mallet: 'yarn', mini: '#8E4628' },
 };
+
+const ROSE = 17;      // the white key a harpsichord's rose stands behind
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -43,6 +48,8 @@ export async function mount(stage, ex, kit) {
   const o = ex.opts;
   const look = LOOKS[o.look];
   const inst = await pitched(o.sound, o.lo, o.hi);
+  let lute = null;             // the harpsichord's lute stop, while it is on
+  const harpsichord = o.look === 'harpsichord';
   const whites = [];
   for (let m = o.lo; m <= o.hi; m++) if (!isBlack(m)) whites.push(m);
   const W0 = whitesBelow(whites[0]);
@@ -111,10 +118,10 @@ export async function mount(stage, ex, kit) {
       I, pinH, yC, Smax, dA, dH,
       // the far end of note m's ringing length, and how far the strings lean (overstrung bass)
       bridge: (m) => yC - Math.max(34, Smax * Math.pow(2, -(m - 52) / 14)),
-      slant: (m) => (m <= 42 ? 0.36 : 0),
+      slant: (m) => (!harpsichord && m <= 42 ? 0.36 : 0),
     };
   }
-  const strings = (m) => (m < 29 ? 1 : m <= 42 ? 2 : 3);
+  const strings = (m) => (harpsichord || m < 29 ? 1 : m <= 42 ? 2 : 3);
   const wound = (m) => m <= 42;
   const dampered = (m) => m <= 88;
 
@@ -195,6 +202,9 @@ export async function mount(stage, ex, kit) {
       // A held note: the steady part of the sample loops for as long as the key is down.
       voice = inst.sustain({ attack: 0.02, release: 0.08 });
       voice.start(midi, 0.55);
+    } else if (harpsichord) {
+      // a quill plucks the string the same way every time
+      voice = (lute || inst).play(midi, { vol: 0.62 });
     } else {
       // vel also picks the piano's samples recorded at that strength: soft notes sound soft.
       voice = inst.play(midi, { vol, vel });
@@ -204,6 +214,7 @@ export async function mount(stage, ex, kit) {
     down.set(midi, entry);
     lit.set(midi, performance.now());
     if (o.look === 'piano') ring.set(midi, 2 + 4 * vel);
+    if (harpsichord) ring.set(midi, lute ? 2.4 : 4.5);
     last = midi;
     kit.note(midi, 'fresh');
     s.animate(look.bars ? 700 : 160);
@@ -292,6 +303,7 @@ export async function mount(stage, ex, kit) {
     then = now;
     if (look.bars) drawMallets(g, s, now);
     else if (o.look === 'organ') drawOrgan(g, s, now);
+    else if (harpsichord) drawHarpsichord(g, s, now, dt);
     else drawPiano(g, s, now, dt);
     drawMap(g, s);
   }
@@ -309,7 +321,7 @@ export async function mount(stage, ex, kit) {
     });
     whites.forEach((m, i) => {
       if (!isBlack(m + 1) || m + 1 > o.hi) return;
-      g.fillStyle = pressed(m + 1) ? '#D9B26F' : look.bars ? tint(look.mini, -0.35) : '#1D1A18';
+      g.fillStyle = pressed(m + 1) ? '#D9B26F' : look.bars ? tint(look.mini, -0.35) : look.miniSharp || '#1D1A18';
       if (look.bars) g.fillRect(pad + (i + 0.72) * sw, 10, sw * 0.56, (STRIP - 10) * 0.45);
       else g.fillRect(pad + (i + BOFF[(m + 1) % 12] - 0.29) * sw, 10, sw * 0.58, (STRIP - 10) * 0.6);
     });
@@ -475,6 +487,271 @@ export async function mount(stage, ex, kit) {
     c.stroke();
   }
 
+  /* ---------- harpsichord ---------- */
+
+  function drawHarpsichord(g, s, now, dt) {
+    const G = kbd(s);
+    put(g, s, layer(s, 'harpsichord', `${first}`, (c) => paintHarpsichord(c, s, G)));
+    if (G.room) drawJacks(g, s, G, now, dt);
+    else ring.clear();
+    drawKeys(g, s, G, now);
+  }
+
+  /* Where a harpsichord's parts are: the gap the jacks stand in, just past the nut, and the
+     rail over them that stops them hopping out. */
+  function jackAt(G) {
+    const P = inside(G);
+    const h = clamp(P.I * 0.1, 12, 26);
+    const y = P.yC - clamp(P.I * 0.05, 6, 14) - h;       // the top of the gap
+    return { P, y, h, rail: clamp(P.I * 0.085, 10, 24) };
+  }
+
+  /* What stays still: the painted case, the soundboard with its flowers and its rose, the
+     bridge, the plank the tuning pins stand in, and the nut. */
+  function paintHarpsichord(c, s, G) {
+    c.fillStyle = '#17120D';
+    c.fillRect(0, 0, s.W, s.H);
+    if (!G.room) return;
+    const { P, y: jy, h: jh } = jackAt(G);
+    const { yC } = P;
+    const side = clamp(P.I * 0.07, 12, 22);
+    const xs = [];
+    for (let u = -4; u <= s.W + 8; u += 4) xs.push([u, P.bridge(noteAtX(first + (u - G.pad) / G.kw))]);
+    const along = (dy, back = false, join = back) => {
+      (back ? [...xs].reverse() : xs).forEach(([u, y], i) => (i || join ? c.lineTo(u, y + dy) : c.moveTo(u, y + dy)));
+    };
+    // the soundboard
+    c.save();
+    c.beginPath();
+    c.moveTo(-4, yC);
+    along(-side * 1.6, false, true);
+    c.lineTo(s.W + 8, yC);
+    c.closePath();
+    c.clip();
+    c.fillStyle = wood(c, 'spruce', { angle: 90, x: -first * G.kw, scale: 1.1 });
+    c.fillRect(0, 0, s.W, s.H);
+    c.fillStyle = 'rgba(214,168,96,.16)';
+    c.fillRect(0, 0, s.W, s.H);
+    // painted on it, as the Flemish makers did: sprigs of flowers, each where it belongs along
+    // the keyboard, and a gilded rose
+    const mid = (m) => (P.bridge(m) + jy) / 2;
+    const size = clamp(P.I * 0.055, 7, 20);
+    for (let k = Math.floor(first) - 3; k < first + count + 3; k++) {
+      const r = rand(k * 37 + 911);
+      const m = noteAtX(k + 0.5);
+      const top = Math.max(G.top, P.bridge(m) + 8);
+      const depth = jy - top;
+      if (depth < size * 2.4) continue;
+      if (k === ROSE) { gildedRose(c, ux(G, k + 0.5), clamp(mid(m), G.top + size * 2.6, jy - size * 2.4), Math.min(size * 2, depth * 0.36)); continue; }
+      if (Math.abs(k - ROSE) < 2) continue;
+      if (k % 2 === 0) sprig(c, ux(G, k + 0.2 + r() * 0.6), top + size + r() * Math.max(1, depth - size * 2), size * (0.75 + r() * 0.4), r);
+    }
+    c.fillStyle = 'rgba(60,34,8,.12)';
+    c.fillRect(0, 0, s.W, s.H);
+    c.restore();
+    // the curved side of the case: green outside, a gold line, bare wood within
+    for (const [dy, w, color] of [[-side * 1.6 - 5, 15, '#1F4235'], [-side * 1.6 - 1, 2, '#D9B25C'], [-side * 1.6 + 5, 5, '#A8743E']]) {
+      c.beginPath();
+      along(dy);
+      c.lineWidth = w;
+      c.strokeStyle = color;
+      c.stroke();
+    }
+    // the bridge
+    c.save();
+    c.beginPath();
+    along(2.5);
+    along(-3.5, true);
+    c.closePath();
+    c.shadowColor = 'rgba(0,0,0,.45)';
+    c.shadowBlur = 4;
+    c.shadowOffsetY = 2;
+    c.fillStyle = '#7A4A22';
+    c.fill();
+    c.restore();
+    // the plank the tuning pins stand in, and the nut the strings start to ring at
+    c.fillStyle = wood(c, 'oak', { x: -first * G.kw, y: yC, scale: 0.7 });
+    c.fillRect(0, jy + jh + 2, s.W, G.yF - jy - jh);
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    c.fillRect(0, yC + 3, s.W, 2);
+    c.fillStyle = '#8A5528';
+    c.fillRect(0, yC - 3, s.W, 6);
+    c.fillStyle = 'rgba(255,230,180,.45)';
+    c.fillRect(0, yC - 3, s.W, 1.2);
+    // the gap the jacks stand in
+    c.fillStyle = '#120C07';
+    c.fillRect(0, jy, s.W, jh + 2);
+    const pr = clamp(G.sp * 0.08, 1.7, 3);
+    for (const m of notesShowing(G)) {
+      const x = ux(G, sx(m));
+      pin(c, x, pinY(G, P, m), pr, 'steel');
+      pin(c, x, P.bridge(m) - side, Math.max(1.2, pr * 0.7), 'brass');
+    }
+    const sh = c.createLinearGradient(0, G.yF - 10, 0, G.yF);
+    sh.addColorStop(0, 'rgba(0,0,0,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,.4)');
+    c.fillStyle = sh;
+    c.fillRect(0, G.yF - 10, s.W, 10);
+  }
+
+  const pinY = (G, P, m) => G.yF - P.pinH * (m % 2 ? 0.62 : 0.34);
+  function notesShowing(G) {
+    const out = [];
+    for (let m = Math.max(o.lo, Math.floor(noteAtX(first - 1))); m <= Math.min(o.hi, Math.ceil(noteAtX(first + count + 1))); m++) out.push(m);
+    return out;
+  }
+
+  /* A painted sprig: a curling stem, two leaves and a tulip or a daisy. */
+  function sprig(c, x, y, z, r) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((r() - 0.5) * 1.2);
+    c.lineCap = 'round';
+    c.strokeStyle = '#4F6B3A';
+    c.lineWidth = Math.max(0.8, z * 0.09);
+    c.beginPath();
+    c.moveTo(0, z);
+    c.quadraticCurveTo(z * 0.35, z * 0.3, 0, -z * 0.3);
+    c.stroke();
+    c.fillStyle = '#5F7F45';
+    for (const k of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(k * z * 0.35 + z * 0.12, z * 0.42, z * 0.32, z * 0.12, k * -0.6, 0, Math.PI * 2);
+      c.fill();
+    }
+    const color = ['#B8402E', '#3F5F92', '#D08A2C', '#9A4A72'][Math.floor(r() * 4)];
+    c.fillStyle = color;
+    if (r() < 0.5) {
+      c.beginPath();
+      c.moveTo(-z * 0.3, -z * 0.85);
+      c.quadraticCurveTo(-z * 0.42, -z * 0.2, 0, -z * 0.2);
+      c.quadraticCurveTo(z * 0.42, -z * 0.2, z * 0.3, -z * 0.85);
+      c.lineTo(z * 0.12, -z * 0.6);
+      c.lineTo(0, -z * 0.92);
+      c.lineTo(-z * 0.12, -z * 0.6);
+      c.closePath();
+      c.fill();
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        c.beginPath();
+        c.arc(Math.cos(a) * z * 0.24, -z * 0.5 + Math.sin(a) * z * 0.24, z * 0.17, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = '#F0CE6A';
+      c.beginPath();
+      c.arc(0, -z * 0.5, z * 0.14, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  /* The maker's rose: a hole in the soundboard filled with gilded tracery, in a wreath. */
+  function gildedRose(c, x, y, z) {
+    const ringAt = (n, d, fn) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fn(x + Math.cos(a) * d, y + Math.sin(a) * d, a); } };
+    ringAt(18, z * 1.24, (px, py, a) => {
+      c.fillStyle = '#5F7F45';
+      c.beginPath();
+      c.ellipse(px, py, z * 0.2, z * 0.08, a + 1.1, 0, Math.PI * 2);
+      c.fill();
+    });
+    ringAt(6, z * 1.24, (px, py) => { c.fillStyle = '#B8402E'; c.beginPath(); c.arc(px, py, z * 0.12, 0, Math.PI * 2); c.fill(); });
+    c.fillStyle = '#1C1008';
+    c.beginPath();
+    c.arc(x, y, z, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = metal(c, 'gold', x - z, y - z, x + z, y + z);
+    c.lineWidth = z * 0.13;
+    c.beginPath();
+    c.arc(x, y, z * 0.94, 0, Math.PI * 2);
+    c.stroke();
+    c.lineWidth = z * 0.07;
+    ringAt(8, z * 0.48, (px, py) => { c.beginPath(); c.arc(px, py, z * 0.37, 0, Math.PI * 2); c.stroke(); });
+    c.beginPath();
+    c.arc(x, y, z * 0.2, 0, Math.PI * 2);
+    c.stroke();
+  }
+
+  /* The moving parts: the strings, the jacks beside them (each hops up past its string as its
+     key goes down, plucking it, and drops its damper back on when the key comes up), the rail
+     over the jacks, and the lute stop's row of leather pads. */
+  function drawJacks(g, s, G, now, dt) {
+    const { P, y: jy, h: jh, rail } = jackAt(G);
+    const { yC } = P;
+    const side = clamp(P.I * 0.07, 12, 22);
+    for (const [m, a] of ring) {
+      const left = a * Math.exp(-dt / (pressed(m) ? (lute ? 320 : 900) : 60));
+      if (left < 0.15) ring.delete(m); else ring.set(m, left);
+    }
+    if (ring.size) s.animate(60);
+    const list = notesShowing(G);
+    g.save();
+    g.beginPath();
+    g.rect(0, G.top - 6, s.W, G.yF - G.top + 6);
+    g.clip();
+    for (const m of list) {
+      const x = ux(G, sx(m));
+      const y0 = pinY(G, P, m);
+      const bY = P.bridge(m);
+      const yEnd = Math.max(G.top - 20, bY - side);
+      const amp = ring.get(m) || 0;
+      string(g, x, y0, x, yEnd, {
+        width: clamp(1.7 - (m - 29) / 60, 0.8, 1.7),
+        color: m < 53 ? '#DDB45C' : '#D9DEE2',          // brass below, iron above
+        amp, glow: amp > 0.2 ? 1 : 0, t: now, freq: 1 + (m % 5) * 0.13,
+        from: (y0 - yC) / (y0 - yEnd),
+        to: Math.min(1, (y0 - Math.max(bY, G.top - 20)) / (y0 - yEnd)),
+      });
+    }
+    // the jacks
+    const w = clamp(G.sp * 0.3, 4, 13);
+    for (const m of list) {
+      const x = ux(G, sx(m)) + clamp(G.sp * 0.27, 4, 12);
+      const up = pressed(m) ? 1 : 0;
+      const hop = up * jh * 0.32;
+      const top = jy + jh * 0.22 - hop;
+      if (up) {
+        g.fillStyle = 'rgba(0,0,0,.35)';
+        rr(g, x - w / 2 + 3, top + 5, w, jh * 0.62, 1.5);
+        g.fill();
+      }
+      g.fillStyle = up ? '#F3DDB0' : '#CFA66C';
+      rr(g, x - w / 2, top, w, jh * 0.62, 1.5);
+      g.fill();
+      g.fillStyle = 'rgba(70,40,10,.45)';
+      g.fillRect(x - 0.6, top + 2, 1.2, jh * 0.4);
+      // its damper: a scrap of red felt, on the string until the jack goes up
+      g.fillStyle = '#B23A30';
+      g.fillRect(x - w / 2 - clamp(G.sp * 0.12, 2, 5), top + 1, clamp(G.sp * 0.16, 3, 6), jh * 0.2);
+      // the quill
+      g.fillStyle = '#F7F2E4';
+      g.fillRect(x - w / 2 - clamp(G.sp * 0.14, 2, 6), top + jh * 0.38, clamp(G.sp * 0.18, 3, 7), Math.max(1.4, jh * 0.08));
+    }
+    // the rail
+    const ry = jy - rail * 0.9;
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    g.fillRect(0, ry + 3, s.W, rail);
+    const rg = g.createLinearGradient(0, ry, 0, ry + rail);
+    rg.addColorStop(0, '#4A7A66');
+    rg.addColorStop(0.2, '#2B5444');
+    rg.addColorStop(1, '#183328');
+    g.fillStyle = rg;
+    g.fillRect(0, ry, s.W, rail);
+    g.fillStyle = '#D9B25C';
+    g.fillRect(0, ry + rail * 0.2, s.W, 1.2);
+    g.fillRect(0, ry + rail * 0.76, s.W, 1.2);
+    // the lute stop: leather pads that slide up against the strings by the nut
+    const pw = clamp(G.sp * 0.26, 3, 9);
+    for (const m of list) {
+      const x = ux(G, sx(m)) - pw * (lute ? 0.55 : 1.35);
+      g.fillStyle = 'rgba(0,0,0,.3)';
+      g.fillRect(x - pw / 2 + 1, yC - 7, pw, 8);
+      g.fillStyle = lute ? '#E9D3A6' : '#B79A6A';
+      g.fillRect(x - pw / 2, yC - 9, pw, 8);
+    }
+    g.restore();
+  }
+
   /* Each string showing: its note, its x at the capo bar, and which of the note's strings. */
   function eachString(G, fn) {
     const lo = Math.max(o.lo, Math.floor(noteAtX(first - 1.5)) - 4);
@@ -602,9 +879,15 @@ export async function mount(stage, ex, kit) {
       const k = dn ? 1.5 : 0;               // a key held down sinks a little
       const body = len - (dn ? fh * 0.35 : fh);
       const gr = g.createLinearGradient(0, y0, 0, y0 + body);
-      gr.addColorStop(0, dn ? '#BEB6A6' : tint(look.natural, -0.1));
-      gr.addColorStop(0.06, dn ? '#DCD5C7' : look.natural);
-      gr.addColorStop(1, dn ? '#E9E3D7' : tint(look.natural, -0.03));
+      if (look.dark) {
+        gr.addColorStop(0, '#15100C');
+        gr.addColorStop(0.06, dn ? tint(look.natural, -0.25) : look.natural);
+        gr.addColorStop(1, dn ? look.natural : tint(look.natural, 0.09));
+      } else {
+        gr.addColorStop(0, dn ? '#BEB6A6' : tint(look.natural, -0.1));
+        gr.addColorStop(0.06, dn ? '#DCD5C7' : look.natural);
+        gr.addColorStop(1, dn ? '#E9E3D7' : tint(look.natural, -0.03));
+      }
       g.fillStyle = gr;
       g.beginPath();
       keyPath(g, x + 0.75, y0, kw - 1.5, body + k, 3);
@@ -614,7 +897,7 @@ export async function mount(stage, ex, kit) {
         g.fill();
       }
       // light down its left side, shade down its right
-      g.fillStyle = 'rgba(255,255,255,.7)';
+      g.fillStyle = look.dark ? 'rgba(255,240,220,.22)' : 'rgba(255,255,255,.7)';
       g.fillRect(x + 1, y0, 1, body + k - 3);
       g.fillStyle = 'rgba(0,0,0,.07)';
       g.fillRect(x + kw - 3, y0, 2, body + k - 3);
@@ -649,21 +932,22 @@ export async function mount(stage, ex, kit) {
       const dn = pressed(m);
       const on = glow(m, now);
       const L = bl - (dn ? 3 : 0);
-      g.fillStyle = '#080707';
+      g.fillStyle = look.dark ? '#5E4A30' : '#080707';
       rr(g, x, y0 - 3, bw, L + 3, 2.5);
       g.fill();
       const inset = bw * 0.1;
       const fb = clamp(L * 0.085, 6, 18) + (dn ? 4 : 0);       // the slope down to its front
       const tg = g.createLinearGradient(0, y0, 0, y0 + L - fb);
-      tg.addColorStop(0, '#1A1817');
-      tg.addColorStop(0.5, '#2A2725');
-      tg.addColorStop(1, '#353130');
+      const [t0, t1, t2, f0, f1] = look.dark ? ['#CDBD9A', '#EADFC4', look.sharp, '#FFF9EA', '#A8946C'] : ['#1A1817', '#2A2725', '#353130', '#4A4541', '#141211'];
+      tg.addColorStop(0, t0);
+      tg.addColorStop(0.5, t1);
+      tg.addColorStop(1, t2);
       g.fillStyle = tg;
       rr(g, x + inset, y0 - 3, bw - inset * 2, L - fb + 3, 2);
       g.fill();
       const fg = g.createLinearGradient(0, y0 + L - fb, 0, y0 + L);
-      fg.addColorStop(0, '#4A4541');
-      fg.addColorStop(1, '#141211');
+      fg.addColorStop(0, f0);
+      fg.addColorStop(1, f1);
       g.fillStyle = fg;
       g.beginPath();
       g.moveTo(x + inset, y0 + L - fb);
@@ -680,7 +964,7 @@ export async function mount(stage, ex, kit) {
         rr(g, x + inset, y0 - 3, bw - inset * 2, L - 2, 2);
         g.fill();
       }
-      if (showKeys) { const l = letterFor(m); if (l) label(g, s, l, x + bw / 2, y0 + L - fb - 16, { size: 11, color: on ? '#3A2A10' : '#8E857A' }); }
+      if (showKeys) { const l = letterFor(m); if (l) label(g, s, l, x + bw / 2, y0 + L - fb - 16, { size: 11, color: on ? '#3A2A10' : look.dark ? '#7A6A50' : '#8E857A' }); }
     }
     // the key slip in front of the keys
     const ks = g.createLinearGradient(0, s.H - pad, 0, s.H);
@@ -719,10 +1003,8 @@ export async function mount(stage, ex, kit) {
       return;
     }
     const gr = g.createLinearGradient(0, y, 0, y + h);
-    gr.addColorStop(0, '#2C2926');
-    gr.addColorStop(0.12, '#0E0D0C');
-    gr.addColorStop(0.7, '#171513');
-    gr.addColorStop(1, '#050505');
+    const lacquer = harpsichord ? ['#3E6A57', '#244A3B', '#2B5444', '#14291F'] : ['#2C2926', '#0E0D0C', '#171513', '#050505'];
+    lacquer.forEach((c, i) => gr.addColorStop([0, 0.12, 0.7, 1][i], c));
     g.fillStyle = gr;
     g.fillRect(0, y, s.W, h);
     g.save();
@@ -1224,6 +1506,16 @@ export async function mount(stage, ex, kit) {
       label: 'Pedal',
       icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2 4H7z" fill="currentColor"/><path d="M12 3v14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
       onChange: (on) => setPedal(on),
+    });
+  }
+
+  if (harpsichord) {
+    const soft = await pitched(o.lute, o.lo, o.hi);
+    kit.toggle({
+      label: 'Lute stop',
+      icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9c-4 0-6 3-6 6.5S8.5 21.5 12 21.5s6-2.5 6-6S16 9 12 9z" fill="currentColor"/><path d="M12 10V4.5L16 2.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      key: 'lute',
+      onChange: (on) => { lute = on ? soft : null; s.redraw(); },
     });
   }
 

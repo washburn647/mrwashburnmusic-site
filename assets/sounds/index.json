@@ -4023,6 +4023,491 @@
     }
    ],
    "credit": "karoryfer-cello"
+  },
+  "harpsichord": {
+   "label": "Harpsichord",
+   "kind": "pitched",
+   "release": 0.12,
+   "zones": [
+    {
+     "midi": 34,
+     "file": "harpsichord/34.mp3",
+     "tune": -8
+    },
+    {
+     "midi": 36,
+     "file": "harpsichord/36.mp3",
+     "tune": -7
+    },
+    {
+     "midi": 38,
+     "file": "harpsichord/38.mp3",
+     "tune": -4
+    },
+    {
+     "midi": 40,
+     "file": "harpsichord/40.mp3",
+     "tune": -3
+    },
+    {
+     "midi": 42,
+     "file": "harpsichord/42.mp3"
+    },
+    {
+     "midi": 44,
+     "file": "harpsichord/44.mp3",
+     "tune": -8
+    },
+    {
+     "midi": 46,
+     "file": "harpsichord/46.mp3",
+     "tune": -6
+    },
+    {
+     "midi": 48,
+     "file": "harpsichord/48.mp3",
+     "tune": 6
+    },
+    {
+     "midi": 50,
+     "file": "harpsichord/50.mp3",
+     "tune": -4
+    },
+    {
+     "midi": 52,
+     "file": "harpsichord/52.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 54,
+     "file": "harpsichord/54.mp3"
+    },
+    {
+     "midi": 56,
+     "file": "harpsichord/56.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 58,
+     "file": "harpsichord/58.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 60,
+     "file": "harpsichord/60.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 62,
+     "file": "harpsichord/62.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 64,
+     "file": "harpsichord/64.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 66,
+     "file": "harpsichord/66.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 68,
+     "file": "harpsichord/68.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 70,
+     "file": "harpsichord/70.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 72,
+     "file": "harpsichord/72.mp3"
+    },
+    {
+     "midi": 74,
+     "file": "harpsichord/74.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 76,
+     "file": "harpsichord/76.mp3"
+    },
+    {
+     "midi": 78,
+     "file": "harpsichord/78.mp3",
+     "tune": -5
+    },
+    {
+     "midi": 80,
+     "file": "harpsichord/80.mp3",
+     "tune": -5
+    },
+    {
+     "midi": 82,
+     "file": "harpsichord/82.mp3",
+     "tune": -9
+    },
+    {
+     "midi": 84,
+     "file": "harpsichord/84.mp3",
+     "tune": -6
+    },
+    {
+     "midi": 86,
+     "file": "harpsichord/86.mp3",
+     "tune": 9
+    },
+    {
+     "midi": 88,
+     "file": "harpsichord/88.mp3",
+     "tune": -8
+    }
+   ],
+   "credit": "vcsl"
+  },
+  "harpsichord-lute": {
+   "label": "Harpsichord (lute stop)",
+   "kind": "pitched",
+   "release": 0.12,
+   "zones": [
+    {
+     "midi": 34,
+     "file": "harpsichord-lute/34.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 36,
+     "file": "harpsichord-lute/36.mp3",
+     "tune": -4
+    },
+    {
+     "midi": 38,
+     "file": "harpsichord-lute/38.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 40,
+     "file": "harpsichord-lute/40.mp3",
+     "tune": -3
+    },
+    {
+     "midi": 42,
+     "file": "harpsichord-lute/42.mp3"
+    },
+    {
+     "midi": 44,
+     "file": "harpsichord-lute/44.mp3",
+     "tune": -5
+    },
+    {
+     "midi": 46,
+     "file": "harpsichord-lute/46.mp3",
+     "tune": -6
+    },
+    {
+     "midi": 50,
+     "file": "harpsichord-lute/50.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 52,
+     "file": "harpsichord-lute/52.mp3",
+     "tune": 7
+    },
+    {
+     "midi": 54,
+     "file": "harpsichord-lute/54.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 56,
+     "file": "harpsichord-lute/56.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 58,
+     "file": "harpsichord-lute/58.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 60,
+     "file": "harpsichord-lute/60.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 62,
+     "file": "harpsichord-lute/62.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 64,
+     "file": "harpsichord-lute/64.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 66,
+     "file": "harpsichord-lute/66.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 68,
+     "file": "harpsichord-lute/68.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 70,
+     "file": "harpsichord-lute/70.mp3",
+     "tune": 5
+    },
+    {
+     "midi": 72,
+     "file": "harpsichord-lute/72.mp3",
+     "tune": 7
+    },
+    {
+     "midi": 74,
+     "file": "harpsichord-lute/74.mp3",
+     "tune": 4
+    },
+    {
+     "midi": 76,
+     "file": "harpsichord-lute/76.mp3",
+     "tune": 4
+    },
+    {
+     "midi": 78,
+     "file": "harpsichord-lute/78.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 80,
+     "file": "harpsichord-lute/80.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 82,
+     "file": "harpsichord-lute/82.mp3",
+     "tune": -6
+    },
+    {
+     "midi": 84,
+     "file": "harpsichord-lute/84.mp3",
+     "tune": -16
+    },
+    {
+     "midi": 86,
+     "file": "harpsichord-lute/86.mp3",
+     "tune": 11
+    },
+    {
+     "midi": 88,
+     "file": "harpsichord-lute/88.mp3"
+    }
+   ],
+   "credit": "vcsl"
+  },
+  "harmonica": {
+   "label": "Harmonica",
+   "kind": "pitched",
+   "release": 0.12,
+   "zones": [
+    {
+     "midi": 60,
+     "file": "harmonica/60.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 64,
+     "file": "harmonica/64.mp3"
+    },
+    {
+     "midi": 67,
+     "file": "harmonica/67.mp3"
+    },
+    {
+     "midi": 72,
+     "file": "harmonica/72.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 76,
+     "file": "harmonica/76.mp3"
+    },
+    {
+     "midi": 79,
+     "file": "harmonica/79.mp3",
+     "tune": -1
+    },
+    {
+     "midi": 84,
+     "file": "harmonica/84.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 88,
+     "file": "harmonica/88.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 91,
+     "file": "harmonica/91.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 96,
+     "file": "harmonica/96.mp3",
+     "tune": 1
+    }
+   ],
+   "credit": "vcsl"
+  },
+  "hammered-dulcimer": {
+   "label": "Hammered dulcimer",
+   "kind": "pitched",
+   "release": 0.6,
+   "zones": [
+    {
+     "midi": 60,
+     "file": "hammered-dulcimer/60.mp3",
+     "tune": -3
+    },
+    {
+     "midi": 67,
+     "file": "hammered-dulcimer/67.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 72,
+     "file": "hammered-dulcimer/72.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 79,
+     "file": "hammered-dulcimer/79.mp3",
+     "tune": -5
+    },
+    {
+     "midi": 84,
+     "file": "hammered-dulcimer/84.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 96,
+     "file": "hammered-dulcimer/96.mp3",
+     "tune": -3
+    }
+   ],
+   "credit": "fluid"
+  },
+  "mountain-dulcimer": {
+   "label": "Mountain dulcimer",
+   "kind": "pitched",
+   "release": 0.3,
+   "zones": [
+    {
+     "midi": 50,
+     "file": "mountain-dulcimer/50.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 52,
+     "file": "mountain-dulcimer/52.mp3",
+     "tune": 9
+    },
+    {
+     "midi": 55,
+     "file": "mountain-dulcimer/55.mp3",
+     "tune": 9
+    },
+    {
+     "midi": 57,
+     "file": "mountain-dulcimer/57.mp3",
+     "tune": -2
+    },
+    {
+     "midi": 59,
+     "file": "mountain-dulcimer/59.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 60,
+     "file": "mountain-dulcimer/60.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 61,
+     "file": "mountain-dulcimer/61.mp3",
+     "tune": 4
+    },
+    {
+     "midi": 64,
+     "file": "mountain-dulcimer/64.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 66,
+     "file": "mountain-dulcimer/66.mp3"
+    },
+    {
+     "midi": 67,
+     "file": "mountain-dulcimer/67.mp3",
+     "tune": 1
+    },
+    {
+     "midi": 69,
+     "file": "mountain-dulcimer/69.mp3",
+     "tune": 2
+    },
+    {
+     "midi": 71,
+     "file": "mountain-dulcimer/71.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 72,
+     "file": "mountain-dulcimer/72.mp3",
+     "tune": 3
+    },
+    {
+     "midi": 74,
+     "file": "mountain-dulcimer/74.mp3",
+     "tune": 5
+    },
+    {
+     "midi": 76,
+     "file": "mountain-dulcimer/76.mp3",
+     "tune": 5
+    },
+    {
+     "midi": 79,
+     "file": "mountain-dulcimer/79.mp3",
+     "tune": 7
+    },
+    {
+     "midi": 81,
+     "file": "mountain-dulcimer/81.mp3",
+     "tune": 14
+    },
+    {
+     "midi": 84,
+     "file": "mountain-dulcimer/84.mp3",
+     "tune": 13
+    },
+    {
+     "midi": 85,
+     "file": "mountain-dulcimer/85.mp3",
+     "tune": 11
+    },
+    {
+     "midi": 86,
+     "file": "mountain-dulcimer/86.mp3",
+     "tune": 14
+    }
+   ],
+   "credit": "rocchio-dulcimer"
   }
  },
  "voices": {
@@ -6006,6 +6491,9 @@
   "freepats-sax": "Tenor Saxophone by Roberto (FreePats project), from VSCO 2 samples, CC0",
   "flamestudios-bass": "Ibanez Electric Bass Guitar by FlameStudios (Gary Campion), GNU GPL v3",
   "flamestudios-banjo": "Kay 5-String Banjo by FlameStudios (Gary Campion), SFZ edit by S. Christian Collins, GNU GPL v3",
-  "karoryfer-cello": "Karoryfer x bigcat cello by Karoryfer Samples and bigcat instruments, played by Kamila Borowiak, CC0"
+  "karoryfer-cello": "Karoryfer x bigcat cello by Karoryfer Samples and bigcat instruments, played by Kamila Borowiak, CC0",
+  "vcsl": "Versilian Community Sample Library by Versilian Studios (Sam Gossner), CC0",
+  "fluid": "Fluid R3 GM soundfont by Frank Wen, MIT licence",
+  "rocchio-dulcimer": "Mountain Dulcimer by Jeff Rocchio, public domain (CC BY 3.0 where it is mirrored)"
  }
 }

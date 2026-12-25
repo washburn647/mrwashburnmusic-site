@@ -30,7 +30,8 @@ The try-out page is `/studio/sounds/`.
   viola-pizz, cello-pizz, bass-pizz, harp, flute, oboe, tenor-sax,
   clarinet, bassoon, trumpet, horn, trombone, tuba, glockenspiel, xylophone, marimba, guitar
   (nylon), banjo, electric-bass (banjo and electric bass are GNU GPL: see `CREDITS.txt`),
-  electric-guitar, electric-piano, organ, ukulele, kalimba, synth-lead, synth-pad, synth-bass
+  electric-guitar, electric-piano, organ, ukulele, kalimba, synth-lead, synth-pad, synth-bass,
+  harpsichord, harpsichord-lute, mountain-dulcimer, hammered-dulcimer, harmonica
 - Hits: claves, log-drum-high, log-drum-low, cowbell, agogo, triangle, finger-cymbals,
   tambourine, sleigh-bells, shaker, cabasa, guiro, snare, bass-drum, conga, bongo-high,
   bongo-low, cymbal, gong, sus-cymbal, and rolls that loop: snare-roll, triangle-roll,

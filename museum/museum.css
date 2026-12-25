@@ -1021,7 +1021,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rg { position: relative; display: grid; gap: 2px; --nm: 118px; }
 .rg-row { display: grid; grid-template-columns: var(--nm) 1fr; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; }
 .rg-row:hover { background: rgba(31, 51, 41, .05); }
-.rg-row .nm { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-row .nm { font-size: 15px; font-weight: 600; line-height: 1.15; }
 .rg-row .track, .rg-kb .track { position: relative; display: block; height: 24px; }
 .rg-row .rng { position: absolute; top: 2px; bottom: 2px; min-width: 6px; border-radius: 10px; background: var(--c); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
 .rg-row.lit .rng { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), inset 0 -2px 0 rgba(0, 0, 0, .18); }

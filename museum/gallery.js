@@ -15,9 +15,9 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /* How each stands: on a riser on the floor, on a pedestal, or in a glass case on a pedestal.
    lean: held at its angle by a clear stand, not resting on a corner. */
-const FLOOR = new Set(['piano', 'organ', 'cello', 'bass', 'harp', 'bassoon', 'tuba', 'drums', 'timpani', 'snare', 'bassdrum', 'gong', 'xylophone', 'marimba', 'congas']);
-const CASE = new Set(['violin', 'viola', 'ukulele', 'triangle', 'tambourine', 'claves', 'shaker', 'cabasa', 'kalimba']);
-const LEAN = new Set(['violin', 'viola', 'ukulele', 'guitar', 'electric-guitar', 'electric-bass', 'banjo', 'flute', 'clarinet', 'oboe', 'agogo', 'sleigh-bells', 'cabasa']);
+const FLOOR = new Set(['piano', 'harpsichord', 'organ', 'cello', 'bass', 'harp', 'bassoon', 'tuba', 'drums', 'timpani', 'snare', 'bassdrum', 'gong', 'xylophone', 'marimba', 'congas', 'hammered-dulcimer']);
+const CASE = new Set(['violin', 'viola', 'ukulele', 'triangle', 'tambourine', 'claves', 'shaker', 'cabasa', 'kalimba', 'harmonica']);
+const LEAN = new Set(['violin', 'viola', 'ukulele', 'guitar', 'electric-guitar', 'electric-bass', 'banjo', 'mountain-dulcimer', 'flute', 'clarinet', 'oboe', 'agogo', 'sleigh-bells', 'cabasa']);
 export const mountOf = (id) => (FLOOR.has(id) ? 'floor' : CASE.has(id) ? 'case' : 'pedestal');
 
 const GROUND = 88;          // where pedestals and risers stand, in u from the top
