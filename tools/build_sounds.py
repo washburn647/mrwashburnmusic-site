@@ -1,6 +1,6 @@
 """Build the shared instrument samples in assets/sounds/ from the source libraries.
 
-  python tools/build_sounds.py VSCO_DIR PIANO_DIR [DRUMS_DIR] [--guitar DIR] [--banjo DIR] [--ebass SF2] [--freepats DIR] [--sax DIR] [--cello DIR] [--piano-layers V=DIR,...] [--layers] [--only NAME,NAME]
+  python tools/build_sounds.py VSCO_DIR PIANO_DIR [DRUMS_DIR] [--guitar DIR] [--banjo DIR] [--ebass SF2] [--freepats DIR] [--sax DIR] [--cello DIR] [--vcsl DIR] [--fluid SF2] [--dulcimer DIR] [--piano-layers V=DIR,...] [--layers] [--only NAME,NAME]
 
 VSCO_DIR   a clone of https://github.com/sgossner/VSCO-2-CE (CC0)
 PIANO_DIR  the audio/ folder of the npm package @audio-samples/piano-mp3-velocity10
@@ -25,6 +25,14 @@ DRUMS_DIR  salamanderDrumkit.tar.bz2 unpacked, from https://archive.org/details/
            https://freepats.zenvoid.org/Reed/saxophone.html (CC0)
 --cello    a clone of https://github.com/sfzinstruments/karoryfer-bigcat.cello (Karoryfer x
            bigcat cello, CC0): the solo cello, bowed and plucked
+--vcsl     a clone of https://github.com/sgossner/VCSL (Versilian Community Sample Library, CC0):
+           the harpsichord, its lute stop and the harmonica
+--fluid    FluidR3_GM.sf2, from Debian's fluid-soundfont-gm package (Fluid R3 by Frank Wen, MIT):
+           the hammered dulcimer
+--dulcimer a folder of the mountain dulcimer's notes, A3.mp3, Gb4.mp3 and so on: Jeff Rocchio's
+           Mountain Dulcimer soundfont (public domain on
+           https://www.polyphone.io/en/soundfonts/plucked-strings/455-mountain-dulcimer-experimental),
+           as played note by note at https://michaeleskin.com/abctools/soundfonts/mds_1/
 --piano-layers  the softer and harder piano layers, as VELOCITY=DIR pairs separated by commas,
            each DIR the audio/ folder of @audio-samples/piano-mp3-velocityVELOCITY
            (e.g. 3=p3/audio,7=p7/audio,14=p14/audio)
@@ -94,6 +102,12 @@ PITCHED = {
     # A solo cello (the cellos above are a section). Played without vibrato: the museum adds it.
     'cello': ('Cello', 'cello', 'Samples/sus/*_mf_d.wav', [''], 4, 0.3, True),
     'cello-pizz-solo': ('Cello pizzicato (solo)', 'cello', 'Samples/pizzcato/*_1.wav', [''], 2, 0.15, True),
+    # The harpsichord's usual stop, and its lute stop (leather pads that touch the strings).
+    'harpsichord': ('Harpsichord', 'vcsl', 'Chordophones/Zithers/Harpsichord, English/Sustains/Normal/*.wav', [''], 4, 0.12, True),
+    'harpsichord-lute': ('Harpsichord (lute stop)', 'vcsl', 'Chordophones/Zithers/Harpsichord, English/Sustains/Lute/*.wav', [''], 2.5, 0.12, True),
+    'harmonica': ('Harmonica', 'vcsl', 'Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/*/*.wav', ['Normal', 'Soft'], 4, 0.12, True),
+    'hammered-dulcimer': ('Hammered dulcimer', 'fluid', '*.wav', [''], 4, 0.6, True),
+    'mountain-dulcimer': ('Mountain dulcimer', 'dulcimer', '*.mp3', [''], 3.5, 0.3, True),
 }
 
 # Timpani: the five VSCO drums, each tuned where the player found it. Their pitch is the
@@ -119,6 +133,12 @@ NOTE_FROM = {
     # Karoryfer cello: A2_mf_d.wav, Eb1_1.wav (flats as b).
     'cello': lambda base: (lambda m: m and 12 * (int(m.group(3)) + 1) + NAMES[m.group(1)] + {'b': -1, '#': 1, '': 0}[m.group(2)])(
         re.match(r'([A-G])(b|#|)(\d)_', base)),
+    # Notes taken out of the Fluid soundfont by fluid_dulcimer(), named by their MIDI note.
+    'fluid': lambda base: int(base.split('.')[0]),
+    # Mountain dulcimer: Gb4.mp3, flats as b; only the notes its frets play, D3 to D6
+    # (not Gb3, which is out of tune).
+    'dulcimer': lambda base: (lambda m: m if 50 <= m <= 86 and m != 54 and m % 12 in (0, 1, 2, 4, 6, 7, 9, 11) else None)(
+        12 * (int(base[-5]) + 1) + NAMES[base[0]] - (base[1] == 'b')),
     'kalimba': lambda base: {'F3': 53, '1': 60, '2': 63, '3': 64, '4': 67, '5': 68, '6': 72, '7': 73}.get(base.split('_')[0]),
 }
 
@@ -209,6 +229,11 @@ HIT_LAYERS = {
 }
 
 CREDITS = {
+    'harpsichord': 'vcsl',
+    'harpsichord-lute': 'vcsl',
+    'harmonica': 'vcsl',
+    'hammered-dulcimer': 'fluid',
+    'mountain-dulcimer': 'rocchio-dulcimer',
     'piano': 'salamander',
     'tenor-sax': 'freepats-sax',
     'cello': 'karoryfer-cello',
@@ -259,6 +284,38 @@ def sf2_notes(path, out):
             w.setsampwidth(2)
             w.setframerate(rate)
             w.writeframes(b[smpl + start * 2:smpl + end * 2])
+    return out
+
+
+def fluid_dulcimer(path, out):
+    """Writes the hammered dulcimer's notes in the Fluid R3 soundfont to out/<midi>.wav. Each is a
+    second or two of the string, then a steady loop the synth fades: here the loop fades by
+    itself, at the rate the recording was dying away."""
+    import struct
+    import wave
+    b = open(path, 'rb').read()
+    data = b.index(b'smpl', b.index(b'sdta')) + 8
+    o = b.index(b'shdr', b.index(b'pdta'))
+    size = struct.unpack('<I', b[o + 4:o + 8])[0]
+    midi = {'c3': 60, 'g3': 67, 'c4': 72, 'g4': 79, 'c5': 84, 'c6': 96}
+    for i in range(size // 46):
+        r = b[o + 8 + i * 46:o + 54 + i * 46]
+        m = re.match(r'dulci_(\w\d)\(L\)', r[:20].split(b'\0')[0].decode('latin1'))
+        if not m:
+            continue
+        start, _, l0, l1, rate = struct.unpack('<IIIII', r[20:40])
+        x = np.frombuffer(b[data + 2 * start:data + 2 * l1], '<i2').astype(np.float64)
+        loop = x[l0 - start:]
+        n = int(rate * 4.5)
+        full = np.concatenate([x, np.tile(loop, n // len(loop) + 1)])[:max(n, len(x))]
+        # 9 dB a second, as it was fading before the loop
+        t = np.maximum(0, np.arange(len(full)) - (l0 - start)) / rate
+        full *= 10 ** (-9 * t / 20)
+        with wave.open(os.path.join(out, f'{midi[m.group(1)]}.wav'), 'wb') as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(full.astype('<i2').tobytes())
     return out
 
 
@@ -519,7 +576,7 @@ def main():
     with_layers = layers_only or '--layers' in argv
     if '--layers' in argv:
         argv.remove('--layers')
-    for flag in ('--only', '--guitar', '--banjo', '--ebass', '--freepats', '--sax', '--cello', '--piano-layers'):
+    for flag in ('--only', '--guitar', '--banjo', '--ebass', '--freepats', '--sax', '--cello', '--vcsl', '--fluid', '--dulcimer', '--piano-layers'):
         if flag in argv:
             i = argv.index(flag)
             opts[flag] = argv[i + 1]
@@ -528,16 +585,20 @@ def main():
     only = set(opts['--only'].split(',')) if '--only' in opts else None
     src = {'vsco': args[0], 'piano': args[1], 'drums': args[2] if len(args) > 2 else None,
            'guitar': opts.get('--guitar'), 'banjo': opts.get('--banjo'), 'ebass': None,
-           'freepats': opts.get('--freepats'), 'sax': opts.get('--sax'), 'cello': opts.get('--cello')}
+           'freepats': opts.get('--freepats'), 'sax': opts.get('--sax'), 'cello': opts.get('--cello'),
+           'vcsl': opts.get('--vcsl'), 'fluid': None, 'dulcimer': opts.get('--dulcimer')}
     piano_layers = dict(kv.split('=', 1) for kv in opts['--piano-layers'].split(',')) if opts.get('--piano-layers') else {}
     if opts.get('--ebass'):
         import tempfile
         src['ebass'] = sf2_notes(opts['--ebass'], tempfile.mkdtemp())
+    if opts.get('--fluid'):
+        import tempfile
+        src['fluid'] = fluid_dulcimer(opts['--fluid'], tempfile.mkdtemp())
     index_path = os.path.join(OUT, 'index.json')
     index = json.load(open(index_path)) if os.path.exists(index_path) else {}
     instruments = index.get('instruments', {})
     for name, spec in ({} if layers_only else PITCHED).items():
-        if spec[1] in ('guitar', 'banjo', 'ebass', 'freepats', 'sax', 'cello') and not src[spec[1]]:
+        if spec[1] in ('guitar', 'banjo', 'ebass', 'freepats', 'sax', 'cello', 'vcsl', 'fluid', 'dulcimer') and not src[spec[1]]:
             continue
         if not only or name in only:
             instruments[name] = build_pitched(name, spec, src)
@@ -570,6 +631,9 @@ def main():
         'flamestudios-bass': 'Ibanez Electric Bass Guitar by FlameStudios (Gary Campion), GNU GPL v3',
         'flamestudios-banjo': 'Kay 5-String Banjo by FlameStudios (Gary Campion), SFZ edit by S. Christian Collins, GNU GPL v3',
         'karoryfer-cello': 'Karoryfer x bigcat cello by Karoryfer Samples and bigcat instruments, played by Kamila Borowiak, CC0',
+        'vcsl': 'Versilian Community Sample Library by Versilian Studios (Sam Gossner), CC0',
+        'fluid': 'Fluid R3 GM soundfont by Frank Wen, MIT licence',
+        'rocchio-dulcimer': 'Mountain Dulcimer by Jeff Rocchio, public domain (CC BY 3.0 where it is mirrored)',
     }
     with open(index_path, 'w') as f:
         json.dump(index, f, indent=1)
