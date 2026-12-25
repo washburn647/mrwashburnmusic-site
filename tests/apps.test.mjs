@@ -25,6 +25,7 @@ const PARTS = [
   ['/games/word-search/', '/games/manifest.webmanifest', null],
   ['/games/guess/', '/games/manifest.webmanifest', null],
   ['/games/cat-on-a-wire/', '/games/manifest.webmanifest', null],
+  ['/games/fish-finder/', '/games/manifest.webmanifest', null],
   ['/games/trivia/', '/games/manifest.webmanifest', null],
   ['/games/name-that-tune/', '/games/manifest.webmanifest', null],
   ['/games/high-scores/', '/games/manifest.webmanifest', null],

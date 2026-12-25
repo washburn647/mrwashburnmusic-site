@@ -211,7 +211,7 @@ test('every public page counts (the pages with the feedback button), and private
 });
 
 test('each game counts every round it starts (Again too), not just its page opening', () => {
-  const starts = { 'cat-on-a-wire/cat-on-a-wire.js': ['start'], 'copy-cat/copy-cat.js': ['start', 'startDrums'], 'guess/guess.js': ['start'], 'memory/memory.js': ['start'],
+  const starts = { 'cat-on-a-wire/cat-on-a-wire.js': ['start'], 'fish-finder/fish-finder.js': ['start'], 'copy-cat/copy-cat.js': ['start', 'startDrums'], 'guess/guess.js': ['start'], 'memory/memory.js': ['start'],
     'name-that-tune/name-that-tune.js': ['start'], 'trivia/trivia.js': ['start'], 'word-search/word-search.js': ['start'] };
   for (const [f, names] of Object.entries(starts)) {
     const src = fs.readFileSync(new URL('games/' + f, ROOT), 'utf8');

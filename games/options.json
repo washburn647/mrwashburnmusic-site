@@ -125,6 +125,18 @@
   "speed": "normal",
   "board": true
  },
+ "fish-finder": {
+  "on": true,
+  "soon": false,
+  "levels": {
+   "easy": true,
+   "medium": true,
+   "hard": true
+  },
+  "air": 3,
+  "speed": "normal",
+  "board": true
+ },
  "trivia": {
   "on": true,
   "soon": true,

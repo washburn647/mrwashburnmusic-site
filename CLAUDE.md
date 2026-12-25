@@ -372,7 +372,8 @@ phone, tablet or computer, opened as an app, per (New York) day.
 
 Kyle's music games for kids (K–2 first): the games page, Copy Cat (with its Drums), Music Memory,
 the word games (Word Search, Guess the Word, Trivia), which share `games/words.js`, Cat on a Wire
-(note names on the staff, on a canvas) and Name That Tune (coming soon; Kyle adds its songs from
+(note names on the staff, on a canvas), Fish Finder (higher or lower, by ear, on Cat on a Wire's
+canvas and sound desk: a change to its `draw.js` or `sound.js` reaches both) and Name That Tune (coming soon; Kyle adds its songs from
 MusicXML at `/studio/tunes/`). Read `games/README.md` first.
 
 - Leaderboards ask for three initials (letters, never one of `games/scores.js`'s rude words) and

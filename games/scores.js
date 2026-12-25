@@ -4,7 +4,7 @@
 
    BOARDS: every board, its game (and the game's id, as in options.js), which way is better
    (high: Copy Cat's longest pattern, on a keyboard or the drums, Guess the Word's words in a
-   row, Cat on a Wire's birds caught; low: Music Memory's fewest turns, Word Search's fewest seconds)
+   row, Cat on a Wire's birds and Fish Finder's fish caught; low: Music Memory's fewest turns, Word Search's fewest seconds)
    and the scores it takes (anything else is turned away).
    Each board keeps TOP scores for today (Kyle's time zone, DAY_ZONE) and TOP of all time. */
 
@@ -49,6 +49,9 @@ for (const [clef, clefName] of Object.entries(CLEFS)) {
   }
 }
 BOARDS['cat-on-a-wire-super'] = { game: 'Cat on a Wire', gameId: 'cat-on-a-wire', name: 'Super Hard', order: 'high', min: 1, max: 9999 };
+for (const [level, name] of Object.entries(SIZE_NAMES)) {
+  BOARDS[`fish-finder-${level}`] = { game: 'Fish Finder', gameId: 'fish-finder', name, order: 'high', min: 1, max: 9999 };
+}
 
 /* The icons a player can pick for their score. */
 export const ICONS = {
