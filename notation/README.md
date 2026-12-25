@@ -74,7 +74,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
   to copy or send, a picture, an MP3, the MusicXML file and the ABC. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
-  speed and print. `along.js` is what they can play along on, under it. `big.js` puts it all over the whole
+  speed and print. `along.js` is what they can play along on, under it, and `ear.js` hears what they play of their own. `big.js` puts it all over the whole
   screen, and `cover.js` covers up measures there.
 - `page.js`, `page.css`, `mini.js`: the public page and its tiles. `open.js`: opening files and what's been
   copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
@@ -238,14 +238,24 @@ the screen stays awake.
 
 **Play along**, on a shared tune and on the big screen, has an instrument out under the music (`along.js`): a piano, as
 much of one as the tune takes; bars, like a xylophone with only the tune's notes on it, colored and named as the
-notes are; or what they've said they play in View, its neck or its fingerings, big. A drum set has its pads. What
-sounds is lit as it plays, a piano's left hand in green, and what comes next has a ring on it.
+notes are; or what they've said they play in View, its neck or its fingerings, big. A drum set has its pads. Just the
+music leaves it more room. What sounds is lit as it plays, a piano's left hand in green, and what comes next has a ring on it.
 
 - They can play it too: by a tap, by the letters on a computer (the nearest one with that name; on the big screen F is
   for the full screen), or with a MIDI keyboard or drums.
 - **Wait for me** has the music stay where it is until they've played what's next, however long that takes. All of a chord
   has to be played, in any order. What isn't it does no harm. A tap on a measure waits there, Loop keeps to those
   measures, and Play lets them hear it from there.
+- **Mic**, beside it, listens to a real instrument or a voice, in any octave, and one of a chord's notes is enough.
+  The button fills with how loud it is, and has the name of a note that isn't the one (as a clarinet or a horn reads
+  it). For a recorder, or with just the music, Wait for me turns it on by itself.
+- **It's measured in memory only, on the device: never recorded, kept or sent.** The microphone closes when the button,
+  Wait for me or Play along is turned off, when the big screen comes up and when they go to something else.
+- `ear.js` has Musician Maker's listener (`musician-maker/mic.js`) for the pitch and for when a sound begins. A note
+  that's still ringing isn't the same one again: that takes a new beginning, a drop in the sound and a rise, or that note
+  swelling. When there's no one pitch, as with a glockenspiel or a class, what got louder as something began is the note.
+  Tried on the site's own recordings, tongued, bowed and plucked, it follows a tenth of a second after each note begins, and
+  misses about one in a hundred. It can go one early when a long note swells and the same one is next.
 - The address has what's out (`&on=bars`), so a link can come with it. Otherwise it's as they last had it, on that device.
 
 ## Activities

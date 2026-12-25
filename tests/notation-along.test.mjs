@@ -77,15 +77,15 @@ test('a piano’s hands are told apart, and what’s held on stays lit without b
 test('bars are only the notes there are, in their colors and names; their own instrument is there when they’ve said what it is', async () => {
   const p = await open(tune(BUNS, { names: 'solfa', colors: true }), '&on=bars'), kinds = () => p.$$eval('.ns-along select option', (l) => l.map((x) => x.textContent + (x.selected ? '*' : '')));
   const color = (at) => p.$eval(`.ns-along ${at}`, (x) => getComputedStyle(x).getPropertyValue('--bar'));
-  assert.deepEqual([await p.$$eval('.ns-along .ns-bars button', (l) => l.map((x) => x.textContent)), await color('[aria-label="G4"]'), await kinds()], [['do', 're', 'mi'], colorOf(n('G4')), ['Piano', 'Bars*']]);
+  assert.deepEqual([await p.$$eval('.ns-along .ns-bars button', (l) => l.map((x) => x.textContent)), await color('[aria-label="G4"]'), await kinds()], [['do', 're', 'mi'], colorOf(n('G4')), ['Piano', 'Bars*', 'Just the music']]);
   await view(p, 'Your instrument', 'ukulele');
-  assert.deepEqual([await kinds(), await lit(p), await after(p)], [['Ukulele*', 'Piano', 'Bars'], ' > String 1, fret 2', '&for=ukulele&on=own']);
+  assert.deepEqual([await kinds(), await lit(p), await after(p)], [['Ukulele*', 'Piano', 'Bars', 'Just the music'], ' > String 1, fret 2', '&for=ukulele&on=own']);
   await p.selectOption('.ns-along select', 'piano');
   assert.deepEqual([await lit(p), await after(p)], [' > B4', '&for=ukulele&on=piano']);
   await view(p, 'Your instrument', 'recorder');
-  assert.deepEqual([await kinds(), await after(p)], [['Recorder*', 'Piano', 'Bars'], '&for=recorder&on=own']);
+  assert.deepEqual([await kinds(), await after(p)], [['Recorder*', 'Piano', 'Bars', 'Just the music'], '&for=recorder&on=own']);
   const names = () => p.$$eval('.ns-blown b', (l) => l.map((x) => x.textContent));
-  assert.deepEqual([await names(), await p.isVisible('button:text-is("Wait for me")')], [['', 'mi'], false]);
+  assert.deepEqual(await names(), ['', 'mi']);
   await p.keyboard.press('Space');
   await p.waitForFunction(() => document.querySelector('.ns-blown .on b').textContent);
   assert.deepEqual(await names(), ['mi', 're']);
@@ -93,10 +93,10 @@ test('bars are only the notes there are, in their colors and names; their own in
   await p.keyboard.press('Space');
   await p.reload();
   await p.waitForSelector('.ns-view[data-drawn]');
-  assert.deepEqual([await kinds(), await names()], [['Recorder*', 'Piano', 'Bars'], ['', 'mi']]);
+  assert.deepEqual([await kinds(), await names()], [['Recorder*', 'Piano', 'Bars', 'Just the music'], ['', 'mi']]);
   // Without it, it's what was out before.
   await view(p, 'Your instrument', '');
-  assert.deepEqual([await kinds(), await lit(p)], [['Piano*', 'Bars'], ' > B4']);
+  assert.deepEqual([await kinds(), await lit(p)], [['Piano*', 'Bars', 'Just the music'], ' > B4']);
   await at.done(p);
 });
 

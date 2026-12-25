@@ -40,6 +40,9 @@ const SOUND = { flute: 'flute', oboe: 'oboe', clarinet: 'clarinet', bassoon: 'ba
 /** The one of READERS a staff (one of staves()) is written for, or undefined. */
 export const readerOf = ({ name, sound, struck }) => (struck ? undefined : SAYS.find(([says]) => says.test(name))?.[1] || SOUND[name ? soundCalled(name) || sound : sound]);
 
+/** The key one of READERS reads, for one that's heard. */
+export const keyFor = (is, key) => { const k = key + FIFTHS[READERS[is].key]; return k > 6 ? k - 12 : k; };
+
 /** Which of READERS a player's part (v, their first line) is written for when that's in a key of its own, or ''. */
 export const movedFor = (tune, v) => { const s = staves(tune).find((x) => x.v === v), is = s && readerOf(s); return is && READERS[is].key ? is : ''; };
 
@@ -60,8 +63,8 @@ export function writtenFor(tune, is, own = '') {
   }
   // The octave with the fewest notes out of reach; another one has to be a good deal better than where it's heard.
   const far = (k) => notes.filter((x) => x + to.up + 12 * k < to.low || x + to.up + 12 * k > to.high).length / Math.max(1, notes.length) + 0.05 * Math.abs(k);
-  const k = [0, -1, 1, -2, 2, -3, 3].reduce((a, b) => (far(b) < far(a) ? b : a)), key = tune.key + FIFTHS[to.key];
-  moveTo(out, key > 6 ? key - 12 : key, to.up + 12 * k);
+  const k = [0, -1, 1, -2, 2, -3, 3].reduce((a, b) => (far(b) < far(a) ? b : a));
+  moveTo(out, keyFor(is, tune.key), to.up + 12 * k);
   if (to.clef === 'treble') delete out.clef; else out.clef = to.clef;
   return Object.assign(out, { part: true, name: !own ? says(to) : readerOf({ name: own }) === is ? says({ ...to, name: own }) : `${says(to)} (${own})` });
 }

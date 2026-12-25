@@ -223,7 +223,13 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 /* What they play along on (along.js): what sounds, and a ring on what comes next. */
 .ns-along { margin-bottom: 10px; }
 .ns-along-by { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
-.ns-along-by select { min-width: 110px; max-width: 200px; }
+.ns-along-by select { min-width: 0; max-width: 200px; }
+.ns-along-by button { flex: none; white-space: nowrap; }
+@media (max-width: 480px) { .ns .ns-along-by button { padding-inline: 11px; } }
+/* How loud it hears them, and what they play that isn't it. */
+.ns .ns-along-by .ns-mic[aria-pressed="true"] { background: linear-gradient(90deg, #5E8F72 calc(var(--level, 0) * 100%), var(--ink) 0); }
+.ns-mic[aria-pressed="true"] b { display: inline-block; min-width: 26px; margin: 0 -6px 0 8px; border-radius: 8px; color: #7A4A12; }
+.ns-mic b:not(:empty) { background: #FADFBF; }
 .ns-along .ns-piano { justify-content: safe center; margin: 0; padding-bottom: 3px; scrollbar-width: none; }
 .ns-along .ns-piano span { flex: 1 0 26px; max-width: max(62px, var(--tall, 0px) * .46); }
 .ns-along .ns-piano .w { height: var(--tall, 116px); font-size: 17px; font-weight: 600; }

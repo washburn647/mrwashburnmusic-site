@@ -58,7 +58,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, cover?.el, under, grips);
   const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, along.button, cover?.tools));
   const head = h('div', { class: 'ns-head' }, lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
-    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); present(mine, seen()); }, { class: 'ns-presents' })]);
+    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), button('Print', () => toPaper(dressed(mine, as), bars || undefined, as)), button('Present', () => { halt(); along.shut(); present(mine, seen()); }, { class: 'ns-presents' })]);
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : ''}` }, head, chords.el, area, foot);
   host.append(root);
   along.fit(mine, as);

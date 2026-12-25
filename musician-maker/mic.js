@@ -91,6 +91,9 @@ async function open(ctx) {
 
 export function listen(fn) { listener = fn; }
 
+/* Has the mic go to another node too (an AnalyserNode), till it stops. */
+export const tap = (to) => { src?.connect(to); };
+
 /* The pitches the mic heard between two audio times (when they were sung): [{ t, midi, clarity }]. */
 export const pitches = (from, to) => heard.filter((p) => p.t >= from && p.t <= to);
 

@@ -13,7 +13,7 @@ const struck = (name, key) => (name === 'drums' ? drumAt(key) : HITS[name] && { 
 /* Gets a sound with the notes these keys need. Until it's in, or without it, sound.js's own tone stands in. */
 async function ready(name, keys) {
   // In silent mode an iPad or iPhone mutes a page's notes, unless the page says it plays music.
-  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  if (navigator.audioSession && navigator.audioSession.type !== 'play-and-record') navigator.audioSession.type = 'playback';       // that's when it listens too (ear.js)
   if (!SOUNDS[name]) {
     await Promise.all([...new Set([...keys].map((key) => struck(name, key)?.file))].filter((file) => file && !loaded.has(file)).map(async (file) => { loaded.set(file, {}); loaded.set(file, { inst: await snd.instrument(file) }); }));
     return;
@@ -37,6 +37,8 @@ function strike(name, key, t, dur, vol, dest, { ring, soft, bend } = {}) {
 
 /** Lets sound out again, from a tap, if the browser is holding it back. */
 export const wake = () => { snd.ac(); };
+/** What it all plays on, the browser's AudioContext. */
+export const context = () => snd.ac();
 
 let ending = null;
 /** Stops the tune, if it's playing. */

@@ -302,6 +302,8 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
   send one to the site. What a link's text means can be added to, never changed, so old links open.
 - An activity is a tune given out with only some notes and rhythms to write with: `rules` in `task.js` has the
   last word on every change in someone's copy. What students write stays on their device.
+- Wait for me hears them play (`ear.js`, through `musician-maker/mic.js`) under the echo videos' mic rules: measured in
+  memory only, never recorded, kept or sent (`tests/notation-mic.test.mjs` checks its code too).
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).
