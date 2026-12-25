@@ -55,6 +55,7 @@ const TRIM = {
   'step-1': [0.55, 0],
   'step-2': [0.55, 0],
   wah: [0.2, 0],
+  creak: [0.3, 0],
 };
 /* The notes each one plays, so that only those are loaded. */
 const RANGE = {
@@ -91,7 +92,7 @@ export const ALWAYS = [
 soundThrough(new OfflineAudioContext(1, 1, 44100));
 
 /* Musician Maker's own noises, which aren't among the instruments. */
-const NOISES = ['swish', 'step-1', 'step-2', 'wah'];
+const NOISES = ['swish', 'step-1', 'step-2', 'wah', 'creak'];
 async function noiseOf(name) {
   const s = await samples.load(`/musician-maker/fx/${name}.mp3`);
   return {
@@ -167,6 +168,8 @@ export function wake() {
   }
   if (ac.state !== 'running') ac.resume();
 }
+/** The desk itself, for a game that plugs in sounds of its own (Fish Finder), once it's awake. */
+export const desk = () => ({ ac, hiss, room, out: music });
 const volume = () => {
   if (ac) master.gain.setTargetAtTime(muted || held ? 0 : LOUD, ac.currentTime, 0.03);
 };

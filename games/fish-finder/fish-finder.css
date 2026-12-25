@@ -1,0 +1,217 @@
+/* Fish Finder (fish-finder.js): the sea fills the page (a canvas), with the menu, the score and
+   Mookie's speech bubble over it, and Higher over Lower along the bottom, or down the side of a
+   screen that's wider than it's tall. */
+body.ff {
+  --ink: #12304a;
+  --paper: #fff6df;
+  --sun: #ffc93c;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ff #app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ff .g-top { position: absolute; inset: 0 env(safe-area-inset-right) auto env(safe-area-inset-left); z-index: 2; padding-inline: 12px; }
+.ff .g-round { font-size: 24px; font-weight: 600; }
+.ff .g-overlay { color: var(--forest); }
+.ff button { touch-action: manipulation; }
+.ff-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.ff-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+/* ---- The menu ---- */
+.ff-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(9px, 2.1vh, 18px);
+  padding: max(clamp(14px, 6vh, 60px), env(safe-area-inset-top)) 16px max(clamp(10px, 3vh, 34px), env(safe-area-inset-bottom));
+  text-align: center;
+}
+.ff-menu h1 {
+  margin: 0 0 auto;
+  color: var(--sun);
+  font-size: clamp(46px, min(17vw, 17vh), 124px);
+  font-weight: 600;
+  line-height: .86;
+  -webkit-text-stroke: .17em var(--ink);
+  paint-order: stroke fill;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 .08em 0 var(--ink));
+}
+.ff-menu h1 span { display: block; color: #fff; }
+.ff-seg { display: flex; gap: 6px; padding: 6px; border-radius: 22px; background: var(--ink); }
+.ff-seg button {
+  min-height: 48px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--paper);
+  font-size: 19px;
+  font-weight: 500;
+}
+.ff-seg button[aria-checked="true"] { background: var(--sun); color: var(--ink); font-weight: 600; }
+.ff-go { --c: #e0402f; min-height: 62px; padding: 8px 54px; font-size: 29px; }
+.ff-best { min-height: 1.2em; margin: 0; color: #fff; font-size: 24px; font-weight: 600; line-height: 1.2; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+
+/* ---- Along the top while he runs: the air, the score, the school so far ---- */
+.ff-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0;
+}
+.ff-hud .g-round { width: 44px; height: 44px; color: var(--ink); }
+.ff-hud .g-round svg { display: block; width: 24px; height: 24px; }
+.ff-air { display: flex; gap: 3px; padding: 7px 10px; border-radius: 99px; background: #12304ab0; }
+.ff-air span { transition: opacity .2s, transform .3s cubic-bezier(.3, 2, .5, 1); }
+.ff-air svg { display: block; width: 28px; height: 28px; }
+.ff-air .gone { opacity: .2; transform: scale(.6); }
+.ff-mid { display: grid; justify-items: center; gap: 3px; margin: 0 auto; }
+.ff-score { color: #fff; font-size: 36px; font-weight: 600; line-height: .95; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.ff-score.pop { animation: ff-pop .22s; }
+@keyframes ff-pop { 40% { transform: scale(1.28); } }
+.ff-school { display: flex; gap: 4px; padding: 5px 7px; border-radius: 99px; background: var(--ink); }
+.ff-school i { width: 9px; height: 9px; border-radius: 50%; background: #ffffff38; transition: background .2s, transform .3s cubic-bezier(.3, 2.4, .5, 1); }
+.ff-school i.on { background: var(--sun); transform: scale(1.25); }
+
+/* ---- The lesson: what Mookie says, and his paw on the button to tap ---- */
+.ff-skip { display: none; min-height: 44px; padding: 4px 18px; border: 0; border-radius: 99px; background: #fff; color: var(--ink); font-size: 19px; font-weight: 600; box-shadow: 0 3px 0 rgba(47, 74, 58, .2); }
+.ff-lesson .ff-skip { display: block; }
+.ff-lesson .ff-air, .ff-lesson .ff-mid { display: none; }
+.ff-lesson .ff-skip { margin-left: auto; }
+.ff-say {
+  position: absolute;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 20px 11px;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--ink), 0 7px 0 4px rgba(18, 48, 74, .35);
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 600;
+  line-height: 1.15;
+  transform-origin: var(--tail) 100%;
+  animation: ff-say .35s cubic-bezier(.3, 1.7, .5, 1);
+}
+.ff-say::after {
+  content: "";
+  position: absolute;
+  bottom: -9px;
+  left: calc(var(--tail) - 11px);
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(-45deg, var(--paper) 50%, transparent 50%);
+  border: solid var(--ink);
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg);
+}
+@keyframes ff-say { from { transform: scale(.3); opacity: 0; } }
+.ff-paw { position: absolute; top: 34%; left: 74%; z-index: 1; width: 54px; pointer-events: none; animation: ff-tap .9s ease-in-out infinite; }
+.ff-paw svg { display: block; width: 100%; height: auto; }
+@keyframes ff-tap { 0%, 20%, 100% { transform: translate(14%, 15%) rotate(-16deg); } 60% { transform: rotate(-16deg); } }
+
+/* ---- Higher and Lower ---- */
+.ff-deck {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px max(20px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 14px 14px, #ffe9a8 0 3px, #8a5a14 3.500px 5px, transparent 5.500px),
+    radial-gradient(circle at calc(100% - 14px) 14px, #ffe9a8 0 3px, #8a5a14 3.500px 5px, transparent 5.500px),
+    radial-gradient(circle at 14px calc(100% - 14px), #ffe9a8 0 3px, #8a5a14 3.500px 5px, transparent 5.500px),
+    radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #ffe9a8 0 3px, #8a5a14 3.500px 5px, transparent 5.500px),
+    linear-gradient(#f2b632, #d98a1c);
+  border-top: 5px solid var(--ink);
+}
+.ff-ways { flex: 1; display: grid; gap: 14px; width: 100%; max-width: 460px; margin: 0 auto; }
+.ff-way {
+  --a: #ffe58a;
+  --b: #ffb52e;
+  --e: #a8640c;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: clamp(60px, 10vh, 84px);
+  padding: 4px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(var(--a), var(--b));
+  color: var(--ink);
+  font-size: clamp(27px, 4.6vh, 38px);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 #ffffffa0, 0 7px 0 var(--e), 0 10px 12px #0006;
+  transition: transform .1s, box-shadow .1s, filter .2s;
+}
+.ff-down { --a: #ffb3dc; --b: #f06fb6; --e: #8f2c66; }
+.ff-way > span:first-child svg { display: block; width: 36px; height: 36px; }
+.ff-down > span:first-child svg { transform: scaleY(-1); }
+/* Out until it's time to choose, then they light up. */
+.ff-way:disabled:not(.right, .wrong) { background: linear-gradient(#24587a, #1a4463); color: #8fc3dc; box-shadow: inset 0 3px 0 #ffffff1c, 0 7px 0 #0d2a40, 0 10px 12px #0004; cursor: default; }
+.ff-way:enabled { animation: ff-lit .4s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes ff-lit { 40% { transform: scale(1.05); filter: brightness(1.25); } }
+.ff-way:active:enabled { transform: translateY(5px); box-shadow: inset 0 2px 0 #ffffffa0, 0 2px 0 var(--e); }
+.ff-way.right { --a: #d3f7a9; --b: #8fdb68; --e: #47812a; opacity: 1; }
+.ff-way.wrong { --a: #d5dde0; --b: #9fb0b8; --e: #5d6d75; opacity: 1; }
+.ff .ff-again { width: 60px; height: 60px; color: var(--ink); }
+.ff-again svg { display: block; width: 34px; height: 34px; }
+.ff .ff-again:disabled { background: #1f4e6e; color: #8fc3dc; transform: none; }
+
+/* ---- My Fish, and the new ones at the end ---- */
+.ff-mine svg { width: 34px; height: 24px; }
+.ff-album { width: min(720px, 100%); background: linear-gradient(#2fb3cf, #0b5f94); }
+.ff-album h2 { color: #fff; font-size: 34px; }
+.ff-album ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.ff-album li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px 9px; border-radius: 18px; background: #0b4f7a66; color: #a9dcec; font-size: 16px; font-weight: 500; line-height: 1.1; text-align: center; }
+.ff-album li.on { background: #dffaff; color: var(--ink); }
+.ff-album canvas { width: 84px; height: 84px; }
+.ff-news { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ff-news canvas { width: 64px; height: 64px; border-radius: 16px; background: #c9f1f8; }
+
+/* ---- Paused, and the end ---- */
+.ff-paused { width: auto; padding-inline: 34px; }
+.ff-paused h2 { font-size: 40px; }
+.ff-final-fish svg { display: block; width: 96px; height: auto; }
+.g-end:has(.g-ask) .ff-final-fish svg { width: 62px; }
+
+@media (max-width: 700px) {
+  .ff-menu { padding-top: calc(max(10px, env(safe-area-inset-top)) + 58px); }
+}
+@media (max-width: 430px) {
+  .ff-seg button { padding: 6px 11px; font-size: 17px; }
+  .ff-air { padding: 6px 7px; }
+  .ff-air svg { width: 23px; height: 23px; }
+}
+@media (max-height: 460px) {
+  .ff-menu { gap: 8px; }
+  .ff-menu h1 span { display: inline; }
+  .ff-go { min-height: 48px; font-size: 22px; }
+  .ff-best { font-size: 18px; }
+}
+@media (min-aspect-ratio: 1/1) {
+  .ff[data-screen] #app { flex-direction: row; }
+  .ff-deck { flex-direction: column; justify-content: center; width: clamp(190px, 25vw, 300px); border-top: 0; border-left: 5px solid var(--ink); }
+  .ff-ways { flex: none; gap: 20px; }
+  .ff-way { flex-direction: column; gap: 4px; min-height: clamp(96px, 25vh, 190px); }
+  .ff-down { flex-direction: column-reverse; }
+  .ff-way > span:first-child svg { width: clamp(34px, 8vh, 60px); height: clamp(34px, 8vh, 60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff * { animation: none !important; transition: none !important; }
+}

@@ -7,6 +7,8 @@ import { art } from '/museum/art.js';
 import { toyPiano } from './copy-cat/keyboards.js';
 import { SPEAKER } from './name-that-tune/speaker.js';
 import { GAMES, boardsOff, loadAll } from './options.js';
+import * as sea from './fish-finder/cast.js';
+import { use, g } from './cat-on-a-wire/draw.js';
 import * as fresh from '/assets/fresh/fresh.js';
 
 loadAll().then((opts) => {
@@ -66,6 +68,24 @@ wires.className = 'hub-wires';
 wires.innerHTML = `<svg viewBox="0 0 400 300"><path class="hub-pole" d="M356 34V300M322 84H390M322 246H390"/><path class="hub-wire" d="M0 85H400M0 125H400M0 165H400M0 205H400M0 245H400"/>`
   + `${bird(222, 125, '#EE4B3E')}${bird(294, 185, '#FFC02E')}<path class="hub-wire" d="M192 125H252"/></svg>${mookie().innerHTML.replace('<svg ', '<svg class="hub-wire-cat" ')}`; // fixed markup
 pic('cat-on-a-wire').append(wires);
+
+/* Fish Finder: Mookie in his submarine, and a fish he's found, drawn as the game draws them. */
+const dive = document.createElement('canvas');
+dive.className = 'hub-dive';
+dive.width = 800;
+dive.height = 600;
+const was = use(dive.getContext('2d'));
+g.scale(2, 2);
+g.save();
+g.translate(168, 186);
+g.rotate(-0.1);
+g.scale(1.15, 1.15);
+sea.sub({ t: 0.4, mood: '', look: -0.5, spin: 0.3, sing: 0 });
+g.restore();
+g.translate(338, 84);
+sea.fish('round', 0.4, 0, 0);
+use(was);
+pic('fish-finder').append(dive);
 
 /* Trivia: Mookie asks. */
 const ask = document.createElement('span');

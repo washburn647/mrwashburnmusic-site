@@ -130,6 +130,30 @@ line he runs along the wire; in a space he rides a flying carpet. The score is t
 - For the tests, the page says what's going on (`data-screen` and `data-phase` on the body) and
   the stage which letter is wanted next (`data-next`).
 
+## Fish Finder (`fish-finder/`)
+
+Mookie's submarine sings a note, and a fish he can't see sings one back: is it Higher or Lower? The
+sub goes that way, humming from one note to the other, and there's the fish, or an old boot. No
+staff: just high and low. The score is the fish caught.
+
+- A fish caught is where the sub is, so its note is the next one to compare with. Eight are a school:
+  they sing the tune they were caught in, then it's on to the next place (reef, kelp, shipwreck, the
+  deep, and round again).
+- It gets harder for as long as he lasts: the notes closer together, and less time to answer (the
+  ring round the ?, which stops while the notes play). A wrong answer or running out of time costs a
+  bubble of air (three to begin with). The first four songs give one back, and after that none do.
+- Nothing on the screen gives the answer away: the ? is always straight ahead, and while the notes
+  are being compared the band is only muffled drums, with no notes of its own.
+- Now and then a golden seahorse has to be found three times: worth three, and it costs nothing if it
+  gets away. My Fish, on the menu, is every kind of creature the player has ever caught, kept on the device.
+- The lesson: a device's first game starts with two fish that wait and cost nothing. The ? on the
+  menu gives it again.
+- `levels.js`: the notes, how far apart, and how long to answer. Pure: the options read it.
+- `fish-finder.js` is the game, on Cat on a Wire's canvas helpers and sound desk (`draw.js`,
+  `sound.js`: a change there reaches both games). `cast.js` draws the sub and the creatures, `sea.js`
+  the places, and `music.js` plays each place's band and the sounds of the sea.
+- For the tests, `data-phase` is on the body and the stage says which way is right (`data-next`).
+
 ## Trivia (`trivia/`)
 
 Mookie asks a round of questions: Easy six, Medium seven, Hard eight. A question missed shows
@@ -169,7 +193,8 @@ first time, the best kept on the device. No leaderboard.
 
 A board for each Copy Cat keyboard (longest pattern) and drum level, each Music Memory deck and size (fewest
 turns), each Word Search kind and size (fastest, shown as m:ss by `scoreText`), each Guess
-the Word level (most words) and each Cat on a Wire clef and level (most birds), each with Today (Kyle's time zone) and All time, ten each. At the
+the Word level (most words) each Cat on a Wire clef and level (most birds)
+and each Fish Finder level (most fish), each with Today (Kyle's time zone) and All time, ten each. At the
 end of a game a score good enough for either list asks for three initials and an icon; nothing
 else is asked.
 
@@ -210,6 +235,7 @@ games use `options.json`, the repo's copy (`tools/pull_live.py` brings it up to 
   - Guess the Word: its levels and kinds of word, tries (3 to 10), leaderboards.
   - Cat on a Wire: its levels, clefs, places and tunes, fish (1 to 5), how fast Mookie runs,
     leaderboards.
+  - Fish Finder: its levels, bubbles of air (1 to 5), how fast the fish swim off, leaderboards.
   - Trivia: its levels and kinds of question, and questions in a round for each level (3 to 12).
   - Name That Tune (coming soon to begin with, `soon`): its levels, songs in a round (3 to 12).
   - Conductor (`ready: false`): only Coming soon or Off, until it's made.
@@ -229,10 +255,10 @@ games use `options.json`, the repo's copy (`tools/pull_live.py` brings it up to 
 
 `tests/games.test.mjs`: the rules and the Worker in Node, the songs and decks, Copy Cat's drum
 rhythms and how they're judged, the word list, Word Search's grids, Guess the Word's words and
-band, Cat on a Wire's notes and tunes, Trivia's questions, Name That Tune's songs and rounds, and the game options and Name That
+band, Cat on a Wire's notes and tunes, Fish Finder's notes and time, Trivia's questions, Name That Tune's songs and rounds, and the game options and Name That
 Tune's songs (published through the Worker with a sign-in); and in Chromium a Copy Cat Marathon
 and a game of Drums, a Music Memory game of each deck, that every card's picture fits its card, a
-game of Word Search, Guess the Word, Cat on a Wire (its lesson too), Trivia and Name That Tune,
-that the word games and Cat on a Wire fit a phone, a tablet and a phone on its side, the games playing by the options, coming soon, and the studio's
+game of Word Search, Guess the Word, Cat on a Wire (its lesson too), Fish Finder (its lesson and running out of time too), Trivia and Name That Tune,
+that the word games, Cat on a Wire and Fish Finder fit a phone, a tablet and a phone on its side, the games playing by the options, coming soon, and the studio's
 Game options, Leaderboards and Name That Tune tools. A new game page also goes in the feedback test's
 `PAGES`, the apps test's `PARTS` and the prelaunch test's `SHUT`.

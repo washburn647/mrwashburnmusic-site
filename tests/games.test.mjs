@@ -1,6 +1,7 @@
 /* The games (/games/): the leaderboards in Node (games/scores.js, the Worker's scoresApi and Live's
    lb* methods), Copy Cat's songs and drum rhythms, Music Memory's decks, the word games' words,
-   Word Search's grids, Guess the Word's words and band, Cat on a Wire's notes and tunes, Trivia's
+   Word Search's grids, Guess the Word's words and band, Cat on a Wire's notes and tunes,
+   Fish Finder's notes and time, Trivia's
    questions, Name That Tune's songs and rounds, and what Kyle publishes (game options, Name That Tune's songs) through the Worker;
    and in Chromium with the site's headers the games page, a Copy Cat Marathon and a game of Drums,
    a Music Memory game of each deck, a game of Word Search, Guess the Word, Cat on a Wire (its
@@ -26,6 +27,7 @@ const WS = await import('../games/word-search/grid.js');
 const GV = await import('../games/groove.js');
 const GL = await import('../games/guess/levels.js');
 const CW = await import('../games/cat-on-a-wire/notes.js');
+const FF = await import('../games/fish-finder/levels.js');
 const TV = await import('../games/trivia/questions.js');
 const O = await import('../games/options.js');
 const NT = await import('../games/name-that-tune/tunes.js');
@@ -467,6 +469,36 @@ test('Cat on a Wire: every section’s notes have a tune, in tune and in time; t
   }
 });
 
+test('Fish Finder: every note is a fair step up or down inside its level, and there’s less and less time for it', () => {
+  for (const [id, L] of Object.entries(FF.LEVELS)) {
+    let up = 0, n = 0;
+    for (let game = 0; game < 60; game++) {
+      let at = FF.MIDDLE;
+      const ways = [];
+      for (let stage = 0; stage < 12; stage++) {
+        const [least, most] = FF.gapOf(id, stage);
+        for (let k = 0; k < FF.SCHOOL; k++) {
+          const m = FF.nextNote(id, stage, at, ways), gap = Math.abs(m - at);
+          assert.ok(m >= FF.LOW && m <= FF.HIGH && gap >= least && gap <= most && L.scale.includes(m % 12), `${id}, place ${stage}: ${at} to ${m}`);
+          ways.push(m > at ? 1 : -1);
+          assert.ok(ways.length < 4 || new Set(ways.slice(-4)).size > 1, 'never four the same way');
+          up += m > at;
+          n++;
+          at = m;
+        }
+      }
+    }
+    assert.ok(Math.abs(up / n - 0.5) < 0.05, `${id}: up as often as down (${up / n})`);
+    // Shorter at every place, down to about a second, so no game goes on for good.
+    const waits = Array.from({ length: 24 }, (_, stage) => FF.waitOf(id, stage));
+    waits.forEach((w, k) => assert.ok(!k || w < waits[k - 1] || w === 1.2, `${id}: ${waits}`));
+    assert.equal(waits.at(-1), 1.2);
+    assert.ok(FF.waitOf(id, 0, 'slower') > waits[0] && FF.waitOf(id, 0, 'faster') < waits[0]);
+    assert.ok(S.BOARDS[`fish-finder-${id}`]?.order === 'high', `${id}: a board`);
+  }
+  assert.ok(FF.waitOf('easy', 0) > FF.waitOf('medium', 0) && FF.waitOf('medium', 0) > FF.waitOf('hard', 0));
+});
+
 test('Trivia: each round asks its level’s questions, the right answer always among the choices, with its sounds and pictures', () => {
   const random = seeded(9);
   const titles = new Set(WD.WORDS.filter((x) => x.kind === 'song').map((x) => x.song));
@@ -613,7 +645,7 @@ test('the studio publishes Name That Tune’s songs (signed in only), and the si
 test('game options: every game, all it has, the defaults in the repo, and nothing wrong kept', () => {
   const ids = (o) => Object.keys(o);
   const f = (game, key) => O.GAMES.find((g) => g.id === game).fields.find((x) => x.key === key);
-  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'trivia', 'name-that-tune', 'conductor']);
+  assert.deepEqual(O.GAMES.map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'fish-finder', 'trivia', 'name-that-tune', 'conductor']);
   // Each names just what its game has.
   assert.deepEqual(ids(f('copy-cat', 'keyboards').items), Object.keys(KEYBOARDS));
   assert.deepEqual(ids(f('copy-cat', 'glow').items), Object.keys(KEYBOARDS));
@@ -629,6 +661,7 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.deepEqual(ids(f('cat-on-a-wire', 'levels').items), Object.keys(CW.LEVELS));
   assert.deepEqual(ids(f('cat-on-a-wire', 'clefs').items), Object.keys(CW.STAFF));
   assert.deepEqual(ids(f('cat-on-a-wire', 'songs').items), CW.SONGS.map((x) => x.id));
+  assert.deepEqual(ids(f('fish-finder', 'levels').items), Object.keys(FF.LEVELS));
   assert.deepEqual(ids(f('trivia', 'levels').items), Object.keys(TV.LEVELS));
   assert.deepEqual(ids(f('trivia', 'types').items), TV.TYPES);
   assert.deepEqual(ids(f('name-that-tune', 'levels').items), Object.keys(NT.LEVELS));
@@ -642,7 +675,7 @@ test('game options: every game, all it has, the defaults in the repo, and nothin
   assert.ok(O.GAMES.every((g) => d[g.id].on));
   // Name That Tune starts as coming soon, and the Conductor isn't ready: coming soon or off, never to play.
   assert.deepEqual(O.GAMES.filter((g) => d[g.id].soon).map((g) => g.id), ['name-that-tune', 'conductor']);
-  assert.deepEqual(O.GAMES.filter((g) => O.playable(d[g.id])).map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'trivia']);
+  assert.deepEqual(O.GAMES.filter((g) => O.playable(d[g.id])).map((g) => g.id), ['copy-cat', 'memory', 'word-search', 'guess', 'cat-on-a-wire', 'fish-finder', 'trivia']);
   const later = O.complete({ 'name-that-tune': { soon: false }, conductor: { on: true, soon: false }, guess: { soon: true } });
   assert.deepEqual([later['name-that-tune'], later.conductor, later.guess.soon].map((x) => (typeof x === 'object' ? O.playable(x) : x)), [true, false, true]);
   assert.deepEqual(O.complete({ conductor: { on: false } }).conductor, { on: false, soon: true });
@@ -796,10 +829,10 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   const { ctx, page } = await open('/games/');
   await page.waitForSelector('.hub-pic svg');
   assert.deepEqual(await page.locator('.hub-link').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')])),
-    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Cat on a Wire', 'cat-on-a-wire/'], ['Trivia', 'trivia/'], ['Name That Tune', null], ['Conductor', null],
+    [['Copy Cat', 'copy-cat/'], ['Music Memory', 'memory/'], ['Cat on a Wire', 'cat-on-a-wire/'], ['Fish Finder', 'fish-finder/'], ['Trivia', 'trivia/'], ['Name That Tune', null], ['Conductor', null],
       ['Word Search', 'word-search/'], ['Guess the Word', 'guess/']]);
   assert.deepEqual(await page.locator('.hub-section').evaluateAll((s) => s.map((x) => [x.querySelector('h2').textContent, x.querySelectorAll('.hub-game').length])),
-    [['Musical', 6], ['Just for Fun', 2]]);
+    [['Musical', 7], ['Just for Fun', 2]]);
   // Coming soon: the card, with no way in.
   assert.deepEqual(await page.locator('.hub-game.soon').evaluateAll((li) => li.map((x) => [x.dataset.game, x.querySelector('.hub-soon').textContent])),
     [['name-that-tune', 'Coming soon'], ['conductor', 'Coming soon']]);
@@ -809,6 +842,7 @@ test('the games page shows each game, drawn, with no errors under the site’s h
   assert.equal(await page.locator('[data-game="word-search"] .hub-grid text.on').count(), 4);
   assert.equal(await page.locator('[data-game="guess"] .hub-band svg').count(), 3);
   assert.equal(await page.locator('[data-game="cat-on-a-wire"] .hub-wire-cat').count(), 1);
+  assert.equal(await page.locator('[data-game="fish-finder"] .hub-dive').count(), 1);
   assert.equal(await page.locator('[data-game="trivia"] .hub-ask-cat').count(), 1);
   await ctx.close();
   assert.deepEqual(errors, []);
@@ -816,7 +850,7 @@ test('the games page shows each game, drawn, with no errors under the site’s h
 
 test('the games page: a section with no games on isn’t there, nor High Scores with no boards on', async () => {
   const { env, live } = makeEnv();
-  await live.putText('game-options', JSON.stringify(O.complete({ 'word-search': { on: false }, guess: { on: false }, memory: { board: false }, 'copy-cat': { board: false }, 'cat-on-a-wire': { board: false } })));
+  await live.putText('game-options', JSON.stringify(O.complete({ 'word-search': { on: false }, guess: { on: false }, memory: { board: false }, 'copy-cat': { board: false }, 'cat-on-a-wire': { board: false }, 'fish-finder': { board: false } })));
   const { ctx, page } = await open('/games/', { env });
   await page.waitForSelector('.hub-games.ready');
   assert.deepEqual(await page.locator('.hub-section h2:visible').allTextContents(), ['Musical']);
@@ -842,7 +876,7 @@ test('High Scores: every game’s top scores, today and all time, Mr. Washburn b
   const { ctx, page } = await open('/games/', { env });
   await page.click('.hub-scores');
   await page.waitForSelector('.hs-game');
-  assert.deepEqual(await page.locator('.hs-game h2').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Cat on a Wire']);
+  assert.deepEqual(await page.locator('.hs-game h2').allTextContents(), ['Copy Cat', 'Word Search', 'Guess the Word', 'Cat on a Wire', 'Fish Finder']);
   assert.deepEqual(await page.locator('[data-game="copy-cat"] h3').allTextContents(), ['Keyboard', 'Drums']);
   assert.equal(await page.locator('.hs-top').count(), Object.keys(all.boards).length);
   const top = (board) => page.locator(`[data-board="${board}"] > span:not(.hs-level)`).allTextContents();
@@ -1589,6 +1623,104 @@ async function watchCopyCat(page) {
   };
 }
 
+const dive = (page) => ({
+  phase: (p) => page.waitForFunction((x) => document.body.dataset.phase === x, p),
+  next: () => page.getAttribute('.ff-stage', 'data-next'),
+  tap: (w) => page.dispatchEvent(`.ff-${w}`, 'pointerdown'),
+});
+/* The same quick frames, counted; and with the lesson done or not. */
+const DIVE = (taught) => [(done) => {
+  const frame = window.requestAnimationFrame.bind(window);
+  let ms = 0;
+  window.drawn = 0;
+  window.requestAnimationFrame = (fn) => frame(() => { window.drawn++; fn(ms += 50); });
+  if (done && !localStorage.getItem('fish-finder')) localStorage.setItem('fish-finder', JSON.stringify({ taught: true }));
+}, taught];
+
+test('Fish Finder: the first game starts with two fish that wait and cost nothing; after that, only when asked for', async () => {
+  const { ctx, page } = await open('/games/fish-finder/', { viewport: { width: 390, height: 700 }, init: DIVE(false) });
+  const d = dive(page);
+  await page.click('.ff-go');
+  await d.phase('choose');
+  assert.equal(await d.next(), 'up');
+  await page.evaluate(() => { window.drawn = 0; });
+  await page.waitForFunction((n) => window.drawn > n, (FF.waitOf('easy', 0) + 2) * 20); // longer than a fish waits in the game
+  assert.equal(await page.getAttribute('body', 'data-phase'), 'choose');
+  // Wrong, and the same fish again.
+  await d.tap('down');
+  await d.phase('back');
+  await d.phase('choose');
+  assert.equal(await d.next(), 'up');
+  await d.tap('up');
+  await d.phase('go');
+  await d.phase('choose');
+  assert.equal(await d.next(), 'down');
+  await d.tap('down');
+  await page.waitForFunction(() => !document.body.classList.contains('ff-lesson'));
+  assert.equal(await page.textContent('.ff-score'), '0');
+  assert.equal(await page.getAttribute('.ff-air', 'aria-label'), '3 bubbles of air');
+  await page.click('[aria-label="Pause"]');
+  await page.click('.g-panel button:has-text("Menu")');
+  await page.click('.ff-go');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('ff-lesson')), false);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Fish Finder: eight right are a song and a new place; a wrong answer or no answer costs air, and initials go on the board', async () => {
+  const { ctx, page, env } = await open('/games/fish-finder/', { viewport: { width: 390, height: 700 }, init: DIVE(true) });
+  const d = dive(page);
+  await page.click('.ff-go');
+  // No golden seahorse (a 0.4 chance): one that gets away costs no air.
+  await page.evaluate(() => { const random = Math.random; Math.random = () => 0.4 + random() * 0.6; });
+  await page.evaluate(() => {
+    window.player = setInterval(() => {
+      const w = document.querySelector('.ff-stage').dataset.next;
+      if (w) document.querySelector(`.ff-${w}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    }, 20);
+  });
+  await d.phase('song');
+  await page.evaluate(() => clearInterval(window.player));
+  const score = await page.textContent('.ff-score');
+  assert.ok(Number(score) >= FF.SCHOOL, score);
+  await d.phase('choose');
+  // Wrong once, then no answer at all until the air's gone.
+  await d.tap((await d.next()) === 'up' ? 'down' : 'up');
+  await d.phase('back');
+  assert.equal(await page.getAttribute('.ff-air', 'aria-label'), '2 bubbles of air');
+  await page.waitForSelector('.g-end .g-ask');
+  assert.equal(await page.textContent('.g-final-n'), score);
+  for (const L of ['K', 'A', 'Y']) await page.click(`.g-letters button:text-is("${L}")`);
+  await page.click('.g-icons [data-icon="cat"]');
+  await page.click('.g-go');
+  await page.waitForSelector('.g-board-list li.lit');
+  assert.deepEqual((await env.LIVE.get().lbRead('fish-finder-easy')).all.map(({ i, icon, s }) => [i, icon, s]), [['KAY', 'cat', Number(score)]]);
+  await page.click('.g-end-buttons button:has-text("Menu")');
+  assert.equal(await page.textContent('.ff-best'), `👑 ${score}`);
+  // My Fish has what was caught, by name, and only the shapes of the rest.
+  await page.click('.ff-mine');
+  assert.ok(await page.locator('.ff-album li.on').count() >= 4);
+  assert.ok(await page.locator('.ff-album li:not(.on)').count() > 0);
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('Fish Finder fits a phone, a tablet and a phone on its side', async () => {
+  for (const viewport of [{ width: 375, height: 667 }, { width: 1180, height: 820 }, { width: 844, height: 390 }]) {
+    const { ctx, page } = await open('/games/fish-finder/', { viewport, init: DIVE(true) });
+    const off = (sel) => page.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.offsetParent).filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+    }).map((e) => e.className || e.textContent), sel);
+    await page.waitForSelector('.ff-menu');
+    assert.deepEqual(await off('#bar > *, .ff-menu h1, .ff-seg, .ff-go'), [], `${viewport.width}: the menu`);
+    await page.click('.ff-go');
+    await dive(page).phase('choose');
+    assert.deepEqual(await off('.ff-air, .ff-school, .ff-score, .g-round, .ff-up, .ff-down'), [], `${viewport.width}: the game`);
+    await ctx.close();
+  }
+});
+
 test('the games play by Kyle’s options: a game that’s off is gone, so are choices that are off, and fish, tries and questions as set', async () => {
   const made = makeEnv();
   const mine = O.complete({
@@ -1597,6 +1729,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
     'word-search': { kinds: { song: false }, sizes: { hard: false } },
     guess: { levels: { easy: false }, kinds: { instrument: false, term: false }, tries: 9, board: false },
     'cat-on-a-wire': { levels: { easy: false, super: false }, clefs: { treble: false }, places: { city: false, sea: false, snow: false }, fish: 1, board: false },
+    'fish-finder': { levels: { easy: false }, air: 1, speed: 'faster', board: false },
     trivia: { levels: { medium: false, hard: false }, types: Object.fromEntries(TV.TYPES.map((t) => [t, t === 'ear'])), count: { easy: 4 } },
   });
   await made.live.putText('game-options', JSON.stringify(mine));
@@ -1606,7 +1739,7 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   // The games page without Music Memory; its own page goes back there.
   let { ctx, page } = await open('/games/', { env });
   await page.waitForSelector('.hub-games.ready');
-  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Cat on a Wire', 'Trivia', 'Name That Tune', 'Conductor', 'Word Search', 'Guess the Word']);
+  assert.deepEqual(await page.locator('.hub-link:visible').allTextContents(), ['Copy Cat', 'Cat on a Wire', 'Fish Finder', 'Trivia', 'Name That Tune', 'Conductor', 'Word Search', 'Guess the Word']);
   await page.goto(mock.base + '/games/memory/');
   await page.waitForURL(/\/games\/$/);
   await page.waitForSelector('.hub-games.ready');
@@ -1668,6 +1801,17 @@ test('the games play by Kyle’s options: a game that’s off is gone, so are ch
   await page.waitForSelector('.g-end');
   assert.equal(await page.textContent('.g-final-n'), '0');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cat-on-a-wire')).clef), 'bass');
+  await ctx.close();
+
+  // Fish Finder: Medium and Hard, one bubble of air, no leaderboard.
+  ({ ctx, page } = await open('/games/fish-finder/', { env, viewport: { width: 390, height: 700 }, init: DIVE(true) }));
+  await page.waitForSelector('.ff-menu');
+  assert.deepEqual(await page.locator('.ff-menu [role="radio"]').evaluateAll((b) => b.map((x) => x.dataset.level)), ['medium', 'hard']);
+  assert.equal(await page.locator('#bar [aria-label="Leaderboard"]').count(), 0);
+  await page.click('.ff-go');
+  assert.equal(await page.locator('.ff-air > *').count(), 1);
+  await page.waitForSelector('.g-end');
+  assert.equal(await page.locator('.g-end .g-ask').count(), 0);
   await ctx.close();
 
   // Trivia: Easy only, four questions, every one by ear.
@@ -1928,7 +2072,7 @@ test('the studio’s Leaderboards tool lists the boards, removes a score and tur
   });
   await page.goto(mock.base + '/studio/scores/');
   await page.waitForSelector('.lb-game');
-  assert.deepEqual(await page.locator('.lb-game h2').evaluateAll((hs) => hs.map((x) => x.firstChild.textContent)), ['Copy Cat', 'Music Memory', 'Word Search', 'Guess the Word', 'Cat on a Wire']);
+  assert.deepEqual(await page.locator('.lb-game h2').evaluateAll((hs) => hs.map((x) => x.firstChild.textContent)), ['Copy Cat', 'Music Memory', 'Word Search', 'Guess the Word', 'Cat on a Wire', 'Fish Finder']);
   // Guess the Word's are off in Game options.
   assert.deepEqual(await page.locator('.lb-game h2 a.lb-state.off').evaluateAll((a) => a.map((x) => [x.parentElement.firstChild.textContent, x.getAttribute('href')])),
     [['Guess the Word', '/studio/game-options/']]);
