@@ -38,7 +38,8 @@ export async function sheet(host) {
   // what the notes are called, or 0) }), tab ({ y, y2 (its top and bottom lines), gap (between two) }, or null) } }, as it was last drawn.
   let boxes = [];
   // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
-  // sung: v, t and its verse), 'finger' (v, t), 'text' (words over a staff: v, t) or 'section' (its letter).
+  // sung: v, t and its verse), 'finger' (v, t), 'tuplet' (its number: v, and t, where it starts), 'text' (words over a staff: v, t) or
+  // 'section' (its letter).
   let texts = [];
   let took = 0, tight = new Map(), wide = '';
 
@@ -85,6 +86,10 @@ export async function sheet(host) {
             has.words[verse] = text(GraphicalLabel, { is: 'word', ...at(LyricsEntry.Parent), verse });
           }
         }
+        for (const [id, all] of Object.entries(gm.vftuplets || {})) all.forEach((g, i) => {
+          const e = g && gm.tuplets[id][i][1][0].parentStaffEntry, x = g && (g.x_pos + g.width / 2) * osmd.zoom, y = g && g.y_pos * osmd.zoom;
+          if (g) texts.push({ x: x - 0.8 * u, x2: x + 0.8 * u, y: y - u, y2: y + u, m, is: 'tuplet', v: parts[k].v + (id - 1) % 4, t: when(e) });
+        });
       }
     }
     boxes = tune.measures.map((M, m) => {

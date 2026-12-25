@@ -2,7 +2,7 @@
    their rhythm is said (two ways), or how it's counted; and a color for each. They're worked out from
    the notes, so they're always right, and only drawn: a tune keeps which it shows (names, one of
    NAMES, and colors), and the file it's saved as has none of them in its music. Pure, like tune.js. */
-import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, heldFrom, prev, next, onDrums } from './tune.js';
+import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, groupsIn, written, heldFrom, prev, next, onDrums } from './tune.js';
 import { letterName, solfege } from '../lesson/names.js';
 
 /** The names there are, as the View menu says them. The rhythm syllables are the ones Kyle's students
@@ -22,33 +22,42 @@ function inBeat(tune, m, t) {
   const len = beatOf(tune, m);
   return [at % len, len];
 }
-/* Which third of its triplet a note starts, or -1; and whether that triplet is at least a beat long. */
-function third(L, { m, i }) {
-  const M = L.measures[m], s = starts(M), [a, b] = group(M, i), len = s[b] + M.ev[b].len - s[a], k = (s[i] - s[a]) / (len / 3);
-  return [Number.isInteger(k) ? k : -1, len >= beatOf(L, m)];
+/* Where a note is in its triplet, or another group: { n (how many it's of), at (how many come before it), size (how long it is, in
+   ticks), unit }. */
+function inside(L, { m, i }) {
+  const M = L.measures[m], [a, b] = group(M, i), { of: [n], unit } = groupsIn(M)[i];
+  return { n, unit, at: M.ev.slice(a, i).reduce((t, e) => t + written(e), 0) / unit, size: M.ev.slice(a, b + 1).reduce((t, e) => t + e.len, 0) };
 }
+/* Which third it starts, 0 to 2, of a group that's so many threes; or -1. */
+const third = ({ n, at }, threes) => { const k = at % (n / threes) / (n / threes / 3); return Number.isInteger(k) ? k : -1; };
 
 /* How a note's rhythm is said or counted: by where it is, or in ta ti-ti by how long it is. */
 const SAID = {
   du(L, { m, i }, t, e) {
-    if (e.tup) { const [k, whole] = third(L, { m, i }); if (whole) return ['du', 'da', 'di'][k] || 'ta'; }
+    // One that's as long as a beat is in threes; or each of its beats is, when it's six over two.
+    const g = e.tup && inside(L, { m, i }), beats = g && g.size / beatOf(L, m);
+    if (g && beats >= 1 && g.n % 3 === 0) return ['du', 'da', 'di'][third(g, beats % 1 || g.n / 3 % beats ? 1 : beats)] || 'ta';
     const [into, len] = inBeat(L, m, t);
     return !into ? 'du' : len === 72 ? { 24: 'da', 48: 'di' }[into] || 'ta' : into * 2 === len ? 'de' : 'ta';
   },
   ta(L, q, t, e) {
-    if (e.tup) return ['tri', 'o', 'la'][third(L, q)[0]] || 'ti';
+    // Five in the time of four are said as they're written.
+    const g = e.tup && inside(L, q);
+    if (g && g.n % 3 === 0) return ['tri', 'o', 'la'][third(g, g.n / 3)] || 'ti';
     // As long as it's held, when it's tied into another.
-    let len = e.len;
-    if (len >= Q) for (let p = q; L.measures[p.m].ev[p.i].tie && (p = next(L, p));) len += L.measures[p.m].ev[p.i].len;
+    let len = g ? written(e) : e.len;
+    if (!g && len >= Q) for (let p = q; L.measures[p.m].ev[p.i].tie && (p = next(L, p));) len += L.measures[p.m].ev[p.i].len;
     if (len === 72) return 'tam';
     if (e.d >= Q) return `ta${'-a'.repeat(Math.min(6, Math.ceil(len / Q)) - 1)}`;
     if (e.d === Q / 2) return e.dots ? 'tim' : 'ti';
-    const at = phase(L, q.m) + t;
+    const at = g ? g.at * g.unit : phase(L, q.m) + t;
     return at % 24 === 0 ? 'ti' : at % 12 === 0 ? 'ka' : 'ri';
   },
   count(L, q, t, e) {
-    const k = e.tup ? third(L, q)[0] : 0;
+    // Two and four are counted where they fall; and five by how many there are.
+    const g = e.tup && inside(L, q), k = !g || g.n % 3 ? 0 : third(g, g.n / 3);
     if (k) return ['', 'trip', 'let'][k] || '';
+    if (g?.n % 2 && g.n % 3 && g.at) return Number.isInteger(g.at) ? String(g.at + 1) : '';
     const len = 192 / timeAt(L, q.m)[1], at = phase(L, q.m) + t, into = at % len / len;
     return !into ? String(Math.floor(at / len) + 1) : into === 0.5 ? '&' : len > 24 ? { 0.25: 'e', 0.75: 'a' }[into] || '' : '';
   },

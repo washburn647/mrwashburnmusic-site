@@ -1,5 +1,5 @@
 /* Typing over the music: a chord above a beat, the words under the notes, their fingers, frets on a
-   tab, text over a staff, or what a section is called. There's one box at a time. It goes along from
+   tab, text over a staff, what a section is called, or how many there are in a tuplet. There's one box at a time. It goes along from
    place to place, keeping what's typed, and stays with the music as that's drawn again. */
 import * as T from './tune.js';
 import * as K from './marks.js';
@@ -11,12 +11,12 @@ import { shown } from './arrange.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's, and pen, what writing frets needs of it; hear(m) plays a measure. Returns { chord(at), text(at),
-    section(at), words(v, at, verse), fingers(v, at), fret(v, at, s), lay, el }, at being { m, t }, a time
-    in a measure (and for text its staff's first line, v), and for words, fingers and frets a place in
+    follow: the editor's, and pen and tuplets, what writing frets and those needs of it; hear(m) plays a measure. Returns { chord(at), text(at),
+    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), lay, el }, at being { m, t }, a time
+    in a measure (and for text its staff's first line, v, or for a tuplet its line), and for words, fingers and frets a place in
     the tune's line v. s: the string, 1 the top line. chord(at, true) leaves an iPad's keyboard away until
     he taps what's written: idle, till then, is what a key goes to and what closes it. */
-export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
+export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hear }) {
   let open = null;
   // A button in the box leaves the typing where it is.
   const button = (label, body, does) => h('button', { type: 'button', title: label, 'aria-label': label.replace(/ \(.*/, ''), onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: does }, body);
@@ -123,6 +123,26 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
     put: (at, said) => F.nameSection(tune, at.m, said),
     where(at) { const p = page(), b = p.boxes[at.m]; return [b.x, p.textY('section', at.m) ?? b.on[0].y - 7 * b.sp]; },
     keys: () => ({}), build: (b) => [b.input],
+  };
+
+  /* ---- Tuplets ----
+     How many notes there are in the time of how many: 5, or 7:8. The number of the one that's there, tapped, takes it off again. */
+
+  const many = h('span', { class: 'ns-fits' });
+  const tuplet = {
+    name: 'Tuplet', attrs: { maxLength: 5, inputMode: 'numeric', class: 'short' },
+    shown() {
+      const b = open, now = tuplets.at(b.at);
+      b.input.placeholder = (now || [3, 2]).join(':');
+      many.replaceChildren(...tuplets.fits(b.at).map(([n, time]) => {
+        const one = button(`${n} in the time of ${time}`, n, () => { b.input.value = n; b.keep(); });
+        one.setAttribute('aria-pressed', n === now?.[0]);
+        return one;
+      }));
+    },
+    get: () => '', put: tuplets.put, bad: (text) => `There can’t be ${text} here`,
+    where(at) { const p = page(), s = p.staff(T.line(tune, at.v), at.m); return [p.xAt(at.m, at.t) - 1.6 * s.sp, p.textY('tuplet', at.m, at.t, at.v) ?? s.y - 3 * s.sp]; },
+    keys: () => ({}), build: (b) => [b.input, many],
   };
 
   /* ---- Words ----
@@ -232,7 +252,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   function put(b, text, more, q) {
     const over = !T.isRest(T.at(line(), b.at));
     let w = null;
-    change(() => { w = putFret(tune, v, b.at, string, text, pen.len, q); if (!w) return false; pen.wrote(w, !!text, over); if (text) joinTo(w.at); }, { join: more });
+    change(() => { w = putFret(tune, v, b.at, string, text, pen.len(b.at), q); if (!w) return false; pen.wrote(w, !!text, over); if (text) joinTo(w.at); }, { join: more });
     if (!w) { b.el.classList.add('bad'); say(`${text} doesn’t go there`); return; }
     if (!text) joining = null;
     b.go(pen.at);
@@ -309,7 +329,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, hear }) {
   };
 
   return {
-    chord: (at, quiet) => start(chord, at, quiet), text: (at) => start(text, at), section: (at) => start(section, at),
+    chord: (at, quiet) => start(chord, at, quiet), text: (at) => start(text, at), section: (at) => start(section, at), tuplet: (at, quiet) => start(tuplet, at, quiet),
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
     fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
     fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },

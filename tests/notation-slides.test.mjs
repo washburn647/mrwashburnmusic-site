@@ -121,6 +121,8 @@ test('a slide glides at the end of its note, and what’s slid or slurred into i
   // A piano goes through the notes between.
   const keys = plays(as(tuneOf('G4/D5 A4/B4 >G4'), 'piano')).map(([t, , key]) => [Math.round(t * 100) / 100, key]);
   assert.deepEqual(keys, [[0, 67], [0.5, 69], [0.67, 71], [0.83, 72], [1, 74], [2, 69], [2.71, 70], [3, 71], [4, 66], [4.13, 67]]);
+  // There are none to the same letter flat, or to one that's written higher and sounds lower.
+  assert.deepEqual(plays(as(tuneOf('C5/Cb5 E#4/Fb4'), 'piano')).map(([t, , key]) => [t, key]), [[0, 72], [1, 71], [2, 65], [3, 64]]);
   // One that's held slides at the end of all of it; and one slid into from a grace note, from that.
   const held = tuneOf('A4 A4/B4 G4', { len: 96 });
   T.tie(held, at(0, 0));

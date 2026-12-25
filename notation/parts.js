@@ -121,6 +121,8 @@ export function figure(ev, beams, names) {
 }
 export const TIE = '<path d="M4 12q12 11 24 0q-12 7-24 0z"/><ellipse cx="4" cy="7" rx="4" ry="3"/><ellipse cx="28" cy="7" rx="4" ry="3"/>';
 export const TRIPLET = '<path d="M3 13V8h9M20 8h9v5" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="16" y="13" text-anchor="middle" font-size="13" font-weight="600">3</text><ellipse cx="5" cy="29" rx="4" ry="3"/><ellipse cx="16" cy="29" rx="4" ry="3"/><ellipse cx="27" cy="29" rx="4" ry="3"/><path d="M8 17h1.4v12H8zM19 17h1.4v12H19zM30 17h1.4v12H30z"/>';
+/* Any other number of them. */
+export const TUPLET = '<path d="M3 17V10h8M21 10h8v7" fill="none" stroke="currentColor" stroke-width="2"/><text x="16" y="16" text-anchor="middle" font-size="17" font-weight="600">5</text>';
 export const REST = RESTS[48];
 /* Two pages, one over the other: a copy. */
 export const TWO = '<path d="M7 2.5h8.5a2 2 0 0 1 2 2V13M4.5 6h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';

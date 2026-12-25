@@ -1,5 +1,5 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear, MOST_TIMES } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
@@ -62,7 +62,9 @@ const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 
    tempo, implicit, chords, texts, sec, sign, nl, jump, dbl, rs, re, x, end }], lines: Map(staff, voice →
    { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
    top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs, slides and
-   hammers (hammer-ons and pull-offs), each from one note to another }. A note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
+   hammers (hammer-ons and pull-offs), each from one note to another }. A note: { t, len, p, tie, … }, and on a tab on: the string and
+   fret of each pitch; and in a triplet or the like d, dots, tup, of (so many in the time of so many), and whether the file says it's the
+   first in it (opens) or the last (shuts). */
 function readPart(part, lost) {
   const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [], slides: [], hammers: [] };
   // Where our own rounds come in is found from what the round is (round.js).
@@ -170,11 +172,11 @@ function readPart(part, lost) {
         join(x, e, L);
         const mod = kid(x, 'time-modification');
         if (mod) {
-          const a = num(mod, 'actual-notes'), b = num(mod, 'normal-notes');
-          if (!((a === 3 && b === 2) || (a === 6 && b === 4))) throw cant(bar.number, `${a} notes in the time of ${b}, which can’t be written here yet`);
-          const plain = valueOf(Math.round(len * 1.5));
+          const of = [num(mod, 'actual-notes'), num(mod, 'normal-notes')], says = (type) => !!x.querySelector(`tuplet[type="${type}"]`);
+          if (!canGroup(of)) throw cant(bar.number, `${of[0]} notes in the time of ${of[1]}, which can’t be written here yet`);
+          const plain = asWritten(x, len * of[0] / of[1]);
           if (!plain) throw cant(bar.number, RHYTHM);
-          Object.assign(e, plain, { tup: 'm' });
+          Object.assign(e, plain, { tup: 'm', of, opens: says('start'), shuts: says('stop') });
         }
         notes.push(e);
       }
@@ -194,9 +196,30 @@ function readPart(part, lost) {
   return out;
 }
 
+/* How a <note> that lasts about so long is written: as it says, or if that isn't so, as something so long is. */
+function asWritten(x, len) {
+  const d = VALUES.find((v) => VALUE_NAMES[v] === text(x, 'type')), dots = [...x.children].filter((y) => y.nodeName === 'dot').length;
+  return d && dots < 2 && Math.abs(long({ d, dots }) - len) <= Math.max(3, len / 4) ? { d, dots } : valueOf(6 * Math.round(len / 6));
+}
+/* What's in the triplet, or another group, that begins with a note: { list (its notes, and a rest for each gap), last (its last note's
+   place among them all) }. It ends where the file says; or else, as soon as it has as many of one note as it's for, none of them
+   shorter than that. Null when it never does. */
+function groupFrom(notes, i) {
+  const { of, t, opens } = notes[i], list = [], ends = [];
+  let sum = 0;
+  for (let k = i; k < notes.length && String(notes[k].of) === String(of); k++) {
+    const gap = ((notes[k].t - t) * of[0] / of[1] - sum) / 6;
+    for (let left = gap < 0.75 ? 0 : 6 * Math.round(gap); left > 0;) { const d = VALUES.find((v) => v <= left && sum % v === 0); list.push({ d, dots: 0, p: [] }); left -= d; sum += d; }
+    list.push(notes[k]);
+    sum += long(notes[k]);
+    const unit = list.length > 1 && unitOf(list, of);
+    if (unit) ends.push({ list: [...list], last: k, said: opens && notes[k].shuts, fits: unit >= Math.min(...list.map((e) => e.d)) });
+  }
+  return ends.find((x) => x.said) || ends.find((x) => x.fits) || ends[0] || null;
+}
 /* The notes of a measure of a line as events that fill it: gaps as rests, any length no single note
-   has as notes tied together, and triplets in groups that fill a plain note's time. number: the
-   measure's, for saying what's wrong. */
+   has as notes tied together, and triplets and the like whole. number: the measure's, for saying what's
+   wrong. */
 function fill(notes, size, number) {
   const ev = [];
   const bits = (n, e = { p: [] }) => {
@@ -205,23 +228,21 @@ function fill(notes, size, number) {
     ev.push(...e.at);
   };
   let at = 0;
-  for (const e of notes) {
+  for (let i = 0; i < notes.length; i++) {
     // One that starts before the last has ended goes on from there.
-    const a = Math.max(at, Math.round(e.t)), b = Math.round(e.t + e.len);
+    const e = notes[i], a = Math.max(at, Math.round(e.t)), b = Math.round(e.t + e.len);
     if (a > at) bits(a - at);
     if (b <= a) continue;
-    if (e.tup) { e.at = [{ len: b - a, d: e.d, dots: e.dots, p: e.p, tup: 'm', ...(e.tie ? { tie: true } : {}), ...carried(e) }]; ev.push(...e.at); } else bits(b - a, e);
-    at = b;
+    if (!e.tup) { bits(b - a, e); at = b; continue; }
+    const group = a - e.t < 1.5 && groupFrom(notes, i);
+    if (!group) throw cant(number, String(e.of) === '3,2' ? 'a triplet that isn’t whole' : `a group of ${e.of[0]} that isn’t whole`);
+    const all = grouped(group.list.map((x) => ({ d: x.d, dots: x.dots, p: x.p, ...(x.tie ? { tie: true } : {}), ...carried(x) })), e.of);
+    group.list.forEach((x, k) => { x.at = [all[k]]; });
+    ev.push(...all);
+    at = a + all.reduce((t, x) => t + x.len, 0);
+    i = group.last;
   }
   if (at < size) bits(size - at);
-  let sum = 0;
-  for (const e of ev) {
-    if (!e.tup) { if (sum) throw cant(number, 'a triplet that isn’t whole'); continue; }
-    if (!sum) e.tup = 's';
-    sum += e.len;
-    if (VALUES.includes(sum) && e.tup !== 's') { e.tup = 'e'; sum = 0; }
-  }
-  if (sum) throw cant(number, 'a triplet that isn’t whole');
   return silent(ev) ? [{ len: size, d: 0, dots: 0, p: [], full: true }] : ev;
 }
 function pieces(n, number) {

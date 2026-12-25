@@ -32,7 +32,7 @@ import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } fr
 import { playIn } from './playin.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, repeat, MARK, LOUD, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 const typing = (el) => el?.closest?.('input, select, textarea, dialog');
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -40,7 +40,7 @@ const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
 
 const HELP = [[
   ['A to G', 'Write a note'], ['Shift+A to G', 'Add a note to it'], ['Space', 'Rest'],
-  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer'], ['.', 'Dot'], ['T', 'Triplet'], [',', 'Tie'],
+  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer'], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], [',', 'Tie'],
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ], [
   ['Click a tab', 'Type frets'], ['↑ ↓', 'Another string'], ['Space', 'The next note'], ['/', 'Slide'], ['Shift+H P', 'Hammer on, pull off'], [`${CTRL}↑ ↓`, 'The same note on another string'], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
@@ -149,13 +149,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     for (let q = T.prev(L, c), k = 0; q && k < 64; q = T.prev(L, q), k++) if (ev(q).p.length) return ev(q).p.at(-1).n;
     return T.topOf(L) - 4;
   }
+  /* How long what he writes at a place is. A note that's there keeps its rhythm, unless he picked another length or it's
+     for a rest; and so does anything in a tuplet. */
+  const asLong = (q, rest) => { const e = ev(q); return (e.tup ? job || !chose : !chose && !rest && !T.isRest(e)) ? { d: e.d, dots: e.dots } : len; };
   /* s: the string it's on, if he said. */
   function enter(p, s) {
     letGo();
-    const here = ev(c);
-    // Over a note that's there, its rhythm stays unless he picked another length.
-    const as = !T.isRest(here) && !chose && p.length ? { d: here.d, dots: here.dots } : len;
-    if (job && !room(c, here.tup ? here.len : as.d * (as.dots ? 1.5 : 1))) return;
+    const here = ev(c), as = asLong(c, !p.length);
+    if (job && !room(c, here.tup ? here.len : T.written(as))) return;
     if (!change(() => {
       // One that's held on goes on being, where the rhythm's to stay.
       const all = job?.steady && T.chain(own(), c);
@@ -236,7 +237,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       if (!ok) return false;
       if (typed) c = ok.next;
     });
-    if (!ok) say(ev(q).tup ? 'Triplets keep their length' : 'That note can’t have a dot');
+    if (!ok) say(dots && d < 12 ? 'That note can’t have a dot' : 'There’s no room for that under the bracket');
     return ok;
   }
   function shift(by) {
@@ -252,17 +253,33 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (q) lengthen(ev(q).d, ev(q).dots ? 0 : 1);
     else if (job ? job.has({ d: len.d, dots: len.dots ? 0 : 1 }) : len.d >= 12) { len = { d: len.d, dots: len.dots ? 0 : 1 }; chose = true; refresh(); }
   }
-  function triplet() {
-    if (!one()) return;
-    const from = ev(c).tup ? null : c;
-    const d = !typed && target() ? ev(c).d : len.d;
-    if (!change(() => {
-      const start = from || { m: c.m, i: T.group(own().measures[c.m], c.i)[0] };
-      if (!T.triplet(own(), start, d)) return false;
-      c = from && !typed && !T.isRest(ev(c)) ? { ...c, i: c.i + 1 } : start;
-      typed = null;
-    })) say('No room for a triplet in this measure');
+  /* The first note of the tuplet a place is in, or null. */
+  const tupletAt = (q, L = own()) => { const g = T.group(L.measures[q.m], q.i); return g && { m: q.m, i: g[0] }; };
+  /* Makes a triplet, or a tuplet of so many (of: [5], or [7, 8], in the time of eight): of what he selected (some: the first and last
+     of it), or from a place on, of notes as long as he's writing, or shorter where there's no room for those. One that's there
+     already has so many instead; or it's let go, when that's what it has or he doesn't say. L: his line, or a copy of it. False when it can't be. */
+  function toTuplet(L, q, some, of) {
+    const at = (x) => L.measures[x.m].ev[x.i], there = (some ? T.places(L, ...some) : [q]).map((x) => tupletAt(x, L));
+    if (there.every((x) => x)) {
+      return there.filter((x, k) => !k || !same(x, there[k - 1])).reverse().every((x) => { const now = T.ratio(at(x)); return of && (of[0] !== now[0] || (of[1] && of[1] !== now[1])) ? T.regroup(L, x, of) : T.triplet(L, x); });
+    }
+    if (some) return T.gather(L, ...some, of);
+    const most = !typed && !T.isRest(at(q)) ? at(q).d : len.d;
+    return T.VALUES.some((d) => { const [n = 3, time = T.usual(L, q.m, n, d)] = of || []; return d <= most && T.triplet(L, q, d, [n, time]); });
   }
+  /* The same in the tune, and then he's on the first of them; or on the first empty one, unless he's writing along. */
+  function tuplet(of, q = c, some = sel && span()) {
+    const from = some ? some[0] : tupletAt(q) || q, along = typed && !tupletAt(q), made = some && !T.places(own(), ...some).some((x) => ev(x).tup);
+    if (!toTuplet(own(), q, some, of)) return false;
+    typed = null;
+    if (made) { sel = { a: some[0], b: some[1] }; return true; }
+    const g = T.group(own().measures[from.m], from.i);
+    sel = null;
+    c = (g && !along && T.places(own(), from, { m: from.m, i: g[1] }).find((x) => T.isRest(ev(x)))) || from;
+    if (g) len = { d: T.groupsIn(own().measures[from.m])[from.i].unit, dots: 0 };
+    return true;
+  }
+  function triplet() { if (!change(() => tuplet())) say(sel ? 'Those can’t be a triplet' : 'No room for a triplet in this measure'); }
   function tie() {
     const q = target();
     if (!one() || !q) return;
@@ -275,7 +292,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     }
     // Nothing after it yet: the same note again, held on.
     change(() => {
-      const w = T.write(own(), f || T.after(own(), q), { d: len.d, dots: 0, p: ev(q).p });
+      const to = f || T.after(own(), q), w = T.write(own(), to, { ...asLong(to), p: ev(q).p });
       T.tie(own(), q);
       typed = w.at; c = w.next;
     });
@@ -486,7 +503,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
         let long = 0;
         for (let q = last; q; q = ev(q).tie ? T.next(own(), q) : null) long += ev(q).len;
         if (job && !room(c, long)) return;
-        change(() => { const w = T.write(own(), c, { ...(T.valueOf(long) || { d: e.d, dots: e.dots }), p: e.p }); typed = w.at; c = job ? job.on(w.next, w.at) : w.next; });
+        change(() => { const w = T.write(own(), c, { ...(!e.tup && T.valueOf(long)) || { d: e.d, dots: e.dots }, p: e.p }); typed = w.at; c = job ? job.on(w.next, w.at) : w.next; });
         hear(e.p);
         follow();
         return;
@@ -511,7 +528,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   function startHere() {
     let m = null;
     if (change(() => { m = T.startHere(own(), sel ? span()[0] : typed || c); if (!Number.isInteger(m)) return false; goIn(m); })) { fields(); follow(); }
-    else say(m === false ? 'That note starts a measure already' : 'Pick the first note of the triplet');
+    else say(m === false ? 'That note starts a measure already' : 'Pick the first note under the bracket');
   }
   /* A sign, a jump or a double bar on one of them, or off it. */
   const putSign = (sign) => change(() => F.toggle(tune, startBar(), 'sign', sign));
@@ -570,6 +587,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const loudB = K.DYNAMICS.map((k) => [k, btn(k, icon(LOUD[k]), () => putLoud(k), { id: k })]);
   const hairB = [['<', 'Louder'], ['>', 'Softer']].map(([k, name]) => [k, btn(name, icon(HAIR[k]), () => putHair(k), { key: k, id: name.toLowerCase() })]);
   const slideB = btn('Slide', icon(SLIDE), slide, { key: '\\', id: 'slide' });
+  const tupB = btn('Tuplet', icon(TUPLET), (e) => openTuplet(e), { key: ';', id: 'tuplet' });
   const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
   const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
@@ -591,7 +609,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     show();
     return b;
   }
-  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6, -1), ['grace', graceB]], [['slide', slideB], markB.at(-1)], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
+  const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' }, [markB.slice(0, 4), [...markB.slice(4, 6), ['fingers', fingersB]], [...markB.slice(6, -1), ['grace', graceB], ['tuplet', tupB]], [['slide', slideB], markB.at(-1)], loudB, hairB].map((list) => h('span', {}, list.map(([, b]) => b))));
 
   /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
 
@@ -1037,10 +1055,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     onStaff();
     for (const b of lengths) { const { d, dots } = picked ? e : len; on(b, b.d === d && (!job || b.dots === dots)); }
     on(dotB, e ? e.dots : len.dots);
-    on(tripB, ev(c)?.tup);
     on(tieB, e?.tie);
     // The marks on all he selected, or on the note he's on; how loud, where it begins.
     const list = sel ? T.places(own(), ...span()).map(ev) : e ? [e] : [], notes = list.filter((x) => !T.isRest(x)), slurred = under();
+    // The tuplet he's in, or all of those he selected.
+    const inside = (sel ? list : [ev(c)]).every((x) => x?.tup) && T.ratio(ev(tupletAt(sel ? span()[0] : c)));
+    on(tripB, inside);
+    on(tupB, inside && String(inside) !== '3,2');
     markB.forEach(([k, b]) => on(b, notes.length && notes.every((x) => x.marks?.includes(k))));
     loudB.forEach(([k, b]) => on(b, list[0]?.dyn === k));
     hairB.forEach(([k, b]) => on(b, list.length && list.every((x) => x.hair === k)));
@@ -1231,7 +1252,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   /* What writing frets needs: where he is and the next note's place, how long that is, and what he does
      with the other keys. */
   const pen = {
-    get v() { return v; }, get at() { return typed || c; }, get next() { return typed ? c : null; }, get len() { return len; },
+    get v() { return v; }, get at() { return typed || c; }, get next() { return typed ? c : null; }, len: (q) => asLong(q),
     /* One's been written, over a note that was there or not; or taken off. */
     wrote(w, is, over) {
       // A length he has picked since the last one is for this one, as when he types over notes.
@@ -1243,16 +1264,45 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     stay(q) { c = q; typed = sel = null; chose = false; refresh(); },
     go, undo, redo, dot, tie, length: pickLength, shorter: () => shift(1), longer: () => shift(-1),
   };
-  const box = boxes({ tune, area, page: () => page, change, say, follow: () => follow(), pen, hear: (m) => start(m, { bars: [m, m] }) });
+  /* And what writing a tuplet does, at a place as the box has it: { m, t, v, some (the first and last of what he selected), c and sel
+     (as they were when it opened) }. */
+  const placeOf = ({ m, t }) => ({ m, i: T.indexAt(own().measures[m], t) });
+  const tuplets = {
+    /* The one that's there: [5, 4], or undefined. */
+    at: ({ m, t }) => { const q = placeOf({ m, t }); return T.groupsIn(own().measures[m])[q.i]?.of; },
+    /* Those there are to tap, each as [5, 4]. */
+    fits(at) {
+      const q = placeOf(at), now = tuplets.at(at), some = at.some ? [2, 3, 4, 5, 6, 7, 8, 9] : T.compound(tune, q.m) ? [2, 3, 4, 5, 7] : [3, 5, 6, 7, 9];
+      return some.flatMap((n) => {
+        if (n === now?.[0]) return [now];
+        const L = T.line(structuredClone(tune), v);
+        return toTuplet(L, q, at.some, [n]) ? [T.ratio(L.measures[q.m].ev[tupletAt(q, L).i])] : [];
+      });
+    },
+    put(at, text) {
+      const of = /^(\d+)(?:\D+(\d+))?$/.exec(text)?.slice(1).filter((x) => x).map(Number), now = { m: c.m, t: T.starts(own().measures[c.m])[c.i] }, gone = at.c !== c || at.sel !== sel;
+      if (!of || !tuplet(of, placeOf(at), at.some)) return false;
+      // What closed the box was going somewhere else.
+      if (gone) { c = placeOf(now); sel = null; }
+      return true;
+    },
+  };
+  const box = boxes({ tune, area, page: () => page, change, say, follow: () => follow(), pen, tuplets, hear: (m) => start(m, { bars: [m, m] }) });
   /* The note he's on, or the first he selected, as a time in its measure. */
   const when = () => { const q = sel ? span()[0] : target() || c; return { m: q.m, t: T.starts(own().measures[q.m])[q.i] }; };
   /* From a tap, an iPad's keyboard stays away: what fits there is in the box to tap. */
   const openChord = (e) => box.chord(when(), !!e && matchMedia('(pointer: coarse)').matches);
+  /* From what he selected on, or the one he's in, or where he is. */
+  function openTuplet(e) {
+    const some = sel && span(), q = some ? some[0] : tupletAt(c) || c;
+    box.tuplet({ m: q.m, t: T.starts(own().measures[q.m])[q.i], v, some, c, sel }, !!e && matchMedia('(pointer: coarse)').matches);
+  }
   const overAt = () => ({ ...when(), v: T.headOf(tune, v) });
   const openOver = () => box.text(overAt());
   /* One that's there already. */
   function openText({ is, v: w, m, t, verse, s }) {
     if (is === 'tab') { openFret(w, m, t, s); return; }
+    if (is === 'tuplet') { turn(w); pen.stay(placeOf({ m, t })); openTuplet(true); return; }
     const onNote = { word: 'words', finger: 'fingers' }[is];
     if (!onNote) { box[is]({ m, t, v: w }, matchMedia('(pointer: coarse)').matches); return; }
     turn(w);
@@ -1385,7 +1435,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       const first = { m: 0, i: 0 };
       // A letter is by its key, whether or not Caps Lock is on.
       const name = /^[a-z]$/i.test(k) ? (e.shiftKey ? 'Shift+' : '') + k.toUpperCase() : k;
-      does = { ' ': () => enter([]), R: sameAgain, 'Shift+R': sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ',': tie, S: slur,
+      does = { ' ': () => enter([]), R: sameAgain, 'Shift+R': sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),

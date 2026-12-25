@@ -190,7 +190,7 @@ function anyTunes(many) {
     for (let j = 0; j < 45; j++) {
       const L = T.line(tune, R(T.count(tune))), m = R(tune.measures.length), pos = at(m, R(L.measures[m].ev.length)), note = !T.isRest(T.at(L, pos)), end = T.places(L, pos, at(tune.measures.length - 1, 0))[R(5)] || pos;
       const x = () => (T.onDrums(L) ? drum(one(KIT).name) : { n: T.topOf(L) - 10 + R(14), a: R(3) - 1 }), p = [x()];
-      one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48])), () => T.tie(L, pos),
+      one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48]), one([[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [4, 3], [6, 4], [9, 8], [7, 8]])), () => T.tie(L, pos),
         () => note && T.addPitch(L, pos, x()), () => note && K.grace(L, pos, x()), () => note && T.accidental(L, pos, R(3) - 1), () => note && T.move(L, pos, R(3) - 1), () => K.mark(L, pos, end, one(Object.keys(K.MARKS))), () => K.hairpin(L, pos, end, one(['<', '>'])),
         () => T.setChord(tune, { m, t: 24 * R(T.cap(tune, m) / 24) }, one(['G', 'Am7'])), () => F.setText(tune, { m, t: 0 }, 'softly'), () => T.toggleRepeat(tune, m, one(['rs', 're'])), () => R(3) || T.setTime(tune, one(T.TIMES).split('/').map(Number), m),
         () => R(3) || T.setKey(tune, R(11) - 5, 'minor', m), () => T.moveAll(L, pos, end, R(3) - 1), () => R(3) || T.transpose(tune, R(11) - 5)])();

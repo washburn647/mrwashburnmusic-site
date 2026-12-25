@@ -37,7 +37,9 @@
    An event, a note or a rest: { len, d, dots, p, tie?, tup?, full? }
      len: ticks (Q a quarter note); d: the note's own value without its dot; p: its pitches (none:
      a rest), each { n, a }: n counts lines and spaces (C4 is 28), a is -2..2 (flats, sharps);
-     tie: held into the next note; tup: 's', 'm' or 'e', the start, middle or end of a triplet;
+     tie: held into the next note; tup: 's', 'm' or 'e', the start, middle or end of a triplet, or of
+     another group like it, which starts with how many are in the time of how many ('5:4'); its
+     notes are as long as they're written, so much faster (len is to the nearest tick);
      full: a rest for the whole measure.
      What else a note can carry (marks.js puts it there): marks: ['staccato', …]; slur: slurred
      into the next one ('s': a new slur starts on it, though another reaches it); slide: it slides
@@ -175,15 +177,25 @@ export function phase(tune, m) {
   return tune.measures[m].cont && m > 0 ? cap(tune, m - 1) : 0;
 }
 
-/* When each event of a measure starts. */
+/* When each event of a measure starts; and to the fraction of a tick, where a group's notes don't start on whole ones. */
 export function starts(M) {
   let t = 0;
   return M.ev.map((e) => { const at = t; t += e.len; return at; });
 }
+export function moments(M) {
+  let t = 0, from = 0, sum = 0, by = 0;
+  return M.ev.map((e) => {
+    if (groupStarts(e)) { const [a, b] = ratio(e); from = t; sum = 0; by = b / a; }
+    const at = by ? from + sum * by : t;
+    t += e.len; sum += written(e);
+    if (e.tup === 'e') by = 0;
+    return at;
+  });
+}
 /** The event of a measure that's sounding at a time in it. */
 export const indexAt = (M, t) => { const s = starts(M); let i = 0; while (i + 1 < s.length && s[i + 1] <= t) i++; return i; };
 
-/* A length as one written note, plain or dotted, or null. */
+/* A length as one written note, plain or dotted, or null; and the longest there is no longer than one. */
 export function valueOf(len) {
   for (const d of VALUES) {
     if (d === len) return { d, dots: 0 };
@@ -191,6 +203,7 @@ export function valueOf(len) {
   }
   return null;
 }
+const within1 = (len) => valueOf(len) || { d: VALUES.find((d) => d <= len), dots: 0 };
 
 /* A stretch of silence in measure m, from pos in a whole one, as rests that keep to the beat. */
 export function restsFor(tune, m, pos, len) {
@@ -210,13 +223,73 @@ export function restsFor(tune, m, pos, len) {
   return out;
 }
 
-/* Triplets come and go whole: the first and last event of the group event i is in. */
+/* ---- Triplets, and other groups like them ---- */
+
+/** Does a group start on an event? */
+export const groupStarts = (e) => !!e.tup && e.tup !== 'm' && e.tup !== 'e';
+/** How many notes in the time of how many, from the event a group starts on: [3, 2] for a triplet. */
+export const ratio = (e) => (e.tup === 's' ? [3, 2] : e.tup.split(':').map(Number));
+/** Can there be one of so many in the time of so many? */
+export const canGroup = ([a, b]) => [a, b].every(Number.isInteger) && a > 1 && a <= 64 && b > 0 && b <= 16 && a !== b && a <= 4 * b;
+/** How long an event is as it's written, whatever it's in. */
+export const written = (e) => e.d * (e.dots ? 1.5 : 1);
+const inAll = (list) => list.reduce((sum, e) => sum + written(e), 0);
+/** What a group of these is so many of (in the time of so many): a plain note, or 0 when it isn't whole. */
+export const unitOf = (list, [a]) => (VALUES.includes(inAll(list) / a) ? inAll(list) / a : 0);
+/** What each event of a measure is in: { of (so many in the time of so many), unit }, or null. */
+export function groupsIn(M) {
+  let now = null;
+  return M.ev.map((e, i) => {
+    if (groupStarts(e)) { const of = ratio(e); now = { of, unit: unitOf(M.ev.slice(i, group(M, i)[1] + 1), of) }; }
+    return e.tup ? now : null;
+  });
+}
+/** Events, two or more, as a group of a in the time of b. */
+export function grouped(list, [a, b]) {
+  let sum = 0, t = 0;
+  return list.map((e, k) => {
+    const to = Math.round((sum += written(e)) * b / a), len = to - t;
+    t = to;
+    return { ...e, len, tup: k === list.length - 1 ? 'e' : k ? 'm' : a === 3 && b === 2 ? 's' : `${a}:${b}` };
+  });
+}
+/** They come and go whole: the first and last event of the group event i is in. */
 export function group(M, i) {
   if (!M.ev[i]?.tup) return null;
   let a = i, b = i;
-  while (a > 0 && M.ev[a].tup !== 's') a--;
+  while (a > 0 && !groupStarts(M.ev[a])) a--;
   while (b < M.ev.length - 1 && M.ev[b].tup !== 'e') b++;
   return [a, b];
+}
+/* What's in a group as plain notes, in the same time: each as long as the others, if that's how it was and they can be or there
+   are few enough; or as long as it's written, as many as there's room for (there may be more, after it). */
+function ungrouped(list, more = 0) {
+  let left = list.reduce((sum, e) => sum + e.len, 0);
+  const [, b] = ratio(list[0]), even = (list.length <= b || list.every((e) => written(e) === written(list[0]))) && valueOf(left / list.length), out = [];
+  if (!even) left = Math.max(left, Math.min(left + more, inAll(list.slice(0, list.findLastIndex((e) => !isRest(e)) + 1))));
+  for (const e of [...list, ...Array(8).fill({ d: 192, dots: 0, p: [] })]) {
+    if (!left) break;
+    const v = even || (written(e) <= left ? { d: e.d, dots: e.dots } : within1(left));
+    out.push({ len: written(v), ...v, p: e.p, ...carried(e) });
+    left -= written(v);
+  }
+  return out;
+}
+/* Writes something as long as it says at an event of a group, over what's there. What's left of the last thing it goes over is
+   rests. False when there's no room before the group ends, or there would be nothing else in it. */
+function layIn(M, i, one) {
+  const [x, y] = group(M, i), size = written(one);
+  let to = i, t = 0;
+  while (to <= y && t < size) t += written(M.ev[to++]);
+  if (t < size || (i === x && to > y && t === size)) return false;
+  const rests = [];
+  for (let left = t - size, at = inAll(M.ev.slice(x, i)) + size; left > 0;) {
+    const d = VALUES.find((v) => v <= left && at % v === 0);
+    rests.push({ d, dots: 0, p: [] });
+    left -= d; at += d;
+  }
+  M.ev.splice(x, y - x + 1, ...grouped([...M.ev.slice(x, i), one, ...rests, ...M.ev.slice(to, y + 1)], ratio(M.ev[x])));
+  return true;
 }
 
 /* Puts events in place of a..b (ticks) of a measure; rests make up for anything cut in two. */
@@ -297,8 +370,9 @@ function sameNext(tune, pos) {
 }
 
 /** Writes a note (or a rest: no pitches) at a place, over what's there. One too long for its
-    measure goes on into the next, tied. In a triplet it takes that slot's length (over: it goes
-    over the triplet). more: what it carries.
+    measure goes on into the next, tied. In a triplet it's as long as there's room for there, or else as
+    what it goes over; one longer than all of the triplet, where that starts, goes over it (and so does
+    any with over). more: what it carries.
     Returns { at: where it is, next: the place after it } (a new measure if the tune ran out). */
 export function write(tune, pos, what, over = false) {
   const out = lay(tune, pos, what, over);
@@ -306,13 +380,13 @@ export function write(tune, pos, what, over = false) {
   return out;
 }
 function lay(tune, pos, { d, dots = 0, p, ...more }, over) {
-  const M = tune.measures[pos.m], e = M.ev[pos.i];
+  const M = tune.measures[pos.m], e = M.ev[pos.i], g = !over && group(M, pos.i);
   const heads = p.map((x) => ({ n: x.n, a: x.a }));
-  if (e.tup && !over) {
-    M.ev[pos.i] = { len: e.len, d: e.d, dots: e.dots, p: heads, tup: e.tup, ...more };
+  let left = d * (dots ? 1.5 : 1), t = starts(M)[pos.i], m = pos.m, end = null;
+  if (g && (g[0] < pos.i || left < inAll(M.ev.slice(g[0], g[1] + 1)))) {
+    if (!layIn(M, pos.i, { d, dots, p: heads, ...more })) layIn(M, pos.i, { d: e.d, dots: e.dots, p: heads, ...more });
     return { at: pos, next: after(tune, pos) };
   }
-  let left = d * (dots ? 1.5 : 1), t = starts(M)[pos.i], m = pos.m, end = null;
   while (left > 0) {
     if (m >= tune.measures.length) grow(tune);
     const take = Math.min(left, cap(tune, m) - t);
@@ -336,11 +410,15 @@ export function after(tune, pos) {
   return { m: tune.measures.length - 1, i: 0 };
 }
 
-/** Another length for a note or rest already there. Null for a triplet's (it keeps its length). */
+/** Another length for a note or rest already there. Null when there can't be: a triplet stays as long as it is. */
 export function setLength(tune, pos, d, dots = 0) {
-  const e = at(tune, pos);
-  if (e.tup || (dots && d < 12)) return null;
-  const tied = e.tie && d * (dots ? 1.5 : 1) === e.len;
+  const e = at(tune, pos), tied = e.tie && d * (dots ? 1.5 : 1) === written(e);
+  if (dots && d < 12) return null;
+  if (e.tup) {
+    if (!layIn(tune.measures[pos.m], pos.i, { d, dots, p: e.p, ...(tied ? { tie: true } : {}), ...carried(e) })) return null;
+    tidy(tune);
+    return { at: pos, next: after(tune, pos) };
+  }
   const out = write(tune, pos, { d, dots, p: e.p, ...carried(e) });
   if (tied) at(tune, out.at).tie = true;
   tidy(tune);
@@ -352,7 +430,7 @@ export function erase(tune, { m, i }) {
   const M = tune.measures[m], e = M.ev[i];
   M.ev[i] = { len: e.len, d: e.d, dots: e.dots, p: [], ...(e.tup ? { tup: e.tup } : {}), ...(e.full ? { full: true } : {}), ...onward(e) };
   const g = group(M, i);
-  // A triplet with no notes left is let go.
+  // A triplet with no notes left is let go, as one rest.
   if (g && M.ev.slice(g[0], g[1] + 1).every(isRest)) {
     const s = starts(M), a = s[g[0]], b = s[g[1]] + M.ev[g[1]].len;
     put(tune, m, a, b, restsFor(tune, m, phase(tune, m) + a, b - a));
@@ -363,22 +441,74 @@ export function erase(tune, { m, i }) {
   return { m, i };
 }
 
-/** Three in the time of two, starting here; what was here stays as its first note. In a triplet
-    already, back to its first two notes. False when it doesn't fit in the measure. */
-export function triplet(tune, pos, d) {
-  const M = tune.measures[pos.m], s = starts(M), e = M.ev[pos.i], g = group(M, pos.i);
-  if (g) {
-    const a = s[g[0]], b = s[g[1]] + M.ev[g[1]].len, v = valueOf((b - a) / 2);
-    if (!v) return false;
-    put(tune, pos.m, a, b, [0, 1].map((k) => ({ len: (b - a) / 2, ...v, p: M.ev[g[0] + k].p, ...carried(M.ev[g[0] + k]) })));
-    tidy(tune);
-    return true;
-  }
-  const t = s[pos.i];
-  if (d < 12 || t + 2 * d > cap(tune, pos.m)) return false;
-  put(tune, pos.m, t, t + 2 * d, ['s', 'm', 'e'].map((tup, k) => ({ len: d * 2 / 3, d, dots: 0, p: k ? [] : e.p, tup, ...(k ? {} : carried(e)) })));
+/* So many of a note in the time of so many (of), over what's at a time in a measure; what's in list goes on the first of them.
+   False when there's no room. */
+function putGroup(tune, m, t, d, of, list) {
+  const [a, b] = of;
+  if (!canGroup(of) || t + b * d > cap(tune, m)) return false;
+  put(tune, m, t, t + b * d, grouped(Array.from({ length: a }, (_, k) => ({ d, dots: 0, p: list[k]?.p || [], ...(list[k] ? carried(list[k]) : {}) })), of));
   tidy(tune);
   return true;
+}
+/** Three in the time of two, or so many in the time of so many (of), each as long as d, starting here; what was here stays as its
+    first note. In a group already, back to plain notes. False when it doesn't fit in the measure. */
+export function triplet(tune, pos, d, of = [3, 2]) {
+  const M = tune.measures[pos.m], s = starts(M), g = group(M, pos.i);
+  if (!g) return putGroup(tune, pos.m, s[pos.i], d, of, [M.ev[pos.i]]);
+  // Its notes can go on over rests that come after it.
+  let free = 0;
+  for (const e of M.ev.slice(g[1] + 1)) { if (!isRest(e) || e.tup) break; free += e.len; }
+  const list = ungrouped(M.ev.slice(g[0], g[1] + 1), free);
+  put(tune, pos.m, s[g[0]], s[g[0]] + inAll(list), list);
+  tidy(tune);
+  return true;
+}
+/* Notes as triplets, one after another, each as soon as there are three of some note in it; or null when there's one over. */
+function threes(list) {
+  const out = [];
+  let now = [];
+  for (const e of list) {
+    now.push(e);
+    const unit = now.length > 1 && unitOf(now, [3]);
+    if (unit && unit >= Math.min(...now.map((x) => x.d))) { out.push(...grouped(now, [3, 2])); now = []; }
+  }
+  return now.length ? null : out;
+}
+/** The notes from one place to another as a group: three eighths are a triplet, and so are a quarter and an eighth; and six eighths
+    are two. of: how many in the time of how many, or only how many, for one of those; when that isn't said and they aren't
+    triplets, it's of as many as they are, but two or four only where the beat's in threes. False when they can't be one. */
+export function gather(tune, a, b, [n, time] = []) {
+  const M = tune.measures[a.m], list = M.ev.slice(a.i, b.i + 1), t = starts(M)[a.i];
+  if (a.m !== b.m || list.length < 2 || list.some((e) => e.tup || e.full)) return false;
+  const twos = compound(tune, a.m) ? [2, 4, 8] : [], alike = list.every((e) => written(e) === written(list[0]));
+  let out = n ? null : threes(list);
+  if (!out) {
+    const many = n || (alike ? [list.length] : [5, 6, 7, 9, 10, 11, 12, 13, 14, 15, ...twos]).find((x) => unitOf(list, [x]) && (Math.log2(x) % 1 || twos.includes(x)));
+    const d = many && unitOf(list, [many]), of = [many, time || (d && usual(tune, a.m, many, d))];
+    if (!d || !canGroup(of)) return false;
+    out = grouped(list, of);
+  }
+  // It's shorter than they were, or longer.
+  const end = t + out.reduce((sum, e) => sum + e.len, 0), left = Math.max(0, t + inAll(list) - end);
+  if (end > cap(tune, a.m)) return false;
+  put(tune, a.m, t, end + left, [...out, ...restsFor(tune, a.m, phase(tune, a.m) + end, left)]);
+  tidy(tune);
+  return true;
+}
+/** Another number of notes in a group, in the same time, if there can be. of: as gather() has it. False when there's no room. */
+export function regroup(tune, pos, [n, time]) {
+  const M = tune.measures[pos.m], [x, y] = group(M, pos.i), list = M.ev.slice(x, y + 1), size = list.reduce((sum, e) => sum + e.len, 0), was = unitOf(list, ratio(list[0]));
+  const by = VALUES.find((d) => size === d * (time || usual(tune, pos.m, n, d))) || was;
+  return putGroup(tune, pos.m, starts(M)[x], by, [n, time || usual(tune, pos.m, n, by)], list);
+}
+/** How many of a note a group of so many is in the time of, when that isn't said: five of them in the time of four; but where
+    the beat's in threes, that's what it's in the time of, if they aren't twice as fast. */
+export function usual(tune, m, n, d) {
+  if (n === 3 || n === 6 || n === 12) return n * 2 / 3;
+  if ([2, 4, 8, 16].includes(n)) return n === 2 ? 3 : n * 3 / 4;
+  const beat = compound(tune, m) ? [3, 6, 12].find((b) => b * d >= 72) : 0;
+  if (beat && n / beat < 2 && n / beat >= 2 / 3) return beat;
+  return beat ? (n > 12 ? 12 : n > 6 ? 6 : 3) : n > 16 ? 16 : n > 8 ? 8 : 4;
 }
 
 /** Ties a note to the next one, or lets it go. False when the next isn't the same pitch. */
@@ -518,7 +648,7 @@ export function setPickup(tune, len) {
   tidyAll(tune);
 }
 
-/* Is a time in a measure inside a triplet? */
+/* Is a time in a measure inside a triplet, or another group? */
 const inTriplet = (M, t) => { const i = indexAt(M, t), g = group(M, i); return !!g && starts(M)[g[0]] !== t; };
 /** Makes something begin at a time in a measure: a note that's held over it goes on from there, tied. */
 export function cut(tune, m, t) {
@@ -633,7 +763,7 @@ export function ownTime(tune, m, len = cap(tune, m)) {
 function pour(tune, pos, stream) {
   for (let k = 0; k < stream.length; k++) {
     const e = stream[k];
-    if (e.tup === 's') {
+    if (groupStarts(e)) {
       let j = k, len = 0;
       do len += stream[j].len; while (stream[j++].tup !== 'e' && j < stream.length);
       const t0 = starts(tune.measures[pos.m])[pos.i];
@@ -643,8 +773,8 @@ function pour(tune, pos, stream) {
         k = j - 1;
         continue;
       }
-      // A triplet a barline would cut is let go as two notes.
-      for (const x of stream.slice(k, k + 2)) pos = lay(tune, pos, { ...(valueOf(len / 2) || { d: 24, dots: 0 }), p: x.p, ...carried(x) }, true).next;
+      // One that a barline would cut is let go.
+      for (const x of ungrouped(stream.slice(k, j))) pos = lay(tune, pos, { d: x.d, dots: x.dots, p: x.p, ...carried(x) }, true).next;
       k = j - 1;
       continue;
     }

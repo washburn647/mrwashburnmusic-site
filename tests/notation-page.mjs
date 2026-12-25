@@ -7,9 +7,13 @@ import { startMock } from './mock-server.mjs';
 import * as T from '../notation/tune.js';
 
 const NAMES = 'CDEFGAB';
-const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '') + (e.tup ? '3' : '');
-/** Each measure as text: 'D5:24 F#5:24~ r:48' (a length in ticks, ~ tied, a 3 after it in a triplet). */
-export const music = (tune) => tune.measures.map((M) => M.ev.map(say).join(' '));
+const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '');
+/** Each measure as text: 'D5:24 F#5:24~ r:48' (a length in ticks, ~ tied, a 3 after it in a triplet, and 5:4[ ] round
+    five in the time of four). */
+export const music = (tune) => tune.measures.map((M) => {
+  const groups = T.groupsIn(M).map((g) => g?.of.join(':'));
+  return M.ev.map((e, i) => { const is = groups[i], three = is === '3:2'; return `${is && !three && T.groupStarts(e) ? `${is}[` : ''}${say(e)}${three ? '3' : ''}${is && !three && e.tup === 'e' ? ']' : ''}`; }).join(' ');
+});
 /** Each measure's chords: '0D 48A'. */
 export const chords = (tune) => tune.measures.map((M) => M.chords.map((c) => c.t + c.name).join(' '));
 /** 'F#5' as a pitch. */

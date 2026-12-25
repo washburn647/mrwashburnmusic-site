@@ -25,15 +25,15 @@
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
    or To Coda, '=96' its length. h: each measure's chords ('D', or '96:G' later in it).
    r: a letter for each event (VALUE; a capital when it's dotted, f a rest for the whole measure),
-   what it carries after it (CARRY), and ( ) around a triplet. A measure's events always fill it, so
-   nothing says where one ends. p: each event's pitches, one character a line or space (HEADS), with
+   what it carries after it (CARRY), and ( ) around a triplet, or (5:4 ) around five in the time of
+   four. A measure's events always fill it, so nothing says where one ends. p: each event's pitches, one character a line or space (HEADS), with
    its accidental before it (BENT) if that isn't the key's, & between those played together, { }
    around grace notes, _ a rest. f: the fingers of each event with notes, & between one pitch's and
    the next's, and a space between events. s: the strings the same way, of the notes he has put on one
    (1 the tab's top line, 0 for the others in the event).
    After it there can be who it's opened for (forPlayer).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
-import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi } from './tune.js';
+import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy, line, onDrums, within, midi, groupStarts, grouped, canGroup, unitOf } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, staves, staffOf } from './staves.js';
@@ -75,7 +75,7 @@ export function toText(tune, task) {
     const verses = Math.max(0, ...sung.map((e) => e.ly?.length || 0));
     return some({
       c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit,
-      r: ev.map((e) => `${e.tup === 's' ? '(' : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
+      r: ev.map((e) => `${groupStarts(e) ? `(${e.tup === 's' ? '' : e.tup}` : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
       f: trimmed(sung.map((e) => (e.fing || []).join('&')), ' '),
@@ -112,7 +112,7 @@ const known = (x, of) => (typeof x === 'string' && Object.hasOwn(of, x) ? x : un
 const loud = (x) => (x === undefined || whole(x, 0, 100) === LEVEL ? undefined : x);
 const pieces = (x, by = ',') => (string(x) ? x.split(by) : []);
 const LETTERS = VALUE + VALUE.toUpperCase();
-const EVENT = new RegExp(`(\\()?([${LETTERS}f])([^${LETTERS}f()]*)(\\))?`, 'y');
+const EVENT = new RegExp(`(\\((?:\\d{1,2}:\\d{1,2})?)?([${LETTERS}f])([^${LETTERS}f()]*)(\\))?`, 'y');
 const NOTE = `[!=+*-]?[${HEADS}]`, PITCHES = new RegExp(`_|(?:\\{((?:${NOTE})+)\\})?(${NOTE}(?:&${NOTE})*)`, 'y');
 const MOST_BARS = 2000;
 
@@ -138,37 +138,44 @@ function eventsOf(rhythm, pitches) {
   let r = 0, p = 0, key = 0;
   const sung = [];
   const heads = (s) => headsIn(s, key);
+  /* The next one, what it opens if it does ([5, 4]), and whether it's the last of what's open (tup). */
   function event(size, left, tup) {
     EVENT.lastIndex = r;
     const [, open, letter, more, shut] = EVENT.exec(rhythm) || no();
     r = EVENT.lastIndex;
     if (letter === 'f' ? open || shut || tup || left < size : open && tup) no();
     const e = letter === 'f' ? { len: size, d: 0, dots: 0, p: [], full: true } : { len: 0, d: VALUES[VALUE.indexOf(letter.toLowerCase())], dots: VALUE.includes(letter) ? 0 : 1, p: [] };
-    if (open || tup) e.tup = open ? 's' : shut ? 'e' : 'm'; else if (shut) no();
-    if (!e.full) e.len = e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1);
+    if (shut && !(open || tup)) no();
+    if (!e.full) e.len = e.d * (e.dots ? 1.5 : 1);
     if (![...more].every((c) => CARRY[c])) no();
     for (const [c, [name, value]] of Object.entries(CARRY)) if (more.includes(c)) { if (name === 'marks') (e.marks ||= []).push(value); else e[name] = value; }
-    if (e.full) return e;
+    const is = { e, of: open && (open.length > 1 ? open.slice(1).split(':').map(Number) : [3, 2]), shut };
+    if (e.full) return is;
     PITCHES.lastIndex = p;
     const [, grace, notes] = PITCHES.exec(pitches) || no();
     p = PITCHES.lastIndex;
     if (grace) e.grace = heads(grace);
     if (notes) { e.p = heads(notes).sort((a, b) => a.n - b.n); sung.push(e); }
-    return e;
+    return is;
   }
   return {
     sung, done: () => r === rhythm.length, over: () => r === rhythm.length && p === pitches.length,
     bar(size, k) {
       const ev = [];
       key = k;
-      let left = size, tup = null;
+      let left = size, group = null;          // group: what's open: { of, list }
       while (left > 0) {
-        const e = event(size, left, tup);
+        const { e, of, shut } = event(size, left, group);
         ev.push(e);
-        left -= e.len;
-        tup = e.tup === 'e' ? null : e.tup;
+        if (of) group = { of, list: [] };
+        if (!group) { left -= e.len; continue; }
+        group.list.push(e);
+        if (!shut) continue;
+        if (group.list.length < 2 || !canGroup(group.of) || !unitOf(group.list, group.of)) no();
+        for (const [k, x] of grouped(group.list, group.of).entries()) { Object.assign(group.list[k], x); left -= x.len; }
+        group = null;
       }
-      if (left < 0 || tup) no();
+      if (left < 0 || group) no();
       return ev;
     },
   };

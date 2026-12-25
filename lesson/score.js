@@ -37,6 +37,9 @@ export async function loadOSMD() {
       }
       return out;
     };
+    // It brackets every triplet on a tab, even where the staff over it has the number.
+    const inTime = drawer.Tuplet.prototype, bracketed = inTime.shouldBeBracketed;
+    inTime.shouldBeBracketed = function (...rules) { return !(this.ShowNumberNoneGivenInXml && this.BracketedXmlValue === false) && bracketed.apply(this, rules); };
     drawing.addVolta = function (x) { return brackets.call(this, x.endingIndices ? Object.assign(Object.create(x), { endingIndices: [x.says || x.endingIndices.map((n) => `${n}.`).join('')] }) : x); };
   }
   return drawer;

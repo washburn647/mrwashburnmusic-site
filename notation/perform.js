@@ -1,6 +1,6 @@
 /* What a tune sounds like: when each note starts, how long and how loud it is, with the repeats
    taken and the marks played, every line of music and the chords together. Pure, like tune.js. */
-import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, evOf, count, phase, beatOf, compound, group, drumAt, chordOn, into } from './tune.js';
+import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, moments, evOf, count, phase, beatOf, compound, group, drumAt, chordOn, into } from './tune.js';
 import { order } from './form.js';
 import { staves } from './staves.js';
 import { flows } from './sounds.js';
@@ -56,7 +56,7 @@ const glide = (long, by) => Math.min(long / 2, 10 + 2 * Math.abs(by));
 /* The notes a piano goes through on its way from one to another: those of the key, or else the one next to where it's going. */
 function between(key, a, b) {
   const up = Math.sign(midi(b) - midi(a)), out = [];
-  for (let n = a.n + up; n !== b.n && n !== a.n; n += up) out.push(midi({ n, a: keyAlter(key, n) }));
+  for (let n = a.n + up; (b.n - n) * up > 0; n += up) out.push(midi({ n, a: keyAlter(key, n) }));
   const some = out.filter((x) => (x - midi(a)) * up > 0 && (midi(b) - x) * up > 0);
   return some.length || Math.abs(midi(b) - midi(a)) < 2 ? some : [midi(b) - up];
 }
@@ -133,7 +133,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
     }
     for (const v of lines) {
       const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v }) && notes.at(-1);
-      const ev = evOf(M, v), on = starts({ ev }), { rhythm, struck, sound: is } = staffAt(v), flow = flows(is);
+      const ev = evOf(M, v), on = starts({ ev }), real = [...moments({ ev }), size], { rhythm, struck, sound: is } = staffAt(v), flow = flows(is);
       /* The end of a note (h, of pitch x) slides on to y, the next one; on a piano and the like, through the notes between. */
       const slideOn = (h, x, y, i) => {
         const by = midi(y) - h.midi, len = glide(h.dur * Q, by) / Q, end = h.t + h.dur;
@@ -150,7 +150,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
         const tied = held.get(v) || new Map(), start = on[i];
         if (only && (before({ m, i }, only[0]) || before(only[1], { m, i }))) return;
         const [x, y] = group({ ev }, i) || [], even = e.tup ? [on[x], on[y] + ev[y].len] : [];
-        const begin = when(start, ...even), end = when(start + e.len, ...even);
+        const begin = when(real[i], ...even), end = when(real[i + 1], ...even);
         if (!times.has(start)) times.set(start, begin);
         const at = t + begin - when(a), long = end - begin, now = new Map();
         const next = only && !before({ m, i }, only[1]) ? null : ev[i + 1] || (list[nth + 1] === m + 1 ? evOf(whole.measures[m + 1], v)[0] : null);

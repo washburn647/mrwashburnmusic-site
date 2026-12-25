@@ -89,7 +89,7 @@ A to G write a note, near the last one and as the key signature reads; Shift add
 before. 2 to 7 are lengths, 32nd to whole (4 an eighth, as in MuseScore and Finale), for the next
 note, or for the one picked. As in Noteflight, `[` and `]` make the note just written shorter and
 longer, `.` dots it, `,` ties it on, K puts a chord over it (Space the next beat, Tab the next
-measure), Shift with K suggests them all, and Space is a rest. T is a triplet, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
+measure), Shift with K suggests them all, and Space is a rest. T is a triplet, `;` any other group like one, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
 Ctrl or ⌘ an octave), P plays from the start, or from the measure of the note picked.
 
 Typing over notes keeps their rhythm, unless he picks another length first, and what they carry
@@ -132,6 +132,24 @@ it to the note before.
 
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
+
+## Triplets, fives and the rest
+
+T starts a triplet of the length that's picked (or the next shorter one there's room for) with the note he's on as its
+first, and in one it lets it go. When notes are selected it's of those: three eighths, or a quarter and an eighth; six
+eighths are two; five alike are a five.
+
+- **`;`** opens a box for the others, as does the bracket in the Marks row or a press on the number over one: 5, 6, 7 and 9,
+  and where the beat's in threes, 2 and 4. Any other can be typed: `5`, or `7:8` for seven in the time of eight (when that
+  isn't said, `usual` in `tune.js` has what musicians take it to be). In one already, it changes how many there are in the
+  same time.
+- **What's in one** is as long as the rest of it, unless he picks a length first or changes a note's: a quarter and an
+  eighth, a dotted eighth. Whatever there's room for before it ends.
+- They come and go whole, so one that a barline would cut is let go. Letting go keeps every note there's room for, over
+  rests that come after it too.
+- An event a group starts on has `tup: 's'` for a triplet, or `'5:4'`. Its notes are written `d` long and `len` ticks to the
+  nearest one; `moments` has when they really start, for playing and for files. A group inside another can't be written, and a
+  file with one says so.
 
 ## Playing it in
 
@@ -202,8 +220,10 @@ in Share.
   different notes for a slur. A reel, a jig or a waltz that doesn't say how fast it is goes at a usual
   speed for one. What a tune says of itself (source, book, notes, other titles) goes under the music.
 - What we write is plain: four measures a line, A>B for a dotted pair, and nothing only one program
-  knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`. Tab, swing, colors and volumes don't go along. It was checked with thousands of tunes there
-  and back, and with another program's reader (abcjs), which is worth doing again after a change to it.
+  knows. A slide is `!~(!` and `!~)!`, as the ABC standard has it, and one up into a note is `!slide!`; a five in the time of
+  four is `(5:4:5`, since not everyone takes `(5` for that. Tab, swing, colors and volumes don't go along. It was checked
+  with thousands of tunes there and back, and with another program's reader (abcjs), which is worth doing again after a
+  change to it.
 
 ## MIDI files
 
@@ -310,7 +330,7 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
 - **By ear**, the first thing the box asks, has them write down the tune itself: all of it; its notes, with its
   rhythm there on one line; or its rhythm, on one line in whole figures. The notes and rhythms that takes are always
   out, and he can add more. He picks the measures they're shown: the first, to begin with, when there are more
-  than four. One they'd have no way to write (notes together, a note held over a barline, a triplet)
+  than four. One they'd have no way to write (notes together, a note held over a barline, a triplet or the like)
   is always shown.
   **Listen** (L) plays the tune, **Measure 3** (M) the measure the next note's for, or those that are selected,
   and **Play mine** (P) what they have. The band's on the whole measure as it plays, so it doesn't give the rhythm away.
@@ -482,7 +502,7 @@ The chords go boom-chuck, as the time signature does: the bass has the root and 
 what's under the slash, then the root), two to the measure in 4/4, and a strum comes after each. They
 start with the first chord, change wherever the next one is written, and ring on the tune's last note.
 
-Swing is for eighths in time signatures of quarters and halves. Triplets stay even.
+Swing is for eighths in time signatures of quarters and halves. Triplets and the like stay even.
 
 A slide glides at the end of its note, and what's slid or slurred into isn't plucked, bowed or tongued again: it comes
 in under the end of the one before (`flows` in `sounds.js` says how, `SOFT` in `play.js`). A piano, a harp or
@@ -551,7 +571,7 @@ there's something in it; after that, on their tunes.
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-rhythm`, `-form`, `-teach`,
-`-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-abc`, `-search`, `-starts`, `-print`, `-playin`, `-public`,
-`-task`, `-sound`, `-sync` and `-tools.test.mjs`;
+Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-slides`, `-tuplets`, `-staves`, `-rhythm`, `-form`,
+`-teach`, `-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-along`, `-ear`, `-mic`, `-abc`, `-midi`, `-search`,
+`-starts`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

@@ -1,7 +1,7 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums, timesOf } from './tune.js';
+import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, onDrums, timesOf, group, groupStarts, ratio, canGroup } from './tune.js';
 import { jumpFrom, signFrom, jumpText, endingFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
@@ -204,8 +204,9 @@ export function fromABC(text, long = null) {
   function add(p, many) {
     const { bar, more } = v, layer = bar.layers.at(-1), { group } = v, by = (group ? group.by : 1) * (v.bent || 1), e = { t: bar.t, len: WHOLE * v.unit * many * by, p, ...(p.length ? more : {}) };
     if (group) {
-      if (group.threes) e.tup = 'm';
-      if (!--group.left) v.group = null;
+      if (group.of) Object.assign(e, { tup: 'm', of: group.of, opens: group.fresh });
+      group.fresh = false;
+      if (!--group.left) { v.group = null; e.shuts = true; }
     }
     if (p.length) {
       v.more = {};
@@ -228,7 +229,7 @@ export function fromABC(text, long = null) {
   function done(e) {
     if (e.fingers) { e.fing = e.fingers.slice(0, e.p.length); delete e.fingers; }
     if (!e.tup) return e;
-    const as = valueOf(Math.round(e.len * 1.5));
+    const as = valueOf(Math.round(e.len * e.of[0] / e.of[1]));
     if (as) Object.assign(e, as); else delete e.tup;
     return e;
   }
@@ -294,11 +295,13 @@ export function fromABC(text, long = null) {
       if (uneven) broken(uneven);
     },
     group([, p, q, r]) {
-      const many = Number(p), time = Number(q) || { 2: 3, 3: 2, 4: 3, 6: 2, 8: 3 }[many] || (compound(v.time) ? 3 : 2), threes = 3 * time % many === 0 && many % 3 === 0;
+      const many = Number(p), time = Number(q) || { 2: 3, 3: 2, 4: 3, 6: 2, 8: 3 }[many] || (compound(v.time) ? 3 : 2), plain = Math.log2(time / many) % 1 === 0;
       if (many < 2) return;
-      // Two in the time of three are as long as dotted notes, and four as dotted ones half as long.
-      if (!threes && ![1.5, 0.75, 1, 0.5].includes(time / many)) throw new Error(`Measure ${v.bars.length + (v.bars[0]?.len < measure(v.time) ? 0 : 1)} has ${many} notes in the time of ${time}, which can’t be written here yet`);
-      v.group = { by: time / many, left: Number(r) || many, threes };
+      // Five of them in the time of two are written half as long, five in the time of four; and four in the time of two are only half as long.
+      let of = time;
+      while (many >= 2 * of) of *= 2;
+      if (!plain && !canGroup([many, of])) throw new Error(`Measure ${v.bars.length + (v.bars[0]?.len < measure(v.time) ? 0 : 1)} has ${many} notes in the time of ${time}, which can’t be written here yet`);
+      v.group = { by: time / many, left: Number(r) || many, of: plain ? null : [many, of], fresh: true };
     },
     over() { if (begun(v)) { v.bar.layers.push([]); v.bar.t = 0; v.before = null; } },
     tie() { if (v.before?.p.length) v.before.tie = true; },
@@ -562,9 +565,9 @@ function writer(tune, { unit, up, first, over }) {
       if (first && !i && M.sign) x += `!${M.sign}!`;
       if (first && i === M.ev.length - 1 && M.jump) x += inQuotes(`^${jumpText(tune.whole || tune, m)}`);
       if (begins) x += '(';
-      if (e.tup === 's') {
-        const group = M.ev.slice(i, M.ev.findIndex((y, k) => k >= i && y.tup === 'e') + 1);
-        x += group.length === 3 && group.every((y) => y.len === e.len) ? '(3' : `(3:2:${group.length}`;
+      if (groupStarts(e)) {
+        const inside = M.ev.slice(i, group(M, i)[1] + 1);
+        x += e.tup === 's' && inside.length === 3 && inside.every((y) => y.len === e.len) ? '(3' : `(${ratio(e).join(':')}:${inside.length}`;
       }
       if (e.dyn) x += `!${e.dyn}!`;
       if (e.hair && before?.hair !== e.hair) x += `!${e.hair}(!`;

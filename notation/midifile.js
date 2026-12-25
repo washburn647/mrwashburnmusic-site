@@ -372,7 +372,7 @@ export function fromMidi(bytes, only) {
     for (const e of asWritten(notes, beats, frame).ev) {
       while (m < bars.length - 1 && t >= bars[m + 1].t) m++;
       const one = heads.get(t), { len, d, dots, p, tie, tup } = e;
-      (out.bars[m] ||= []).push({ t: t - bars[m].t, len, d, dots, p, ...(tie && !drums ? { tie } : {}), ...(tup ? { tup: 'm' } : {}), ...(one?.grace ? { grace: one.grace.map((y) => pitch(y.key, m, one, one)) } : {}), ...(one?.ly ? { ly: [one.ly] } : {}), ...(one?.marks ? { marks: one.marks } : {}) });
+      (out.bars[m] ||= []).push({ t: t - bars[m].t, len, d, dots, p, ...(tie && !drums ? { tie } : {}), ...(tup ? { tup: 'm', of: [3, 2], opens: tup === 's', shuts: tup === 'e' } : {}), ...(one?.grace ? { grace: one.grace.map((y) => pitch(y.key, m, one, one)) } : {}), ...(one?.ly ? { ly: [one.ly] } : {}), ...(one?.marks ? { marks: one.marks } : {}) });
       t += len;
     }
     return out;

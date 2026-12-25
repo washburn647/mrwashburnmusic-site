@@ -131,7 +131,8 @@ test('barlines that were left out, at the end of a line or in the middle of one;
 test('what’s left out is said, and what can’t be opened says why', () => {
   const lost = (abc) => fromABC(`X:1\nM:4/4\nL:1/4\nK:C\n${abc}`).lost;
   assert.deepEqual([lost('!breath!C4|'), lost('"Cadd9#11"C4|'), lost('|:C4|1 D4:|10 E4|'), lost('!sfz!C4|')], [['some marks on notes'], ['added notes in chord symbols'], ['endings after the ninth'], ['some dynamics']]);
-  assert.throws(() => fromABC('X:1\nM:4/4\nL:1/4\nK:C\nCDEF|(5CDEFG z2|'), { message: 'Measure 2 has 5 notes in the time of 2, which can’t be written here yet' });
+  assert.throws(() => fromABC('X:1\nM:4/4\nL:1/4\nK:C\nCDEF|(3:20CDE z|'), { message: 'Measure 2 has 3 notes in the time of 20, which can’t be written here yet' });
+  assert.throws(() => fromABC('X:1\nM:4/4\nL:1/4\nK:C\nCDEF|(3CD|EFG2|'), { message: 'Measure 2 has a triplet that isn’t whole' });
   assert.throws(() => fromABC('X:1\nT:Nothing\nK:C\n'), { message: 'There’s no music in it' });
 });
 
@@ -224,7 +225,7 @@ test('any tune at all is the same as ABC and back', () => {
     if (R(2)) S.addStaff(tune, 0, { clef: one(Object.keys(T.CLEFS).filter((c) => c !== 'drums')), brace: !R(3) });
     for (let j = 0; j < 50; j++) {
       const L = T.line(tune, R(T.count(tune))), m = R(tune.measures.length), pos = { m, i: R(L.measures[m].ev.length) }, p = [{ n: T.topOf(L) - 10 + R(14), a: R(3) - 1 }], end = T.places(L, pos, { m: tune.measures.length - 1, i: 0 })[R(5)] || pos, t = 24 * R(T.cap(tune, m) / 24);
-      one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48])), () => T.tie(L, pos),
+      one([() => T.write(L, pos, { d: one(T.VALUES), p: R(5) ? p : [] }), () => T.write(L, pos, { d: one(T.VALUES.slice(0, 5)), dots: 1, p }), () => T.write(L, pos, { d: 24, p }), () => T.triplet(L, pos, one([12, 24, 48]), one([[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [4, 3], [6, 4], [9, 8], [7, 8]])), () => T.tie(L, pos),
         () => T.setChord(tune, { m, t }, one(['G', 'Am7', 'D/F♯', 'Bb'])), () => K.mark(L, pos, end, one(Object.keys(K.MARKS))), () => K.slide(L, pos, end), () => K.hairpin(L, pos, end, one(['<', '>'])), () => F.setText(tune, { m, t }, one(['slow', 'as one'])),
         () => T.toggleRepeat(tune, m, one(['rs', 're'])), () => R(3) || T.setTime(tune, one(T.TIMES).split('/').map(Number), m), () => R(3) || T.setKey(tune, R(11) - 5, 'minor', m), () => !m || R(3) || T.resize(tune, m, one([72, 120, 168]))])();
     }

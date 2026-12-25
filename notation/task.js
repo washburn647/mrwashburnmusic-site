@@ -13,7 +13,7 @@
      only that, on one line), given? (then: the measures that are there already) }
    and in a copy, kept: the measures of it that stay as they are; and answer: what they're to write down, a
    measure at a time, which isn't in the copy's music. */
-import { beatOf, cap, compound, count, evOf, full, headOf, isBlank, isRest, keyAlter, keyAt, lastUsed, line, midi, next, onDrums, starts, tidy, topOf, within, addMeasure } from './tune.js';
+import { beatOf, cap, compound, count, evOf, full, groupsIn, headOf, isBlank, isRest, keyAlter, keyAt, lastUsed, line, midi, next, onDrums, starts, tidy, topOf, within, addMeasure } from './tune.js';
 import { staves, staffOf, nothing, showRhythm } from './staves.js';
 import { inKit } from './sounds.js';
 import { eventsOf, figuresIn } from './blocks.js';
@@ -211,23 +211,28 @@ export function checked(tune, { v = 0, hear, answer, kept }) {
 /** What's said when a change can't be. */
 export const NO = { stays: 'That part stays as it is', rhythm: 'The rhythm stays as it is', room: 'There’s no room for that', end: 'That’s the end. Pick a note to change it.', others: 'That has other notes in it' };
 
-const longs = (e) => `${e.d}.${e.dots}${e.tup ? 't' : ''}`;
+const long = (e) => `${e.d}.${e.dots}`;
+/* How long each note in a line of events is, and what it's in when that's a triplet or the like. */
+const longs = (ev) => { const groups = groupsIn({ ev }); return ev.flatMap((e, i) => (isRest(e) ? [] : long(e) + (groups[i]?.of || ''))); };
 /** What goes in someone's copy, which is tune whatever becomes of it. */
 export function rules(task, tune) {
   const v = task.v || 0, { notes, size } = task, steady = task.keep === 'rhythm' || task.hear === 'notes', kept = new Set(task.kept), here = staves(tune)[staffOf(tune, v)];
   const own = () => line(tune, v), list = task.with.split(' ').map((text) => eventsOf(text, PITCH, here.rhythm && beatOf(tune) === 96));
-  const long = new Set(list.flat().filter((e) => !isRest(e)).map(longs)), isOpen = (m) => !kept.has(m);
+  const has = new Set(list.flatMap(longs)), isOpen = (m) => !kept.has(m);
   const allowed = (x) => !notes || notes.some((y) => y.n === x.n && y.a === x.a);
   const nearest = (some, n) => some.reduce((x, y) => (Math.abs(y.n - n) < Math.abs(x.n - n) ? y : x));
   /* How many notes in a line there's no call for, and how many are tied, as one is that didn't fit. */
-  const odd = (L) => { const ev = L.measures.flatMap((M) => M.ev).filter((e) => !isRest(e)); return [ev.filter((e) => e.tie).length, here.rhythm ? 0 : ev.flatMap((e) => e.p).filter((x) => !allowed(x)).length, steady ? 0 : ev.filter((e) => !long.has(longs(e))).length]; };
+  const odd = (L) => {
+    const ev = L.measures.flatMap((M) => M.ev);
+    return [ev.filter((e) => e.tie).length, here.rhythm ? 0 : ev.flatMap((e) => e.p).filter((x) => !allowed(x)).length, steady ? 0 : longs(ev).filter((x) => !has.has(x)).length];
+  };
   const rhythm = (L) => JSON.stringify(L.measures.map((M) => M.ev.map((e) => [e.len, isRest(e), e.tup])));
   const rest = (was, now) => JSON.stringify(was) !== JSON.stringify(now);
   return {
     v, notes, size, steady, list, rests: list.flat().some(isRest), open: isOpen,
     /** The lengths of single notes there are: [{ d, dots }]. */
-    lengths: [...new Map(list.flat().filter((e) => !isRest(e) && !e.tup).map((e) => [longs(e), { d: e.d, dots: e.dots }])).values()].sort((a, b) => b.d * (b.dots ? 1.5 : 1) - a.d * (a.dots ? 1.5 : 1)),
-    has: (e) => long.has(longs(e)),
+    lengths: [...new Map(list.flat().filter((e) => !isRest(e) && !e.tup).map((e) => [long(e), { d: e.d, dots: e.dots }])).values()].sort((a, b) => b.d * (b.dots ? 1.5 : 1) - a.d * (a.dots ? 1.5 : 1)),
+    has: (e) => !e.tup && has.has(long(e)),
     allowed,
     /** The nearest of the notes to a line or space; the nearest that has a letter (0 C .. 6 B), if one does; and the next one up or down. */
     near: (n) => (notes ? nearest(notes, n) : null),

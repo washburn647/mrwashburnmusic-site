@@ -41,9 +41,9 @@ test('triplets come and go whole, and don’t cross a barline', () => {
   fill(t, 'C5:24 D5:24');
   assert.equal(T.triplet(t, { m: 0, i: 1 }, 24), true);
   assert.equal(music(t)[0], 'C5:24 D5:163 r:163 r:163 r:24');
-  T.write(t, { m: 0, i: 2 }, { d: 96, p: [n('E5')] });   // a triplet's slot keeps its length
+  T.write(t, { m: 0, i: 2 }, { d: 96, p: [n('E5')] });   // there's no room for one so long, so it's as long as what was there
   assert.equal(music(t)[0], 'C5:24 D5:163 E5:163 r:163 r:24');
-  assert.equal(T.setLength(t, { m: 0, i: 2 }, 48), null);
+  assert.equal(T.setLength(t, { m: 0, i: 2 }, 96), null);
   assert.equal(T.triplet(t, { m: 0, i: 4 }, 24), false);
   assert.equal(T.triplet(t, { m: 0, i: 2 }, 24), true);
   assert.equal(music(t)[0], 'C5:24 D5:24 E5:24 r:24');
@@ -122,6 +122,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
     if (clip.ev.every((e) => !e.tup) && clip.clef === t.clef) assert.deepEqual(sounds(got), sounds(clip));
     assert.deepEqual(T.next(t, b), next);
   }
+  const OF = [[3, 2], [3, 2], [5, 4], [7, 4], [2, 3], [6, 4], [9, 8], [7, 8]];
   const sounds = (x) => { let at = 0; return x.ev.flatMap((e, i) => { const from = at; at += e.len; return x.ev[i - 1]?.tie ? [] : e.p.map((p) => `${from} ${T.midi(p)}`); }); };
   for (let r = 0; r < 100; r++) {
     // One staff and voice, or up to three staves, some with two.
@@ -130,7 +131,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       const v = R(T.count(all)), t = T.line(all, v);
       const m = R(t.measures.length), pos = { m, i: R(t.measures[m].ev.length) }, note = !T.isRest(T.at(t, pos));
       const [a, b] = R(3) ? T.stretch(t, pos, T.places(t, pos, { m: t.measures.length - 1, i: 0 })[R(6)] || pos) : [{ m, i: 0 }, T.measureAt(t, Math.min(m + R(3), t.measures.length - 1))[1]];
-      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)]),
+      [() => T.write(t, pos, { d: T.VALUES[R(6)], p: R(4) ? [{ n: T.topOf(t) - 10 + R(14), a: R(3) - 1 }] : [] }), () => T.triplet(t, pos, [12, 24, 48][R(3)], OF[R(8)]),
         () => T.setLength(t, pos, T.VALUES[R(5)], R(2)), () => T.erase(t, pos), () => T.tie(t, pos), () => note && T.move(t, pos, R(9) - 4), () => T.split(t, pos),
         () => T.setPickup(all, [0, 24, 48][R(3)]), () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number)), () => T.addMeasure(all, m), () => T.deleteMeasure(all, m), () => T.startHere(t, pos),
         () => T.setEnding(all, m, 1 + R(4)), () => T.setTimes(all, m, 1 + R(5)), () => T.setChord(all, { m, t: 0 }, 'G'),
@@ -144,19 +145,23 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
-        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)])][R(50)]();
+        () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)]), () => T.gather(t, a, b, [undefined, [5], [3], [7, 8]][R(4)]), () => T.gather(t, a, b), () => T.at(t, pos).tup && T.regroup(t, pos, OF[R(8)].slice(0, 1 + R(2)))][R(53)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
           assert.equal(M.ev.reduce((a, e) => a + e.len, 0), T.cap(all, q));
           assert.ok(M.chords.every((c, k) => c.t < T.cap(all, q) && (!k || c.t > M.chords[k - 1].t)));
-          let inside = false;
+          // Every note's as long as it's written, or in a tuplet so much faster, to the nearest tick; and a tuplet has as many of a note as it says.
+          let inside = null, sum = 0;
           for (const e of M.ev) {
-            if (!e.full) assert.ok(Math.abs(e.d * (e.dots ? 1.5 : 1) * (e.tup ? 2 / 3 : 1) - e.len) < 1e-9, JSON.stringify(e));
-            assert.equal(!!e.tup && e.tup !== 's', inside);
-            inside = e.tup === 's' || e.tup === 'm';
+            assert.equal(!!e.tup && !T.groupStarts(e), !!inside);
+            if (T.groupStarts(e)) { inside = T.ratio(e); sum = 0; }
+            const [x, y] = inside || [1, 1];
+            if (!e.full) assert.ok(Math.abs(T.written(e) * y / x - e.len) < (inside ? 1 : 1e-9) && Number.isInteger(e.len), JSON.stringify(e));
+            sum += e.len;
+            if (e.tup === 'e') { assert.ok(T.VALUES.includes(sum / y), `${sum} for ${inside}`); inside = null; }
           }
-          assert.equal(inside, false);
+          assert.equal(inside, null);
         });
         assert.ok(L.measures.every((M) => M.ev.every((e) => [...e.p, ...(e.grace || [])].every((x) => T.within(L, x.n)) && (!e.fing || (e.fing.length <= e.p.length && e.fing.at(-1))))));
         T.tidy(T.line(tidy, w));
@@ -223,9 +228,7 @@ test('a tune written with the keyboard: pickup, chords, a triplet, a tie, a repe
   await p.selectOption('[aria-label="Time signature"]', '2/4');
   await p.selectOption('[aria-label="Pickup"]', '24');
   await type(p, '3 a g 4 f a . 3 b 4 a');                     // a length, a dot on the note just written
-  await type(p, '5 d t');                                     // quarter triplet: no room
-  assert.equal(await p.textContent('.ns-status'), 'No room for a triplet in this measure');
-  await type(p, '4 t d e f');
+  await type(p, '5 d t d e f');                               // no room for one of quarters, so it's of eighths
   await type(p, '5 g , ArrowUp');                             // tied on; the pair moves together
   await type(p, '5 d # Shift+F');
   await type(p, '5 d _');
