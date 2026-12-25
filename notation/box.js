@@ -1,17 +1,19 @@
-/* Typing over the music: a chord above a beat, the words under the notes, their fingers, text over a
-   staff, or what a section is called. There's one box at a time. It goes along from place to place,
-   keeping what's typed, and stays with the music as that's drawn again. */
+/* Typing over the music: a chord above a beat, the words under the notes, their fingers, frets on a
+   tab, text over a staff, or what a section is called. There's one box at a time. It goes along from
+   place to place, keeping what's typed, and stays with the music as that's drawn again. */
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as F from './form.js';
+import { TABS, strings, fretAt, putFret, otherString } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
-    follow: the editor's. Returns { chord(at), text(at), section(at), words(v, at, verse),
-    fingers(v, at), lay, el }, at being { m, t }, a time in a measure (and for text its staff's first
-    line, v), and for words and fingers a place in the tune's line v. */
-export function boxes({ tune, area, page, change, say, follow }) {
+    follow: the editor's, and pen, what writing frets needs of it. Returns { chord(at), text(at),
+    section(at), words(v, at, verse), fingers(v, at), fret(v, at, s), lay, el }, at being { m, t }, a time
+    in a measure (and for text its staff's first line, v), and for words, fingers and frets a place in
+    the tune's line v. s: the string, 1 the top line. */
+export function boxes({ tune, area, page, change, say, follow, pen }) {
   let open = null;
   // A button in the box leaves the typing where it is.
   const button = (label, body, does) => h('button', { type: 'button', title: label, 'aria-label': label.replace(/ \(.*/, ''), onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: does }, body);
@@ -27,7 +29,8 @@ export function boxes({ tune, area, page, change, say, follow }) {
     const b = open = { el, input, at, was: '',
       lay() {
         if (!page().boxes[b.at.m]) return;
-        const [x, y] = kind.where(b.at);
+        const [x, y] = kind.where(b.at) || [];
+        if (y === undefined) { shut(); return; }
         Object.assign(el.style, { left: `${Math.max(0, Math.min(x - input.offsetLeft, area.clientWidth - 20 - el.offsetWidth))}px`, top: `${y - input.offsetHeight / 2}px` });
       },
       go(to) {
@@ -53,6 +56,7 @@ export function boxes({ tune, area, page, change, say, follow }) {
         if (to) b.go(to); else shut();
         return true;
       } };
+    if (kind.class) el.classList.add(kind.class);
     el.append(...kind.build(b));
     input.addEventListener('keydown', (e) => {
       // Escape is done typing, as in other notation programs: what's there stays, if it can.
@@ -177,10 +181,83 @@ export function boxes({ tune, area, page, change, say, follow }) {
     },
   };
 
+  /* ---- Frets ----
+     On one string of the tab. A fret is written as it's typed, and heard, and the next one is for the next
+     note, unless he goes to another string of this one first. A 1 may be the start of 10 to 19, so what
+     comes after it is part of it, till Space. */
+
+  let string = 1, said = '';
+  const lines = () => { const { tab, clef } = staves(tune)[staffOf(tune, v)]; return tab ? strings(tab, clef) : []; };
+  const LENGTHS = { w: 192, h: 96, q: 48, e: 24, s: 12, t: 6 };
+  /* The box where he is now, after something else he's done there. */
+  function there(b) { said = ''; b.go(pen.at); }
+  /* The next note or rest, or the one before; not one that's only held on. */
+  function along(b, by = 1) {
+    const L = line(), all = T.chain(L, b.at), q = by > 0 ? pen.next || T.next(L, all.at(-1)) : T.prev(L, all[0]);
+    if (q) pen.go(by > 0 ? q : T.chain(L, q)[0]);
+    there(b);
+  }
+  function across(b, by) {
+    const n = lines().length;
+    string = (string - 1 + by + n) % n + 1;
+    pen.stay(b.at);
+    there(b);
+  }
+  function other(b, by = 1) {
+    let to = null;
+    change(() => { to = otherString(tune, v, b.at, string, by); return to !== null; });
+    if (to) string = to; else say(b.input.value ? 'It’s only on this string' : 'There’s no note on that string');
+    there(b);
+  }
+  function put(b, text, more) {
+    const over = !T.isRest(T.at(line(), b.at));
+    let w = null;
+    change(() => { w = putFret(tune, v, b.at, string, text, pen.len); if (!w) return false; pen.wrote(w, !!text, over); }, { join: more });
+    if (!w) { b.el.classList.add('bad'); say(`${text} doesn’t go there`); return; }
+    b.go(pen.at);
+    said = text;
+  }
+  function type(b, x) {
+    const l = lines()[string - 1], more = (said || (x === '+' ? b.input.value : '')) + x;
+    if (/^1\d$|\+$/.test(more) && l.from(more) !== null) { put(b, more, !!said); return; }
+    if (pen.next) b.go(pen.next);
+    put(b, x);
+  }
+  const frets = {
+    name: 'Fret', attrs: { maxLength: 3, inputMode: 'numeric' }, class: 'ns-frets',
+    get: (at) => (lines().length ? fretAt(tune, v, at, string) : ''), put: () => {},
+    where(at) {
+      const s = page().staff(line(), at.m), ev = line().measures[at.m]?.ev;
+      if (!s?.tab || !lines().length || !ev?.[at.i]) return null;
+      const y = s.tab.y + (string - 1) * s.tab.gap;
+      open.el.style.setProperty('--down', `${s.tab.y2 - y + 26}px`);
+      return [page().xAt(at.m, T.starts({ ev })[at.i]) - 17, y];
+    },
+    keys(b, e) {
+      const back = (step) => () => { step(); v = pen.v; there(b); }, undo = back(e.shiftKey ? pen.redo : pen.undo);
+      if (e.ctrlKey || e.metaKey) return { ArrowUp: () => other(b, -1), ArrowDown: () => other(b), z: undo, Z: undo, y: back(pen.redo) };
+      const off = () => put(b, '');
+      return { ArrowUp: () => across(b, -1), ArrowDown: () => across(b, 1), ArrowLeft: () => along(b, -1), ArrowRight: () => along(b), Tab: () => along(b, e.shiftKey ? -1 : 1),
+        Backspace: b.input.value ? off : () => along(b, -1), Delete: off };
+    },
+    build(b) {
+      said = '';
+      const does = (x) => { if (LENGTHS[x]) pen.length(LENGTHS[x]); else pen[{ '[': 'shorter', ']': 'longer', '.': 'dot', ',': 'tie' }[x]]?.(); there(b); };
+      // As they go in, not as keys, as with words.
+      b.input.addEventListener('beforeinput', (e) => {
+        e.preventDefault();
+        if (e.inputType.startsWith('delete')) { put(b, ''); return; }
+        for (const x of (e.data || '').toLowerCase()) if (/[\d+]/.test(x)) type(b, x); else if (x === ' ') along(b); else if (LENGTHS[x] || '[].,'.includes(x)) does(x);
+      });
+      return [b.input, h('span', {}, TABS[staves(tune)[staffOf(tune, v)].tab.is].frets && button('Half a fret more (+)', '+', () => type(b, '+')), button('Another string (Ctrl+↑ ↓)', '⇅', () => other(b)), button('Next note (Space)', '›', () => along(b)))];
+    },
+  };
+
   return {
     chord: (at) => start(chord, at), text: (at) => start(text, at), section: (at) => start(section, at),
     words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
     fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
+    fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },
     lay: () => open?.lay(), get el() { return open?.el; },
   };
 }

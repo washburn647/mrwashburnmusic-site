@@ -3,6 +3,7 @@
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { excerpt } from './tune.js';
+import { pinned } from './tab.js';
 import { h } from './parts.js';
 
 const WIDE = 1020;                         // a line of music as it's printed
@@ -12,7 +13,7 @@ const SCALE = 3, MOST = 16e6;              // how much sharper than a screen, an
 /** The picture, of measures from..to if it's only those: { blob, width, height }, as wide as it is on
     a page. */
 export async function picture(tune, from, to) {
-  const O = await loadOSMD(), some = from !== undefined, piece = some ? excerpt(tune, from, to) : tune;
+  const O = await loadOSMD(), some = from !== undefined, piece = some ? excerpt(pinned(tune), from, to) : tune;
   const host = h('div', { class: 'ns-print', 'aria-hidden': 'true' });
   host.style.width = `${WIDE}px`;
   document.body.append(host);

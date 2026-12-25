@@ -31,7 +31,7 @@ const begin = () => (begun ||= load().then(() => {
 
 const fromOf = (r) => `${r.id}.${r.u}`;
 const find = (from) => list?.find((r) => sameTune(fromOf(r), from));
-const fileOf = (r) => Object.assign(new File([toXML(r.tune)], `${r.tune.title || 'Untitled'}.musicxml`, { type: 'application/vnd.recordare.musicxml+xml' }), { from: fromOf(r), tune: r.tune });
+const fileOf = (r) => Object.assign(new File([toXML(r.tune, { tabs: false })], `${r.tune.title || 'Untitled'}.musicxml`, { type: 'application/vnd.recordare.musicxml+xml' }), { from: fromOf(r), tune: r.tune });
 
 /** Asks which tune. Resolves with its file, or null. */
 export async function pickTune() {

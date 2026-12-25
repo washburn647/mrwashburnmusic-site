@@ -5,7 +5,8 @@ import { parseXML } from '/lesson/score.js';
 import { toXML } from './xml.js';
 import { lastUsed, count, evOf } from './tune.js';
 import { jumpText } from './form.js';
-import { staves } from './staves.js';
+import { staves, rows } from './staves.js';
+import { strings } from './tab.js';
 
 /* The line each measure would be on, if they all fit; which it is on that line; and whether a line
    can start with it. A pickup, or the second half of a measure split in two, goes with the measure
@@ -43,6 +44,41 @@ function setSigns({ RepetitionInstruction, RepetitionInstructionEnum: is, Alignm
       list.splice(0, list.length, ...list.filter((x) => x.type < is.DaCapo || x.type > is.Segno), ...(says ? [new RepetitionInstruction(m, is[nameOf(says)], at)] : []));
     }
     S.printNewSystemXml = lines.has(m);
+  });
+}
+/* What's said for each fret of its tabs, which on some instruments isn't how many semitones up it is. */
+function setFrets(osmd, tune) {
+  const list = staves(tune);
+  rows(tune).forEach(({ k, tab }, i) => {
+    const on = tab && strings(list[k].tab, list[k].clef);
+    if (!on) return;
+    for (const row of osmd.GraphicSheet.MeasureList) for (const e of row[i]?.staffEntries || []) for (const { vfStaveNote: note } of e.graphicalVoiceEntries) {
+      if (!note?.positions) continue;
+      for (const at of note.positions) at.fret = on[at.str - 1].say(at.fret);
+      note.updateWidth();
+    }
+  });
+}
+/* Once a tab's drawn: the word TAB is made for six strings, so on three or four it's smaller; each
+   measure has a barline at its start as well, on top of the one before; and how it's tuned is smaller
+   than other words, and starts where the music does. */
+function trimTabs(osmd, tune) {
+  const list = staves(tune), all = rows(tune);
+  osmd.GraphicSheet.MusicPages[0].MusicSystems[0].StaffLines.forEach((line, i) => {
+    const says = all[i].tab && line.AbstractExpressions[0]?.label?.SVGNode?.querySelector('text');
+    if (says) for (const [k, x] of Object.entries({ x: line.PositionAndShape.AbsolutePosition.x * 10 + 2, 'font-size': '14px' })) says.setAttribute(k, x);
+  });
+  [...osmd.container.querySelectorAll('.staffline')].forEach((el, j) => {
+    const { k, tab } = all[j % all.length], by = tab && Math.min(1, (strings(list[k].tab).length * 13 - 6) / 57);
+    if (!tab) return;
+    for (const clef of el.querySelectorAll('.vf-clef')) {
+      const { x, y, width, height } = clef.getBBox();
+      clef.setAttribute('transform', `translate(${(x + width / 2) * (1 - by)} ${(y + height / 2) * (1 - by)}) scale(${by})`);
+    }
+    for (const { children } of el.querySelectorAll('.vf-measure')) {
+      const [line, bar] = ['path', 'rect'].map((is) => [...children].find((x) => x.nodeName === is));
+      if (bar?.getAttribute('width') === '1' && line.getAttribute('d').startsWith(`M${bar.getAttribute('x')} `)) bar.remove();
+    }
   });
 }
 /* What's over the start of a measure can come out one thing on another when its tempo changes. A
@@ -100,6 +136,7 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
     before((list.at(-1).nth + 1) % size(list.at(-1).line) === 0);
     await osmd.load(parseXML(toXML(tune, { lines, keepBlank })));
     setSigns(O, osmd, tune, lines);
+    setFrets(osmd, tune);
     osmd.zoom = zoom;
     osmd.render();
     // A line the music went on to by itself is one that didn't fit.
@@ -115,6 +152,9 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
     });
     if (!over) break;
   }
+  // The measure after a pickup needs no 1 over it, which looks like a finger.
+  for (const x of osmd.GraphicSheet.MusicPages[0].MusicSystems[0].MeasureNumberLabels) if (x.Label.text === '1') x.SVGNode?.remove();
   if (tune.names) dressNames(osmd);
+  trimTabs(osmd, tune);
   untangle(osmd.container);
 }

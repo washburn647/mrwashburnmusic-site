@@ -7,29 +7,33 @@ import { LEVEL, soundCalled } from './sounds.js';
 export const MOST = 8;
 
 /** The staves from the top: [{ v (its first line), two (it has a second voice, line v + 1), clef,
-    name, brace (joined to the one above, as a piano's are), sound (one of SOUNDS) and level (how
-    loud, out of 100), which staves that are joined share }]. */
+    name, tab (tab.js) or null, brace (joined to the one above, as a piano's are), sound (one of SOUNDS)
+    and level (how loud, out of 100), which staves that are joined share }]. */
 export function staves(tune) {
   const out = [];
   [tune, ...(tune.lines || [])].forEach((l, v) => {
     if (l.voice) { out.at(-1).two = true; return; }
-    const { sound, level } = l.brace ? out.at(-1) : { sound: l.sound || 'piano', level: l.level ?? LEVEL };
-    out.push({ v, clef: l.clef || 'treble', name: l.name || '', brace: !!l.brace, two: false, sound, level });
+    const { sound, level } = l.brace ? out.at(-1) : { sound: l.sound || usualSound(l), level: l.level ?? LEVEL };
+    out.push({ v, clef: l.clef || 'treble', name: l.name || '', tab: l.tab || null, brace: !!l.brace, two: false, sound, level });
   });
   return out;
 }
+/* What a staff sounds like until he picks something: what its tab is for, or a piano. */
+const usualSound = ({ tab }) => (tab && soundCalled(tab.is)) || 'piano';
+/** As they're drawn, with the tab under each that has one: [{ k (which staff), tab (is this its tab?) }]. */
+export const rows = (tune) => staves(tune).flatMap(({ tab }, k) => [{ k, tab: false }, ...(tab ? [{ k, tab: true }] : [])]);
 /** Which of them a line is on. */
 export const staffOf = (tune, v) => staves(tune).findIndex((s) => s.v === headOf(tune, v));
 
-/* What a tune, or one of its lines, says of the staff it begins. */
-const about = (tune, v) => (v ? tune.lines[v - 1] : tune);
+/** What a tune, or one of its lines, says of the staff it begins. */
+export const about = (tune, v) => (v ? tune.lines[v - 1] : tune);
 /** What a staff sounds like, and how loud it is (undefined: as it is). v: any line on it. */
 export function setSound(tune, v, { sound, level }) {
   const list = staves(tune);
   let k = staffOf(tune, v);
   while (list[k].brace) k--;
   const on = about(tune, list[k].v);
-  if (sound === 'piano') delete on.sound; else if (sound) on.sound = sound;
+  if (sound === usualSound(on)) delete on.sound; else if (sound) on.sound = sound;
   if (level === LEVEL) delete on.level; else if (level !== undefined) on.level = level;
 }
 
@@ -72,7 +76,7 @@ export function removeStaff(tune, v) {
   if (two) drop(tune, head + 1);
   if (head) { drop(tune, head); return true; }
   // The next one is the first now.
-  for (const key of ['clef', 'name', 'sound', 'level']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
+  for (const key of ['clef', 'name', 'sound', 'level', 'tab', 'strung']) if (tune.lines[0][key] !== undefined) tune[key] = tune.lines[0][key]; else delete tune[key];
   tune.measures.forEach((M) => { [M.ev] = M.lines; });
   // What's over it goes, and what's over the next one is over it.
   textsTo(tune, (w) => (w ? w === 1 ? 0 : w : -1));
@@ -83,7 +87,7 @@ export function removeStaff(tune, v) {
     unless it had some other sound picked for it. */
 export function nameStaff(tune, v, name) {
   const on = about(tune, headOf(tune, v)), { sound, brace } = staves(tune)[staffOf(tune, v)];
-  if (!brace && soundCalled(name) && sound === (soundCalled(on.name || '') || 'piano')) setSound(tune, v, { sound: soundCalled(name) });
+  if (!brace && soundCalled(name) && sound === (soundCalled(on.name || '') || usualSound(on))) setSound(tune, v, { sound: soundCalled(name) });
   if (name) on.name = name; else delete on.name;
 }
 

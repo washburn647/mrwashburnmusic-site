@@ -1,9 +1,10 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom } from './tune.js';
+import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, spell } from './tune.js';
 import { jumpText } from './form.js';
 import { MARKS } from './marks.js';
 import { called, colorOf } from './names.js';
 import { staves, nothing } from './staves.js';
+import { tabOf, setUp } from './tab.js';
 import { SOUNDS, LEVEL, soundCalled } from './sounds.js';
 import { playerOf } from './backing.js';
 
@@ -149,9 +150,38 @@ function writer(tune, { voice, staff, alone, k, chords, over, below, look }) {
   };
 }
 
+/* The same notes on a staff of strings (tab.js), under the one they're on: at: where each is played;
+   says: what's over the first of them; drawn: only to be looked at, so one that's held on isn't there
+   again, and a fret is how many semitones up it is (lines.js writes what's said for it). */
+function tabWriter(tune, { voice, staff, lines, at, drawn, says }) {
+  let before = null;
+  return (m, { last }) => {
+    const M = tune.measures[m];
+    return (m || !says ? '' : directing(`<words>${esc(says)}</words>`, { on: `<staff>${staff}</staff>` })) + M.ev.map((e, i) => {
+      const held = heldFrom(before), following = M.ev[i + 1] || (last ? null : tune.measures[m + 1]?.ev[0]);
+      before = e;
+      const type = e.full ? '' : `<type>${VALUE_NAMES[e.d]}</type>${'<dot/>'.repeat(e.dots)}${e.tup ? TRIPLET : ''}`, tail = `<staff>${staff}</staff>`;
+      const on = (w) => `<technical><string>${w.s + 1}</string><fret>${drawn ? w.k : lines[w.s].fret(w.k)}</fret></technical>`;
+      const grace = (e.grace || []).map((q) => { const w = at.get(q); return w ? `<note><grace/>${pitchXML(q)}<voice>${voice}</voice><type>eighth</type><stem>none</stem>${tail}<notations>${on(w)}</notations></note>` : ''; }).join('');
+      const list = e.p.map((q, j) => ({ q, w: at.get(e)[j] })).filter(({ w }) => w && !(drawn && w.held));
+      if (!list.length) return `${grace}<note><rest${e.full ? ' measure="yes"' : ''}/><duration>${e.len}</duration><voice>${voice}</voice>${type}${tail}</note>`;
+      return grace + list.map(({ q, w }, j) => {
+        const id = midi(q), stop = !drawn && held.has(id), start = !drawn && !!e.tie && !!following?.p.some((y) => midi(y) === id), is = (tag) => (stop ? `<${tag} type="stop"/>` : '') + (start ? `<${tag} type="start"/>` : '');
+        return `<note>${j ? '<chord/>' : ''}${pitchXML(q)}<duration>${e.len}</duration>${is('tie')}<voice>${voice}</voice>${type}<stem>none</stem>${tail}<notations>${is('tied')}${on(w)}</notations></note>`;
+      }).join('');
+    }).join('');
+  };
+}
+/* Which strings it has, and where a capo is. */
+function stringsXML(tab, lines, staff) {
+  const capo = tab.capo || 0;
+  const tuned = lines.map(({ open }, s) => { const { n, a } = spell(open - capo, 0); return `<staff-tuning line="${lines.length - s}"><tuning-step>${STEPS[n % 7]}</tuning-step>${a ? `<tuning-alter>${a}</tuning-alter>` : ''}<tuning-octave>${Math.floor(n / 7)}</tuning-octave></staff-tuning>`; });
+  return `<staff-details number="${staff}"><staff-lines>${lines.length}</staff-lines>${tuned.reverse().join('')}${capo ? `<capo>${capo}</capo>` : ''}</staff-details>`;
+}
+
 /* What a part sounds like, for other programs (MIDI's tenth channel is only for drums). */
-function played({ sound, level, name: called }, p) {
-  if (sound === 'piano' && level === LEVEL && (soundCalled(called) || sound) === sound) return '';
+function played({ sound, level, name: called, tab }, p) {
+  if (sound === 'piano' && level === LEVEL && !tab && (soundCalled(called) || sound) === sound) return '';
   const { name, program, xml } = SOUNDS[sound], id = `P${p + 1}-I1`;
   return `<score-instrument id="${id}"><instrument-name>${name}</instrument-name><instrument-sound>${xml}</instrument-sound></score-instrument>`
     + `<midi-instrument id="${id}"><midi-channel>${p < 9 ? p + 1 : p + 2}</midi-channel><midi-program>${program}</midi-program><volume>${level}</volume></midi-instrument>`;
@@ -195,22 +225,25 @@ const closes = (tune, m, { jump }) => (jump ? directing(`<words>${jumpText(tune,
     names and colors of the notes when the tune shows them (for the editor's own view and for
     printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
     out. */
-export function toXML(tune, { lines = null, keepBlank = false } = {}) {
+export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {}) {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines), look = lines ? tune : {};
-  // Staves joined with a brace are one part, as a piano's are.
+  // Staves joined with a brace are one part, as a piano's are, and so are one and its tab.
   const parts = [];
   for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
   const music = parts.map((list, p) => {
-    const many = list.length > 1;
-    const each = list.map(({ v, two, clef }, n) => {
-      const views = (two ? [v, v + 1] : [v]).map((k) => line(tune, k));
-      return { clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, below: n > 0, look })) };
+    const each = [], many = list.length > 1 || (tabs && list.some((s) => s.tab));
+    list.forEach(({ v, two, clef, tab }, k) => {
+      const views = (two ? [v, v + 1] : [v]).map((w) => line(tune, w)), n = each.length;
+      each.push({ clef: CLEFS[clef], views, write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, below: k > 0, look })) });
+      if (!tab || !tabs) return;
+      const { lines: on, at } = tabOf(tune, v);
+      each.push({ clef: { sign: 'TAB', line: 5 }, views, details: stringsXML(tab, on, n + 2), write: views.map((L, j) => tabWriter(L, { voice: (n + 1) * 4 + j + 1, staff: n + 2, lines: on, at, drawn: !!lines, says: lines && !j && setUp(tab) })) });
     });
     let out = '';
     bars.forEach(({ open, key, time, left, right }, m) => {
       const M = tune.measures[m];
       const clefs = each.map(({ clef }, n) => `<clef${many ? ` number="${n + 1}"` : ''}><sign>${clef.sign}</sign><line>${clef.line}</line>${clef.octave ? `<clef-octave-change>${clef.octave}</clef-octave-change>` : ''}</clef>`).join('');
-      const attrs = m ? key + time : `<divisions>${Q}</divisions>${keyXML(tune, 0)}${time}${many ? `<staves>${list.length}</staves>` : ''}${clefs}`;
+      const attrs = m ? key + time : `<divisions>${Q}</divisions>${keyXML(tune, 0)}${time}${many ? `<staves>${each.length}</staves>` : ''}${clefs}${each.map((x) => x.details || '').join('')}`;
       const back = `<backup><duration>${cap(tune, m)}</duration></backup>`;
       const notes = each.flatMap(({ views, write }) => {
         const acc = accidentals(tune, views.map((L) => L.measures), m);

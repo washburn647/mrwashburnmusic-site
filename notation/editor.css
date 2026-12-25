@@ -41,6 +41,11 @@
 .ns-box input.long { width: 190px; }
 .ns-box input.short { box-sizing: border-box; width: 50px; text-align: center; }
 .ns-box.bad input { background: #F8D9D2; }
+/* On a string of a tab, as big as what it covers, and its buttons under the strings. */
+.ns-frets { padding: 0; background: none; }
+.ns-frets input { box-sizing: border-box; width: 34px; height: 24px; padding: 0; border-radius: 6px; font-size: 16px; text-align: center; box-shadow: 0 0 0 2px var(--ink); }
+.ns-frets span { position: absolute; top: var(--down); left: 17px; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ink); }
+.ns-frets button { height: 36px; }
 .ns-box button { width: 34px; padding: 0; border-radius: 9px; background: transparent; color: #F6F1E4; box-shadow: none; font-size: 20px; }
 .ns-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 6px 16px max(10px, env(safe-area-inset-bottom)); background: #F6F1E4; }
 /* What he's told shows over the bottom of the music, and takes no room when there's nothing to say. */
@@ -76,7 +81,7 @@
 .ns-mix { display: grid; grid-template-columns: 170px 120px; gap: 8px 12px; align-items: center; }
 .ns-mix.many { grid-template-columns: auto 170px 120px; }
 .ns-mix span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ns-mix select, .ns-here select, .ns-here input { box-sizing: border-box; min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
+.ns-mix select, .ns-look select, .ns-here select, .ns-here input { box-sizing: border-box; min-width: 0; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; background: #F6F1E4; box-shadow: none; }
 .ns-menu > div .ns-mix input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; background: none; box-shadow: none; accent-color: var(--ink); }
 .ns-mix .ns-swing { grid-column: 1 / -1; }
 /* Another key, time or tempo from a measure on. */
@@ -91,16 +96,36 @@
 .ns-menu > .ns-look { grid-template-columns: repeat(2, 1fr); gap: 5px; width: max-content; padding: 10px; }
 .ns-menu > div.ns-look button { min-width: 88px; height: 44px; padding: 0 8px; justify-content: center; text-align: center; background: #F6F1E4; }
 .ns-menu > div.ns-look button[aria-pressed="true"] { background: var(--ink); }
+.ns-look select { grid-column: 1 / -1; width: 100%; }
 .ns-look span { grid-column: 1 / -1; display: flex; gap: 5px; }
 .ns-menu > div.ns-look span button { flex: 1; min-width: 0; }
 .ns-piano { display: flex; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ns-piano span { position: relative; flex: 1 0 38px; }
 .ns-piano .w { width: 100%; height: 104px; border-radius: 0 0 8px 8px; padding: 0 0 6px; display: grid; align-items: end; justify-items: center; background: #fff; box-shadow: inset 0 0 0 1px #CFC7B2; font-size: 13px; color: var(--soft); }
 .ns-piano .b { position: absolute; z-index: 1; top: 0; right: -30%; width: 60%; height: 62px; padding: 0; border-radius: 0 0 6px 6px; background: #26302A; }
-.ns-piano button:active { background: #CFE0F2; }
+.ns-piano button:active, .ns-piano .on { background: #CFE0F2; }
+.ns-piano .b.on { background: var(--blue); }
 .ns-piano i { font-style: normal; }
 .ns-piano .w { grid-auto-flow: column; justify-content: center; }
 .ns:not(.few) .ns-piano .w:not(.c) i, .ns.few .ns-piano i + i { display: none; }
+/* A neck (neck.js): its strings from the top as on a tab, the open ones to the left of the nut. */
+.ns-neck { --row: 32px; display: grid; grid-template-rows: repeat(var(--strings), var(--row)) 20px; margin-top: 8px; overflow-x: auto; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ns-neck .board { grid-area: 1 / 2 / calc(var(--strings) + 1) / -1; border-left: 5px solid #E2D6BC; border-radius: 0 8px 8px 0; background: #6B4630; }
+.ns-neck .dot { grid-row: 1 / calc(var(--strings) + 1); place-self: center; width: 13px; height: 13px; border-radius: 50%; background: #E9DFC8; opacity: .45; }
+.ns-neck .dot.two { box-shadow: 0 calc(var(--row) * 1.1) #E9DFC8, 0 calc(var(--row) * -1.1) #E9DFC8; background: none; }
+.ns-neck button { position: relative; min-width: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; border-right: 2px solid #CDBFA2; touch-action: manipulation; }
+.ns-neck button::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - var(--thick) / 2); height: var(--thick); background: #C9B98F; }
+.ns-neck button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #E9B44C; box-shadow: 0 0 0 2px #fff; opacity: 0; }
+.ns-neck button:active::after { opacity: .6; }
+.ns-neck button.on::after { opacity: 1; }
+.ns-neck .open { border: 0; }
+.ns-neck b { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #F6F1E4; font-size: 15px; font-weight: 600; }
+.ns-neck .open.on b { background: #E9B44C; }
+.ns-neck .open::after { display: none; }
+.ns-neck .late { justify-self: end; width: calc(100% - 46px); padding-right: 12px; text-align: right; background: #F6F1E4; border-radius: 0 12px 0 0; }
+.ns-neck .late::before { display: none; }
+.ns-neck small { justify-self: center; align-self: end; font-size: 13px; line-height: 16px; color: var(--soft); }
+@media (hover: hover) { .ns-neck button:hover::after { opacity: .4; } .ns-neck .on:hover::after { opacity: 1; } }
 
 /* Only the first tools (the public page, until More): bigger, on one line, and the piano with its letters. */
 .ns.few .ns-more { display: none !important; }
@@ -111,7 +136,7 @@
 .ns.few .ns-tools button { min-width: 46px; height: 50px; }
 .ns.few .ns-tools svg { height: 31px; max-width: 34px; }
 .ns.few .ns-tools .ns-play { min-width: 76px; }
-.ns.few .ns-piano { flex: 1 0 100%; margin-top: 2px; }
+.ns.few .ns-piano, .ns.few .ns-neck { flex: 1 0 100%; margin-top: 2px; }
 .ns.few .ns-piano .w { height: 126px; font-size: 18px; font-weight: 600; }
 .ns.few .ns-piano .b { height: 76px; }
 

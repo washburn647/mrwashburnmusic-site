@@ -9,7 +9,8 @@
        they're in color, a: sections [[measure, name]],
        u: changes [[measure, { s, k, m, q }]], x: words over a staff [[measure, ticks, words, line]],
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
-         i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers }] }
+         i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
+         ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on), s: strings }] }
    b: each measure's own things, between commas: '[' ']' repeats, '1' '2' endings, 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
    or To Coda, '=96' its length. h: each measure's chords ('D', or '96:G' later in it).
@@ -18,12 +19,14 @@
    nothing says where one ends. p: each event's pitches, one character a line or space (HEADS), with
    its accidental before it (BENT) if that isn't the key's, & between those played together, { }
    around grace notes, _ a rest. f: the fingers of each event with notes, & between one pitch's and
-   the next's, and a space between events.
+   the next's, and a space between events. s: the strings the same way, of the notes he has put on one
+   (1 the tab's top line, 0 for the others in the event).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
 import { VALUES, MODES, CLEFS, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, settle, tidy } from './tune.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST } from './staves.js';
+import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { SOUNDS, LEVEL } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
@@ -45,6 +48,7 @@ const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !==
 /** A tune as the text that's packed: all of it, up to the last measure with anything in it. */
 export function toText(tune) {
   const end = lastUsed(tune) + 1, measures = tune.measures.slice(0, end);
+  const strung = (v) => { const { tab, strung: on } = v ? tune.lines[v - 1] : tune; return tab && on === kind(tab); };
   const head = (key) => ({ n, a }) => (a === keyAlter(key, n) ? '' : Object.keys(BENT).find((c) => BENT[c] === a)) + HEADS[n];
   const lines = Array.from({ length: count(tune) }, (_, v) => {
     const about = v ? tune.lines[v - 1] : tune, ev = measures.flatMap((M) => evOf(M, v)), sung = ev.filter((e) => !isRest(e));
@@ -55,6 +59,8 @@ export function toText(tune) {
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
       f: trimmed(sung.map((e) => (e.fing || []).join('&')), ' '),
+      // A second voice's strings are for the tab of the staff it's on.
+      t: about.tab && sayTab(about.tab), s: strung(headOf(tune, v)) ? trimmed(sung.map((e) => (e.str || []).join('&')), ' ') : undefined,
     });
   });
   /* What some of the measures have: [[measure, …]], or nothing. */
@@ -153,7 +159,7 @@ export function fromText(text) {
   x.l.forEach((l, v) => {
     const second = l?.v === 2;
     if (!l || (second && (!v || x.l[v - 1].v === 2))) no();
-    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g) });
+    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined });
     if (v) (tune.lines ||= []).push(about); else Object.assign(tune, about);
     const line = eventsOf(string(l.r), string(l.p)), next = (m) => line.bar(cap(tune, m), keyAt(tune, m));
     if (v) M.forEach((bar, m) => (bar.lines ||= []).push(next(m)));
@@ -171,6 +177,12 @@ export function fromText(text) {
       });
     });
     pieces(l.f, ' ').forEach((list, i) => { if (list) (line.sung[i] || no()).fing = pieces(list, '&').map((x) => words(x, 3)); });
+    // On an instrument this page doesn't know, there's nothing to be on.
+    const head = headOf(tune, v), on = head ? tune.lines[head - 1] : tune;
+    if (on.tab && l.s !== undefined) {
+      on.strung = kind(on.tab);
+      pieces(l.s, ' ').forEach((list, i) => { if (list) (line.sung[i] || no()).str = pieces(list, '&').map((x) => whole(Number(x), 0, tuningOf(on.tab)[1].length)); });
+    }
   });
   if (!M.length || M[0].cont || (tune.pickup && M[0].len !== tune.pickup)) no();
   pieces(x.h).forEach((list, m) => pieces(list, ' ').forEach((c) => {

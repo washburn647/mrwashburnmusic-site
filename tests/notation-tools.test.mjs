@@ -251,12 +251,14 @@ test('the Hall of Fame and Lesson pages: a tune comes in, and Update brings it i
   await p.fill('[aria-label="Tune 1 title"]', 'Rabbit');
   await p.press('[aria-label="Tune 1 title"]', 'Tab');
   assert.equal(await p.inputValue('[aria-label="Tune 1 bars"]'), '4');
-  await change(p, 'r1', tune({ title: 'Rabit', measures: 3 }));
+  await change(p, 'r1', tune({ title: 'Rabit', measures: 3 }, {}, (t) => { t.tab = { is: 'guitar' }; }));
   await update(p);
   assert.equal(await p.inputValue('[aria-label="Tune 1 title"]'), 'Rabbit');
   assert.deepEqual([await p.inputValue('[aria-label="Tune 1 bars"]'), await p.getAttribute('[aria-label="Tune 1 bars"]', 'max')], ['3', '3']);
   const [music] = await p.evaluate(() => JSON.parse(localStorage.getItem('studio-fame-draft')).classes[0].inductees[0].music);
   assert.match(music.from, /^r1\.\d+$/);
+  assert.match(music.xml, /<measure number="3">/);
+  assert.doesNotMatch(music.xml, /TAB|<fret>/, 'the music, without its tab');
 
   await p.goto(mock.base + '/studio/lessons/#/library');
   await pick(p, 'button:text-is("From Notation Station")', 'Rabit');

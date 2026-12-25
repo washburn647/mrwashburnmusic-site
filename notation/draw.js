@@ -5,7 +5,7 @@
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines, isName } from './lines.js';
 import { starts, cap, evOf, count, CLEFS } from './tune.js';
-import { staves, staffOf } from './staves.js';
+import { staves, staffOf, rows } from './staves.js';
 
 const FIRST = 1.8;    // a measure's first note: how far past its clef, key and time the notehead's middle is, in staff spaces
 const perLine = (width) => (width < 560 ? 2 : width < 820 ? 3 : 4);
@@ -27,7 +27,7 @@ export async function sheet(host) {
   // For each measure: { x, x2, sp (a staff space), begin (its first note's x), size (in ticks), cols: [[a time, the x of a
   // note there]], on: each staff's { y (the top line), top (which line that is), sp, rest (an empty measure's rest), line (its
   // line of music's words: { words: [the bottom of each verse], low (where the first goes when there are none), names (the bottom of
-  // what the notes are called, or 0) }) } }, as it was last drawn.
+  // what the notes are called, or 0) }), tab ({ y, y2 (its top and bottom lines), gap (between two) }, or null) } }, as it was last drawn.
   let boxes = [];
   // What's written round the notes, and where: { x, x2, y, y2, m, is, … }, is being 'chord' (t: its beat), 'word' (a word that's
   // sung: v, t and its verse), 'finger' (v, t), 'text' (words over a staff: v, t) or 'section' (its letter).
@@ -37,18 +37,18 @@ export async function sheet(host) {
   /* size: how big, 1 being as usual. */
   async function draw(tune, size = 1) {
     let from = 0;
-    const width = host.clientWidth / size, parts = staves(tune);
+    const width = host.clientWidth / size, parts = staves(tune), drawn = rows(tune);
     if (width !== wide) { tight = new Map(); wide = width; }
     // A piano's brace is to the left of its staves.
-    r.PageLeftMargin = parts.some((s) => s.brace) ? 2.4 : 1;
+    r.PageLeftMargin = parts.some((s) => s.brace || s.tab) ? 2.4 : 1;
     await drawLines(O, osmd, tune, perLine(width), { zoom: size * (host.clientWidth < 560 ? 0.7 : host.clientWidth < 820 ? 0.85 : 1), tight, keepBlank: true, before: () => { from = performance.now(); } });
     const u = 10 * osmd.zoom;
     const list = osmd.GraphicSheet.MeasureList, lines = new Map(), when = (e) => Math.round(e.relInMeasureTimestamp.RealValue * 192);
     texts = [];
     for (const [m, row] of list.entries()) {
-      for (const [k, gm] of row.entries()) {
-        const line = gm?.ParentStaffLine;
-        if (!line || !parts[k]) continue;
+      for (const [j, gm] of row.entries()) {
+        const line = gm?.ParentStaffLine, { k, tab } = drawn[j] || { tab: true };
+        if (!line || tab) continue;
         if (!lines.has(line)) lines.set(line, { words: [], names: 0, low: (line.PositionAndShape.AbsolutePosition.y + Math.max(4, ...line.BottomLine) + 2.2) * u });
         const text = (label, more) => {
           const { AbsolutePosition: { x, y }, BorderLeft, BorderRight, BorderTop, BorderBottom } = label.PositionAndShape;
@@ -80,7 +80,8 @@ export async function sheet(host) {
       if (!row?.[0]) return null;
       const p = row[0].PositionAndShape, x = p.AbsolutePosition.x * u, x2 = x + p.Size.width * u;
       const start = row[0].stave.getNoteStartX() * osmd.zoom, begin = start + FIRST * u, cols = new Map([[0, begin]]);
-      const on = row.slice(0, parts.length).map((gm, k) => {
+      const on = parts.map(({ clef }, k) => {
+        const [gm, strung] = row.filter((x, j) => drawn[j]?.k === k), high = strung && strung.PositionAndShape.AbsolutePosition.y * u, gap = 1.3 * u;
         let rest = begin;
         for (const e of gm.staffEntries) {
           const notes = (e.graphicalVoiceEntries || []).filter((q) => q.notes?.length), t = when(e);
@@ -88,7 +89,7 @@ export async function sheet(host) {
           // The rest in an empty measure is in the middle of it, and says nothing about where notes go.
           if (notes.some((q) => !q.vfStaveNote?.isCenterAligned())) { if (!t) rest = at; if (!t || !cols.has(t)) cols.set(t, at); } else if (notes.length) rest = (start + x2) / 2;
         }
-        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: CLEFS[parts[k].clef].top, sp: u, rest, line: lines.get(gm.ParentStaffLine) };
+        return { y: gm.PositionAndShape.AbsolutePosition.y * u, top: CLEFS[clef].top, sp: u, rest, line: lines.get(gm.ParentStaffLine), tab: strung ? { y: high, y2: high + (strung.ParentStaff.StafflineCount - 1) * gap, gap } : null };
       });
       return { x, x2, begin, sp: u, size: cap(tune, m), cols: [...cols].sort((a, b) => a[0] - b[0]), on };
     });
@@ -150,12 +151,21 @@ export async function sheet(host) {
     return { v: to.v, m, i: to.i, n: Math.round(s.top - (y - s.y) / (s.sp / 2)) };
   }
 
+  /* The place on a tab under a point, or null: { v (its staff's line), m, t (a time in it), s (the string, 1 the top line) }. */
+  function tabAt(x, y, tune) {
+    const m = boxes.findIndex((b) => b && x >= b.x && x <= b.x2 && b.on.some(({ tab }) => tab && y > tab.y - 0.8 * tab.gap && y < tab.y2 + 0.8 * tab.gap));
+    if (m < 0 || !tune.measures[m]) return null;
+    const { on, cols } = boxes[m], k = on.findIndex(({ tab }) => tab && y > tab.y - 0.8 * tab.gap && y < tab.y2 + 0.8 * tab.gap), { tab } = on[k];
+    const [t] = cols.reduce((a, b) => (Math.abs(b[1] - x) < Math.abs(a[1] - x) ? b : a));
+    return { v: staves(tune)[k].v, m, t, s: 1 + Math.max(0, Math.min(Math.round((tab.y2 - tab.y) / tab.gap), Math.round((y - tab.y) / tab.gap))) };
+  }
+
   /* What's written under a point; and where something that's written is: the middle of it. */
   const textAt = (x, y) => texts.find((w) => x > w.x - 5 && x < w.x2 + 5 && y > w.y - 3 && y < w.y2 + 3);
   const textY = (is, m, t, v) => { const w = texts.find((q) => q.is === is && q.m === m && q.t === t && q.v === v); return w && (w.y + w.y2) / 2; };
 
-  /* From above a staff to below it (and what its notes are called), and as far as these pitches go. */
-  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, s.line.names + 0.8 * s.sp, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
+  /* From above a staff to below it (and what its notes are called, and its tab), and as far as these pitches go. */
+  const tall = (s, p) => [Math.min(s.y - 2.5 * s.sp, ...p.map((x) => yOf(s, x.n) - 1.4 * s.sp)), Math.max(s.y + 6.5 * s.sp, s.line.names + 0.8 * s.sp, s.tab ? s.tab.y2 + s.sp : 0, ...p.map((x) => yOf(s, x.n) + 1.4 * s.sp))];
 
   /* A place on the page: x, the middle of what's there, and into, where a note written there goes
      (an empty measure's rest is in the middle of it, but its first note is at the beginning). */
@@ -203,5 +213,5 @@ export async function sheet(host) {
     return words[verse] ?? (words.length ? words.at(-1) + 2.5 * sp * (verse + 1 - words.length) : low + 2.5 * sp * verse);
   }
 
-  return { draw, hit, textAt, textY, staff, column, moment, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
+  return { draw, hit, tabAt, textAt, textY, staff, column, moment, around, xAt, yOf, wordsY, get took() { return took; }, get boxes() { return boxes; } };
 }

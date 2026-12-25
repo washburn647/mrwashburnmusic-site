@@ -6,6 +6,7 @@ import * as sound from './play.js';
 import { printTune } from './print.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
+import { staves } from './staves.js';
 import { h, menus } from './parts.js';
 
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change.
@@ -19,7 +20,7 @@ export function view(host, tune, { lead = [], edit }) {
   const playB = button('Play', () => (playing ? halt() : start(0)), { class: 'primary ns-play' });
   const { how, rate, loop, clicks } = controls((x) => playing?.set(x)), mix = mixer(mine, (fn) => { fn(); playing?.mix(); });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, clicks)));
-  const look = looks(mine, (fn) => { fn(); look.fill(); draw(); }, () => draw());
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); playing?.mix(); draw(); }, () => draw(), () => (staves(mine).find((s) => s.tab) || { v: 0 }).v);
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const status = h('p', { class: 'ns-status', role: 'status' });
   const printB = button('Print', async () => {
@@ -50,7 +51,7 @@ export function view(host, tune, { lead = [], edit }) {
   }
   /* The band goes along with the music, and the page turns to keep the next line in sight. */
   function show(q) {
-    const k = !gone && page?.moment(tune, q);
+    const k = !gone && page?.moment(mine, q);
     now.hidden = !k;
     if (!k) return;
     Object.assign(now.style, { left: `${k.x - 1.3 * k.sp}px`, top: `${k.top}px`, width: `${2.6 * k.sp}px`, height: `${k.bottom - k.top}px` });
@@ -59,7 +60,7 @@ export function view(host, tune, { lead = [], edit }) {
   }
 
   area.addEventListener('click', (e) => {
-    const r = paper.getBoundingClientRect(), p = page?.hit(e.clientX - r.left, e.clientY - r.top, tune);
+    const r = paper.getBoundingClientRect(), p = page?.hit(e.clientX - r.left, e.clientY - r.top, mine);
     if (p) start(p.m);
   });
   function keys(e) {

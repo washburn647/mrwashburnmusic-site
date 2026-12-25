@@ -3,7 +3,7 @@
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
 needs one, with chord symbols, words, slurs, bowings, fingers and other marks, dynamics, repeats, first
 and second endings, sections, D.C., D.S. and codas, another key, time signature or tempo along the way,
-note names, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
+note names, tab, and playback, saved as MusicXML for the site's other tools (and Noteflight, MuseScore).
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
 
 - `tune.js`: what a tune is, and every change the editor makes to it. No page and no sound. A
@@ -18,8 +18,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   barred again or played over.
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
-- `names.js`: what the notes are called and their colors, worked out from the tune. `look.js`: the View
-  menu.
+- `names.js`: what the notes are called and their colors, worked out from the tune. `tab.js`: which
+  string and fret each one is on. `look.js`: the View menu, which has both.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
   `implicit`, as the Old Time Corner counts them; a measure of its own length gets a time signature.
   Each staff is a part, except those joined by a brace (a piano's), which are one. The first part is
@@ -37,7 +37,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
-- `box.js`: the box that chords, words and fingers are typed in, over the music.
+- `box.js`: the box that chords, words, fingers and frets are typed in, over the music. `neck.js`: the
+  neck of the instrument a tab is for, along the bottom in place of the piano.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
   how loud, slurs and staccato, trills, grace notes, swing. A second voice or a piano's other hand with
   no dynamics of its own goes by the one above it. `play.js` plays it, through `lesson/sound.js`. It
@@ -98,7 +99,8 @@ the start of a measure whole measures take the place of whole measures, with the
 With the mouse, dragging along the music selects, a double click takes the measure, and Shift and
 a click selects up to there (on the note he's on, it adds a note to it). A finger does the same,
 or is held down for the measure, and the round grips change what's selected. Two piano keys
-pressed together, there or on a MIDI keyboard, are a double stop.
+pressed together, there or on a MIDI keyboard, are a double stop, and Shift with a click on one adds
+it to the note before.
 
 Key changes the signature and leaves the notes on their lines; Transpose moves every note and
 chord to another key, the near way unless that goes off a fiddle, or by an octave.
@@ -134,6 +136,34 @@ they're the reader's to change. The size of the music is there too, and stays wi
 Share has **Print with the code**, a page of the music with a QR code that opens it, to hear and slow
 down at home, and **Picture**, the music alone for a slide: with something selected, only those
 measures, which the buttons over a selection have as well.
+
+## Tab
+
+The View menu puts a tab under the staff he's on, for a guitar, banjo, ukulele, mandolin, bass or
+mountain dulcimer, with its tuning and a capo, which are written over it when they aren't the usual
+ones. The staff sounds like that instrument then. A tab is the same notes, so it follows them.
+
+- **Where a note goes is worked out** (`places` in `tab.js`): low on the neck, open strings first, the
+  hand moving no more than it has to, and one that's held on stays where it was. A note that's put on
+  a string stays on that one (`str`, as fingers are kept). That counts only for the instrument and tuning
+  it was done for (the staff's `strung`), and is there again when the tab goes back to those.
+- **A banjo is tuned for the key** as old-time players do it, when its tab is chosen and when the tune
+  goes to another key: open G for G and A, double C for C and D, sawmill for the modal tunes in G and A,
+  with a capo on 2 for A and D. One that he has tuned or put notes on stays as it is.
+- **Typing on it**: a click or a tap on a string opens a box there. A digit is written at once, as long
+  as the length that's picked, and the next digit goes to the next note; after a 1 it can be the rest of
+  10 to 19 (Space first, for a new note). ↑ ↓ go to another string of the same note, for a chord; ← →
+  and Space go along; Ctrl or ⌘ with ↑ ↓ puts the note on another string that has it; W H Q E S T
+  are the lengths, `[` `]` `.` `,` as ever, and on a dulcimer `+` is the half fret (6+).
+- **Neck** has the instrument along the bottom, with its strings in the tab's order and its frets
+  numbered as the tab has them. A tap writes that note on that string, two at once are played together,
+  and Shift with a click adds to the note before. It lights the note he's on, and what's playing.
+- **A dulcimer's frets** skip notes, and are said as its players count them. A note there's no fret for
+  (or that's below the lowest string of anything) isn't on the tab.
+
+In a file a tab is a second staff of its part, as other programs have it, and theirs comes in as the
+tab of the staff with the same notes, or as a staff of its own. The site's other tools get the music
+without it. In a shared tune it's the reader's to choose.
 
 ## Sound
 
@@ -189,4 +219,4 @@ there's something in it; after that, on their tunes.
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-staves`, `-form`, `-teach`,
-`-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.
+`-tab`, `-public`, `-sound`, `-sync` and `-tools.test.mjs`; `tests/notation-page.mjs` is what they share.

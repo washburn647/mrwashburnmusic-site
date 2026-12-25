@@ -9,7 +9,8 @@
        (how loud it is, out of 100), swing? (1 a little, 2 a lot), and who plays along from the chord
        symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
-       note), colors? (each note in its own)
+       note), colors? (each note in its own); and tab? (what's under the staff for a guitar or the
+       like, tab.js), strung? (the instrument and tuning its notes were put on strings of)
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), end? (ending 1 or 2),
        len? (its own length, when it isn't the time signature's), cont? (the second half of a
        measure split in two at a repeat), lines? }
@@ -20,7 +21,7 @@
      From a measure on, till the next that says so, there can be another time?, tempo?, or key? and
        mode?. The first has none: the tune's are its own.
    ev is the first line of music. A tune with more staves, or a second voice on one, has more lines
-   (staves.js): its lines says what each is, { clef?, name?, sound?, level?, brace? } for a staff
+   (staves.js): its lines says what each is, { clef?, name?, sound?, level?, tab?, strung?, brace? } for a staff
    (brace: joined to the one above, as a piano's are, and sharing its sound) or { voice: 2 } for a
    second voice on the staff before it, and each measure's lines has their events, in the same
    order. What changes the notes takes one line, which line() gives as if it were a tune by itself;
@@ -34,7 +35,8 @@
      into the next one ('s': a new slur starts on it, though another reaches it); dyn: 'mf';
      hair: '<' or '>', louder or softer over it; ly: its syllable in each verse, { t, to? }, to
      being '-' (the word goes on) or '_' (held over the notes after); grace: pitches before it;
-     fing: the finger for each pitch, from the lowest ('' where there's none).
+     fing: the finger for each pitch, from the lowest ('' where there's none); str: the string he
+     put it on, 1 the tab's top line (0 where that's worked out, tab.js).
    A measure's events always fill it exactly, so writing a note takes the place of what was
    there, and what's left over becomes rests. A place in a tune is { m, i }: measure, event. */
 
@@ -205,20 +207,22 @@ function put(tune, m, a, b, list) {
   if (silent(M.ev) && !list.length) M.ev = [rest(size)];
 }
 
-/* What a note carries besides its pitches and length, to go with it when it's written again; and
-   what of it goes on over the notes tied to it. */
-const CARRIED = ['marks', 'slur', 'dyn', 'hair', 'ly', 'grace', 'fing'];
-export const carried = (e) => structuredClone(Object.fromEntries(CARRIED.filter((k) => e[k]).map((k) => [k, e[k]])));
+/* What a note carries besides its pitches and length, to go with it when it's written again, though a
+   finger and a string only with the pitch they're for (p: its pitches now); and what of it goes on
+   over the notes tied to it. */
+const CARRIED = ['marks', 'slur', 'dyn', 'hair', 'ly', 'grace', 'fing', 'str'], EACH = { fing: '', str: 0 };
+const alike = (p, q) => p.length === q.length && p.every((x, j) => midi(x) === midi(q[j]));
+export const carried = (e, p = e.p) => structuredClone(Object.fromEntries(CARRIED.filter((k) => e[k] && (!(k in EACH) || alike(p, e.p))).map((k) => [k, e[k]])));
 export const onward = (e) => ({ ...(e.slur ? { slur: true } : {}), ...(e.hair ? { hair: e.hair } : {}) });
 
 /* A note is tied only into the same pitch, a slur goes from one note to a later one, a rest has
-   nothing to sing or play, and there are no more fingers than pitches. */
+   nothing to sing or play, and there are no more fingers or strings than pitches. */
 export function tidy(tune) {
   const list = [];
   tune.measures.forEach((M, m) => M.ev.forEach((e, i) => {
     if (e.tie && !sameNext(tune, { m, i })) delete e.tie;
     if (isRest(e)) for (const k of ['marks', 'ly', 'grace']) delete e[k];
-    if (e.fing) { e.fing.length = Math.min(e.fing.length, e.p.length); while (e.fing.length && !e.fing.at(-1)) e.fing.pop(); if (!e.fing.length) delete e.fing; }
+    for (const k in EACH) if (e[k]) { e[k].length = Math.min(e[k].length, e.p.length); while (e[k].length && !e[k].at(-1)) e[k].pop(); if (!e[k].length) delete e[k]; }
     list.push(e);
   }));
   for (let i = 0; i < list.length;) {
@@ -357,18 +361,22 @@ export function readsAs(tune, { m, i }, n) {
   return a;
 }
 
+/** A note and those it's tied to, which are one to whoever plays it. */
+export function chain(tune, pos) {
+  const out = [pos];
+  for (let q = pos; at(tune, q).tie;) { q = next(tune, q); out.push(q); }
+  for (let q = prev(tune, pos); q && at(tune, q).tie; q = prev(tune, q)) out.unshift(q);
+  return out;
+}
 /* Changes a note's pitches, and the notes it's tied to with it. fn: pitches → pitches. */
 export function repitch(tune, pos, fn) {
-  const chain = [pos];
-  for (let q = pos; at(tune, q).tie;) { q = next(tune, q); chain.push(q); }
-  for (let q = prev(tune, pos); q && at(tune, q).tie; q = prev(tune, q)) chain.unshift(q);
   const p = fn(at(tune, pos).p.map((x) => ({ ...x })));
   if (!p || !p.every((x) => within(tune, x.n) && Math.abs(x.a) <= 2)) return false;
-  for (const q of chain) {
+  for (const q of chain(tune, pos)) {
     const e = at(tune, q), was = e.p;
     e.p = p.map((x) => ({ ...x }));
-    // Each keeps its finger when there's one more, or one fewer.
-    if (e.fing && was.length !== p.length) e.fing = p.map((x) => e.fing[was.findIndex((y) => y.n === x.n)] || '');
+    // Each keeps its finger and its string when there's one more, or one fewer.
+    for (const k in EACH) if (e[k] && was.length !== p.length) e[k] = p.map((x) => e[k][was.findIndex((y) => y.n === x.n)] || EACH[k]);
   }
   tidy(tune);
   return true;

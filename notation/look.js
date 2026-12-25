@@ -1,18 +1,26 @@
-/* The View menu: what's written under the notes (names.js), the notes' colors, and how big the music
-   is. The first two are the tune's, so they go along when it's shared or printed; in a shared one
-   (view.js) they're the reader's to change. How big it is, is this device's. */
+/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), and how
+   big the music is. All but the last are the tune's, so they go along when it's shared or printed; in
+   a shared one (view.js) they're the reader's to change. How big it is, is this device's. */
 import { h, remember, recall } from './parts.js';
 import { NAMES } from './names.js';
+import { TABS, CAPO, usual, made, setTab } from './tab.js';
+import { staves, staffOf } from './staves.js';
 
 const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
 const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', ta: 'Rhythm syllables', count: 'Counting' };
 
-/** change(fn) makes a change to the tune; sized() draws it again, as big as size says. Returns
-    { el: what's in the menu, fill: when the tune has changed, size }. */
-export function looks(tune, change, sized) {
+/** change(fn) makes a change to the tune; sized() draws it again, as big as size says; staff() is the
+    line of the staff a tab is for. Returns { el: what's in the menu, fill: when the tune, or the
+    staff, has changed, size }. */
+export function looks(tune, change, sized, staff) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
+  const tab = () => staves(tune)[staffOf(tune, staff())].tab;
+  const pick = (label, options, to) => h('select', { 'aria-label': label, onchange: (e) => { const { value } = e.target; change(() => setTab(tune, staff(), to(value))); e.target.blur(); } }, options.map(([k, name]) => h('option', { value: k }, name)));
+  const tabS = pick('Tab', [['', 'No tab'], ...Object.entries(TABS).map(([k, { name }]) => [k, `${name} tab`])], (is) => is && usual(is, tune.key, tune.mode));
+  const tuningS = pick('Tuning', [], (tuning) => made({ ...tab(), tuning }));
+  const capoS = pick('Capo', Array.from({ length: CAPO + 1 }, (_, k) => [k, k ? `Capo ${k}` : 'No capo']), (capo) => made({ ...tab(), capo: Number(capo) }));
   const at = button('', () => go(1), { class: 'ns-rate' });
   const step = (by) => go(SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(look.size) + by))]);
   const smaller = button('−', () => step(-1), { 'aria-label': 'Smaller' }), bigger = button('+', () => step(1), { 'aria-label': 'Bigger' });
@@ -25,10 +33,17 @@ export function looks(tune, change, sized) {
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, tabS, tuningS, capoS, h('span', {}, smaller, at, bigger)),
     fill() {
       for (const [k, b] of names) b.setAttribute('aria-pressed', tune.names === k);
       colors.setAttribute('aria-pressed', !!tune.colors);
+      const { is = '', tuning, capo = 0 } = tab() || {}, all = is && Object.entries(TABS[is].tunings);
+      tabS.value = is;
+      tuningS.hidden = capoS.hidden = !is;
+      if (!is) return;
+      if (tuningS.dataset.is !== is) { tuningS.dataset.is = is; tuningS.replaceChildren(...all.map(([k, [name]]) => h('option', { value: k }, name))); }
+      tuningS.value = tuning || all[0][0];
+      capoS.value = capo;
     },
   };
   say();

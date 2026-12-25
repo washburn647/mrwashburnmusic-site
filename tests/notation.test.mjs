@@ -12,6 +12,8 @@ import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
 import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
+import * as Tab from '../notation/tab.js';
+import { toText, fromText } from '../notation/link.js';
 import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
@@ -107,6 +109,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
   let seed = 7;
   const R = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % k; };
   let clip = null;
+  const tabs = Object.entries(Tab.TABS).flatMap(([is, { tunings }]) => Object.keys(tunings).map((tuning, k) => ({ is, tuning, capo: k % 3 }))), strung = (t, v) => St.staves(t)[St.staffOf(t, v)].tab;
   // What was put there is there, and what comes after it is what was after it. Chords go only from
   // the first line to the first.
   function paste(t, pos) {
@@ -134,11 +137,12 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
         () => K.mark(t, a, b, Object.keys(K.MARKS)[R(10)]), () => K.slur(t, a, b, !R(2)), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(6)]),
         () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
-        () => T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
+        () => (m || !all.pickup) && T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
         () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
         () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
         () => lines && St.staves(all).length < 3 && St.addStaff(all, v, { clef: Object.keys(T.CLEFS)[R(5)], brace: !R(2) }), () => lines && St.secondVoice(all, v), () => !R(4) && St.removeStaff(all, v), () => St.letGo(all, v),
-        () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 })][R(42)]();
+        () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
+        () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3))][R(45)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -158,12 +162,39 @@ test('hundreds of changes at random, on one staff or several, always leave measu
       // Nothing's left over that means nothing: a mark or a word on a rest, a slur or a tie to nowhere.
       assert.deepEqual(all, tidy);
       assert.ok(all.measures.every((M) => (M.lines?.length || 0) === (all.lines?.length || 0)));
+      // On a tab every note's on a string that can play it, and no two are on one string at once.
+      for (const { v: head, two, tab } of St.staves(all)) {
+        if (!tab) continue;
+        const { lines: on, at } = Tab.tabOf(all, head);
+        all.measures.forEach((_, q) => {
+          const now = {};
+          for (const w of two ? [head, head + 1] : [head]) {
+            const s = T.starts(T.line(all, w).measures[q]);
+            T.evOf(all.measures[q], w).forEach((e, i) => e.p.forEach((x, j) => {
+              const is = at.get(e)[j];
+              if (!is) return;
+              assert.ok(on[is.s].open + is.k === T.midi(x) && on[is.s].say(is.k) !== null, JSON.stringify([tab, is, x]));
+              if (!is.held) { const id = `${s[i]} ${is.s}`; assert.equal(now[id] ?? T.midi(x), T.midi(x), 'one string, two notes'); now[id] = T.midi(x); }
+            }));
+          }
+        });
+      }
       // Words are on a staff there is, in the time there is; and only a change is said to be one.
       all.measures.forEach((M, q) => (M.texts || []).forEach((x) => assert.ok(x.t < T.cap(all, q) && T.headOf(all, x.v || 0) === (x.v || 0) && (x.v || 0) < T.count(all), JSON.stringify(x))));
       T.settle(tidy);
       assert.deepEqual(all, tidy);
       toXML(all);
       perform(all);
+      // A link has all of it, but for strings that were for another tab.
+      if (k % 10 === 9) {
+        const sent = structuredClone(all);
+        sent.measures.length = T.lastUsed(sent) + 1;
+        for (const { v: head, two, tab } of St.staves(sent)) {
+          const on = St.about(sent, head), put = sent.measures.flatMap((M) => (two ? [head, head + 1] : [head]).flatMap((w) => T.evOf(M, w))).filter((e) => e.str);
+          if (!tab || !put.length || on.strung !== Tab.kind(tab)) { delete on.strung; for (const e of put) delete e.str; }
+        }
+        assert.deepEqual(fromText(toText(sent)), sent);
+      }
       // Some of it by itself is as good, and there's a name for everything that wants one.
       const q = R(all.measures.length), some = T.excerpt(all, q, Math.min(q + R(3), all.measures.length - 1));
       T.every(some).forEach((L) => L.measures.forEach((M, i) => assert.equal(M.ev.reduce((x, e) => x + e.len, 0), T.cap(some, i))));

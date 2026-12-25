@@ -1,10 +1,11 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
+import { Q, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, putTexts } from './tune.js';
 import { jumpFrom } from './form.js';
 import { MARKS, DYNAMICS } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST } from './staves.js';
-import { LEVEL, soundFrom } from './sounds.js';
+import { TABS, tabLike, strings, putOn } from './tab.js';
+import { LEVEL, soundFrom, soundCalled } from './sounds.js';
 import { PLAYERS } from './backing.js';
 
 const STEPS = 'CDEFGAB';
@@ -31,8 +32,9 @@ function written(x) {
 }
 /* A finger, on its pitch till the note has all of them; something longer isn't one. */
 const fingerOf = (x) => { const f = text(x, 'notations fingering').replace(/[\s&]/g, ''); return f.length > 3 ? '' : f; };
-/* A mark on a note there's no place for. */
-const strange = (x) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark');
+/* A mark on a note there's no place for, in a part with a tab or without. */
+const strange = (x, tab) => (x.nodeName === 'fingering' ? x.textContent.trim().length > 3 : !MARKS[x.nodeName] && x.nodeName !== 'accidental-mark' && !(tab && /^(string|fret)$/.test(x.nodeName)));
+const TAB = 'tab';           // as a clef
 const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'step')), a: Math.round(num(el, 'alter')) || 0 });
 function chordFrom(x, lost) {
   const root = kid(x, 'root'), bass = kid(x, 'bass'), kind = KINDS.find(([k]) => k === text(x, 'kind'));
@@ -52,10 +54,11 @@ const jumpIn = (sound, said) => [['dacapo', 'dc'], ['dalsegno', 'ds'], ['fine', 
 
 /* A part as it's in the file: { bars: [{ len, size, time, key ({ key, mode }, where it's given),
    tempo, implicit, chords, texts, sec, sign, jump, dbl, rs, re, end }], lines: Map(staff, voice →
-   { staff, voice, bars: [notes] }), clefs (by staff), moved (what's added to its pitches to sound),
-   loud, wedges, slurs }. A note: { t, len, p, tie, d, dots, tup, … }. */
+   { staff, voice, bars: [notes] }), clefs (by staff), strung (by staff: { opens (its strings from the
+   top line, or null), capo }), moved (what's added to its pitches to sound), loud, wedges, slurs }. A
+   note: { t, len, p, tie, d, dots, tup, … }, and on a tab on: the string and fret of each pitch. */
 function readPart(part, lost) {
-  const out = { bars: [], lines: new Map(), clefs: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [] };
+  const out = { bars: [], lines: new Map(), clefs: new Map(), strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [] };
   const lineOf = (staff, voice) => {
     const id = `${staff} ${voice}`;
     if (!out.lines.has(id)) out.lines.set(id, { staff, voice: parseInt(voice, 10) || 0, bars: [], open: new Map(), graces: [] });
@@ -77,10 +80,16 @@ function readPart(part, lost) {
         if (b && num(b, 'beats') && num(b, 'beat-type')) { const is = [num(b, 'beats'), num(b, 'beat-type')]; if (t) next.time = is; else time = is; }
         for (const c of x.querySelectorAll('clef')) {
           const staff = c.getAttribute('number') || '1', known = out.clefs.get(staff);
-          const is = Object.keys(CLEFS).find((y) => CLEFS[y].sign === text(c, 'sign') && CLEFS[y].line === (num(c, 'line') || CLEFS[y].line) && (CLEFS[y].octave || 0) === num(c, 'clef-octave-change'));
+          const is = text(c, 'sign') === 'TAB' ? TAB : Object.keys(CLEFS).find((y) => CLEFS[y].sign === text(c, 'sign') && CLEFS[y].line === (num(c, 'line') || CLEFS[y].line) && (CLEFS[y].octave || 0) === num(c, 'clef-octave-change'));
           if (known && is !== known) lost.add('changes of clef');
           else if (!is) lost.add('the clef (it’s in treble clef here)');
           if (!known) out.clefs.set(staff, is || 'treble');
+        }
+        for (const s of x.querySelectorAll('staff-details')) {
+          const staff = s.getAttribute('number') || '1', tuned = [...s.querySelectorAll('staff-tuning')], n = Math.min(12, num(s, 'staff-lines') || tuned.length || 6);
+          const opens = Array(n).fill(null);
+          for (const y of tuned) opens[n - Number(y.getAttribute('line'))] = midi({ n: num(y, 'tuning-octave') * 7 + STEPS.indexOf(text(y, 'tuning-step')), a: num(y, 'tuning-alter') });
+          if (!out.strung.has(staff)) out.strung.set(staff, { opens: opens.slice(0, n), capo: num(s, 'capo') });
         }
         if (move) { const by = num(move, 'octave-change'); out.moved = { steps: num(move, 'diatonic') + 7 * by, semis: num(move, 'chromatic') + 12 * by }; }
       } else if (x.nodeName === 'backup') t -= num(x, 'duration') / div * Q;
@@ -127,6 +136,7 @@ function readPart(part, lost) {
         if (drum) out.drums = true;
         if (!L) continue;
         if (q && fingerOf(x)) q.f = fingerOf(x);
+        if (q && out.clefs.get(staff) === TAB) q.on = [num(x, 'technical > string'), num(x, 'technical > fret')];
         const tie = !!x.querySelector('tie[type="start"]'), with1 = chord && notes.at(-1);
         if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } continue; }
         const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x) };
@@ -156,7 +166,8 @@ function readPart(part, lost) {
   out.bars[0].key ||= { key: 0, mode: '' };
   for (const L of out.lines.values()) for (const e of L.bars.flat()) {
     if (e.p.some((q) => q.f)) e.fing = e.p.map((q) => q.f || '');
-    for (const q of e.p) delete q.f;
+    if (e.p.some((q) => q.on)) e.on = e.p.map((q) => q.on);
+    for (const q of e.p) { delete q.f; delete q.on; }
   }
   return out;
 }
@@ -220,10 +231,55 @@ function markUp(L, part, on, lost) {
   tidy(L);
 }
 
-/* What a file says of a part: its name, and what plays it, how loud. Other programs' usual is as good as ours. */
+/* What a file says of a part: its name, and what plays it (nothing, when that isn't said), how loud.
+   Other programs' usual is as good as ours. */
 function about(el) {
-  const name = text(el, 'part-name'), sound = soundFrom(text(el, 'instrument-sound'), num(el, 'midi-program'), `${name} ${text(el, 'instrument-name')}`), loud = text(el, 'midi-instrument > volume');
-  return { name, plays: { sound, level: !loud || Math.abs(loud - LEVEL) < 2 ? LEVEL : Math.max(0, Math.min(100, Math.round(loud))) } };
+  const name = text(el, 'part-name'), what = [text(el, 'instrument-sound'), num(el, 'midi-program'), `${name} ${text(el, 'instrument-name')}`], loud = text(el, 'midi-instrument > volume');
+  return { name, plays: { sound: what[0] || what[1] || soundCalled(what[2]) ? soundFrom(...what) : undefined, level: !loud || Math.abs(loud - LEVEL) < 2 ? LEVEL : Math.max(0, Math.min(100, Math.round(loud))) } };
+}
+
+/* ---- Tabs ----
+   A tab is under the staff with the same notes, as other programs have it too; one with other notes, or
+   by itself, gets a staff of its own. */
+
+/* Every note of a staff: 'measure:time:pitch' → the string and fret it's on, if it says. */
+const notesOf = ({ voices }) => new Map(voices.flatMap((L) => L.bars.flatMap((list, m) => (list || []).flatMap((e) => e.p.map((q, j) => [`${m}:${Math.round(e.t)}:${midi(q)}`, e.on?.[j]])))));
+/* Is a tab (its notes) of the same music as a staff? In the staff's own part it can have fewer. */
+function sameMusic(staff, tab, on) {
+  const notes = notesOf(staff), common = [...on.keys()].filter((x) => notes.has(x)).length;
+  return common >= 0.9 * on.size && (staff.part === tab.part || (on.size > 0 && common >= 0.6 * notes.size));
+}
+/* Which instrument it's for, and the strings (from the top) as its notes have them: { tab, opens }. */
+function readTab({ part, staff }, on) {
+  const { opens, capo } = part.strung.get(staff) || { opens: Array(6).fill(null), capo: 0 }, struck = [...on].filter(([, x]) => x?.[0] > 0 && x[0] <= opens.length);
+  const open = opens.map((x, s) => { const [id, at] = struck.find(([, y]) => y[0] === s + 1) || []; return at ? Number(id.split(':')[2]) - at[1] - capo : null; });
+  // A banjo's fifth string is numbered from the fifth fret, so only its tuning says what it is.
+  const tab = tabLike(opens.every((x) => x === null) ? open.map((x, s) => (s === 4 && open.length === 5 ? null : x)) : opens, capo, part.name);
+  return { tab, opens: open.map((x) => x !== null && x + capo) };
+}
+/* Do the strings of a tab on a staff in some clef have its notes where the file does? */
+const fits = (tab, clef, opens) => strings(tab, clef).every(({ open }, s) => opens[s] === false || (TABS[tab.is].short?.[s] ? true : open === opens[s]));
+
+/* Takes the tabs from among the staves: each goes with its staff, as its tab and on (its notes'
+   strings), or is one. */
+function takeTabs(staves, lost) {
+  for (const T of staves.filter((x) => x.clef === TAB)) {
+    const k = staves.indexOf(T), on = notesOf(T), { tab, opens } = readTab(T, on);
+    const its = [staves[k - 1], staves[k + 1]].find((x) => x && x.clef !== TAB && !x.tab && sameMusic(x, T, on)), S = its || T;
+    if (its) staves.splice(k, 1); else {
+      const low = [...on.keys()].map((id) => Number(id.split(':')[2])).sort((a, b) => a - b)[on.size >> 1] < 60;
+      S.clef = tab?.is === 'bass' ? 'bass' : low ? 'treble8' : 'treble';
+      // A bass is written an octave higher than it sounds, which keeps it on the staff.
+      if (tab?.is === 'bass' && !fits(tab, 'bass', opens) && fits(tab, 'bass', opens.map((x) => x !== false && x + 12))) {
+        S.up = true;
+        opens.forEach((x, s) => { if (x !== false) opens[s] = x + 12; });
+        lost.add('the octave it sounds (it’s written higher here, as a bass is)');
+      }
+    }
+    // The same notes can be on a staff that says it's an octave down, or not.
+    const clef = tab && [S.clef, ...(/^treble/.test(S.clef) ? ['treble', 'treble8'] : [])].find((x) => fits(tab, x, opens));
+    if (clef) Object.assign(S, { clef, tab, on }); else lost.add('a tab');
+  }
 }
 
 /** { tune, lost } from a MusicXML document. lost: what the file has that a tune can't keep, in
@@ -232,7 +288,7 @@ export function fromXML(doc) {
   const lost = new Set();
   const parts = [...doc.querySelectorAll('score-partwise > part')];
   if (!parts.length || !parts[0].querySelector('measure')) throw new Error('There’s no music in that file');
-  if ([...doc.querySelectorAll('articulations > *, ornaments > *, technical > *')].some(strange)) lost.add('some marks on notes');
+  if (parts.some((part) => { const tab = [...part.querySelectorAll('clef > sign')].some((x) => x.textContent.trim() === 'TAB'); return [...part.querySelectorAll('articulations > *, ornaments > *, technical > *')].some((x) => strange(x, tab)); })) lost.add('some marks on notes');
   if ([...doc.querySelectorAll('dynamics > *')].some((x) => !DYNAMICS.includes(x.nodeName))) lost.add('some dynamics');
   let read = parts.map((part) => Object.assign(readPart(part, lost), about([...doc.querySelectorAll('score-part')].find((x) => x.id === part.id))));
   if (read.some((x) => x.drums)) {
@@ -248,10 +304,10 @@ export function fromXML(doc) {
     const { moved, clefs, lines } = part;
     if (!moved || !(moved.steps || moved.semis)) continue;
     let { steps, semis } = moved;
-    const octave = Math.trunc(semis / 12), all = (clef) => octave === -1 && [...clefs.values()].every((c) => c === clef);
+    const octave = Math.trunc(semis / 12), all = (clef) => octave === -1 && [...clefs.values()].every((c) => c === clef || c === TAB);
     if (semis % 12 || !(all('treble') || all('treble8'))) lost.add('the instrument’s transposition');
     if (semis % 12 && same) continue;
-    if (all('treble')) clefs.forEach((c, k) => clefs.set(k, 'treble8')); else { steps -= 7 * octave; semis -= 12 * octave; }
+    if (all('treble')) clefs.forEach((c, k) => c !== TAB && clefs.set(k, 'treble8')); else { steps -= 7 * octave; semis -= 12 * octave; }
     for (const { key } of part.bars) {
       if (!key) continue;
       key.key += ((semis * 7) % 12 + 18) % 12 - 6;
@@ -270,15 +326,21 @@ export function fromXML(doc) {
       if (notes.length > 1) lost.add('a third voice on a staff');
       return notes[0] || here[0];
     }) };
-    return { part, staff, clef: part.clefs.get(staff) || 'treble', name: k || (read.length < 2 && part.name === 'Melody') ? '' : part.name, brace: k > 0, ...(k ? {} : part.plays), voices: [main, second].filter(Boolean), second: new Set(others.map((L) => L.voice)) };
+    return { part, staff, clef: part.clefs.get(staff) || 'treble', voices: [main, second].filter(Boolean), second: new Set(others.map((L) => L.voice)) };
   }));
+  takeTabs(staves, lost);
+  staves.forEach((x, k) => {
+    const { part } = x;
+    Object.assign(x, staves[k - 1]?.part === part ? { name: '', brace: true } : { name: read.length < 2 && part.name === 'Melody' ? '' : part.name, brace: false, ...part.plays });
+    if (x.up) for (const L of x.voices) for (const e of L.bars.flat()) { e?.p.forEach((q) => { q.n += 7; }); e?.grace?.forEach((q) => { q.n += 7; }); }
+  });
   if (staves.length > MOST) { lost.add('the staves after the eighth'); staves.length = MOST; }
 
   const [first] = read, [start] = first.bars, credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title');
   const tune = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'),
     composer: text(doc, 'identification > creator[type="composer"]'), key: start.key.key, mode: start.key.mode || 'major', time: start.time, tempo: 100, pickup: 0, measures: [] };
-  const what = staves.flatMap(({ clef, name, brace, sound = 'piano', level = LEVEL, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}),
-    ...(sound === 'piano' ? {} : { sound }), ...(level === LEVEL ? {} : { level }) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
+  const what = staves.flatMap(({ clef, name, brace, tab, sound, level = LEVEL, voices }) => [{ ...(clef === 'treble' ? {} : { clef }), ...(name ? { name } : {}), ...(brace ? { brace } : {}), ...(tab ? { tab } : {}),
+    ...(!sound || sound === (tab ? soundCalled(tab.is) : 'piano') ? {} : { sound }), ...(level === LEVEL ? {} : { level }) }, ...(voices.length > 1 ? [{ voice: 2 }] : [])]);
   const [on, ...lines] = what, sources = staves.flatMap(({ voices }) => (voices.length ? voices : [null]));
   Object.assign(tune, on, lines.length ? { lines } : {});
 
@@ -335,6 +397,8 @@ export function fromXML(doc) {
     // A direction is for the voice it names, or else the staff's first.
     for (let k = 0; k < Math.max(1, voices.length); k++) markUp(each[v++], part, (x) => x.staff === staff && second.has(parseInt(x.voice, 10)) === (k === 1), lost);
   }
+
+  staves.forEach(({ tab, on, up }, k) => { if (tab) putOn(tune, heads[k], (m, t, key) => on.get(`${m}:${t}:${key - (up ? 12 : 0)}`)?.[0]); });
 
   // Of two codas with nothing that says to go to one, the first is where to go from.
   const codas = [...tune.measures.keys()].filter((m) => tune.measures[m].sign === 'coda'), M = tune.measures[codas[0]];
