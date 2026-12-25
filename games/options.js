@@ -65,6 +65,7 @@ export const GAMES = [
   { id: 'fish-finder', name: 'Fish Finder', fields: [
     { key: 'levels', type: 'set', name: 'Levels', items: Object.fromEntries(Object.entries(FINDER.LEVELS).map(([id, L]) => [id, L.name])) },
     { key: 'air', type: 'number', name: 'Bubbles of air', min: 1, max: 5, value: 3 },
+    { key: 'speed', type: 'choice', name: 'The fish swim off', items: PACE, value: 'normal' },
     { key: 'board', type: 'switch', name: 'Leaderboards', value: true },
   ] },
   { id: 'trivia', name: 'Trivia', fields: [

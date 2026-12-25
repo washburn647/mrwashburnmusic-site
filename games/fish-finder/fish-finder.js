@@ -5,12 +5,13 @@
    one to the other. The note of a fish that's caught is where the sub is, so it sings that one next.
    The fish he's caught swim along behind him; eight are a school, and they sing the tune he caught
    them in. Then it's a bubble of air back, a new place, and notes closer together. A wrong answer
-   costs a bubble of air. Now and then a golden seahorse turns up, which darts off twice before he has
+   costs a bubble of air, and so does taking too long: the ring round the ? runs down while he
+   chooses (not while the notes play), and then the fish swims off. Now and then a golden seahorse turns up, which darts off twice before he has
    it: it's worth three, and if it gets away that costs nothing. The score is the fish caught: the best is kept on this device, and a good one can go on the leaderboard (board.js).
    What he's ever caught fills My Fish, on the menu (cast.js's KINDS), and stays on this device.
    The first game on a device starts with a lesson: two fish that wait, and cost nothing. The ? on
    the menu gives it again.
-   Kyle's options (options.js) say which levels there are, how much air, and whether there are
+   Kyle's options (options.js) say which levels there are, how much air, how long the fish wait, and whether there are
    leaderboards.
 
    Which notes is levels.js; sea.js and cast.js draw it, on Cat on a Wire's canvas (draw.js), and it
@@ -22,7 +23,7 @@ import * as board from '../board.js';
 import { use, g, sin, cos, abs, min, max, clamp, smooth, lerp, pick, calm, TAU, PI, line, circle, glow, star, INK } from '../cat-on-a-wire/draw.js';
 import * as sound from '../cat-on-a-wire/sound.js';
 import { wake } from '../cat-on-a-wire/sound.js';
-import { LEVELS, HIGH, LOW, MIDDLE, SCHOOL, nextNote } from './levels.js';
+import { LEVELS, HIGH, LOW, MIDDLE, SCHOOL, nextNote, waitOf } from './levels.js';
 import * as cast from './cast.js';
 import * as places from './sea.js';
 import * as music from './music.js';
@@ -133,6 +134,7 @@ function ask() {
     }
     const kind = G.chase ? 'gold' : places.kindsOf(G.place)[G.fishN++ % 4];
     G.q = { m, way: m > G.note ? 'up' : 'down', kind, i: G.fishN, sing: 0, x: 0, tries: 0 };
+    G.q.wait = G.q.left = waitOf(mode.level, G.stage, opt.speed);
   }
   phase('ask');
   G.mood = '';
@@ -171,6 +173,21 @@ function answer(w) {
   // It hums its way up or down.
   sound.tone(G.note, { dur: GO * 0.95, vol: 0.1, type: 'sine', slide: (w === 'up' ? 1 : -1) * abs(q.m - G.note) });
   G.marks.push({ x: G.x, y: G.y, m: G.note });
+}
+/** The fish waits only so long: the ring round it runs down, ticking at the end. */
+function waiting(dt) {
+  const q = G.q, was = q.left, soon = min(3, q.wait * 0.45);
+  q.left = max(0, q.left - dt);
+  if (q.left && q.left < soon && Math.ceil(q.left * 2) < Math.ceil(was * 2)) sound.noise(0, 0.09, 1900, 0.05); // no note of its own
+  if (!q.left) tooLate();
+}
+function tooLate() {
+  const q = G.q;
+  Object.assign(q, { right: false, from: G.y, to: G.y, x0: G.x, dist: 0, x: G.x + min(S.W - S.subX - 60 * S.z, 230 * S.z), y: deepOf(q.m), junk: '' });
+  G.marks.push({ x: G.x, y: G.y, m: G.note });
+  G.sign = { text: 'Too slow!', t: 0.4 };
+  music.bubbles(5);
+  missed();
 }
 /** He's there: the fish, or not. */
 function arrive() {
@@ -223,13 +240,16 @@ function arrive() {
     phase('swim', rest);
     return;
   }
-  // A boot. The fish goes by where it was all along, and sings.
-  q.tries++;
-  q.passed = false;
-  G.mood = 'oops';
+  // A boot.
   G.shake = calm.matches ? 0 : 0.35;
   sound.wrong();
   cast.spray(G.x + nose(), G.y, 10, 'bubble', { wide: 120 * S.z, size: 7 * S.z });
+  missed();
+}
+/** It got away. It goes by where it was all along, and sings. */
+function missed() {
+  G.q.tries++;
+  G.mood = 'oops';
   G.streak = 0;
   if (!G.lesson && !G.chase) {
     G.air--;
@@ -239,7 +259,7 @@ function arrive() {
   }
   phase('back', 2.5);
 }
-/** After a boot: both notes once more, each where it belongs, and back to where he was. */
+/** After a miss: both notes once more, each where it belongs, and back to where he was. */
 function backing() {
   const q = G.q;
   if (G.played < 0 && G.p > 0.75) {
@@ -418,6 +438,7 @@ function step(dt) {
   if (G.phase === 'swim' && G.p >= G.len && state === 'play') { if (G.school.length === SCHOOL) startSong(); else ask(); }
   else if (G.phase === 'ask') asking();
   else if (G.phase === 'choose' && G.lesson) { if (!G.lesson.n || G.q.tries || G.p > HINT) point(G.q.way); }
+  else if (G.phase === 'choose') waiting(dt);
   else if (G.phase === 'back') backing();
   else if (G.phase === 'song') singing();
   G.marks = G.marks.slice(-1);
@@ -465,8 +486,15 @@ function mystery() {
   G.myst = clamp((G.myst || 0) + (on ? 5 : -7) * dt, 0, 1);
   if (!G.myst) return;
   const gold = !!G.chase, k = smooth(G.myst) * (1 + 0.05 * sin(clock * 4) + (G.q?.sing || 0) * 0.3), r = 40 * S.z * k;
-  const x = S.W - 62 * S.z, y = onY(G.y) + 6 * S.z;
+  const x = S.W - 72 * S.z, y = onY(G.y) + 6 * S.z;
   glow(x, y, r * 2.2, gold ? '#ffdf6b' : '#ffc4e6', gold ? 'dd' : '88');
+  if (G.q?.wait && !G.lesson) {
+    const k = G.q.left / G.q.wait, c = k > 0.5 ? '#8ff0a0' : k > 0.25 ? '#ffd84d' : '#ff6b5a', R = r * 1.3 * (k < 0.25 ? 1 + 0.05 * sin(clock * 14) : 1);
+    const arc = (wide, color, end) => { g.beginPath(); g.arc(x, y, R, -PI / 2, -PI / 2 + TAU * end); g.lineWidth = wide * S.z; g.strokeStyle = color; g.stroke(); };
+    g.lineCap = 'round';
+    arc(17, INK, 1);
+    if (k) arc(10, c, k);
+  }
   circle(x, y, r, INK);
   const f = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
   f.addColorStop(0, '#ffffff');
@@ -479,7 +507,7 @@ function mystery() {
   g.textBaseline = 'middle';
   g.fillText('?', x, y + r * 0.08);
   if (gold) for (let i = 0; i < G.chase.left; i++) {
-    const sx = x + (i - (G.chase.left - 1) / 2) * 26 * S.z, sy = y - r - 18 * S.z;
+    const sx = x + (i - (G.chase.left - 1) / 2) * 26 * S.z, sy = y - r - 32 * S.z;
     star(sx, sy, 14 * S.z, INK);
     star(sx, sy, 10 * S.z, '#ffe58a');
   }
