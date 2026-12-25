@@ -232,7 +232,7 @@ test('words are typed under the notes: on with Space or a hyphen, back, another 
   await type(p, 'x Escape');
   assert.deepEqual([carried(await kept(p))[6], await p.locator(box).count()], ['. x', 0]);
   await type(p, 'Home k h Enter');
-  assert.equal(await p.getAttribute('.ns-box', 'class'), 'ns-box bad');
+  assert.equal(await p.locator('.ns-box.bad').count(), 1);
   await type(p, 'Escape');
   assert.deepEqual([(await kept(p)).measures[0].chords, await p.locator(box).count()], [[], 0]);
   // The box is where the words are drawn, and stays there as they spread the notes out.
@@ -253,8 +253,14 @@ test('a word or a chord on the page opens with a click or a tap', async () => {
     await p.keyboard.type('one two three');
     await type(p, 'Enter');
     await settled(p);
-    const on = async (words) => { const b = await p.locator('.ns-paper text', { hasText: words }).boundingBox(); await press(p, b.x + b.width / 2, b.y + b.height / 2); await p.waitForSelector('.ns-box input:focus'); return p.inputValue('.ns-box input'); };
-    assert.deepEqual([await on(/^two$/), await on(/^three$/), await on(/^G7$/)], ['two', 'three', 'G7']);
+    const on = async (word) => {
+      const b = await p.locator('.ns-paper text', { hasText: new RegExp(`^${word}$`) }).boundingBox();
+      await press(p, b.x + b.width / 2, b.y + b.height / 2);
+      await p.waitForFunction((w) => document.querySelector('.ns-box input')?.value === w, word);
+      return p.evaluate(() => document.activeElement.matches('.ns-box input'));
+    };
+    // An iPad's keyboard comes for words; a chord has some to tap first.
+    assert.deepEqual([await on('two'), await on('three'), await on('G7')], [true, true, !opts.hasTouch]);
     await p.fill('.ns-box input', 'C');
     await type(p, 'Enter');
     const t = await kept(p);
