@@ -360,3 +360,19 @@ test('a section starts a line of music, nothing over it is on top of anything el
   assert.deepEqual(went.slice(20), went.slice(0, 2));
   await at.done(p);
 });
+
+test('a tune can start with a triplet, or a section can: its name and the tempo are clear of the bracket, by the first note', async () => {
+  const tune = T.newTune({ title: 'Triplets', measures: 6 });
+  for (const m of [0, 2, 4]) { T.triplet(tune, { m, i: 0 }, 24); fill(tune, 'G4:24 A4:24 G4:24 D5:48 B4:48 G4:48', { m, i: 0 }); }
+  F.section(tune, 0); F.section(tune, 4);
+  T.setTempo(tune, 120, 2); T.setTempo(tune, 90, 4);
+  const p = await at.page();
+  await p.goto(`${at.mock.base}/notation/#t=${await pack(tune)}`);
+  await p.waitForSelector('.ns-view[data-drawn]');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.vf-stavetempo')].map((tempo) => {
+    const box = (el) => el.getBoundingClientRect(), a = box(tempo), bracket = [...tempo.parentNode.querySelectorAll('.vf-stavenote ~ rect')].map(box), second = box(tempo.parentNode.querySelectorAll('.vf-stavenote')[1]);
+    return [bracket.length, bracket.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom), a.left < second.left];
+  })), [[4, false, true], [4, false, true], [4, false, true]]);
+  assert.deepEqual((await p.locator('.ns-paper text').allTextContents()).filter((x) => /^[AB]$/.test(x)), ['A', 'B']);
+  await at.done(p);
+});

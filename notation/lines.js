@@ -94,15 +94,16 @@ function untangle(host) {
   }
   const move = (el, [x, y]) => (x || y) && el.setAttribute('transform', `translate(${x} ${y})`);
   for (const mark of host.querySelectorAll('.vf-stavetempo')) {
-    const [top, ...rest] = [...mark.parentNode.children].filter((el) => !el.matches('g')).map(found);
-    const above = rest.filter((r) => r.w && r.y + r.h < top.y), at = above.findIndex((r) => r.el.matches('rect'));
-    if (at >= 0) {
-      const box = above[at], name = above.slice(at).find((r) => r.el.matches('text')), by = clear(box, above.filter((r) => r !== box && r !== name), true);
+    // A triplet's bracket is with the notes, and comes after them.
+    const [top, ...rest] = [...mark.parentNode.children].filter((el) => !el.matches('g, .vf-stavenote ~ *')).map(found);
+    const above = rest.filter((r) => r.w && r.y + r.h < top.y), named = (box) => above.slice(above.indexOf(box)).find((r) => r.el.matches('text') && meet(box, r)), box = above.find((r) => r.el.matches('rect') && named(r));
+    if (box) {
+      const name = named(box), by = clear(box, above.filter((r) => r !== box && r !== name), true);
       name.y += by[1];
       for (const { el } of [box, name]) move(el, by);
     }
     const tempo = found(mark), [x] = clear(tempo, above);
-    if (x) move(mark, [x, clear(tempo, [...mark.parentNode.querySelectorAll('.vf-stavenote'), ...host.querySelectorAll('text')].filter((el) => !mark.contains(el)).map(found), true)[1]]);
+    if (x) move(mark, [x, clear(tempo, [...mark.parentNode.querySelectorAll('.vf-stavenote, .vf-stavenote ~ :not(g)'), ...host.querySelectorAll('text')].filter((el) => !mark.contains(el)).map(found), true)[1]]);
   }
 }
 
