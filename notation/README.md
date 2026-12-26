@@ -28,6 +28,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `song.js`: a tune's words as a song sheet has them, verse by verse and line by line, each with its chords. `songsheet.js`
   sets that out, on paper or on the screen. `underlay.js` is the other way round: words as they're written, laid under the notes.
   `syllables.js`: a word's syllables; `syllables-en.js`, which it gets when it's wanted, is what it knows about English.
+  `chordsheet.js`: the chords that are written over those words, put on the beats. `chart.js`: chords with no words, a measure at a time.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -152,7 +153,9 @@ Shift with ← → selects by the note, with Ctrl or ⌘ too by the measure; Ctr
 copy, cut, paste and select everything, from one tune to another as well. R writes the measure just
 finished again (in the middle of one, the last note; with something picked or selected, that, right
 after it), and again each time it's pressed. What's copied goes in at the line, over what's there: at
-the start of a measure whole measures take the place of whole measures, with their chords.
+the start of a measure whole measures take the place of whole measures, with their chords. What's been copied anywhere else goes in the
+same way: words, a chord sheet or a chart (see Chord sheets and charts, below), or a tune's ABC. Whichever was copied last is what's
+pasted, and what's copied here is ABC anywhere else.
 
 With the mouse, dragging along the music selects, a double click takes the measure, and Shift and
 a click selects up to there (on the note he's on, it adds a note to it). A finger does the same,
@@ -249,8 +252,8 @@ and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 c
 
 **Open MusicXML, MIDI or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
 of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC or
-links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is
-in Share.
+links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too, and in a tune it goes in at
+the line (in a new one it's the tune, with its title and key). **Copy ABC** is in Share.
 
 - ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
   a line or in the middle of one, quotes that are words, fingers or how loud and not chords, a `-` between two
@@ -434,8 +437,8 @@ each is by.
 A song's words can be pasted into the words box as they're written anywhere, and each syllable finds its note (`underlay.js`).
 
 - **It's read as people write one** (`said`): verses with an empty line between them, `Verse 2`, `[Chorus]` or `3.`, `(x2)`, and
-  `Chorus` alone where it's sung again. Chords, over the words or in them, are left out, and so is the tune's title. If the words
-  have their hyphens already, those are where they're split.
+  `Chorus` alone where it's sung again. The tune's title is left out. Chords, over the words or in them, go over the notes. If the
+  words have their hyphens already, those are where they're split.
 - **Each verse goes under the one before**, from the note the box is on, by the order the tune's played in (its endings, D.C. and all). What's
   sung again to the same notes with the same words is only written once. Verses shorter than the tune go on through it and round again. The
   chorus' words may be given once, or not at all: a verse goes back to the notes of the last one when it's sung better there.
@@ -447,6 +450,30 @@ A song's words can be pasted into the words box as they're written anywhere, and
 - **A word's syllables** (`syllables.js`) are learned patterns in English, since it isn't spelled as it's said: out of 9,755 words they
   weren't learned from, 97 in 100 have as many as they should. One that's wrong goes in `words`, in `syllables-en.js`. Spanish, French, German, Italian and Latin go by
   rules. Which it is, it tells by the small words. A word that can be sung with one fewer (`shorter`: wan-d'ring) is, where that fits better.
+
+## Chord sheets and charts
+
+Chords can be pasted in all at once too, from a song sheet with its words or from a chart with none: in the chord box, in the words
+box, or right on the music with Ctrl or ⌘ with V (Paste, on an iPad). They go in from the measure he's on. From the end of the tune they're
+for all of it, and then he can paste the next part.
+
+- **A sheet** (`chordsheet.js`) has its chords in a row over the words, or in them (`[G]`). Which syllable each one is over says about when
+  it comes, and it goes on a beat near there: a measure's first if it can, or its middle one. Where they go and where the words go
+  are found together, since a syllable with a chord over it is most likely on a strong beat.
+- **The words go in too** when the tune has none. In the chord box, or when they're there already, only the chords go in.
+- **It may have been lined up in Word**, or have lost its spaces on the way (a web page can take them out). Then how the chords go with the
+  notes says where they belong.
+- **A chart** (`chart.js`) is a measure at a time: `D | G | A | D A`. It can also have spaces only, a stroke for each beat (`D / / A`),
+  `%` for the measure before again, `x2`, repeat signs and what the parts are called. It's read each way that it could be, with the repeats and endings
+  the tune has or written out, and the one that fits the tune best is it. A tune that's still empty gets as many measures as the chart has.
+- **They're moved into the tune's key** when they go a good deal better with its notes there (`moving`), and it says so. When they could
+  well be in its key already they're left.
+- **The weights** (`W` in each) were found by taking the chords off 945 dance tunes, writing them out as people do, neatly and
+  not, over made-up words, and putting them back: 99 in 100 come back on their own beats, 96 when they're not well lined up, and 77 when
+  their spaces are gone. Of 315 sheets in another key, 312 are moved to the right one. All but one of 920 charts come back right. Do that
+  again after changing any.
+- **What a chord can be** is `KINDS` in `tune.js`: its MusicXML kind, the ways it's typed (Major7, Δ and M7 are maj7; `typed` has the
+  rest) and its notes. A new one needs a shape in `music-tools/shapes.js` only if the easiest there is isn't the one people play.
 
 ## Song sheets
 

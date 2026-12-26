@@ -8,6 +8,7 @@ import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.j
 import { staves, keyless, nothing } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
 import { beams } from './xml.js';
+import { chartIn } from './chart.js';
 
 const LETTERS = 'CDEFGAB', WHOLE = 4 * Q;
 
@@ -524,7 +525,8 @@ function musical(line) {
     fromABC) }]. None when it isn't ABC. */
 export function tunesIn(all) {
   const text = all.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n'), numbered = /^[ \t]*X:/m.test(text);
-  if (!/^[ \t]*K:/m.test(text)) return !numbered && text.split('\n').some(musical) ? [{ title: '', about: '', text }] : [];
+  // With no key it could be a chart of chords.
+  if (!/^[ \t]*K:/m.test(text)) return !numbered && text.split('\n').some(musical) && !chartIn(text) ? [{ title: '', about: '', text }] : [];
   // One starts at each X:, or where those are left out, at each title after an empty line.
   const parts = text.split(numbered ? /^(?=[ \t]*X:)/m : /\n[ \t]*\n(?=[ \t]*T:)/), keyed = (x) => /^[ \t]*K:/m.test(x);
   // What's said before the first is for them all, but for titles.

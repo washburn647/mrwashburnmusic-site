@@ -53,10 +53,18 @@ function chordsInTime(O) {
   let divisions = () => 1;
   reader.readNextXmlMeasure = function (...of) { divisions = () => this.divisions; return nextMeasure.apply(this, of); };
   O.ChordSymbolReader.readChordSymbol = function (xml, ...of) {
-    const chord = readChord.call(this, xml, ...of), offset = Number(xml.element('offset')?.value);
+    const chord = readChord.call(this, xml, ...of), offset = Number(xml.element('offset')?.value), kind = xml.element('kind');
     // In whole notes, as all its times are.
     if (chord && offset) chord.off = offset / divisions() / 4;
+    // One with something added to it, or changed in it, is called what its file says; it would be C(9), and not Cadd9. And a sixth is C6.
+    const says = xml.element('degree') || kind?.value === 'major-sixth' ? kind?.attribute('text')?.value : '';
+    if (chord && says) Object.defineProperty(chord, 'says', { value: says });
     return chord;
+  };
+  const Chord = O.ChordSymbolContainer, called = Chord.calculateChordText;
+  Chord.calculateChordText = function (c, ...of) {
+    const its = c.says ? Object.create(c, { ChordDegrees: { value: [] }, getTextFromChordKindEnum: { value: () => c.says } }) : c;
+    return called.call(this, its, ...of).replace(/b/g, '♭').replace(/#/g, '♯');
   };
   const chordsOf = (e) => e.graphicalChordContainers || [], time = (e) => e.relInMeasureTimestamp.RealValue, x = (e) => e.PositionAndShape.RelativePosition.x;
   layout.calculateChordSymbolsXPositions = function (measure, index, system) {

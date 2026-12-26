@@ -145,7 +145,7 @@ export function chordAt(tune, m, t, from = 0) {
   return '';
 }
 /* One he wrote, as one of those there are there, if it is. */
-const among = (s, name) => { const x = name && chordOf(name); return x && s.chords.find((c) => c.pc === pcOf(x.root) && c.name.endsWith('m') === x.kind.startsWith('minor')); };
+const among = (s, name) => { const x = name && chordOf(name); return x && s.chords.find((c) => c.pc === pcOf(x.root) && c.name.endsWith('m') === /^(minor|major-minor)/.test(x.kind)); };
 /* The one that leads home is a seventh chord where the tune has that note on a beat. */
 const called = (c, notes) => c.name + (c.leads && !c.name.endsWith('m') && notes.some((x) => !x.light && x.pc === (c.pc + 10) % 12) ? '7' : '');
 

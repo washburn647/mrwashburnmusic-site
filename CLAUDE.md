@@ -298,6 +298,8 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
 - Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`, `tab.js`, `chords.js`), the writer
   (`xml.js`), the reader (`read.js`), ABC (`abc.js`), a link (`link.js`), playback (`perform.js`) and the
   tests together, so nothing is lost on the way through.
+- What finds where things go by weighing them up (words under notes in `underlay.js`, chords in `chordsheet.js` and `chart.js`) has its
+  weights in `W`. Try a change on many tunes, not on one (the README says how they were found). The words in the tests are made up.
 - A visitor's tunes stay on their device, and a shared tune is all in its link, after the `#`: never
   send one to the site. What a link's text means can be added to, never changed, so old links open.
 - An activity is a tune given out with only some notes and rhythms to write with: `rules` in `task.js` has the

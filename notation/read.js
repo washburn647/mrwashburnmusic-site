@@ -50,12 +50,15 @@ const pitchOf = (el) => ({ n: num(el, 'octave') * 7 + STEPS.indexOf(text(el, 'st
 /* One that's struck: where it is on the staff, whether it has an ordinary head, and which of its part's
    instruments it's on (drumsOf). */
 const struckOf = (x, el) => ({ n: (num(el, 'display-octave') || 4) * 7 + Math.max(0, STEPS.indexOf(text(el, 'display-step') || 'B')), a: 0, plain: /^(normal)?$/.test(text(x, 'notehead')), id: kid(x, 'instrument')?.id });
+/* A chord symbol, by its kind and what's added to that or changed in it, or else by what the file says is written there. One we have no name for goes by its kind. */
+const OTHER = { 'dominant #5': 'aug7', 'dominant no3 4': '7sus4', 'suspended-fourth 9': '9sus4', 'major 2': 'add9', 'major 4': 'add11' };
 function chordFrom(x, lost) {
-  const root = kid(x, 'root'), bass = kid(x, 'bass'), kind = KINDS.find(([k]) => k === text(x, 'kind'));
-  const name = root && kind ? text(root, 'root-step') + acc(num(root, 'root-alter')) + kind[1][0] + (bass ? `/${text(bass, 'bass-step')}${acc(num(bass, 'bass-alter'))}` : '') : '';
-  if (!name || !chordOf(name)) { if (text(x, 'kind') !== 'none') lost.add('some chord symbols'); return null; }
-  if (x.querySelector('degree')) lost.add('added notes in chord symbols');
-  return name;
+  const root = kid(x, 'root'), bass = kid(x, 'bass'), kind = text(x, 'kind'), more = [...x.querySelectorAll('degree')].map((d) => [num(d, 'degree-value'), text(d, 'degree-type') === 'subtract' ? 'no' : acc(num(d, 'degree-alter'))]).sort(([a], [b]) => a - b).map(([n, a]) => a + n);
+  const named = (q) => (root && q !== undefined && chordOf(`${text(root, 'root-step')}${acc(num(root, 'root-alter'))}${q}${bass ? `/${text(bass, 'bass-step')}${acc(num(bass, 'bass-alter'))}` : ''}`)?.name) || null, of = (id) => KINDS.find(([k]) => k === id)?.[1][0] ?? OTHER[id];
+  const name = named(of([kind, ...more].join(' '))) || named(kid(x, 'kind')?.getAttribute('text') || undefined);
+  if (name) return name;
+  if (named(of(kind))) lost.add('added notes in chord symbols'); else if (kind !== 'none') lost.add('some chord symbols');
+  return named(of(kind));
 }
 
 /* How fast a direction, or the whole file, says it goes, in quarter notes a minute, or 0. */

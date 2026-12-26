@@ -54,11 +54,13 @@ export function beams(tune, m) {
   return out;
 }
 
+/* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. */
 function harmony(c, offset) {
-  const x = chordOf(c.name);
+  const x = chordOf(c.name), [kind, ...more] = x.kind.split(' ');
   const say = (tag, r) => `<${tag}-step>${r.step}</${tag}-step>${r.alter ? `<${tag}-alter>${r.alter}</${tag}-alter>` : ''}`;
   const text = KINDS.find(([k]) => k === x.kind)[1][0];
-  return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${x.kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
+  const degrees = more.map((d) => { const n = d.replace(/\D/, ''); return `<degree><degree-value>${n}</degree-value><degree-alter>${d[0] === 'b' ? -1 : d[0] === '#' ? 1 : 0}</degree-alter><degree-type>${n === '5' ? 'alter' : 'add'}</degree-type></degree>`; }).join('');
+  return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
 }
 
 /* A note's marks, and its finger, inside its <notations>. A portato is a dot and a line, since everybody draws those. */

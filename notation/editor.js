@@ -26,6 +26,7 @@ import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
 import { chordRow } from './shapes.js';
+import { fromABC, toABC, tunesIn } from './abc.js';
 import { arranger } from './arrange.js';
 import { neck as makeNeck } from './neck.js';
 import { keyPick, timePick } from './pick.js';
@@ -144,7 +145,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   const undo = () => step(past, future), redo = () => step(future, past);
   /* stays: till something else is said, or the music's changed. */
-  function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, 3500); }
+  function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, Math.max(3500, 60 * text.length)); }
 
   /* The top line of his staff in the clef it's in at a place, and its middle one. */
   const topOn = (q) => T.CLEFS[T.clefAt(tune, v, q.m, T.starts(own().measures[q.m])[q.i])].top, middle = (q) => topOn(q) - 4;
@@ -384,13 +385,21 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     refresh();
     follow();
   }
-  const left = () => go(sel ? span()[0] : typed || T.prev(own(), c)), right = () => go(sel ? span()[1] : typed ? c : T.next(own(), c));
+  const left = () => go(sel ? span()[0] : typed || T.prev(own(), c)), right = () => go(sel ? span()[1] : typed ? c : beyond(c));
+  /* The place after this one. When the tune's last measure ends here, that's in a new one, for him to go on in. */
+  function beyond(q) {
+    const to = T.next(own(), q);
+    if (to || job || T.isBlank(tune.measures.at(-1))) return to;
+    const made = T.after(own(), q);
+    redraw();
+    return made;
+  }
   /* After the last note there is. */
   function goEnd() {
     const L = own();
     let q = T.measureAt(L, T.lastUsed(tune))[1];
     while (T.isRest(ev(q)) && T.prev(L, q)) q = T.prev(L, q);
-    go(T.isRest(ev(q)) ? q : T.next(L, q) || q);
+    go(T.isRest(ev(q)) ? q : beyond(q) || q);
   }
   /* To the start of this measure, or the one before when he's there already; or of the next one. */
   const jump = (by) => {
@@ -465,7 +474,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   /* ---- Copying ---- */
 
-  /* The last thing copied, in this tune or another. */
+  /* The last thing copied, in this tune or another. text: what the clipboard has of it, so it's known when something else has been
+     copied since, somewhere else. */
   let clip = null;
   function copied() {
     clip = JSON.parse(recall('notation-clip')) || clip;       // none in a private window: what was copied here
@@ -475,8 +485,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const copyOf = (a, b) => ({ ...T.copy(own(), a, b), strung: S.about(tune, T.headOf(tune, v)).strung });
   function copy() {
     if (!held()) { say('Select some music first'); return false; }
-    clip = copyOf(...held());
-    remember('notation-clip', JSON.stringify(clip));
+    const [a, b] = held(), its = clip = copyOf(a, b), text = toABC(T.excerpt(tune, a.m, b.m));
+    const keep = () => remember('notation-clip', JSON.stringify(its));
+    keep();
+    navigator.clipboard?.writeText(text).then(() => { its.text = text; if (clip === its) keep(); }, () => {});
     say('Copied');
     return true;
   }
@@ -494,6 +506,21 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   function paste() {
     if (copied()) put(clip, () => (sel ? span()[0] : c)); else say('Nothing copied yet');
+  }
+  /* The button, when there's nothing from here: the browser may ask him first. */
+  function pasteAny() {
+    if (copied() || job || !navigator.clipboard?.readText) paste(); else navigator.clipboard.readText().then(pasteText, paste);
+  }
+  /* What was copied last, when it was somewhere else: a tune's ABC, or words and chords (box.js). */
+  function pasteText(text) {
+    const was = copied(), bare = (x) => x.replace(/\s+/g, ' ').trim(), at = sel ? span()[0] : target() || c;
+    if (job || !bare(text) || (was && (!was.text || bare(was.text) === bare(text)))) { paste(); return; }
+    const [abc] = tunesIn(text);
+    if (!abc) { if (!box.pasted(text, v, at, !sel)) paste(); return; }
+    let got;
+    try { got = fromABC(abc.text); } catch { say('That couldn’t be read'); return; }
+    if (tune.measures.every(T.isBlank) && !tune.title) { replace(got.tune); return; }
+    put(T.copy(T.line(got.tune, 0), { m: 0, i: 0 }, T.measureAt(got.tune, T.lastUsed(got.tune))[1]), () => (sel ? span()[0] : c));
   }
   /* R: what he selected or picked once more, right after it. While he's writing, the measure he
      just finished, or in the middle of one his last note. Pressed again, the same again. */
@@ -600,7 +627,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tupB = btn('Tuplet', icon(TUPLET), (e) => openTuplet(e), { key: ';', id: 'tuplet' });
   const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
-  const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
+  const pasteB = btn('Paste', 'Paste', pasteAny, { key: `${CTRL}V`, id: 'paste' });
 
   const plays = (name, key, act, kind = '') => h('button', { type: 'button', class: kind, title: `${name} (${key})`, onclick: act }, name);
   const playB = plays('Play', 'P', () => toggle(), `${ear ? '' : 'primary '}ns-play`);
@@ -1482,12 +1509,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (solo.on) { playKey(e); return; }
     const k = e.key, cmd = e.ctrlKey || e.metaKey;
     if (job && !ours(e, k, cmd)) return;
+    // The browser says what there is to paste, right after this; if it doesn't, it's what was copied here.
+    if (cmd && /^v$/i.test(k)) { clearTimeout(pasting); pasting = setTimeout(() => { pasting = 0; paste(); }, 400); return; }
     let does = null;
     if (cmd) {
       const far = (by) => () => (e.shiftKey ? extend(by, true) : jump(by));
       does = { z: e.shiftKey ? redo : undo, y: redo, ArrowUp: () => move(7), ArrowDown: () => move(-7), ArrowLeft: far(-1), ArrowRight: far(1),
         // With nothing to copy, the browser's own copy.
-        c: held() && copy, x: held() && cut, v: paste, a: selectAll, p: paperCopy, l: openWords }[k.length === 1 ? k.toLowerCase() : k];
+        c: held() && copy, x: held() && cut, a: selectAll, p: paperCopy, l: openWords }[k.length === 1 ? k.toLowerCase() : k];
     } else if (e.altKey) does = { ArrowUp: () => staffBy(-1), ArrowDown: () => staffBy(1) }[k];
     else if (staff().rhythm && /^[whqes]$/i.test(k)) does = () => tapOne(T.VALUES['whqes'.indexOf(k.toLowerCase())], e.shiftKey);
     else if (/^[a-g]$/i.test(k)) does = () => (e.shiftKey ? stack : letter)('CDEFGAB'.indexOf(k.toUpperCase()));
@@ -1513,6 +1542,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     unpress();
     does();
   }
+  let pasting = 0;
+  function onPaste(e) {
+    if (typing(e.target) || document.querySelector('dialog[open], .ns-stage') || solo.on || (!pasting && !root.contains(e.target) && e.target !== document.body)) return;
+    clearTimeout(pasting);
+    pasting = 0;
+    e.preventDefault();
+    unpress();
+    pasteText(e.clipboardData?.getData('text/plain') || '');
+  }
+  document.addEventListener('paste', onPaste);
   document.addEventListener('keydown', keys);
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ns-box')) box.idle?.shut(); }, true);
   letGoOf(root);
@@ -1536,5 +1575,5 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     });
     fields();
   }
-  return { tune, ready, replace, destroy() { if (solo.on) solo.stop(); gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); root.remove(); } };
+  return { tune, ready, replace, destroy() { if (solo.on) solo.stop(); gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('paste', onPaste); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); root.remove(); } };
 }

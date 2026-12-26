@@ -130,7 +130,7 @@ test('a chord that comes in while a note’s held is over its own beat, and none
     const box = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom, says: el.textContent }; }, all = (what) => [...document.querySelectorAll(`.ns-sheet ${what}`)].map(box);
     return { labels: all('text').filter((x) => /^[A-G]/.test(x.says)), heads: all('.vf-notehead'), bars: [...new Set(all('.vf-measure > rect').map((x) => Math.round(x.left)))].sort((a, b) => a - b) };
   });
-  assert.deepEqual(labels.map((x) => x.says), names.flatMap((x) => x.split(' ').map((y) => y.split('|')[0])));
+  assert.deepEqual(labels.map((x) => x.says), names.flatMap((x) => x.split(' ').map((y) => y.split('|')[0].replace('b', '♭'))));
   labels.forEach((x, k) => { const next = labels[k + 1]; if (next) assert.ok(x.right < next.left && Math.abs(x.top - next.top) < 1.5, JSON.stringify([x, next])); });
   const low = heads.filter((x) => x.top > labels[0].bottom + 90).sort((a, b) => a.left - b.left), by = (says, k = 0) => labels.filter((x) => x.says === says)[k];
   // Over the left hand's third beat and its fourth; and where it holds a note too, three quarters of the way along.

@@ -1238,22 +1238,31 @@ export function spell(m, key, mode = 'major') {
 
 /* ---- Chord symbols ---- */
 
-/* What a chord can be: how it's typed (the first way is how it's shown) → its MusicXML kind and its notes. */
+/* What a chord can be: its MusicXML kind, with what's added to that or changed in it; how it's typed, the first way being how it's
+   shown; and its notes, without the ones that players leave out of an 11 or a 13. */
 export const KINDS = [
-  ['major', ['', 'maj', 'M'], [0, 4, 7]], ['minor', ['m', 'min', '-'], [0, 3, 7]],
-  ['dominant', ['7'], [0, 4, 7, 10]], ['major-seventh', ['maj7', 'M7'], [0, 4, 7, 11]], ['minor-seventh', ['m7', 'min7', '-7'], [0, 3, 7, 10]],
+  ['major', ['', 'maj', 'M'], [0, 4, 7]], ['minor', ['m'], [0, 3, 7]],
+  ['dominant', ['7'], [0, 4, 7, 10]], ['major-seventh', ['maj7', 'M7'], [0, 4, 7, 11]], ['minor-seventh', ['m7'], [0, 3, 7, 10]],
   ['diminished', ['dim', 'o', '°'], [0, 3, 6]], ['diminished-seventh', ['dim7', 'o7', '°7'], [0, 3, 6, 9]], ['half-diminished', ['m7b5', 'ø'], [0, 3, 6, 10]],
   ['augmented', ['aug', '+'], [0, 4, 8]], ['suspended-fourth', ['sus4', 'sus'], [0, 5, 7]], ['suspended-second', ['sus2'], [0, 2, 7]],
   ['major-sixth', ['6'], [0, 4, 7, 9]], ['minor-sixth', ['m6'], [0, 3, 7, 9]], ['dominant-ninth', ['9'], [0, 4, 7, 10, 14]], ['power', ['5'], [0, 7]],
+  ['major 9', ['add9', 'add2', '2'], [0, 4, 7, 14]], ['minor 9', ['madd9', 'madd2'], [0, 3, 7, 14]], ['major 11', ['add11', 'add4'], [0, 4, 7, 17]], ['major-sixth 9', ['6/9', '69'], [0, 4, 7, 9, 14]],
+  ['suspended-fourth 7', ['7sus4', '7sus', 'sus7'], [0, 5, 7, 10]], ['suspended-fourth 7 9', ['9sus4', '9sus', 'sus9'], [0, 5, 7, 10, 14]],
+  ['major-ninth', ['maj9', 'M9'], [0, 4, 7, 11, 14]], ['minor-ninth', ['m9'], [0, 3, 7, 10, 14]], ['major-minor', ['m(maj7)', 'mmaj7', 'mM7'], [0, 3, 7, 11]], ['augmented-seventh', ['aug7', '+7', '7+', '7#5'], [0, 4, 8, 10]],
+  ['dominant-11th', ['11'], [0, 7, 10, 14, 17]], ['major-11th', ['maj11', 'M11'], [0, 4, 7, 11, 17]], ['minor-11th', ['m11'], [0, 3, 7, 10, 17]], ['dominant-13th', ['13'], [0, 4, 7, 10, 21]], ['major-13th', ['maj13', 'M13'], [0, 4, 7, 11, 21]], ['minor-13th', ['m13'], [0, 3, 7, 10, 21]],
+  ['dominant b5', ['7b5'], [0, 4, 6, 10]], ['dominant b9', ['7b9'], [0, 4, 7, 10, 13]], ['dominant #9', ['7#9'], [0, 4, 7, 10, 15]], ['dominant #11', ['7#11'], [0, 4, 7, 10, 18]], ['major-seventh #11', ['maj7#11', 'M7#11'], [0, 4, 7, 11, 18]],
 ];
+/* What's after a chord's root as one of the ways above, however he puts it: Major7, MA7 and Δ are maj7, Min7 is m7, 7(♭9) and 7-9 are 7b9. */
+const typed = (kind) => kind.replace(/[(),]/g, '').replace(/♭/g, 'b').replace(/♯/g, '#').replace(/º/g, '°').replace(/[Øø]7?/, 'ø').replace(/^-/, 'm').replace(/[Δ△](\d*)/, (_, n) => `maj${n || 7}`).replace(/^(minor|min|mi)(?=maj|ma\d|M|add|b|#|\d|$)/i, 'm').replace(/^(m?)(major|maj|ma)(?=add|b|#|\d|$)/i, '$1maj')
+  .replace(/^(m?)maj(?=add)/, '$1').replace(/^dom(?=\d)/i, '').replace(/^(?:dim|aug|sus|add)/i, (x) => x.toLowerCase()).replace(/(\d)-(?=\d)/g, '$1b').replace(/(\d)\+(?=\d)/g, '$1#').replace(/^4$/, 'sus4').replace(/^m7-5$/, 'm7b5');
 /** A chord's root, or what's under it, as a semitone: 0 C .. 11 B. */
 export const pcOf = ({ step, alter }) => (STEP_PC['CDEFGAB'.indexOf(step)] + alter + 12) % 12;
 /** A chord as typed ("d", "Bbm7", "D/F#") → { name, root, kind, bass }, or null. */
 export function chordOf(text) {
-  const m = /^([A-Ga-g])([#♯b♭]?)([^/]*)(?:\/([A-Ga-g])([#♯b♭]?))?$/.exec(String(text).trim().replace(/\s+/g, ''));
+  const m = /^([A-Ga-g])([#♯b♭]?)(6\/9|[^/]*)(?:\/([A-Ga-g])([#♯b♭]?))?$/.exec(String(text).trim().replace(/\s+/g, ''));
   if (!m) return null;
-  const alter = (s) => (s ? /[#♯]/.test(s) ? 1 : -1 : 0);
-  const kind = KINDS.find(([, ways]) => ways.includes(m[3]));
+  const alter = (s) => (s ? /[#♯]/.test(s) ? 1 : -1 : 0), its = typed(m[3]);
+  const kind = KINDS.find(([, ways]) => ways.includes(its));
   if (!kind) return null;
   const root = { step: m[1].toUpperCase(), alter: alter(m[2]) };
   const bass = m[4] ? { step: m[4].toUpperCase(), alter: alter(m[5]) } : null;

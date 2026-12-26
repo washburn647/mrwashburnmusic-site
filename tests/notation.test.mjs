@@ -587,6 +587,11 @@ ${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><falloff/></artic
   const t = await kept(p);
   assert.deepEqual(t.measures[0].texts, [{ t: 0, text: 'Slow' }]);
   assert.deepEqual([t.title, t.key, t.tempo, ...music(t), ...music(T.line(t, 1))], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24', 'C4:144']);
+  // It ends with a full measure, so what comes after is a new one for him to go on in, there to stay once he writes in it.
+  await type(p, 'End ArrowRight');
+  assert.equal((await kept(p)).measures.length, 1);
+  await type(p, 'd');
+  assert.deepEqual(music(await kept(p)), ['B4:96~ B4:24 C5:24', 'D5:24 r:24 r:48 r:48']);
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
   await p.waitForFunction(() => /Couldn’t open b.xml/.test(document.querySelector('.status').textContent));
