@@ -306,6 +306,12 @@ test('strums: D, U and X, whole patterns that fill the measure he’s in or all 
   assert.equal(await status(p), 'There’s no high or low on this staff');
   await settled(p);
   assert.ok(await p.isVisible('.ns-set button:text-is("Strums")'));
+  // Which way each goes is under it in letters, over the count if that's there. A file has a bow's marks.
+  const under = () => p.$$eval('.ns-name', (l) => l.sort((a, b) => a.getAttribute('y') - b.getAttribute('y')).map((x) => x.textContent).join(' '));
+  assert.equal(await under(), 'D D U D D U D D U D D D D');
+  await menu(p, 'View'); await p.click('button:text-is("1 & 2 &")'); await settled(p);
+  assert.equal(await under(), '1 & 2 & 3 & 4 & 1 & 2 & (3) D D U D D U D D U D D D D 1 2 & 3 (4) 1 2 & 3 4 & 1 2 3 4');
+  assert.equal(toXML(await kept(p)).match(/<(down|up)-bow\/>/g).length, 13);
   // Nobody else plays the chords there.
   const tune = await kept(p);
   assert.deepEqual([S.staves(tune)[1].sound, tune.lines[0].name], [STRUM, undefined]);

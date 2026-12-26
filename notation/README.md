@@ -664,9 +664,9 @@ What a note's head is is one of its marks (`HEADS` in `marks.js`), so it goes al
   pressed again it's the next measure. It has no pitch of its own: on the page, in a file and in ABC it's in the middle of the
   staff. The tune still has the note it was, for when it's one again.
 - **Add strums**, in the Staff menu, puts a staff of them under the tune, on one line: a rhythm whose sound is `STRUM`, where every
-  note is a strum. D and U write one down and one up (a bow's marks, as guitar books have them) and X one that's muted. Along the
-  bottom are whole measures of them, then a beat or so at a time. With some measures selected a pattern goes in all of them, and
-  they stay selected, to try another.
+  note is a strum. D and U write one down and one up, and that's what's under them (a file has a bow's marks for it, as guitar
+  books do). X is one that's muted. Along the bottom are whole measures of them, then a beat or so at a time. With some measures
+  selected a pattern goes in all of them, and they stay selected, to try another.
 - **Who strums** (`strummer` in `backing.js`) is the staff's own instrument, if that's a guitar, a ukulele or a banjo, and else
   whoever plays the tune's chords. It's the chord's shape that View shows, or the usual one. The hand goes down on the beat and up
   between, where it isn't marked, and on its way up catches only the highest strings. Nobody else plays the chords in those measures.

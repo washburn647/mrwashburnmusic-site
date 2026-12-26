@@ -89,6 +89,9 @@ function wordsXML(e, joined, breaks) {
 export const NAME_LINES = 'abcdefghijklmnop', HOLE_LINES = 'qrstuv';
 const namedXML = (line, t) => `<lyric number="0${line}"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;
 const namesXML = (names, j) => names.map((t, k) => namedXML(NAME_LINES[8 * j + k], t)).join('');
+/* Which way each strum goes is right under it, over those, as whoever's learning has it. Guitar books, and files, have a bow's marks. */
+const STROKES = { 'down-bow': 'D', 'up-bow': 'U' };
+const strokesXML = (e, j) => (e.marks || []).filter((y) => STROKES[y]).map((y) => namedXML(j, STROKES[y])).join('');
 /* On a worksheet each has a second line, as wide as there's room to write one on: a letter takes less. */
 const blanksXML = (kind) => (names, j) => namesXML(names.slice(0, 4).flatMap((t) => [t, kind === 'abc' ? 'mm' : 'mmm']), j);
 /* Under those, its fingering on an instrument (is), which takes three lines: the first says which of its
@@ -206,7 +209,7 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
       if (led) arriving.set(e.p.length - 1, led);
       const leaving = new Map((e.slide && sliding ? into(e, following) : []).map(([j, to]) => [j, { to, number: nextSlide() }]));
       coming = new Map([...leaving.values()].map(({ to, number }) => [to, number]));
-      const own = (e.marks || []).filter((y) => (drawn ? !OURS.test(y) : y !== 'scoop' || !led));
+      const swept = drawn && (strums || strummed(e)), own = (e.marks || []).filter((y) => (drawn ? !OURS.test(y) && !(swept && STROKES[y]) : y !== 'scoop' || !led));
       x += graceXML(e, led);
       (struck === 'rhythm' ? e.p.slice(-1) : e.p).forEach((q, j) => {
         const id = midi(q), stop = held.has(id), start = !!e.tie && !!following?.p.some((y) => midi(y) === id);
@@ -214,7 +217,7 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
         const slid = (arriving.has(j) ? slideXML('stop', arriving.get(j)) : '') + (leaving.has(j) ? slideXML('start', leaving.get(j).number) : '');
         const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${slid}${marksXML(j ? own.filter((y) => y === 'arpeggiate') : own, finger)}`;
         x += note(`${j ? '<chord/>' : ''}${place(q)}<duration>${long}</duration>${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}${which(q)}`, type + (acc.get(q) || '') + tup,
-          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : naming(names[i] || [], k % 2) + (holes ? holesXML(holes, unpitched(e) ? undefined : e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined, breaks)}`, headXML(e, q));
+          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : (swept ? strokesXML(e, k % 2) : '') + naming(names[i] || [], k % 2) + (holes ? holesXML(holes, unpitched(e) ? undefined : e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined, breaks)}`, headXML(e, q));
       });
       x += lull;
     });

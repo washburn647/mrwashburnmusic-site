@@ -147,7 +147,7 @@ function untangle(host) {
   }
 }
 
-/* Is this one of the names under the notes (names.js), and not a word that's sung? */
+/* Is this one of the names under the notes (names.js) or which way it's strummed, and not a word that's sung? */
 export const isName = ({ LyricsEntry }) => LyricsEntry.VerseNumber[0] === '0';
 const INK = '#2F4A3A';
 /* They're in the site's own letters, so nobody sings them, each under the middle of its note; and a
@@ -165,8 +165,9 @@ function dressNames(osmd, tune) {
         if (line % 3 === 0) { g.innerHTML = picture(list[all[j].k].holes, Number(el.textContent), blank === 'holes' && !answers); el.replaceWith(g); } else el.remove();
         continue;
       }
-      if (blank === 'names') {
-        if (NAME_LINES.indexOf(x.LyricsEntry.VerseNumber[1]) % 2) { const wide = el.textContent.length * 13; el.replaceWith(drawn('path', { class: 'ns-blank', d: `M${at - wide / 2} ${el.getAttribute('y')}h${wide}`, stroke: '#000' })); continue; }
+      const name = NAME_LINES.indexOf(x.LyricsEntry.VerseNumber[1]);
+      if (blank === 'names' && name >= 0) {
+        if (name % 2) { const wide = el.textContent.length * 13; el.replaceWith(drawn('path', { class: 'ns-blank', d: `M${at - wide / 2} ${el.getAttribute('y')}h${wide}`, stroke: '#000' })); continue; }
         if (!answers) { el.remove(); continue; }
         el.setAttribute('y', Number(el.getAttribute('y')) + under - 5);
       }
@@ -387,7 +388,7 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   }
   // The measure after a pickup needs no 1 over it, which looks like a finger.
   for (const x of osmd.GraphicSheet.MusicPages[0].MusicSystems[0].MeasureNumberLabels) if (x.Label.text === '1') x.SVGNode?.remove();
-  if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
+  dressNames(osmd, tune);
   const moved = onlySticks(osmd, tune);
   if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
   else drawJoins(osmd, tune, moved);
