@@ -23,6 +23,8 @@ export function looks(tune, change, sized, staff, as, fit) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
+  // With the words, whether the chords are over them.
+  const plain = button('Chords', () => change(() => { as.plain = !as.plain; remember('notation-plain', as.plain); }));
   // The staff a tab is for; and whether it's written for some other instrument.
   const its = () => (as ? readAt(tune, as) : staves(tune)[staffOf(tune, staff())]), moved = () => !!as && Object.hasOwn(READERS, as.is);
   const pick = (label, options, put) => h('select', { 'aria-label': label, onchange: (e) => { const { value } = e.target; change(() => put(value)); e.target.blur(); } }, choices(options));
@@ -55,25 +57,33 @@ export function looks(tune, change, sized, staff, as, fit) {
   const all = as ? players(tune) : [], whose = all.length > 1 && pick('Whose part', [['', 'Every part'], ...all.map(({ v, name }) => [v, name])], (v) => toPart(tune, as, v && Number(v)));
   const lines = pick('Measures on a line', PER.map((n) => [n, `${n} measure${n > 1 ? 's' : ''} a line`]), (n) => { delete tune.per; if (Number(n) !== perLine(tune)) tune.per = Number(n); });
   const at = button('', () => (fit ? fit() : go(1)), { class: 'ns-rate' });
-  const step = (by) => go(SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(look.size) + by))]);
+  // As big as fits can be between two of them.
+  const step = (by) => go((by > 0 ? SIZES.find((x) => x > look.size + 0.01) : SIZES.findLast((x) => x < look.size - 0.01)) ?? look.size);
   const smaller = button('−', () => step(-1), { 'aria-label': 'Smaller' }), bigger = button('+', () => step(1), { 'aria-label': 'Bigger' });
   function go(size) { look.size = size; if (!fit) remember('notation-size', size); say(); sized(); }
   function say() {
     at.textContent = `${Math.round(look.size * 100)}%`;
     at.setAttribute('aria-label', `Size: ${at.textContent}`);
-    smaller.disabled = look.size === SIZES[0];
-    bigger.disabled = look.size === SIZES.at(-1);
+    smaller.disabled = look.size <= SIZES[0];
+    bigger.disabled = look.size >= SIZES.at(-1);
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, plain, whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
     fill() {
-      for (const [k, b] of names) b.setAttribute('aria-pressed', tune.names === k);
+      // What's only about the music isn't there with the words.
+      const sung = !!as?.song;
+      for (const [k, b] of names) { b.setAttribute('aria-pressed', tune.names === k); b.hidden = sung; }
       colors.setAttribute('aria-pressed', !!tune.colors);
+      colors.hidden = lines.hidden = sung;
+      plain.hidden = !sung || !chordsIn(tune).length;
+      plain.setAttribute('aria-pressed', !as?.plain);
+      if (whose) whose.hidden = sung;
       tabs.fill();
-      tabs.isS.hidden = its().struck;
+      for (const s of sung ? tabs.all : []) s.hidden = true;
+      tabs.isS.hidden = sung || its().struck;
       hands.fill();
-      hands.isS.hidden = moved() || (!tune.shapes && !chordsIn(tune).length);
+      hands.isS.hidden = (!sung && moved()) || (!tune.shapes && !chordsIn(tune).length);
       if (whose) whose.value = as.v;
       lines.value = perLine(tune);
       say();

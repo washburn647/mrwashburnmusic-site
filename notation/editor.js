@@ -16,6 +16,7 @@ import { sheet } from './draw.js';
 import * as sound from './play.js';
 import * as midi from './midi.js';
 import { paper as toPaper } from './paper.js';
+import { turnLine } from './song.js';
 import { present } from './big.js';
 import { share, sharePicture, saveFile } from './share.js';
 import { activity } from './activity.js';
@@ -955,7 +956,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     mix.fill();
   }
 
-  const paperCopy = () => toPaper(tune, sel ? bars() : undefined);
+  const paperCopy = () => toPaper(tune, sel ? bars() : undefined, {}, (b, own) => change(() => turnLine(tune, b, own)));
   const status = h('p', { class: 'ns-status', role: 'status' });
   const help = h('dialog', { class: 'ns-help', 'aria-label': 'Keys', onclick: (e) => { if (e.target === help) help.close(); } },
     h('div', {}, HELP.map((list) => h('dl', {}, list.map(([k, what]) => h('div', {}, h('dt', {}, k), h('dd', {}, what)))))),

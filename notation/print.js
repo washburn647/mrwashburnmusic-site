@@ -1,6 +1,6 @@
 /* A tune's printed pages, with only the music on them, its chords' shapes over it if it shows those and what's
    under it, and a QR code that opens it if that's asked for; or as a worksheet, with something left to fill
-   in. paper.js is the box they're printed from. */
+   in; or as a song sheet, only its words and the chords over them. paper.js is the box they're printed from. */
 import { loadOSMD } from '/lesson/score.js';
 import { drawLines } from './lines.js';
 import { perLine } from './tune.js';
@@ -8,6 +8,7 @@ import { laid } from './chords.js';
 import { HOLES } from './holes.js';
 import { NAMES } from './names.js';
 import { staves, setHoles, keyless } from './staves.js';
+import { song, setOut, flow, halves, written, measure, PAPER, BETWEEN } from './songsheet.js';
 import { h, drawn, svg as drawing } from './parts.js';
 
 export const WIDE = 816;                   // a Letter page's width, at 96 to the inch
@@ -17,7 +18,7 @@ const TITLE = 4, GAP = 2;                  // how tall a title is, and how far u
 const MM = WIDE / 215.9;
 export const TALL = 275 * MM;              // a little shorter than the paper, so a page never runs over onto another
 const HEAD = 34;                           // what's over a worksheet's title, as WIDE
-const WORDS = { size: 15.5, line: 21, gap: 11, above: 34, between: 44, font: '"Times New Roman", Times, serif' };   // what's under the music, as WIDE
+const WORDS = { size: 15.5, line: 21, gap: 11, above: 34, between: 44, font: PAPER };   // what's under the music, as WIDE
 
 /* What's under the music, as lines that fit across the page, '' being the gap between verses; and how
    many columns they go in, two when they're short. */
@@ -77,18 +78,21 @@ function under(host, text, size) {
 }
 
 /** Puts the chords' shapes on some music that's drawn: row, as chords.js lays them, with its top left at x, y. */
-export function putShapes(svg, { body, height, width }, x, y) {
+export function putShapes(svg, { body, height, width }, x, y, size = 1) {
   const el = drawing(`0 0 ${width} ${height}`, body);
-  for (const [k, v] of Object.entries({ x, y, width, height, fill: '#000', color: '#000' })) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ x, y, width: width * size, height: height * size, fill: '#000', color: '#000' })) el.setAttribute(k, v);
   svg.append(el);
 }
 
+/* How wide a QR code is on paper: 22 mm, or as many more as keep its squares big enough for a phone. */
+const wideOf = (code) => (code ? Math.max(22, code.viewBox.baseVal.width * 0.35) * MM : 0);
+
 /* Draws the tune's pages in host; the number of them. code: a QR code for the first one, at its top
-   left: 22 mm of paper, or as many more as keep its squares big enough for a phone. head: what's over the
+   left. head: what's over the
    title: Name, with a line for it, or Answers. */
 async function fill(O, host, tune, size, code, head) {
   host.replaceChildren();
-  const squares = code?.viewBox.baseVal.width, wide = code ? Math.max(22, squares * 0.35) * MM : 0, unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
+  const wide = wideOf(code), unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
     autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: !!tune.part, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
@@ -151,6 +155,40 @@ export async function pages(host, tune, { size, code = null, head = '' } = {}) {
   let best = SIZES[0], fewest = most;
   for (const is of SIZES.slice(1)) { const k = await draw(is); if (k < fewest) { best = is; fewest = k; } if (k === 1) break; }
   if (host.children.length !== fewest || best !== SIZES.at(-1)) await draw(best);
+}
+
+/* A song sheet's words, as WIDE, when it's as few pages as it can be; how big 1 is; and its title, who it's by, and the chords' shapes. */
+const WORDY = { sizes: [26, 24, 22, 20.5, 19, 17.5, 16, 15], usual: 22, title: 32, by: 16, shapes: 0.85 };
+/** Puts a tune's song sheet in host: size and code as pages() has them; chords: 'all' of them, the 'first' verse's, or 'none'. Each word
+    has its place in the tune with it (data-of and data-row, song.js). */
+export async function songPages(host, tune, { size, code = null, chords = 'all' } = {}) {
+  const its = song(tune), wide = measure(PAPER), room = WIDE - 2 * EDGE, page = () => drawing(`0 0 ${WIDE} ${TALL}`, ''), first = page();
+  const text = (x, y, big, what, more) => first.append(drawn('text', { x, y, 'font-size': big, 'font-family': PAPER, fill: '#000', ...more }, what));
+  host.replaceChildren();
+  let top = EDGE;
+  if (tune.title) { text(WIDE / 2, top + 26, Math.min(WORDY.title, (room - 2 * wideOf(code)) / wide(tune.title)), tune.title, { 'text-anchor': 'middle' }); top += 42; }
+  if (tune.composer) { text(WIDE - EDGE, top + 14, WORDY.by, tune.composer, { 'text-anchor': 'end' }); top += 26; }
+  if (code) {
+    for (const [k, v] of Object.entries({ x: EDGE, y: EDGE, width: wideOf(code), height: wideOf(code) })) code.setAttribute(k, v);
+    first.append(code);
+    top = Math.max(top, EDGE + wideOf(code) + 8);
+  }
+  const row = chords !== 'none' && laid(tune, room / WORDY.shapes);
+  if (row) { putShapes(first, row, EDGE, top + 4, WORDY.shapes); top += row.height * WORDY.shapes + 12; }
+  if (top > EDGE) top += 16;
+  /* As few pages as it can be, and then as big as it can be without lines that go on to another; in one column, or two when that's shorter. */
+  let best = null;
+  for (const f of size ? [size * WORDY.usual] : WORDY.sizes) for (const cols of [1, 2]) {
+    const set = setOut(its, wide, { chords, room: cols === 1 ? room / f : (room / f - BETWEEN) / 2, below: tune.below }), tall = (k) => (TALL - EDGE - (k ? EDGE : top)) / f;
+    const even = cols === 2 && halves(set.parts, tall(0)), all = even ? [even] : flow(set.parts, cols, tall), cost = all.length + 1.5 * set.wrapped / set.parts.flatMap((p) => p.rows).length - 0.02 * f + 0.01 * cols;
+    if (!best || cost < best.cost) best = { cost, set, f, cols, all };
+  }
+  const { set, f, cols, all } = best, by = (set.w + BETWEEN) * f, x = EDGE + Math.max(0, room - (cols - 1) * by - set.w * f) / 2;
+  all.forEach((some, k) => {
+    const svg = k ? page() : first;
+    svg.append(...written(some, { f, x, y: k ? EDGE : top, by, font: PAPER }).map((r) => r.el));
+    host.append(h('div', {}, svg));
+  });
 }
 
 /** What there is to fill in on a worksheet of a tune: { is: what it's called }. */

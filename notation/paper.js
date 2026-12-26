@@ -1,9 +1,9 @@
 /* The box music is printed from, with its pages as they'll come out. For a tune: whose part it is and what
    instrument it's written for (readers.js), or a page for each of them, how big, and with a QR code that opens
-   it, or not; or a worksheet, and what there is to fill in on it
+   it, or not; or a worksheet, and what there is to fill in on it; or a song sheet, its words with the chords over them
    (print.js); or its measures on cards, and what's on their backs (cards.js). For several: which of them, in a book (book.js). The print window can save
    what's in it as a PDF. */
-import { stage, pages, print, worksheet, blanks } from './print.js';
+import { stage, pages, print, worksheet, blanks, songPages } from './print.js';
 import { cards, pieces, ON_A_PAGE } from './cards.js';
 import { book } from './book.js';
 import { linkTo, qrCode } from './share.js';
@@ -12,17 +12,18 @@ import { finder } from './search.js';
 import { excerpt, full, beatOf } from './tune.js';
 import { pinned } from './tab.js';
 import { players, staves } from './staves.js';
+import { singer, turnLine } from './song.js';
 import { READERS, FAMILIES, PLAYS, movedFor, reading, toPart, toReader } from './readers.js';
-import { h, choices } from './parts.js';
+import { h, choices, drawn } from './parts.js';
 
 const SIZES = [['', 'Fewest pages'], [0.55, 'Small'], [0.72, 'Medium'], [1, 'Large'], [1.35, 'Extra large']];
-const last = { size: '', many: 8, back: '', is: '' };      // what was chosen the time before
+const last = { size: '', many: 8, back: '', is: '', chords: 'all' };      // what was chosen the time before
 
 const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
 const codeOf = (tune) => linkTo(tune).then(qrCode).catch(() => null);
 
 /* The box. draw(host, late) puts what's to be printed in host, and can leave off once late() says there's another to
-   draw; name() is what a PDF of it is called; and kids are what there is to choose. Returns { make: draws it again }. */
+   draw; name() is what a PDF of it is called; and kids are what there is to choose. Returns { make: draws it again, look: where the pages show }. */
 function box(draw, name, ...kids) {
   const host = stage(), look = h('div', { class: 'ns-pages' });
   let turn = 0, done = Promise.resolve(), sent = false;
@@ -55,7 +56,7 @@ function box(draw, name, ...kids) {
   el.showModal();
   goB.focus();
   make();
-  return { make };
+  return { make, look };
 }
 /* A list to choose from, for one of the things in as; put() once it's chosen, set(value) if that isn't all there is to it. */
 const pick = (as, put) => (label, name, options, set = (value) => { as[name] = value; if (name in last) last[name] = value; }) => h('select', { 'aria-label': label, onchange: (e) => { set(e.target.value); put(); } }, choices(options, as[name]));
@@ -64,12 +65,13 @@ const pick = (as, put) => (label, name, options, set = (value) => { as[name] = v
 const SETS = { band: [...FAMILIES.Woodwinds, ...FAMILIES.Brass], strings: FAMILIES.Strings };
 
 /** Prints a tune. bars: the first and last measure of what's selected; who: whose part, and written for whom, to begin
-    with ({ v, is }, look.js). */
-export function paper(tune, bars, { v = '', is = '' } = {}) {
-  const who = { v, is: Object.hasOwn(READERS, is) ? is : '' }, as = { ...last, kind: 'Pages', some: '', coded: false, answers: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 }, there = blanks(tune);
+    with ({ v, is }, look.js), or song: its song sheet. turn(b, own) starts a line of a song's words where one is pressed (song.js's
+    turnLine), in the tune. */
+export function paper(tune, bars, { v = '', is = '', song = false } = {}, turn = (b, own) => turnLine(tune, b, own)) {
+  const who = { v, is: Object.hasOwn(READERS, is) ? is : '' }, as = { ...last, kind: song ? 'Song sheet' : 'Pages', some: '', coded: false, answers: false, per: full(tune) / beatOf(tune) < 3 ? 2 : 1 }, there = blanks(tune);
   if (!there[as.is]) as.is = tune.names || staves(tune).find((s) => s.holes)?.holes || Object.keys(there)[0];
   const all = players(tune), link = linkTo(tune), toCode = link.then(qrCode).catch(() => null), choose = pick(as, () => it.make());
-  const kinds = ['Pages', 'Worksheet', 'Cards'].map((kind) => [kind, button(kind, () => { as.kind = kind; fill(); it.make(); })]);
+  const kinds = ['Pages', singer(tune) !== null && 'Song sheet', 'Worksheet', 'Cards'].filter(Boolean).map((kind) => [kind, button(kind, () => { as.kind = kind; fill(); it.make(); })]);
   const [codeB, answersB] = [['QR code', 'coded'], ['Answers', 'answers']].map(([label, k]) => button(label, () => { as[k] = !as[k]; fill(); it.make(); }));
   const some = bars && choose('Which measures', 'some', [['', 'All of it'], ['yes', 'What’s selected']]);
   const chooseWho = pick(who, () => { fill(); it.make(); });
@@ -78,26 +80,35 @@ export function paper(tune, bars, { v = '', is = '' } = {}) {
   /* Each part that's printed, as somebody reads it. */
   const each = () => (who.v === 'each' ? all.map(({ v }) => ({ v, is: movedFor(tune, v) })) : (SETS[who.is] || [who.is]).map((is) => ({ v: who.v, is })));
   const sizeS = choose('Size', 'size', SIZES), isS = choose('What to fill in', 'is', Object.entries(there).map(([k, says]) => [k, `Fill in: ${says}`]));
+  const chordS = choose('Chords', 'chords', [['all', 'Chords on every verse'], ['first', 'Chords on the first verse'], ['none', 'Just the words']]);
   const forCards = [choose('Measures on a card', 'per', [1, 2, 4].map((k) => [k, `${k} measure${k > 1 ? 's' : ''} a card`])), choose('Cards on a page', 'many', Object.keys(ON_A_PAGE).map((k) => [k, `${k} card${k > 1 ? 's' : ''} a page`])),
     choose('Backs', 'back', [['', 'Blank backs'], ...Object.entries(there).filter(([k]) => k !== 'notes').map(([k, says]) => [k, `Backs: ${says}`])])];
   function fill() {
-    const { kind } = as;
+    const { kind } = as, sung = kind === 'Song sheet';
     for (const [is, b] of kinds) b.setAttribute('aria-pressed', kind === is);
     // Drums are nobody else's to read, and each part is for its own player.
-    forS.hidden = who.v === 'each' || staves(tune).every((s) => s.struck || (who.v !== '' && s.v !== who.v));
+    forS.hidden = sung || who.v === 'each' || staves(tune).every((s) => s.struck || (who.v !== '' && s.v !== who.v));
     forS.value = who.is;
-    if (whose) whose.value = who.v;
+    if (whose) { whose.value = who.v; whose.hidden = sung; }
+    chordS.hidden = !sung || !tune.measures.some((M) => M.chords.length);
     sizeS.hidden = kind === 'Cards';
     isS.hidden = answersB.hidden = kind !== 'Worksheet';
     for (const x of forCards) x.hidden = kind !== 'Cards';
     codeB.setAttribute('aria-pressed', as.coded);
     answersB.setAttribute('aria-pressed', as.answers);
-    codeB.hidden = kind !== 'Pages';
+    codeB.hidden = kind !== 'Pages' && !sung;
     toCode.then((code) => { if (!code) codeB.hidden = true; });
   }
   let named = '';
   async function draw(host, late) {
     const made = [], list = each(), only = as.some ? bars : undefined, size = Number(as.size);
+    if (as.kind === 'Song sheet') {
+      named = '';
+      await songPages(host, only ? excerpt(tune, ...only) : tune, { size, chords: as.chords, code: as.coded ? await link.then((to) => qrCode(`${to}${forPlayer({ v: '', is: '', song: true })}`)).catch(() => null) : null });
+      // What a press on each word does.
+      host.querySelectorAll('[data-of]').forEach((word, k) => { if (k) word.append(drawn('title', {}, word.parentNode.querySelector('[data-of]') === word ? 'Join the line before' : 'Start a line here')); });
+      return;
+    }
     for (const one of list) {
       const whole = one.v === '' && !one.is ? tune : reading(pinned(tune), one);
       named = list.length === 1 && whole.part ? whole.name : '';
@@ -113,7 +124,18 @@ export function paper(tune, bars, { v = '', is = '' } = {}) {
     host.replaceChildren(...made);
   }
   fill();
-  const it = box(draw, () => [tune.title || 'Tune', named].filter(Boolean).join(', '), h('span', {}, kinds.map(([, b]) => b)), some, whose, forS, isS, sizeS, answersB, codeB, forCards);
+  const it = box(draw, () => [tune.title || 'Tune', named].filter(Boolean).join(', '), h('span', {}, kinds.map(([, b]) => b)), some, whose, forS, isS, sizeS, chordS, answersB, codeB, forCards);
+  // A line of the words starts where he says: at the word he presses, or not at the one it does. That goes for every verse, till he presses
+  // the same note's word in another: that one's different, then.
+  const pressed = new Map();
+  it.look.addEventListener('click', (e) => {
+    const { of, row } = e.target.dataset || {};
+    if (of === undefined) return;
+    const [m, i] = of.split(' ').map(Number), b = { of: `${m + (as.some ? bars[0] : 0)} ${i}`, row: Number(row) };
+    turn(b, (pressed.get(b.of) ?? b.row) !== b.row);
+    pressed.set(b.of, b.row);
+    it.make();
+  });
 }
 
 const FEW = 8;                             // a list no longer than this needs no box to look through it

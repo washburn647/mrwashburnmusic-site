@@ -45,8 +45,9 @@
      What else a note can carry (marks.js puts it there): marks: ['staccato', …]; slur: slurred
      into the next one ('s': a new slur starts on it, though another reaches it); slide: it slides
      into the next one, which is another pitch; dyn: 'mf';
-     hair: '<' or '>', louder or softer over it; ly: its syllable in each verse, { t, to? }, to
-     being '-' (the word goes on) or '_' (held over the notes after); grace: pitches before it;
+     hair: '<' or '>', louder or softer over it; ly: its syllable in each verse, { t, to?, nl? }, to
+     being '-' (the word goes on) or '_' (held over the notes after), and nl when a line of the
+     words starts there, in a verse where he has said where they all do (song.js); grace: pitches before it;
      fing: the finger for each pitch, from the lowest ('' where there's none); str: the string he
      put it on, 1 the tab's top line (0 where that's worked out, tab.js).
    A measure's events always fill it exactly, so writing a note takes the place of what was
