@@ -34,7 +34,7 @@ export function arranger(tune, { at, some, v, added, change, say }) {
     ours = music();
   }
   const few = button('', () => suggest(false)), others = button('', () => suggest(true));
-  few.title = 'Shift+K';
+  few.title = 'Suggest chords (Shift+K)';
   const off = button('Take out the chords', () => { const [from, to] = some() || [0, tune.measures.length - 1]; change(() => { for (let m = from; m <= to; m++) tune.measures[m].chords = []; }); });
   return {
     el: h('div', {}, few, others, off, h('div', { class: 'ns-parts' }, Object.entries(PARTS).map(([k, name]) => button(name, () => part(k))))), suggest,

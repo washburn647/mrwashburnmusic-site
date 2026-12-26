@@ -130,6 +130,7 @@ export const REST = RESTS[48];
 /* Two pages, one over the other: a copy. */
 export const TWO = '<path d="M7 2.5h8.5a2 2 0 0 1 2 2V13M4.5 6h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
 export const repeat = (flip) => `<g ${flip ? 'transform="translate(24 0) scale(-1 1)"' : ''}><path d="M3 4h4v24H3zM9.5 4h1.6v24H9.5z"/><circle cx="16" cy="12" r="2.3"/><circle cx="16" cy="20" r="2.3"/></g>`;
+export const FIND = '<path d="M4 10.5a6.5 6.5 0 1 1 13 0a6.5 6.5 0 1 1-13 0M15.4 15.4L21 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
 export const DOUBLE = '<path d="M8.5 4h1.8v24H8.5zM13.7 4h1.8v24h-1.8z"/>';
 /* Play the last measure again: the sign for it in a part. */
 export const SAME = '<path d="M22 4h4L10 28H6z"/><circle cx="9" cy="10" r="2.6"/><circle cx="23" cy="22" r="2.6"/>';

@@ -462,14 +462,40 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-pick p:empty { display: none; }
 /* While a file is held over the page. */
 .ns-dropping main { outline: 3px dashed #35618E; outline-offset: 4px; border-radius: 18px; }
-.ns-help { box-sizing: border-box; width: min(1080px, 100vw - 24px); max-width: none; border: 0; border-radius: 18px; padding: 18px 22px; color: var(--ink); font: inherit; }
-.ns-help::backdrop { background: rgba(47,74,58,.35); }
-.ns-help > div { columns: 3 280px; column-gap: 32px; margin-bottom: 14px; }
-.ns-help dl { break-inside: avoid; margin: 0; }
-.ns-help dl + dl { margin-top: 14px; }
-.ns-help dl > div { display: grid; grid-template-columns: 116px 1fr; gap: 12px; padding: 4px 0; }
-.ns-help dt { font-weight: 600; }
-.ns-help dd { margin: 0; }
+/* The box that finds a tool (tools.js), and under it the ones it finds, or the keys. */
+.ns-finder { box-sizing: border-box; width: min(1080px, 100vw - 24px); max-width: none; height: calc(var(--tall) - 24px); max-height: none; margin: calc(var(--down) + 12px) auto 0; border: 0; padding: 0; color: var(--ink); font: inherit; background: none; pointer-events: none; }
+.ns-finder[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ns-finder > * { pointer-events: auto; }
+.ns-finder::backdrop { background: rgba(47,74,58,.35); }
+.ns-findbox { position: relative; flex: none; width: min(620px, 100%); }
+.ns-findbox .find { box-sizing: border-box; width: 100%; min-height: 54px; margin: 0; padding: 10px 56px 10px 20px; border: 0; border-radius: 18px; font: inherit; font-size: 19px; color: inherit; background: #fff; outline: none; }
+.ns-findbox .find::-webkit-search-cancel-button { display: none; }
+.ns-findbox .ns-x { position: absolute; top: 7px; right: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: transparent; box-shadow: none; font-size: 22px; line-height: 1; }
+.ns-findin { box-sizing: border-box; min-height: 0; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; background: #fff; }
+.ns-findin:has(> ul:not([hidden])) { width: min(620px, 100%); }
+.ns-findin ul { list-style: none; margin: 0; padding: 6px; }
+.ns-findin li { display: grid; grid-template-columns: 40px auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px; min-height: 44px; padding: 0 12px 0 4px; border-radius: 12px; scroll-margin: 6px; }
+.ns-findin li[role="option"] { cursor: pointer; }
+.ns-findin li[aria-selected="true"] { background: #EFE8D6; }
+.ns-findin li[aria-disabled="true"] { opacity: .4; cursor: default; }
+.ns-findin .pic { display: grid; place-items: center; height: 34px; border-radius: 9px; font-weight: 600; }
+.ns-findin .on .pic { background: #CFE0F2; }
+.ns-findin .pic svg { display: block; height: 24px; max-width: 30px; fill: currentColor; overflow: visible; }
+.ns-findin strong { font-weight: 600; }
+.ns-findin li > span:not(.pic) { grid-column: 3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.ns-findin small { grid-column: 4; font-size: 15px; color: var(--soft); }
+.ns-findin kbd { grid-column: 5; min-width: 26px; box-sizing: border-box; padding: 2px 7px; border-radius: 7px; font: inherit; font-size: 15px; text-align: center; white-space: nowrap; background: #F6F1E4; }
+.ns-findin [aria-selected="true"] kbd { background: #fff; }
+.ns-findin .of { min-height: 34px; padding: 6px 8px 0; font-weight: 600; color: var(--soft); }
+.ns-findin .none { display: block; padding: 11px 14px; }
+.ns-keylist { columns: 3 280px; column-gap: 32px; padding: 18px 22px; }
+.ns-keylist dl { margin: 0; }
+.ns-keylist dl + dl { margin-top: 14px; }
+.ns-keylist dl > div { break-inside: avoid; display: grid; grid-template-columns: 116px 1fr; gap: 12px; padding: 4px 0; }
+.ns-keylist dt { font-weight: 600; }
+.ns-keylist dd { margin: 0; }
+.ns-findb { display: inline-flex; align-items: center; gap: 7px; }
+.ns-findb svg { display: block; width: 21px; height: 21px; }
 /* Its printed pages (print.js), off to the side until then. */
 .ns-print { position: absolute; left: -9999px; top: 0; }
 @media print {
@@ -481,7 +507,7 @@ body:has(> .ns-stage) { overflow: hidden; }
   .ns-print div:last-child { break-after: auto; }
   .ns-print div > svg { display: block; width: 100%; height: auto; }
 }
-@media (max-width: 900px) { .ns-title { font-size: 22px; } .ns-word { display: none; } }
+@media (max-width: 900px) { .ns-title { flex-basis: 140px; font-size: 22px; } .ns-word { display: none; } }
 /* On a phone each row of tools is one line that slides along, and its menu opens over the rest. */
 @media (max-width: 560px) {
   .ns-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }

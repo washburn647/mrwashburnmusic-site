@@ -53,6 +53,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
+- `tools.js`: the box that finds any tool by its name, and the keys. `called.js`: what else people call each one, and which some
+  typing means.
 - `box.js`: the box that chords, words, fingers and frets are typed in, over the music, and the ones for another clef, key, time
   signature or tempo. `piano.js`: the keys along the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
   and whole rhythms, a drum set's drums, or the few notes of an activity.
@@ -90,6 +92,21 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
   `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
+
+## Finding a tool
+
+**Find a tool** (`?`) finds anything in the editor by its name, or by what it's called in other programs and countries:
+"pickup", "anacrusis" or "upbeat"; "hairpin"; "3/4"; "violin". Enter does it. It says each one's key, so the next time that's
+quicker, and where its button is. "Measure 12", or only 12, goes there, "go to B" to a section, and "tempo 96" sets it. A list
+(Key, Pickup, Tab) has what there is to choose in it. Small words and a wrong letter or two don't matter ("how do I add a slur",
+"cresendo"). Till something's typed it has all the keys; or on a tablet with no keyboard, all the tools, by where they are.
+
+- **It takes them from the page** (`gather` in `tools.js`): every button, list, box and menu in the editor's rows, as it is
+  then. So a new one is in it by itself. One whose button says too little without its menu (Split) has its whole name in
+  `data-tool`; what has no button is in `unseen`, in `editor.js`.
+- **Other names are in `ALSO`** (`called.js`), as they'd be written, since the one that was typed is shown. A test checks that
+  each is for a tool there is, and that every tool comes first for its own name.
+- One of the tools in a row that's put away is done without it coming out. A menu opens, with More if that's what it takes.
 
 ## Keys
 

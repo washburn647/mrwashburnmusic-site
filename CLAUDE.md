@@ -307,6 +307,8 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
 - Wait for me hears them play (`ear.js`, through `musician-maker/mic.js`) under the echo videos' mic rules: measured in
   memory only, never recorded, kept or sent (`tests/notation-mic.test.mjs` checks its code too).
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
+- Find a tool (`?`) gets the editor's tools from its own buttons. A new one gets the names other programs give it in `ALSO`
+  (`called.js`).
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).
   A tool that takes them keeps `from` with the music, through its `clean.js`.
