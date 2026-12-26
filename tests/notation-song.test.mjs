@@ -33,6 +33,18 @@ K:C
 C3C3|C2DE3|E2DE2F|G6|ccc GGG|EEE CCC|G2FE2D|C6|]
 w: Row, row, row your boat, Gen-tly down the stream. Mer-ri-ly, mer-ri-ly, mer-ri-ly, mer-ri-ly, Life is but a dream.
 `;
+/* Words that are held where another verse has some, up to a chorus that has two endings and is only written once. */
+const JINGLE = `X:1
+T:Jingle Bells
+M:4/4
+L:1/4
+K:G
+D/|DBAG|D3D/D/|DBAG|E3E|EcBA|F3F|ddcA|B3D|DBAG|D3D|DBAG|E3E|EcBA|dddd|edcA|G2d2||
+w: * Dash-ing through the snow in a one-horse o-pen sleigh,_ O'er the fields we go,_ laugh-ing all the way._ Bells on bob-tail ring,_ mak-ing spi-rits bright, what fun it is to ride and sing a sleigh-ing song to-night!_
+w: A day or two a-go, I_ thought I'd take a ride, and soon Miss Fan-nie Bright was seat-ed by my side. The horse was lean and lank, mis-for-tune seemed his lot, he got in-to a drift-ed bank and then we got up-sot._
+[P:Chorus]|:BBB2|BBB2|BdG>A|B4|cccc|cBBB/B/|1 BAAB|A2d2:|2 ddcA|G4|]
+w: jin-gle bells, jin-gle bells, jin-gle all the way! Oh, what fun it is to ride in a one-horse o-pen sleigh! Hey! one-horse o-pen sleigh!
+`;
 const tuneOf = (abc) => fromABC(abc).tune;
 /* A song as text: what each part's called and its verse's number, and its lines, with each chord before its syllable. */
 const said = (tune, chords = false) => song(tune).parts.map((p) => `${[p.name, p.verse].filter(Boolean).join(' ')}: ${p.lines.map((l) => l.map((b) => `${chords && b.chord ? `[${b.chord}]` : ''}${b.t}${b.on ? (b.hyphen ? '-' : '') : ' '}`).join('').trim()).join(' / ')}`);
@@ -77,6 +89,10 @@ w: Twin-kle, twin-kle, lit-tle star, How I won-der what you are! Up a-bove the w
 `);
   assert.deepEqual(said(back).join(' ').replaceAll(': ', '').replaceAll(' / ', ' '), 'Twinkle, twinkle, little star, How I wonder what you are! Up above the world so high, Like a diamond in the sky, Twinkle, twinkle, little star, How I wonder what you are!');
   assert.ok(song(back).parts.every((p) => !p.verse && !p.chorus));
+  // Each verse has the chorus after it, though its last word is held, and both times through that.
+  const chorus = ['Chorus: jingle bells, jingle bells, / jingle all the way! / Oh, what fun it is to ride / in a one-horse open sleigh! Hey!', ': jingle bells, jingle bells, / jingle all the way! / Oh, what fun it is to ride / in a one-horse open sleigh!'];
+  assert.deepEqual(said(tuneOf(JINGLE)), ['1: Dashing through the snow / in a one-horse open sleigh, / O\'er the fields we go, / laughing all the way. / Bells on bobtail ring, / making spirits bright, / what fun it is to ride and sing / a sleighing song tonight!', ...chorus,
+    '2: A day or two ago, / I thought I\'d take a ride, / and soon Miss Fannie Bright / was seated by my side. / The horse was lean and lank, / misfortune seemed his lot, / he got into a drifted bank / and then we got upsot.', ...chorus]);
 });
 
 test('a word has only the hyphens it’s written with', () => {

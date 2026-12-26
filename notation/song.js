@@ -5,6 +5,8 @@
 import { cap, chordOn, count, cut, every, evOf, full, isRest, keyAt, lastUsed, line, midi, modeAt, pace, phase, resize, settle, tempoAt, timeAt } from './tune.js';
 import { order } from './form.js';
 
+const CHORUS = 8;                            // how many syllables every verse shares, at least, for them to be a chorus
+
 /** The line of music whose words these are: the first with about as many as any, or null when there are none. */
 export function singer(tune) {
   const many = Array.from({ length: count(tune) }, (_, v) => tune.measures.reduce((n, M) => n + evOf(M, v).filter((e) => e.ly?.some(Boolean)).length, 0)), most = Math.max(...many);
@@ -14,17 +16,21 @@ export function singer(tune) {
 /* ---- As it's sung ---- */
 
 /* The notes with words under them: [{ e, m, i, end, rows: the verses that have their own there }]. One that has none for a
-   few notes is sung there as the others are, as in a chorus; for a note or two, it's only held. */
+   few notes is sung there as the others are, as in a chorus; for a note or two, or a few more when it says so, it's only held. */
 function noted(L) {
   const list = L.measures.flatMap((M, m) => M.ev.flatMap((e, i) => (e.ly?.some(Boolean) ? { e, m, i, end: M.end, rows: [] } : [])));
+  /* Whether a new part of the tune begins with one of them. */
+  const fresh = (k) => list[k - 1] && L.measures.slice(list[k - 1].m, list[k].m + 1).some((M, j, all) => (j && (M.sec || M.rs)) || (j < all.length - 1 && (M.dbl || M.re)));
   for (let r = 0; r < Math.max(0, ...list.map(({ e }) => e.ly.length)); r++) {
     for (let a = 0, b; a < list.length; a = b) {
       b = a + 1;
       if (list[a].e.ly[r]) { list[a].rows.push(r); continue; }
       const { end } = list[a], held = list[a - 1]?.e.ly[r]?.to;
       while (list[b] && !list[b].e.ly[r] && list[b].end === end) b++;
-      const all = end && list[a - 1]?.end !== end && list[b]?.end !== end;       // of an ending
-      if (!all && (held || b - a < (b < list.length ? 3 : 2))) for (const x of list.slice(a, b)) x.rows.push(r);
+      if (end && list[a - 1]?.end !== end && list[b]?.end !== end) continue;       // all of an ending
+      // The last word of a verse can be held, but not all through the chorus.
+      const some = b - a < (held ? CHORUS : b < list.length ? 3 : 2) ? b - a : held ? Math.max(0, [0, 1, 2, 3].findIndex((k) => fresh(a + k))) : 0;
+      for (const x of list.slice(a, a + some)) x.rows.push(r);
     }
   }
   return list;
@@ -135,15 +141,16 @@ const wordOf = (w) => w.syl.map((s) => s.t).join('');
 /* What a word is like at its start: 1 with a capital, 0 without, and -1 for one that always has it. And what comes before it: a
    full stop or the like (2), a comma (1), or nothing. */
 const capital = (w) => { const t = bare(wordOf(w)); return /^(I|I['’]\p{L}+|O)$/u.test(t) ? -1 : /^\p{Lu}/u.test(t) ? 1 : 0; };
-/* Words that a line doesn't end with, since they go with what's next, in English, German, Spanish, French, Italian and Latin. */
+/* Words that a line doesn't end with, since they go with what's next, in English, German, Spanish, French, Italian and Latin; as does an “Oh,”. */
 const LEANS = ["the a an and of to with my your our their its from at by for or nor but into than as if because every ev'ry upon when while",
   'der die das den dem des und in im am vom von zum zur für eine einen einem einer eines meine meinen meinem deine deinen deinem seine seinen seinem wenn weil dass daß ob als',
   'el la los las un una de del y e o en con por para que mi tu su al sin si como se', 'le la les un une des de du et ou en dans avec pour par que qui mon ma mes ton ta tes ses au aux je tu il se sur sous',
   'il lo la gli le un uno una di a da in con su per tra fra e o che mi ti si del della nel', 'et in de cum ad per ex ab non qui quae quod'].map((x) => new Set(x.split(' ')));
+const JOINS = /^(and|but|when|while|till|und|et|e|y)$/;            // what often begins the second half of something
 const stopped = (w) => (/[.!?;:…]["”’')]*$/.test(wordOf(w)) ? 2 : /[,–—-]["”’')]*$/.test(wordOf(w)) ? 1 : 0);
 
 /* How much each thing counts, found by trying it on hymns and songs whose lines are known. */
-const W = { long: 1, rest: 2.7, breath: 1.65, bar: 0.6, off: 0.35, each: 1.3, even: 1.1, many: 1.55, comma: 2.6, stop: 3.3, cap: 1.1, punct: 0.8, short: 1.4, most: 6, prior: 2.5, echo: 0.5, verse: 0.55, lean: 1.7, must: 4, said: 9, like: 2 };
+const W = { long: 1, rest: 2.7, breath: 1.65, bar: 0.6, off: 0.35, each: 1.3, even: 1.1, many: 1.55, comma: 2.6, stop: 3.3, cap: 1.1, punct: 0.8, short: 1.4, most: 6, prior: 2.5, echo: 0.5, verse: 0.55, lean: 1.7, joins: 0.4, must: 4, said: 9, like: 2 };
 const FIRST = { cap: [0.35, 0.65], punct: [0.4, 0.3, 0.3] };        // how lines begin, and end, before this song's own have said
 const SHORT = [0, 3, 1.8, 1, 0.35], LONGEST = 30;                    // what's wrong with a line of so few syllables; and the most there can be
 
@@ -159,7 +166,7 @@ function linesIn(words, must) {
   const heard = words.map((w, k) => {
     if (!k) return 0;
     const p = words[k - 1], off = Math.abs(((w.where - where + 1.5) % 1) - 0.5);
-    return W.long * Math.max(-1, Math.min(2, Math.log2((w.from - p.last) / usual))) + (p.rest ? W.rest * Math.min(1, 4 * p.rest / w.bar) : 0) + (p.breath ? W.breath : 0) + (off < 0.01 ? W.bar : off > 0.49 ? 0 : -W.off * (off < 0.27 ? 0.4 : 1)) + (one.has(k) ? W.must : 0) - (leans(k - 1) && !ends[k] ? W.lean : 0)
+    return W.long * Math.max(-1, Math.min(2, Math.log2((w.from - p.last) / usual))) + (p.rest ? W.rest * Math.min(1, 4 * p.rest / w.bar) : 0) + (p.breath ? W.breath : 0) + (off < 0.01 ? W.bar : off > 0.49 ? 0 : -W.off * (off < 0.27 ? 0.4 : 1)) + (one.has(k) ? W.must : 0) - (/^oh?$/.test(low[k - 1]) || (leans(k - 1) && !ends[k]) ? W.lean : 0) + (JOINS.test(low[k]) ? W.joins : 0)
       + (said[k] ? W.said * said[k] : told.has(w.syl[0].of) ? W.like * (there.has(w.syl[0].of) ? 1 : -1) : 0);
   });
   const sum = [0];
@@ -209,7 +216,6 @@ function linesIn(words, must) {
 
 /* ---- Verses and choruses ---- */
 
-const CHORUS = 8;                            // how many syllables every verse shares, at least, for them to be a chorus
 /* Whether each word is in a chorus: one of a good many together that every verse has, next to a good many that only one does. */
 function choruses(words) {
   const runs = [];
