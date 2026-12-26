@@ -1,11 +1,12 @@
-/* A tune, or some of its measures, as an MP3: what Play plays (play.js), made by LAME
+/* A tune, or some of it, as an MP3: what Play plays (play.js), made by LAME
    (assets/vendor/lame) in a worker (mp3-worker.js). Nothing leaves the device. */
 import { render, lasts } from './play.js';
 import { excerpt } from './tune.js';
 
-const some = (tune, [from, to] = []) => (from === undefined ? tune : excerpt(tune, from, to));
-/** How long a tune is, in seconds, or measures from to to of it, once through at full speed. */
-export const seconds = (tune, bars) => lasts(some(tune, bars));
+/* What's in one: all of a tune, its measures bars, [from, to], by themselves; or from one place in it to another, as play.js plays them. */
+const some = (tune, bars) => (typeof bars?.[0] === 'number' ? [excerpt(tune, ...bars)] : [tune, bars]);
+/** How long that is, in seconds, once through at full speed. */
+export const seconds = (tune, bars) => lasts(...some(tune, bars));
 
 /* What a music app shows for it, at the front of the file (ID3v2.3). */
 function tag(list) {
@@ -24,10 +25,9 @@ function tag(list) {
   return size ? [new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, seven(3), seven(2), seven(1), seven(0)]), ...frames] : [];
 }
 
-/** Makes one: of the measures bars, [from, to], or all of it. how: { speed, click, count, times }, and on:
-    { progress(part), signal }, are play.js's render's. Returns a Blob. */
+/** Makes one. how: { speed, click, count, times }, and on: { progress(part), signal }, are play.js's render's. Returns a Blob. */
 export async function mp3(tune, bars, how = {}, { progress = () => {}, signal } = {}) {
-  const { samples, rate } = await render(some(tune, bars), how, { progress: (part) => progress(part / 4), signal });
+  const [its, places] = some(tune, bars), { samples, rate } = await render(its, { ...how, bars: places }, { progress: (part) => progress(part / 4), signal });
   const worker = new Worker(new URL('./mp3-worker.js', import.meta.url));
   try {
     const made = await new Promise((yes, no) => {

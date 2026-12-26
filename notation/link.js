@@ -18,7 +18,8 @@
        l: [a line of music: { c: clef, n: name, j: joined to the one above, v: 2 (a second voice),
          i: sound, g: how loud, r: rhythm, p: pitches, w: [each verse's words], f: fingers, t: its tab
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
-         are under it ('recorder'), s: strings,
+         are under it ('recorder'), s: strings, b: how many syllables are on each line of the words, in each
+         verse where that's been said ('7 6 7 6'),
          o: 1 when only its rhythm is shown, h: what that's tapped on, u: the clefs it changes to [[measure, ticks, clef]] }] }
    b: each measure's own things, between commas: '[' ']' repeats (']x3' one that's played three times), '1' '2'
    endings ('123' one for the first three times), 'c' the second
@@ -34,7 +35,7 @@
    After it there can be who it's opened for (forPlayer).
    A link has to open for as long as someone has it: what's here can be added to, never changed. */
 import { VALUES, MODES, CLEFS, MOST_BELOW, PER, cap, count, every, evOf, full, headOf, isRest, keyAt, modeAt, keyAlter, lastUsed, chordOf, putTexts, putTimed, settle, tidy, line, onDrums, within, midi, groupStarts, grouped, canGroup, unitOf } from './tune.js';
-import { MARKS, DYNAMICS } from './marks.js';
+import { MARKS, DYNAMICS, lineEnds } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, staves, staffOf } from './staves.js';
 import { MOST_ASK } from './task.js';
@@ -61,6 +62,12 @@ const KEEP = { b: 'bars', r: 'rhythm' }, HEAR = { a: 'all', n: 'notes', r: 'rhyt
 const HOW = { r: 'right', h: 'rhythm', n: 'notes', x: '', _: 'none', '.': null };
 const carries = (e) => Object.keys(CARRY).filter((c) => { const [key, value] = CARRY[c]; return key === 'marks' ? e.marks?.includes(value) : e[key] === value; }).join('');
 
+/* How many syllables are on each line of the words, in each verse where that's been said, or nothing. */
+function linesOf(sung) {
+  const ends = lineEnds(sung), out = [];
+  for (const e of sung) e.ly?.forEach((w, k) => { if (!w) return; const x = out[k] ||= { n: 0, all: [] }; x.n++; if (ends.has(w)) { x.all.push(x.n); x.n = 0; } });
+  return ends.size ? Array.from(out, (x) => x?.all.join(' ') || '') : undefined;
+}
 const trimmed = (list, by) => list.join(by).replace(new RegExp(`${by}+$`), '');
 const some = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== false));
 
@@ -80,6 +87,7 @@ export function toText(tune, task) {
       r: ev.map((e) => `${groupStarts(e) ? `(${e.tup === 's' ? '' : e.tup}` : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
+      b: linesOf(sung),
       f: trimmed(sung.map((e) => (e.fing || []).join('&')), ' '),
       // A second voice's strings are for the tab of the staff it's on.
       t: about.tab ? sayTab(about.tab) : about.holes, s: strung(headOf(tune, v)) ? trimmed(sung.map((e) => (e.str || []).join('&')), ' ') : undefined,
@@ -233,6 +241,12 @@ export function fromText(text) {
         e.ly[k] = { t, ...(to ? { to } : {}) };
       });
     });
+    if (l.b !== undefined && (!Array.isArray(l.b) || l.b.length > 8)) no();
+    l.b?.forEach((said, k) => {
+      const list = line.sung.flatMap((e) => e.ly?.[k] || []);
+      let at = 0;
+      for (const n of pieces(said, ' ')) { (list[at] || no()).nl = true; at += whole(Number(n), 1, MOST_BARS * 10); }
+    });
     pieces(l.f, ' ').forEach((list, i) => { if (list) (line.sung[i] || no()).fing = pieces(list, '&').map((x) => words(x, 3)); });
     // On an instrument this page doesn't know, there's nothing to be on.
     const head = headOf(tune, v), on = head ? tune.lines[head - 1] : tune;
@@ -290,10 +304,10 @@ export async function unpack(packed) {
 }
 
 /** What goes after a tune's text for a link that opens it as somebody reads it, as readers.js has that: what it's for (is),
-    and the first line of whose part it is (v); and what's out to play along on (along.js). */
-export const forPlayer = ({ v, is, on }) => (is ? `&for=${is}` : '') + (v === '' ? '' : `&part=${v}`) + (on ? `&on=${on}` : '');
-/** What's after a link's #t= as the tune's text, and who it's for: [packed, { v, is, on }]. */
+    and the first line of whose part it is (v); what's out to play along on (along.js); and whether it's the song sheet (songsheet.js). */
+export const forPlayer = ({ v, is, on, song }) => (is ? `&for=${is}` : '') + (v === '' ? '' : `&part=${v}`) + (on ? `&on=${on}` : '') + (song ? '&song=1' : '');
+/** What's after a link's #t= as the tune's text, and who it's for: [packed, { v, is, on, song }]. */
 export function split(text) {
   const [packed, ...more] = text.split('&'), has = new URLSearchParams(more.join('&'));
-  return [packed, { is: has.get('for') || '', v: has.has('part') ? Number(has.get('part')) : '', ...(has.get('on') ? { on: has.get('on') } : {}) }];
+  return [packed, { is: has.get('for') || '', v: has.has('part') ? Number(has.get('part')) : '', ...(has.get('on') ? { on: has.get('on') } : {}), ...(has.get('song') ? { song: true } : {}) }];
 }

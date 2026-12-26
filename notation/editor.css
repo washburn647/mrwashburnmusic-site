@@ -28,6 +28,8 @@
 .ns-chords { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 12px 14px 0; border-radius: 18px 18px 0 0; background: #fff; color: #000; }
 .ns-chords:not([hidden]) + .ns-sheet { border-radius: 0 0 18px 18px; }
 .ns-chords p { margin: 0 10px 0 6px; font: 17px "Times New Roman", Times, serif; }
+.ns-sung .ns-chords { justify-content: center; }
+.ns-words g { transition: opacity .2s; }
 .ns-chords svg { display: block; fill: currentColor; }
 .ns-chords > button { padding: 5px 4px; border-radius: 10px; background: none; box-shadow: none; color: inherit; }
 .ns-chords > button.on { background: #CFE0F2; }
@@ -45,6 +47,7 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 /* The tools would cover the line being typed. */
 .ns:has(textarea.ns-under:focus) .ns-foot { position: static; }
 .ns-band, .ns-line, .ns-now, .ns-voice, .ns-ghost, .ns-quick, .ns-marks, .ns-marks div { position: absolute; margin: 10px 0 0 10px; pointer-events: none; }
+.ns-marks { top: 0; left: 0; }
 .ns-marks div { margin: 0; background: #CFE0F2; border-radius: 8px; }
 /* What stays as it is in an activity. */
 .ns-stays div { background: #ECE8DC; }
@@ -242,6 +245,8 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-view .ns-tools > span .ns-rate { min-width: 76px; }
 /* As a step of a lesson (courses/steps.js). */
 .ns-step { min-height: 0; }
+.ns-step .ns-tools { column-gap: 6px; }
+.ns-step .ns-tools .ns-play { min-width: 104px; }
 .ns-step .ns-head { margin: 0; }
 
 /* What they play along on (along.js): what sounds, and a ring on what comes next. */
@@ -325,6 +330,7 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-big :is(.ns-tools, .ns-along-by) :is(button, summary):is(:hover, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
 .ns-big .ns-menu > div { background: #fff; }
 .ns-covers div { position: absolute; margin: 10px 0 0 10px; border-radius: 12px; background: #E6DDC8; }
+.ns-covers .on { background: #DEC182; }
 .ns-big h1.covered { color: transparent; background: #E6DDC8; }
 .ns-big .ns-sheet:has(+ .ns-foot .ns-covering [aria-pressed="true"]) { cursor: pointer; }
 /* Nobody has a projector on a phone. */
@@ -363,9 +369,11 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-pages svg { display: block; width: 100%; height: auto; background: #fff; border-radius: 3px; box-shadow: 0 1px 4px rgba(47,74,58,.25); }
 .ns-pages svg + svg { margin-top: 14px; }
 .ns-pages svg svg { background: none; border-radius: 0; box-shadow: none; }
+.ns-pages [data-of] { cursor: pointer; }
+.ns-pages [data-of]:hover { fill: #1F6FB2; }
 .ns-pages.wait { opacity: .5; }
 .ns-printing .ns-share-by { width: 250px; }
-.ns-printing .ns-share-by > span { display: flex; gap: 6px; }
+.ns-printing .ns-share-by > span { display: flex; flex-wrap: wrap; gap: 6px; }
 .ns-printing .ns-share-by > span button { flex: 1 0 auto; padding: 0 9px; }
 .ns-printing .ns-share-by select { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; color: inherit; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .ns-printing .ns-share-by [hidden] { display: none; }
@@ -494,8 +502,9 @@ body:has(> .ns-stage) { overflow: hidden; }
   .ns.few .ns-ears button { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
   .ns.few .ns-set .ns-menu:has(> .ns-look) { display: none; }
   /* A shared tune's: Play and how fast, and the rest under them. */
-  .ns-view .ns-tools { flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
-  .ns-view .ns-tools > :not(span) { flex: 1 1 auto; }
+  .ns-view .ns-tools { flex-wrap: wrap; gap: 8px 6px; margin: 0; padding: 0; overflow: visible; }
+  .ns-view .ns-tools > :not(span) { flex: 1 1 auto; min-width: 0; }
+  .ns-view .ns-tools > button, .ns-view .ns-tools summary { min-width: 0; padding: 0 5px; font-size: 15px; }
   .ns-view .ns-tools .ns-play { flex: 1 0 calc(100% - 196px); min-width: 0; }
   .ns-view .ns-tools summary { box-sizing: border-box; width: 100%; }
 }

@@ -230,14 +230,21 @@ function clefOf(keys, sound) {
 
 /* ---- The words ---- */
 
-/* The syllables there are to sing: [{ t, ly }]. A word goes on when there's a hyphen, or no space where others have one. */
+/* The syllables there are to sing: [{ t, ly }]. A word goes on when there's a hyphen, or no space where others have one. A line of them
+   starts with a slash, as karaoke files have it, or after a line break. */
 function sung(tracks) {
   const lyrics = tracks.flatMap((x) => x.words.filter((w) => !w.said)), list = lyrics.length ? lyrics : tracks.filter((x) => /words|lyric/i.test(x.name)).flatMap((x) => x.words.filter((w) => !w.text.startsWith('@')));
   const spaced = list.some(({ text }) => /^[\\/\s]|\s$/.test(text));
-  return list.map(({ t, text }, k) => {
+  let broken = false;
+  const out = list.map(({ t, text }, k) => {
     const said = text.replace(/^[\\/]/, '').trim(), next = list[k + 1]?.text, on = /[^-]-$/.test(said) || (spaced && next && !/\s$/.test(text) && !/^[\\/\s]/.test(next));
-    return { t, ly: { t: said.replace(/([^-])-$/, '$1'), ...(on ? { to: '-' } : {}) } };
+    broken ||= /^[\\/\r\n]/.test(text);
+    const ly = { t: said.replace(/([^-])-$/, '$1'), ...(on ? { to: '-' } : {}), ...(broken ? { nl: true } : {}) };
+    broken = /[\r\n]$/.test(text) || (broken && !said);
+    return { t, ly };
   }).filter(({ ly }) => ly.t && ly.t !== '-');
+  if (out.some(({ ly }) => ly.nl)) out[0].ly.nl = true;
+  return out;
 }
 
 /* ---- A tune ---- */

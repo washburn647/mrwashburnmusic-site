@@ -134,27 +134,42 @@ export function sung(tune, pos, by = 1) {
 export const singing = (tune, pos) => (struck(tune, pos) ? pos : (isRest(at(tune, pos)) && sung(tune, pos)) || sung(tune, pos, -1));
 /** The syllable on a note in a verse (from 0): its words, with what joins it to the next. */
 export const wordAt = (tune, pos, verse) => at(tune, pos).ly?.[verse] || null;
-/** Puts one there, or takes it off (''). to: '-' when the word goes on, '_' when it's held. */
-export function word(tune, pos, verse, text, to) {
+/** Puts one there, or takes it off (''). to: '-' when the word goes on, '_' when it's held; nl: a line of them starts there, as the one that was there did. */
+export function word(tune, pos, verse, text, to, nl = wordAt(tune, pos, verse)?.nl) {
   const e = at(tune, pos), list = [...(e.ly || [])], t = text.trim();
   while (list.length < verse) list.push(null);
-  list[verse] = t ? { t, ...(to ? { to } : {}) } : null;
+  list[verse] = t ? { t, ...(to ? { to } : {}), ...(nl ? { nl } : {}) } : null;
   while (list.length && !list.at(-1)) list.pop();
   set(e, 'ly', list);
 }
-/** Several words at once, a syllable to a note from pos on ("Oh Su-san-na"). Returns the note after
+/** Several words at once, a syllable to a note from pos on ("Oh Su-san-na"), in lines if there's more than one. Returns the note after
     them, or null at the tune's end. */
 export function words(tune, pos, verse, text) {
-  for (const w of text.trim().split(/\s+/)) {
-    const parts = w.split('-').filter(Boolean);
-    for (const [k, t] of parts.entries()) {
-      if (!pos) return null;
-      const held = t.endsWith('_');
-      word(tune, pos, verse, t.replace(/_+$/, ''), k < parts.length - 1 ? '-' : held ? '_' : undefined);
-      pos = sung(tune, pos);
+  const lines = text.trim().split(/\s*\n\s*/);
+  for (const said of lines) {
+    for (const [j, w] of said.split(/\s+/).entries()) {
+      const parts = w.split('-').filter(Boolean);
+      for (const [k, t] of parts.entries()) {
+        if (!pos) return null;
+        const held = t.endsWith('_');
+        word(tune, pos, verse, t.replace(/_+$/, ''), k < parts.length - 1 ? '-' : held ? '_' : undefined, lines.length > 1 ? !j && !k : undefined);
+        pos = sung(tune, pos);
+      }
     }
   }
   return pos;
+}
+/** Where lines of words end, in the verses of some events where he has said where they start: a Set of their last syllables; and
+    the other way round, from a file, which only says that (ends). */
+export function lineEnds(events) {
+  const out = new Set(), last = [], told = [];
+  for (const e of events) e.ly?.forEach((w, k) => { if (!w) return; if (w.nl) { if (last[k]) out.add(last[k]); told[k] = true; } last[k] = w; });
+  last.forEach((w, k) => { if (told[k]) out.add(w); });
+  return out;
+}
+export function lineStarts(events) {
+  const last = [], told = new Set(events.flatMap((e) => (e.ly || []).flatMap((w, k) => (w?.ends ? k : []))));
+  for (const e of events) e.ly?.forEach((w, k) => { if (!w) return; if (told.has(k) && (!last[k] || last[k].ends)) w.nl = true; last[k] = { ends: w.ends }; delete w.ends; });
 }
 /** How many verses there are. */
 export const verses = (tune) => Math.max(0, ...tune.measures.flatMap((M) => M.ev.map((e) => e.ly?.length || 0)));

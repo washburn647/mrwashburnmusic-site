@@ -1,7 +1,7 @@
 /* A MusicXML file as a tune (tune.js): ours, or another program's. xml.js writes them. */
-import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, apart, putTexts, putTimed, settle, starts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
+import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, midi, full, cap, count, crooked, ownTime, timeAt, keyAt, modeAt, pace, isRest, silent, beatOf, chordOf, valueOf, tidy, carried, evOf, every, shift, apart, putTexts, putTimed, settle, starts, drumNear, MOST_TIMES, canGroup, grouped, unitOf, written as long } from './tune.js';
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
-import { MARKS, DYNAMICS, marksFrom } from './marks.js';
+import { MARKS, DYNAMICS, marksFrom, lineStarts } from './marks.js';
 import { NAMES } from './names.js';
 import { MOST, usualSound } from './staves.js';
 import { TABS, tabLike, strings, putOn } from './tab.js';
@@ -35,7 +35,7 @@ function written(x) {
     const v = Math.max(0, Math.min(7, (parseInt(w.getAttribute('number'), 10) || 1) - 1));
     const t = [...w.children].filter((y) => /^(text|elision)$/.test(y.nodeName)).map((y) => y.textContent || ' ').join('').trim();
     while (ly.length < v) ly.push(null);
-    ly[v] = t ? { t, ...(/begin|middle/.test(text(w, 'syllabic')) ? { to: '-' } : kid(w, 'extend') ? { to: '_' } : {}) } : null;
+    ly[v] = t ? { t, ...(/begin|middle/.test(text(w, 'syllabic')) ? { to: '-' } : kid(w, 'extend') ? { to: '_' } : {}), ...(kid(w, 'end-line') || kid(w, 'end-paragraph') ? { ends: true } : {}) } : null;
   }
   while (ly.length && !ly.at(-1)) ly.pop();
   if (ly.length) e.ly = ly;
@@ -531,6 +531,8 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
   if (tune.measures.some((M) => M.clefs)) settle(tune);
 
   staves.forEach(({ tab, on, up }, k) => { if (tab) putOn(tune, heads[k], (m, t, key) => on.get(`${m}:${t}:${key - (up ? 12 : 0)}`)?.[0]); });
+
+  for (let k = 0; k < count(tune); k++) lineStarts(tune.measures.flatMap((M) => evOf(M, k)));
 
   // Of two codas with nothing that says to go to one, the first is where to go from.
   const codas = [...tune.measures.keys()].filter((m) => tune.measures[m].sign === 'coda'), M = tune.measures[codas[0]];

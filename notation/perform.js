@@ -113,7 +113,9 @@ function within(all, [a, b], from) {
     measure) }], chords: [{ t, name }], beats: [{ t, strong }], length }, in quarter notes (as long as
     the tune's first tempo has them) from the start of measure `from`, to the last one that has any
     music; or just the stretch only: [a, b] of one line (tune is that line then), once, without the
-    chords; or no further than the measures bars, [first, last]. Tied notes are one; gate is how much
+    chords; or no further than the measures bars, [first, last]. from and bars can be places in the music, too, { m, at },
+    as lines of words begin and end (songsheet.js): bars is [first, the place that's gone back from, where the line of
+    music stops if that's sooner]. Tied notes are one; gate is how much
     of its length a note sounds for, and vol how loud it is (1 as usual). One that slides has bend, [[t from its start, by
     how many half steps]], and one that's slid or slurred into is soft, not struck again; but on a piano and the like, a
     slide is a run of quick notes. One that gets louder or softer while it's held has swell, [[t from its start, how many
@@ -121,10 +123,19 @@ function within(all, [a, b], from) {
     how many seconds after t they are, instead of a line; and an open hi-hat's has ring, how long till
     the hi-hat's played again. All of it's a round, if the tune is (round.js). */
 export function performance(tune, from = 0, only = null, bars = null) {
+  if (typeof from === 'object') return tune.round && !bars ? performance(tune, from.m) : some(tune, from, bars || []);
   if (!tune.round || only || bars) return once(tune, from, only, bars);
   // Nothing's held in one, or the voices would part.
   const even = steady(tune);
   return together(even, once(even), once(even, 0, null, null, true), from);
+}
+/* From one place in a tune to another. What's held from before it isn't there, and what's still going at the end is cut off. */
+function some(tune, from, [, to, stop]) {
+  const all = once(tune, from.m, null, to && [from.m, Math.max(from.m, to.m - (to.at ? 0 : 1))]), near = 1e-6;
+  const time = ({ m, at }) => (all.steps.find((x) => x.m === m && x.at >= at - near) || all.played.find((x) => x.m > m))?.t ?? all.length;
+  const a = time(from), b = to ? time(to) : all.length, c = stop ? time(stop) : b, cut = (list, till = b) => list.filter((x) => x.t > a - near && x.t < till - near).map((x) => ({ ...x, t: Math.max(0, x.t - a), ...(x.dur ? { dur: Math.min(x.dur, till - x.t) } : {}) }));
+  const [sung, others] = [all.notes.filter((x) => x.v !== undefined), all.notes.filter((x) => x.v === undefined)], on = all.chords.findLast((x) => x.t <= a + near);
+  return { notes: [...cut(sung, c), ...cut(others)].sort((x, y) => x.t - y.t), steps: cut(all.steps, c), chords: [...(on ? [{ ...on, t: 0 }] : []), ...cut(all.chords).filter((x) => x.t > near)], beats: cut(all.beats), length: b - a };
 }
 /* The tune by itself; played: when each of its measures starts, [{ m, t }]. more: there's more after it, so the
    last chord isn't left to ring. */

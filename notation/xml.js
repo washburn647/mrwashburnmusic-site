@@ -1,7 +1,7 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
 import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
 import { jumpText, endingText, timesText } from './form.js';
-import { MARKS } from './marks.js';
+import { MARKS, lineEnds } from './marks.js';
 import { called, colorOf } from './names.js';
 import { staves, nothing, turnsOf } from './staves.js';
 import { tabOf, setUp, joins } from './tab.js';
@@ -69,13 +69,13 @@ function marksXML(marks = [], finger = '') {
 }
 /* The marks that lines.js draws. */
 const OURS = /^(scoop|tremolo-\d|breath-mark|caesura)$/;
-/* Its words: a syllable is the start, middle or end of a word by what the one before it does. */
-function wordsXML(e, joined) {
+/* Its words: a syllable is the start, middle or end of a word by what the one before it does. breaks: those a line of them ends with. */
+function wordsXML(e, joined, breaks) {
   return (e.ly || []).map((w, v) => {
     if (!w) return '';
     const on = w.to === '-', from = joined[v];
     joined[v] = on;
-    return `<lyric number="${v + 1}"><syllabic>${from ? (on ? 'middle' : 'end') : on ? 'begin' : 'single'}</syllabic><text>${esc(w.t)}</text>${w.to === '_' ? '<extend/>' : ''}</lyric>`;
+    return `<lyric number="${v + 1}"><syllabic>${from ? (on ? 'middle' : 'end') : on ? 'begin' : 'single'}</syllabic><text>${esc(w.t)}</text>${w.to === '_' ? '<extend/>' : ''}${breaks.has(w) ? '<end-line/>' : ''}</lyric>`;
   }).join('');
 }
 
@@ -142,7 +142,7 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
    that lines.js draws; turns: where it changes its clef in the middle of a measure (staves.js); by: how many times finer than ours its
    file's time is. Returns (m, { acc, stem, last }) → XML. */
 function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, turns, by }) {
-  const joined = [], on = staff ? `<staff>${staff}</staff>` : '';
+  const joined = [], breaks = lineEnds(drawn ? [] : tune.measures.flatMap((M) => M.ev)), on = staff ? `<staff>${staff}</staff>` : '';
   const color = (q) => { const head = struck === 'drums' ? inKit(q)?.head : '', tint = look.colors && struck !== 'drums' ? ` color="${colorOf(q)}"` : ''; return head || tint ? `<notehead${tint}>${head || 'normal'}</notehead>` : ''; };
   const place = !struck ? pitchXML : struck === 'rhythm' ? () => struckXML(ONE) : struckXML, which = (q) => (struck === 'drums' ? `<instrument id="P${part}-I${inKit(q)?.key}"/>` : '');
   let before = null, slurs = 0, slides = 0, coming = new Map();                // before: the event before this one, in any measure; coming: what slides into the next, by which of its pitches
@@ -196,7 +196,7 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
         const slid = (arriving.has(j) ? slideXML('stop', arriving.get(j)) : '') + (leaving.has(j) ? slideXML('start', leaving.get(j).number) : '');
         const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${slid}${marksXML(j ? own.filter((y) => y === 'arpeggiate') : own, finger)}`;
         x += note(`${j ? '<chord/>' : ''}${place(q)}<duration>${long}</duration>${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}${which(q)}`, type + (acc.get(q) || '') + tup,
-          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : naming(names[i] || [], k % 2) + (holes ? holesXML(holes, e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined)}`, color(q));
+          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : naming(names[i] || [], k % 2) + (holes ? holesXML(holes, e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined, breaks)}`, color(q));
       });
       x += lull;
     });

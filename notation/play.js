@@ -87,16 +87,16 @@ function score(tune, from, only, bars) {
 }
 /* Gets what they need to play these notes. */
 const load = (who, notes) => Promise.all(who.map(({ sound }, k) => { const keys = notes.filter((x) => x.k === k).map((x) => x.midi); return keys.length && ready(sound, new Set(keys)); }));
-/* A measure of clicks to go before measure m; into a pickup, what's before it in its measure too. */
-function countIn(tune, m) {
-  const each = pulse(tune, m), n = (full(tune, m) + phase(tune, m)) / each, long = each / Q * pace(tune) / pace(tune, m);
+/* A measure of clicks to go before measure m, or a place in one, { m, at }; into a pickup, what's before it in its measure too. */
+function countIn(tune, from) {
+  const { m, at } = typeof from === 'object' ? from : { m: from, at: 0 }, each = pulse(tune, m), n = (full(tune, m) + phase(tune, m) + at) / each, long = each / Q * pace(tune) / pace(tune, m);
   return Array.from({ length: Math.floor(n) }, (_, k) => ({ t: (k - n) * long, strong: k % (full(tune, m) / each) === 0, count: true }));
 }
 /* One of the notes: at t, with a quarter note lasting beat seconds. */
 const sing = (who, buses, x, t, beat) => strike(who[x.k].sound, x.midi, t + (x.late || 0), x.dur * beat * x.gate, 0.25 * x.vol, buses[x.k], { ring: x.ring && x.ring * beat, soft: x.soft, bend: x.bend?.map(([at, by]) => [at * beat, by]), swell: x.swell?.map(([at, by]) => [at * beat, by]) });
 
 /** Plays from a measure, or only the stretch [a, b] of one line, or no further than the measures bars,
-    [first, last]. at({ m, at, voice, over, after }) as each note sounds, at being its ticks into the measure,
+    [first, last]; from and bars can be places, too (perform.js). at({ m, at, voice, over, after }) as each note sounds, at being its ticks into the measure,
     and in a round voice which one it is, from 0, and over that that one is done; after(is) is that voice's next one
     that is() says yes to; chord(name) as the chord changes; done() at the end. speed: 1 as the tempo says; again:
     from the beginning (of those measures) once more at the end, until it's stopped, and lap() is asked how fast each
@@ -227,12 +227,12 @@ export async function along(tune, v, m, { speed = 1, beat = () => {} } = {}) {
 }
 
 const RATE = 44100, PIECE = 10, TAIL = 5;       // samples a second; seconds made at a time, and how long the last note has to die away
-/** How long a tune is, in seconds, once through at full speed; 0 when there's nothing in it. */
-export function lasts(tune) { const { notes, length } = perform(tune); return notes.length && length * 60 * Q / pace(tune); }
-/** A tune as it plays from the beginning, times over, made without playing it, a good deal faster:
+/** How long a tune is, in seconds, once through at full speed, or from one place in it to another (bars, as play has them); 0 when there's nothing in it. */
+export function lasts(tune, bars) { const { notes, length } = perform(tune, bars?.[0], null, bars); return notes.length && length * 60 * Q / pace(tune); }
+/** A tune as it plays from the beginning, or that much of it, times over, made without playing it, a good deal faster:
     { samples (one channel), rate }. on: { progress(part) as it goes, 0 to 1, signal: to stop it }. */
-export async function render(tune, { speed = 1, click = false, count = false, times = 1 } = {}, { progress = () => {}, signal } = {}) {
-  const who = players(tune), { notes, beats, length } = score(tune, 0), beat = 60 * Q / pace(tune) / speed, long = length * beat;
+export async function render(tune, { speed = 1, click = false, count = false, times = 1, bars } = {}, { progress = () => {}, signal } = {}) {
+  const who = players(tune), start = bars?.[0] ?? 0, { notes, beats, length } = score(tune, start, null, bars), beat = 60 * Q / pace(tune) / speed, long = length * beat;
   await load(who, notes);
   /* Some seconds of sound, from what fill(context) puts in it. */
   function made(secs, fill) {
@@ -263,7 +263,7 @@ export async function render(tune, { speed = 1, click = false, count = false, ti
     }
   }));
   // Then as many times as that, after the clicks, through what it's all played through.
-  const first = count ? countIn(tune, 0) : [], from = 0.05 - (first[0]?.t || 0) * beat, dry = silence(from + times * long + TAIL);
+  const first = count ? countIn(tune, start) : [], from = 0.05 - (first[0]?.t || 0) * beat, dry = silence(from + times * long + TAIL);
   if (count) add(dry, await made(from, (c) => { for (const x of first) tick(c, x, from + x.t * beat); }), 0);
   for (let k = 0; k < times; k++) add(dry, once, from + k * long);
   const whole = await made(dry.duration, (c) => { const src = c.createBufferSource(); src.buffer = dry; src.connect(snd.way(c)); src.start(); });

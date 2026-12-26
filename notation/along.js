@@ -29,7 +29,7 @@ const white = (key) => 7 * (Math.floor(key / 12) - 1) + [0, 0, 1, 1, 2, 3, 3, 4,
     from the start; wait: it waits for them from the start too; sized(): it has come out, changed or gone, so there's more or less room; say(text) tells them something; at(place): waiting,
     the music's at { m, at }, or null when it doesn't. Returns { button (that brings it out), el, is ('' when it's away),
     fit(tune, as): makes it for a tune, all of it, as somebody reads it (readers.js), show(step): as play.js has it, rest(bars): nothing's
-    playing, and it begins with those measures, waits: { m, at } if it does, to(m): it waits at that measure,
+    playing, and it begins with those measures (or places, as perform.js has them), waits: { m, at } if it does, to({ m, at }): it waits there,
     key(letter): one from the computer's keyboard, 0 for C to 6 for B, shut(): closes the microphone, destroy() }. */
 export function playAlong({ from = '', wait: waited, sized, say, at: went }) {
   let tune, staff, lines = [], reads = '';      // the tune, as it's dressed for them; whose staff it is; the lines of music on it: [{ v, hand: 1 for a piano's left }]; and which of READERS they are, if any
@@ -303,7 +303,7 @@ export function playAlong({ from = '', wait: waited, sized, say, at: went }) {
       light(sounding(step), fresh(step.after((x) => fresh(x).length)));
     },
     rest: (bars) => begin(bars, steps[k]),
-    to(m) { goTo(Math.max(0, steps.findIndex((x) => x.m >= m))); },
+    to({ m, at = 0 }) { goTo(Math.max(0, steps.findIndex((x) => x.m > m || (x.m === m && x.at >= at)))); },
     key(letter) {
       if (el.hidden) return false;
       // The nearest there is to what's next, or to the last one.

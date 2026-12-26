@@ -25,6 +25,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   music. `look.js`: the View menu, which has all of these.
 - `readers.js`: a tune as somebody reads it: one player's part, for what they play, or written for a clarinet
   or anyone else in a band or an orchestra.
+- `song.js`: a tune's words as a song sheet has them, verse by verse and line by line, each with its chords. `songsheet.js`
+  sets that out, on paper or on the screen.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -67,7 +69,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
-  a QR code that opens the tune if that's asked for; and worksheets. `cards.js`: measures as cards to cut out.
+  a QR code that opens the tune if that's asked for; worksheets; and song sheets. `cards.js`: measures as cards to cut out.
   `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
@@ -378,6 +380,34 @@ order they're picked (All takes the rest, from A to Z, or those the search finds
 fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it, and who
 each is by.
 
+## Song sheets
+
+A tune with words under it is a song, too: its words, line by line, with each chord over the syllable it comes on. **Song
+sheet**, in Print, has that on paper. **Words**, on a shared tune and on the big screen, has it in place of the music.
+
+- **Nothing in the music says where a line ends**, so `song.js` finds it as people hear it: on a long note, before a rest,
+  where the tune comes round again or another verse has it, when it's gone about as long as the others, and by capitals and
+  commas, if that's what those are for in this song. Its weights (`W`) were found by trying them on 27 songs everyone knows, 26
+  of which come out right, and on 319 chorales, whose lines are marked: 93 in 100 of those are found. Do that again after
+  changing any.
+- **He has the last word.** In Print, a press on a word starts a line there, or joins it to the line before if one starts
+  there already. That goes for every verse with a word beginning on that note, until he presses the same note's word in
+  another: that verse is different, then. Words he pastes in lines stay in them. It's kept on the syllable (`nl`), in the
+  link (`b`), and in a file as karaoke programs have it (`<end-line/>`), or in a MIDI file's words.
+- **Every verse is there in turn**, as they're sung, through the repeats, endings and D.C. as many times as that takes. What
+  they all share is the chorus, if there's enough of it, and a section's own name is what that part is called. On paper what
+  comes again is only named.
+- **A word has only the hyphens it's written with** (`hyphens`): a one-horse sleigh and E-I-E-I-O, but a mountain.
+- **On paper** it's as big as it can be on the fewest pages, in one column or two, with the chords on every verse, only the
+  first time through, or not at all. Its QR code opens the words.
+- **On the screen** each word is lit as it's sung, and a press on one plays from there. Loop goes round the line that's
+  pressed, from its first word, before the barline or not, in time (`performance` takes a place in a measure for that, and
+  `stretch` in `songsheet.js` says which). An MP3 is of that line too. View has the chords to leave out.
+- **On the big screen** the words are as big as fits, all together or a verse or two at a time. **One more** covers a word in
+  every line, so a class sings a little more of it from memory each time through, and the arrows show them again a line at a
+  time.
+- The address says it's the words that are open (`&song=1`), so a link can open them.
+
 ## Tab
 
 The View menu puts a tab under the staff he's on, for a guitar, banjo, ukulele, mandolin, fiddle, bass
@@ -588,5 +618,5 @@ there's something in it; after that, on their tunes.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-slides`, `-tuplets`, `-staves`, `-rhythm`, `-form`,
 `-teach`, `-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-along`, `-ear`, `-mic`, `-abc`, `-midi`, `-search`,
-`-starts`, `-print`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-starts`, `-print`, `-song`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.
