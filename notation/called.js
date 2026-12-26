@@ -4,9 +4,9 @@
 /* Other names for each tool, by the one on its button. The one that was typed is shown beside it, so each is as it would be written; and for what's
    in a box of its own (Share, Print), what's in there. */
 export const ALSO = {
-  Title: 'name', Composer: 'by, arranger, author', Share: 'link, QR code, picture, image, PNG, MP3, audio, recording, MIDI file, ABC, activity, assignment, export, email, send, download',
-  'Download MusicXML': 'export, save, file, MuseScore, Sibelius, Finale, Noteflight, Flat, backup', Print: 'PDF, paper, worksheet, cards, flash cards, song sheet, lead sheet, parts, large print',
-  Present: 'big screen, projector, full screen, smart board, cover, show',
+  Title: 'name', Composer: 'by, arranger, author', Share: 'link, QR code, picture, image, PNG, MP3, audio, recording, MIDI file, ABC, plain text, activity, assignment, export, email, send, download',
+  'Download MusicXML': 'export, save, file, MuseScore, Sibelius, Finale, Noteflight, Flat, backup', Print: 'PDF, paper, worksheet, cards, flash cards, song sheet, lead sheet, chord chart, parts, large print',
+  Present: 'big screen, projector, full screen, smart board, cover, show, chord chart, song sheet',
   // The staff
   Staff: 'stave, instrument, clef', 'Staff name': 'instrument name, label', 'Treble clef': 'G clef', 'Bass clef': 'F clef', 'Alto clef': 'C clef, viola', 'Tenor clef': 'C clef, cello',
   'Treble clef, octave down': 'tenor voice, guitar, G clef with an 8', 'Bass clef, octave down': 'F clef with an 8, string bass', 'Drum set': 'drum kit, percussion, drums', 'Rhythm staff': 'one line, percussion, clapping, unpitched',
@@ -20,6 +20,7 @@ export const ALSO = {
   Sound: 'instrument, mixer, playback', volume: 'loud, quiet, mix, mute', Swing: 'shuffle, jazz', Slower: 'practice speed, playback', Faster: 'practice speed, playback', Speed: 'practice speed, playback', Loop: 'over and over, keep playing',
   'Faster each time': 'practice, speed up', Click: 'metronome', 'Count in': 'metronome, countdown', Round: 'canon',
   View: 'layout, show, note names', 'A B C': 'note names', 'Do re mi': 'solfa, movable do, note names, Kodály', 'Du de': 'Gordon, counting', 'Ta ti-ti': 'Kodály, counting', '1 & 2 &': '1 e and a, count the beats', Colors: 'colours, Boomwhackers, bells, chroma, rainbow',
+  'I IV V': 'Roman numerals, chord numbers, chord functions, chord analysis', '1 4 5': 'Nashville numbers, chord numbers',
   Tab: 'tablature, frets, fingerings, recorder, tuning, capo', 'Chord shapes': 'chord diagrams, chord boxes, fingering charts, frets, tuning, capo', 'Measures on a line': 'measures per line, bars per system, layout, spacing',
   Smaller: 'zoom out, size', Bigger: 'zoom in, size', Size: 'zoom', Piano: 'keyboard, keys', Neck: 'fretboard, fingerboard', MIDI: 'MIDI keyboard, piano, plug in', 'Play it in': 'record, live, real time, perform', 'Tap it in': 'record, live, real time, clap',
   'Under the music': 'verses, notes, more words, credits, directions',
@@ -27,7 +28,7 @@ export const ALSO = {
   Whole: 'whole note, semibreve', Half: 'half note, minim', Quarter: 'quarter note, crotchet', Eighth: 'eighth note, quaver', '16th': 'sixteenth note, semiquaver', '32nd': 'thirty-second note, demisemiquaver',
   Dot: 'dotted note', Triplet: 'three, tuplet', Rest: 'silence, quarter rest, pause', Flat: 'accidental, lower', Natural: 'accidental, cancel', Sharp: 'accidental, raise', Tie: 'tied notes, hold, curved line', Slur: 'legato, phrase mark, curved line, hammer-on, pull-off',
   'Down a step': 'lower, move the pitch', 'Up a step': 'higher, raise, move the pitch', 'Repeat the last measure': 'same again, duplicate, simile', Paste: 'insert', Copy: 'duplicate', Picture: 'image, PNG, screenshot, slide', 'Take out the note': 'delete, erase, remove, clear, backspace',
-  Chord: 'chord symbol, chord name, Am7, guitar chords, lead sheet, chord sheet, chord chart, paste chords', Lyrics: 'words, verse, syllables, hyphens, text under the notes, sing, paste words', 'Repeat from here': 'repeat sign, start a repeat', 'Repeat back': 'repeat sign, end a repeat',
+  Chord: 'chord symbol, chord name, Am7, guitar chords, lead sheet, chord sheet, chord chart, paste chords, Roman numerals, chord numbers', Lyrics: 'words, verse, syllables, hyphens, text under the notes, sing, paste words', 'Repeat from here': 'repeat sign, start a repeat', 'Repeat back': 'repeat sign, end a repeat',
   'First ending': '1st ending, volta, first time bar', 'Second ending': '2nd ending, volta, second time bar', 'Third ending': '3rd ending, volta', 'Fourth ending': '4th ending, volta', Play: 'listen, hear, playback', Undo: 'take back, mistake', Redo: 'do it again',
   // Marks
   Staccato: 'short, dot over the note, articulation', Tenuto: 'held, line over the note, articulation', Accent: 'stress, emphasis, articulation', 'Strong accent': 'marcato, hat, articulation', 'Down bow': 'bowing', 'Up bow': 'bowing', Fingers: 'fingering, finger numbers',

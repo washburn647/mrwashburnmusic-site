@@ -59,10 +59,14 @@ function chordsInTime(O) {
     // One with something added to it, or changed in it, is called what its file says; it would be C(9), and not Cadd9. And a sixth is C6.
     const says = xml.element('degree') || kind?.value === 'major-sixth' ? kind?.attribute('text')?.value : '';
     if (chord && says) Object.defineProperty(chord, 'says', { value: says });
+    // And one can be shown by its step in the key (V⁷), in place of its name.
+    const step = xml.element('function')?.value;
+    if (chord && step) Object.defineProperty(chord, 'step', { value: step });
     return chord;
   };
   const Chord = O.ChordSymbolContainer, called = Chord.calculateChordText;
   Chord.calculateChordText = function (c, ...of) {
+    if (c.step) return c.step;
     const its = c.says ? Object.create(c, { ChordDegrees: { value: [] }, getTextFromChordKindEnum: { value: () => c.says } }) : c;
     return called.call(this, its, ...of).replace(/b/g, '♭').replace(/#/g, '♯');
   };

@@ -9,6 +9,7 @@ import { noteOn } from './holes.js';
 import { SOUNDS, HITS, LEVEL, soundCalled, inKit, drumsIn } from './sounds.js';
 import { playerOf } from './backing.js';
 import { sayShapes } from './chords.js';
+import { numbered } from './numbers.js';
 import { entries } from './round.js';
 
 const STEPS = 'CDEFGAB';
@@ -54,13 +55,14 @@ export function beams(tune, m) {
   return out;
 }
 
-/* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. */
-function harmony(c, offset) {
+/* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. step: what's shown
+   in place of its name, only to be looked at (lesson/score.js). */
+function harmony(c, offset, step) {
   const x = chordOf(c.name), [kind, ...more] = x.kind.split(' ');
   const say = (tag, r) => `<${tag}-step>${r.step}</${tag}-step>${r.alter ? `<${tag}-alter>${r.alter}</${tag}-alter>` : ''}`;
   const text = KINDS.find(([k]) => k === x.kind)[1][0];
   const degrees = more.map((d) => { const n = d.replace(/\D/, ''); return `<degree><degree-value>${n}</degree-value><degree-alter>${d[0] === 'b' ? -1 : d[0] === '#' ? 1 : 0}</degree-alter><degree-type>${n === '5' ? 'alter' : 'add'}</degree-type></degree>`; }).join('');
-  return `<harmony><root>${say('root', x.root)}</root><kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
+  return `<harmony><root>${say('root', x.root)}</root>${step ? `<function>${step}</function>` : ''}<kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
 }
 
 /* A note's marks, and its finger, inside its <notations>. A portato is a dot and a line, since everybody draws those. */
@@ -140,7 +142,7 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
    with the chord symbols; over: with the words over its staff, by that staff's first line; numbers: and
    where each voice of a round comes in (round.js); below: its fingers go under it; struck: 'rhythm', or
    'drums' (its part's number then says which is which); look: with what's only for reading it, { names,
-   colors, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides and the marks
+   colors, numerals, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides and the marks
    that lines.js draws; turns: where it changes its clef in the middle of a measure (staves.js); by: how many times finer than ours its
    file's time is. Returns (m, { acc, stem, last }) → XML. */
 function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, turns, by }) {
@@ -166,7 +168,7 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
       before = e;
       for (const { t, clef, j } of turns.get(m) || []) if (t && t === s[i] && j === k % 2) x += `<attributes>${clefXML(CLEFS[clef], staff)}</attributes>`;
       for (const { t, text, as = '' } of texts) if (t >= s[i] && t < s[i] + e.len) x += directing(`<words${as}>${esc(text)}</words>`, { offset: by * (t - s[i]), on });
-      if (chords) for (const c of M.chords) if (c.t >= s[i] && c.t < s[i] + e.len) x += harmony(c, by * (c.t - s[i]));
+      if (chords) for (const c of M.chords) if (c.t >= s[i] && c.t < s[i] + e.len) x += harmony(c, by * (c.t - s[i]), look.numerals && numbered(c.name, keyAt(tune, m), modeAt(tune, m), look.numerals));
       if (e.dyn) x += direction(`<dynamics><${e.dyn}/></dynamics>`);
       if (e.hair && e.hair !== hair) x += direction(`<wedge type="${e.hair === '<' ? 'crescendo' : 'diminuendo'}" number="${k + 1}"/>`);
       const lull = e.hair && e.hair !== following?.hair ? direction(`<wedge type="stop" number="${k + 1}"/>`) : '';
@@ -335,7 +337,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   const used = ({ v, two, sound }) => sound === 'drums' && drumsIn((two ? [v, v + 1] : [v]).flatMap((w) => line(tune, w).measures.slice(0, last + 1).flatMap((M) => M.ev)));
   const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : s.rhythm ? 'Rhythm' : s.struck ? 'Drums' : 'Melody'))}</part-name>${played(s, p, used(s))}</score-part>`);
   // What only we have. instruments: what the tab or the fingerings under each staff are for.
-  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', numerals: tune.numerals, shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
     below: tune.below && esc(tune.below) })
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'

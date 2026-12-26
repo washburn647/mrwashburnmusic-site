@@ -1,7 +1,7 @@
 /* A tune someone shared: its music to read, with names under the notes or not, for whatever they play
    (readers.js), hear at any speed with any of it turned down, and print; and a copy of it to make one's own. If it's sung there are its
-   words, too, every verse of them with the chords over them (songsheet.js), and each is lit as it's sung.
-   A tap on a measure, or a word, plays from there; or with Loop on, plays that measure or that line of the words again and again, and
+   words, too, every verse of them with the chords over them (songsheet.js), and each is lit as it's sung; and if it has chords, there's a chart of
+   them (grid.js), and those are. A tap on a measure, or a word, plays from there; or with Loop on, plays that measure or that line of the words again and again, and
    as many more as its handles are pulled over (dragging a mouse over some does it at once). There can be an instrument under it to play along on (along.js). On the big screen (big.js) it's as big as fits, the arrows or a
    clicker turn its pages, and measures can be covered up (cover.js). */
 import { sheet } from './draw.js';
@@ -16,6 +16,8 @@ import { READERS, reading, dressed, picks } from './readers.js';
 import { chordRow } from './shapes.js';
 import { singer, song, turnLine } from './song.js';
 import { songOn, biggest } from './songsheet.js';
+import { gridOn, biggest as biggestChart } from './grid.js';
+import { chordsIn } from './chords.js';
 import { about, foundOn } from './found.js';
 import { staves } from './staves.js';
 import { line, perLine } from './tune.js';
@@ -33,16 +35,19 @@ const TURNS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp
 export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close, step, another }) {
   let page = null, playing = null, starting = false, gone = false, here = 0;
   // Theirs to turn up and down, and to see another way; the tune, and a copy to edit, stay as they came.
-  const mine = structuredClone(tune), sings = singer(mine) !== null, as = { ...picks(mine, from), ...(sings && from.song ? { song: true, plain: recall('notation-plain') === 'true' } : {}) };
+  const mine = structuredClone(tune), sings = singer(mine) !== null, chorded = chordsIn(mine).length > 0;
+  /* The words, or the chart, as they last had them. */
+  const lately = { song: () => ({ song: true, plain: recall('notation-plain') === 'true' }), chart: () => ({ chart: true, beats: recall('notation-beats') === 'true' }) };
+  const as = { ...picks(mine, from), ...(sings && from.song ? lately.song() : chorded && from.chart ? lately.chart() : {}) }, kind = () => (as.song ? 'words' : as.chart ? 'chart' : 'music');
   let shown = mine;             // what's on the page: all of that, or somebody's part of it
   let sung = as.song ? song(mine) : null;             // or its words, and it written out as they're sung, which is what plays then
   const played = () => sung?.tune || mine;
 
   const button = (label, act, more = {}) => h('button', { type: 'button', onclick: act, ...more }, label);
   const playB = button('Play', () => (playing ? halt() : start(along.waits?.m ?? bars()?.[0] ?? 0)), { class: 'primary ns-play' });
-  let loops = null;             // what's looped, [first, last], when it isn't all of it: measures, or lines of the words
+  let loops = null;             // what's looped, [first, last], when it isn't all of it: measures, lines of the words, or boxes of the chart
   /* What that is to play. */
-  const bars = () => loops && (as.song ? page.stretch(...loops) : loops);
+  const bars = () => loops && (page.stretch ? page.stretch(...loops) : loops);
   const { how, rate, loop, quicker, clicks } = controls((x) => {
     playing?.set(x);
     // Let go, it goes on from there to the end.
@@ -57,31 +62,37 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, !close && button('Save as MP3', () => { soundM.open = false; shareSound(played(), bars() || undefined, how); }))));
   // On the big screen, as big as fits until they pick another size.
   let fits = !!close;
-  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); mixed(); along.fit(played(), as); chose(seen(), mine); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); if (sung) sung.parts = song(mine).parts; mixed(); along.fit(played(), as); chose(seen(), mine); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
   const what = another?.menu(mine, swap), whatM = what && h('details', { class: 'ns-menu' }, h('summary', {}, 'What’s in it'), what.el);
   const anotherB = another && button('Another', () => swap(another.next(mine)), { class: 'primary ns-another', title: 'N' });
   const chords = chordRow(mine);
   const who = h('p', { class: 'ns-by', hidden: true });
 
-  const paper = h('div', { class: 'ns-paper', hidden: !!as.song }), lyrics = h('div', { class: 'ns-paper ns-words', hidden: !as.song }), on = () => (as.song ? lyrics : paper), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
+  const [paper, lyrics, grid] = ['', 'ns-words', 'ns-chart'].map((is) => h('div', { class: `ns-paper ${is}`, hidden: true })), papers = { music: paper, words: lyrics, chart: grid }, on = () => papers[kind()], now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
-  const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => (as.song ? page?.tiles || [] : shown.measures).length, title, () => (as.song ? page.lines() : null));
-  const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => { const its = dressed(mine, as); toPaper(its, (!as.song && loops) || undefined, as, (b, own) => { for (const one of new Set([its, mine])) turnLine(one, b, own); if (as.song) sing(); }, another && (() => dressed(another.like(mine), as))); });
-  // The music, or the words.
-  const wordsB = sings && button('Words', () => {
+  const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => (kind() === 'music' ? shown.measures : page?.tiles || []).length, title, () => (as.song ? page.lines() : null));
+  const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => { const its = dressed(mine, as); toPaper(its, (!as.song && bars()) || undefined, as, (b, own) => { for (const one of new Set([its, mine])) turnLine(one, b, own); if (as.song) sing(); }, another && (() => dressed(another.like(mine), as))); });
+  // The music, or its words, or the chart of its chords.
+  const wordsB = sings && button('Words', () => turn('song')), chartB = chorded && button('Chart', () => turn('chart'), { title: 'Its chords, a box for each measure' });
+  const said = () => { for (const [b, is] of [[wordsB, as.song], [chartB, as.chart]]) if (b) b.setAttribute('aria-pressed', !!is); };
+  function turn(is) {
     loops = null;
     halt();
-    if (as.song) delete as.song; else Object.assign(as, { song: true, plain: recall('notation-plain') === 'true' });
-    wordsB.setAttribute('aria-pressed', !!as.song);
+    const back = as[is];
+    delete as.song;
+    delete as.chart;
+    if (!back) Object.assign(as, lately[is]());
+    said();
     cover?.none();
     chose(seen(), mine);
     look.fill();
     sing();
     along.rest(null);
-  }, { 'aria-pressed': String(!!as.song) });
-  const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, lyrics, cover?.el, under, grips);
-  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, anotherB, playB, rate, loop, whatM, soundM, viewM, wordsB, along.button, step && printB, cover?.tools));
+  }
+  said();
+  const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, lyrics, grid, cover?.el, under, grips);
+  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, anotherB, playB, rate, loop, whatM, soundM, viewM, wordsB, chartB, along.button, step && printB, cover?.tools));
   const head = h('div', { class: 'ns-head' }, step ? who : [lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
     close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), printB, another && button('Share', () => another.share(mine, seen())), button('Present', big, { class: 'ns-presents' })]].flat());
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : step ? ' ns-step' : ''}` }, head, chords.el, area, foot);
@@ -129,8 +140,9 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   /* The band goes along with the music, one for each voice of a round, and the page turns to keep the next line in
      sight, of the first that's still singing. */
   function show(q) {
-    const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && page?.moment(shown, q, q.voice !== undefined);
-    if (!q.voice && !q.over) { here = as.song ? { m: q.m, at: q.at } : q.m; cover?.reach(as.song ? page?.wordAt(q) : q.m); }
+    // A round's voices are all on the same chords.
+    const el = q.voice ? others[q.voice - 1] : now, k = !gone && !q.over && !(as.chart && q.voice) && page?.moment(shown, q, q.voice !== undefined);
+    if (!q.voice && !q.over) { here = as.song ? { m: q.m, at: q.at } : q.m; cover?.reach(as.song ? page?.wordAt(q) : as.chart ? page?.boxAt(q.m) : q.m); }
     if (!gone) along.show(q);
     // One player's part can have nothing new then, and there can be no other voices of a round in it.
     if (!k && !q.over && page) return;
@@ -157,13 +169,13 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   function mark() {
     const [a, b] = loops || [], all = staves(shown), round = (v) => page.around(line(shown, v), { m: a, i: 0 }, { m: b, i: line(shown, v).measures[b].ev.length - 1 });
     let list = [];
-    if (loops && page) if (as.song) list = page.around(a, b); else { const low = round(all.at(-1).v); list = round(all[0].v).map((x, k) => ({ ...x, bottom: low[k].bottom })); }
+    if (loops && page) if (page.stretch) list = page.around(a, b); else { const low = round(all.at(-1).v); list = round(all[0].v).map((x, k) => ({ ...x, bottom: low[k].bottom })); }
     marks.replaceChildren(...list.map((x) => { const el = h('div'); Object.assign(el.style, { left: `${x.x}px`, top: `${x.top}px`, width: `${x.x2 - x.x}px`, height: `${x.bottom - x.top}px` }); return el; }));
     grips.forEach((g, k) => { g.hidden = !list.length; if (list.length) { const x = list.at(-k); Object.assign(g.style, { left: `${k ? x.x2 : x.x}px`, top: `${k ? x.bottom : x.top}px` }); } });
   }
   const spot = (e) => { const r = on().getBoundingClientRect(); return page?.hit(e.clientX - r.left, e.clientY - r.top, shown); }, over = (e) => { const x = spot(e); return x?.k ?? x?.m; };
-  const last = () => (as.song ? page.many : mine.measures.length) - 1;
-  /* Loops these measures, or lines of the words, playing them if go. */
+  const last = () => (page.stretch ? page.many : mine.measures.length) - 1;
+  /* Loops these measures, or lines of the words, or boxes, playing them if go. */
   function round(a, b, go) {
     if (!how.again) loop.click();
     loops = [a, b];
@@ -220,7 +232,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
 
   /* On the big screen: how far down it each line of the music is, and what's under it, when it's not scrolled at all; and
      how much of it there's room for over the buttons. */
-  const below = () => !as.song && under, lines = (its, list = page.systems(its)) => { const at = on().getBoundingClientRect().top + host.scrollTop; return list.map((x) => ({ ...x, top: at + x.top, bottom: at + x.bottom })); };
+  const below = () => kind() === 'music' && under, lines = (its, list = page.systems(its)) => { const at = on().getBoundingClientRect().top + host.scrollTop; return list.map((x) => ({ ...x, top: at + x.top, bottom: at + x.bottom })); };
   const words = () => { const r = under.getBoundingClientRect(); return { top: r.top + host.scrollTop, bottom: r.bottom + host.scrollTop }; };
   const room = () => foot.getBoundingClientRect().top;
   /* The next measure that's covered, or the next page; or back. After the last page there can be another one. */
@@ -229,7 +241,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     const all = lines(shown), m = cover.on ? (by > 0 ? cover.next() : cover.back()) : undefined, on = m !== undefined && all.find((x) => x.to >= m), tall = room(), end = host.scrollHeight - host.clientHeight;
     if (on && on.top >= host.scrollTop && on.bottom <= host.scrollTop + tall) return;
     // A page starts with the first line that isn't whole on the one before; words can go on over a few.
-    const pages = [0], whole = as.song ? lines(shown, page.whole(tall - 16)) : all;
+    const pages = [0], whole = page.whole ? lines(shown, page.whole(tall - 16)) : all;
     for (const { top, bottom } of below() ? [...whole, words()] : whole) {
       if (bottom - pages.at(-1) > tall) pages.push(top - 16);
       while (bottom - pages.at(-1) > tall) pages.push(pages.at(-1) + 0.8 * tall);
@@ -239,25 +251,38 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     host.scrollTop = pages[Math.max(0, Math.min(pages.length - 1, its))];
   }
 
-  let width = 0, busy = false, again = false, cols = 1;      // cols: how many columns the words are in
+  let width = 0, busy = false, again = false, cols = 1, per;      // cols: how many columns the words are in; per: how many boxes are in a row of the chart, when that's not as usual
   async function put(next, size) {
     // Shapes are for the chords in the tune's own key.
-    chords.fill(as.song ? Math.min(1.5, size) : size, !as.song && Object.hasOwn(READERS, as.is));
-    if (under) under.hidden = !!as.song;
-    root.classList.toggle('ns-sung', !!as.song);
-    if (as.song) page.draw(sung, size, { chords: !as.plain, cols }); else await page.draw(next, size, close && perLine(next));
+    chords.fill(kind() === 'music' ? size : Math.min(1.5, size), !as.song && Object.hasOwn(READERS, as.is));
+    if (under) under.hidden = kind() !== 'music';
+    root.classList.toggle('ns-sung', kind() !== 'music');
+    if (as.song) page.draw(sung, size, { chords: !as.plain, cols }); else if (as.chart) page.draw(next, size, { per, beats: as.beats }); else await page.draw(next, size, close && perLine(next));
   }
+  /* How much room there is for it under what's over it, on the big screen. */
+  const roomFor = (el) => ({ width: el.clientWidth - 24, height: room() - 26 - el.getBoundingClientRect().top - host.scrollTop }), least = (least, part) => Math.max(least, part * Math.min(host.clientHeight, host.clientWidth));
   /* The words, as big as fits with all of them on the screen, or else a verse at a time. */
   function fitWords() {
     head.style.marginBottom = '';
     // The chords' shapes over them are as big as they are, about.
     for (let turn = 0, size = look.size; turn < 2; turn++) {
       chords.fill(Math.min(1.5, size));
-      ({ size, cols } = biggest(sung, { width: lyrics.clientWidth - 24, height: room() - 26 - lyrics.getBoundingClientRect().top - host.scrollTop, chords: !as.plain, least: Math.max(26, 0.042 * Math.min(host.clientHeight, host.clientWidth)) }));
+      ({ size, cols } = biggest(sung, { ...roomFor(lyrics), chords: !as.plain, least: least(26, 0.042) }));
       look.size = size;
     }
     cols ||= 1;
     put(shown, look.size);
+    look.fill();
+  }
+  /* And the chart, or else four rows of it. */
+  function fitChart(next) {
+    head.style.marginBottom = '';
+    for (let turn = 0, size = look.size; turn < 2; turn++) {
+      chords.fill(Math.min(1.5, size), Object.hasOwn(READERS, as.is));
+      ({ size, per } = biggestChart(next, { ...roomFor(grid), beats: as.beats, least: least(28, 0.05) }));
+      look.size = size;
+    }
+    put(next, look.size);
     look.fill();
   }
   /* As big as it goes and still has all of it on the screen, words and all; or if that isn't easy to read, all of the
@@ -292,10 +317,10 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   /* And there's nothing past the last of it to scroll to, and what doesn't fill it isn't all up at the top. */
   function settle() {
     head.style.marginBottom = '';
-    const all = as.song ? page.whole(room() - 16) : page.systems(shown), last = all.at(-1).bottom + 10;
+    const all = page.whole ? page.whole(room() - 16) : page.systems(shown), last = all.at(-1).bottom + 10;
     on().style.height = `${last}px`;
-    // The last page of the words begins with its own first line.
-    if (as.song && lines(shown).at(-1).bottom > room()) {
+    // The last page of the words, or of a chart, begins with its own first line.
+    if (page.whole && lines(shown).at(-1).bottom > room()) {
       const tall = room() - 16, pages = lines(shown, all);
       let from = pages[0].top;
       for (const { top, bottom } of pages) if (bottom - from > tall) from = top;
@@ -311,11 +336,13 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     try {
       do {
         again = false;
-        if (page !== (as.song ? pageOf.words : pageOf.music)) return;
-        const next = sung?.tune || reading(mine, as);
+        if (page !== pageOf[kind()]) return;
+        // The chords are everybody's, whoever's part it is.
+        const next = sung?.tune || reading(mine, as.chart ? { ...as, v: '' } : as);
         if (as.song) shown = next;
         cols = 1;
-        if (!fits) await put(next, look.size); else if (as.song) fitWords(); else await fit(next);
+        per = undefined;
+        if (!fits) await put(next, look.size); else if (as.song) fitWords(); else if (as.chart) fitChart(next); else await fit(next);
         shown = next;
         if (close) settle();
       } while (again && !gone);
@@ -324,7 +351,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
       mark();
       still(along.waits);
       // Whose it is and how much is right aren't for a whole room to see.
-      if (!close && !shown.part && !as.song) finds.replaceChildren(...foundOn(page, shown)); else finds.replaceChildren();
+      if (!close && !shown.part && kind() === 'music') finds.replaceChildren(...foundOn(page, shown)); else finds.replaceChildren();
       cover?.lay(page, shown);
       root.dataset.drawn = String(Number(root.dataset.drawn || 0) + 1);
     } catch (e) { console.error(e); root.dataset.drawn ||= ''; status.textContent = 'That couldn’t be drawn'; } finally { busy = false; }
@@ -338,17 +365,16 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     draw();
   }
   const size = new ResizeObserver(resized);
-  /* The music, or the words, whichever it is now: each is only made once it's asked for. */
-  const pageOf = {}, makes = { music: () => sheet(paper), words: () => songOn(lyrics) }, made = {};
+  /* The music, the words or the chart, whichever it is now: each is only made once it's asked for. */
+  const pageOf = {}, makes = { music: () => sheet(paper), words: () => songOn(lyrics), chart: () => gridOn(grid) }, made = {};
   async function sing() {
-    const is = as.song ? 'words' : 'music';
+    const is = kind();
     sung = as.song ? song(mine) : null;
     along.fit(played(), as);
     const its = await (made[is] ||= makes[is]());
-    if (gone || !!as.song !== (is === 'words')) return;
+    if (gone || kind() !== is) return;
     pageOf[is] = page = its;
-    paper.hidden = !!as.song;
-    lyrics.hidden = !as.song;
+    for (const [k, el] of Object.entries(papers)) el.hidden = k !== is;
     width = 0;
     resized();
     size.observe(on());

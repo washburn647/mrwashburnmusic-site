@@ -28,7 +28,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `song.js`: a tune's words as a song sheet has them, verse by verse and line by line, each with its chords. `songsheet.js`
   sets that out, on paper or on the screen. `underlay.js` is the other way round: words as they're written, laid under the notes.
   `syllables.js`: a word's syllables; `syllables-en.js`, which it gets when it's wanted, is what it knows about English.
-  `chordsheet.js`: the chords that are written over those words, put on the beats. `chart.js`: chords with no words, a measure at a time.
+  `chordsheet.js`: the chords that are written over those words, put on the beats. `chart.js`: chords with no words, a measure at a time,
+  read from text, or a tune's own as a chart of them, which `grid.js` sets out in rows and draws, on paper or on the screen.
+  `numbers.js`: chords as steps of the key. `astext.js`: a chart, or a song's words and chords, as text to paste somewhere.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -76,7 +78,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
-  a QR code that opens the tune if that's asked for; worksheets; and song sheets. `cards.js`: measures as cards to cut out.
+  a QR code that opens the tune if that's asked for; worksheets; song sheets and chord charts. `cards.js`: measures as cards to cut out.
   `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
@@ -85,7 +87,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy or send, a picture, an MP3, the MusicXML and MIDI files and the ABC. A press on the code fills the screen
+  to copy or send, a picture, an MP3, the MusicXML and MIDI files, the ABC, and its chart or words as text. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
   speed and print. `along.js` is what they can play along on, under it, and `ear.js` hears what they play of their own. `big.js` puts it all over the whole
   screen, and `cover.js` covers up measures there.
@@ -464,7 +466,8 @@ for all of it, and then he can paste the next part.
 - **It may have been lined up in Word**, or have lost its spaces on the way (a web page can take them out). Then how the chords go with the
   notes says where they belong.
 - **A chart** (`chart.js`) is a measure at a time: `D | G | A | D A`. It can also have spaces only, a stroke for each beat (`D / / A`),
-  `%` for the measure before again, `x2`, repeat signs and what the parts are called. It's read each way that it could be, with the repeats and endings
+  `%` for the measure before again, `x2`, repeat signs, endings (`1. A :| 2. D`) and what the parts are called. Between barlines, or in the chord
+  box, its chords can be steps of the key (`I | IV | V7`, `1 | 4 | 5`), and they go in as chords in the tune's own. It's read each way that it could be, with the repeats and endings
   the tune has or written out, and the one that fits the tune best is it. A tune that's still empty gets as many measures as the chart has.
 - **They're moved into the tune's key** when they go a good deal better with its notes there (`moving`), and it says so. When they could
   well be in its key already they're left.
@@ -502,6 +505,29 @@ sheet**, in Print, has that on paper. **Words**, on a shared tune and on the big
   every line, so a class sings a little more of it from memory each time through, and the arrows show them again a line at a
   time.
 - The address says it's the words that are open (`&song=1`), so a link can open them.
+
+## Chord charts
+
+A tune's chords are a chart, too: a box for each measure, as they're read at a jam or by a class with ukuleles. **Chord chart**, in Print,
+has that on paper. **Chart**, on a shared tune and on the big screen, has it in place of the music, and `&chart=1` in the address opens it.
+
+- **What's in a box** (`chartOf` in `chart.js`) is what's on in that measure, new or not, down to the last that has anything in it. One
+  that's split at a repeat is one box, a crooked one says how long it is, and a pickup's chord is before the first. Endings with the
+  same chords as each other are only a repeat.
+- **They're in rows of four** (`rowsOf` in `grid.js`), or of the tune's own Measures on a line when that's three, five or six. A part begins a
+  row, a second ending is under the first, and one box left over goes on the row before. On a phone there are two to a row when a
+  chord would be too small to read with four, or for Bigger.
+- **The chords are as big as nearly all of them fit in at.** A long one takes some of the room of the others in its box, and only then is
+  smaller. On paper they're as big as keeps it to a page, in rows of eight if that's a good deal bigger. **Beats** has a stroke for each
+  beat there's no chord on.
+- **On the screen** each chord is lit while it's on, a press on a box plays from there, and drawing across some loops them. On the big
+  screen it's as big as fits, and boxes can be covered up like measures.
+- **I IV V** and **1 4 5**, in View, have a tune's chords by the steps of its key, everywhere there are chords (`numerals`; `numbers.js`): as
+  a harmony class writes them (V⁷, vii°), or as they're called at a jam (5⁷, 2m). They can be typed that way in the chord box
+  whichever it is: `57` in D is A7. They count up the major scale, so a mixolydian tune has a ♭VII; only a minor key's numerals go
+  by its own. In a file each chord keeps its name, and the tune says how they're shown.
+- **Copy chart** and **Copy words and chords**, in Share, are plain text (`astext.js`) for a message or a document, and come back the same when
+  they're pasted on a tune.
 
 ## Tab
 

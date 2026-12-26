@@ -3,7 +3,6 @@
    knows where each word is, as draw.js does of the music. */
 import { cap } from './tune.js';
 import { song } from './song.js';
-import { shown } from './arrange.js';
 import { h, drawn } from './parts.js';
 
 /* How big a chord and what a part's called are; how far the words are under the top of their line, with chords and without, and
@@ -34,7 +33,7 @@ function across(bits, wide, chords) {
     if (k && !bits[k - 1].on) { x += wide(' '); run = ''; }
     if (!b.t && !chords) return;
     if (chords && b.chord) {
-      const text = shown(b.chord), to = Math.max(x + (b.t ? 0 : 0.3), past + 0.3);
+      const text = b.says, to = Math.max(x + (b.t ? 0 : 0.3), past + 0.3);
       // In the middle of a word there's room for a hyphen, or it would look like two.
       if (over.length && to > x) { x = k && bits[k - 1].on ? Math.max(to, x + 0.55) : to; run = ''; }
       over.push({ x, text });

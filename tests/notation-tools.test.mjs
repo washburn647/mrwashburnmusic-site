@@ -289,7 +289,7 @@ test('the Hall of Fame and Lesson pages: a tune comes in, and Update brings it i
 });
 
 test('the Courses: a tune is a step of a lesson, on its own instrument when it has tab, and Update brings it in again', async () => {
-  const p = await open('/studio/courses/', { r1: { ...RABBIT, tab: { is: 'guitar', tuning: 'standard', capo: 0 } }, r2: OTHERS.o1, r3: tune({ title: 'Buttons', measures: 2 }, {}, (t) => sing(t, { m: 0, i: 0 }, 0, 'Sev-en but-tons')) });
+  const p = await open('/studio/courses/', { r1: { ...RABBIT, tab: { is: 'guitar', tuning: 'standard', capo: 0 } }, r2: OTHERS.o1, r3: tune({ title: 'Buttons', measures: 2 }, { 0: 'D', 1: 'A' }, (t) => sing(t, { m: 0, i: 0 }, 0, 'Sev-en but-tons')) });
   const step = () => p.evaluate(async () => {
     const { unpack } = await import('/notation/link.js'), { tune, ...s } = JSON.parse(localStorage.getItem('studio-courses-draft')).courses[0].tiles.find((t) => t.id === 'welcome').steps.at(-1);
     const { title, measures } = await unpack(tune);
@@ -310,11 +310,13 @@ test('the Courses: a tune is a step of a lesson, on its own instrument when it h
   await p.selectOption('[aria-label="Play along"]', '');
   assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r2', tune: ['Other 1', 2] });
   // One with words can open on them; the next one has none.
-  const words = p.locator('.step-card label:has-text("Opens on the words") input');
-  assert.equal(await words.count(), 0);
+  const opens = p.locator('.step-card [aria-label="Opens on"]');
+  assert.equal(await opens.count(), 0);
   await pick(p, '.step-card button:text-is("Another tune")', 'Buttons');
-  await words.check();
+  await opens.selectOption('song');
   assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r3', song: true, tune: ['Buttons', 2] });
+  await opens.selectOption('chart');
+  assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r3', chart: true, tune: ['Buttons', 2] });
   await pick(p, '.step-card button:text-is("Another tune")', 'Other 1');
   assert.deepEqual(await step(), { type: 'music', title: 'Play it', from: 'r2', tune: ['Other 1', 2] });
   await p.context().close();

@@ -3,9 +3,8 @@ import { h } from './parts.js';
 import { keyAt, modeAt, lastUsed } from './tune.js';
 import { choices, harmonize } from './harmony.js';
 import { PARTS, accompany } from './accompany.js';
+import { shown } from './numbers.js';
 
-/** A chord as it's shown: B♭, F♯m. */
-export const shown = (name) => name.replace(/#/g, '♯').replace(/b/g, '♭');
 const listed = (names) => names.map(shown).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /** at() is the measure he's in, some() the first and last he selected, if he has, and v() the line he's on, which

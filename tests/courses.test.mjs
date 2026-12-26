@@ -50,6 +50,7 @@ test('a music step keeps a tune, which one it was, and what to play along on', a
   const kept = (s) => step(s).courses[0].tiles[0].steps[0];
   assert.deepEqual(kept({ title: 'T', text: 'Slowly', tune: text, from: 'r1.12', on: 'own', wait: true, extra: 1 }), { type: 'music', title: 'T', text: 'Slowly', tune: text, from: 'r1.12', on: 'own', wait: true });
   assert.deepEqual([kept({ tune: text, song: true }), kept({ tune: text, song: 'yes' })], [{ type: 'music', tune: text, song: true }, { type: 'music', tune: text }]);
+  assert.deepEqual([kept({ tune: text, chart: true }), kept({ tune: text, song: true, chart: true })], [{ type: 'music', tune: text, chart: true }, { type: 'music', tune: text, song: true }], 'one or the other');
   assert.deepEqual(kept({ tune: text, from: '../x', on: 'kazoo', wait: true }), { type: 'music', tune: text }, 'nothing to wait on');
   for (const tune of [undefined, '', 'https://example.com', `${text}<b>`]) assert.match(step({ tune }), /Pick a tune/);
 });
@@ -265,7 +266,14 @@ test('a tune in a lesson: it’s there to play along with, waits, and is gone on
   assert.deepEqual([(await p.locator('.ns-words').innerText()).replace(/\s+/g, ' '), await p.getAttribute('.ns-tools button:text-is("Words")', 'aria-pressed')], ['Rolling on', 'true']);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
   await p.click('.ns-tools button:text-is("Words")');
-  await p.waitForSelector('.ns-paper:not(.ns-words):not([hidden]) .vf-stavenote');
+  await p.waitForSelector('.ns-paper:not([hidden]) .vf-stavenote');
+  // And one to strum, on its chart.
+  tune.measures.forEach((M, m) => { M.chords = [{ t: 0, name: ['G', 'C'][m % 2] }]; });
+  await p.evaluate(([d, text]) => { Object.assign(d.courses[0].tiles[0], { steps: [{ type: 'music', title: 'Strum it', tune: text, chart: true }] }); localStorage.setItem('studio-courses-draft', JSON.stringify(d)); }, [draft, await pack(tune)]);
+  await p.reload();
+  await p.waitForSelector('.ns[data-drawn] .ns-chart:not([hidden])');
+  assert.deepEqual([await p.locator('.ns-chart').innerText(), await p.getAttribute('.ns-tools button:text-is("Chart")', 'aria-pressed')], ['C major, 4/4\nG\nC', 'true']);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

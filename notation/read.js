@@ -9,6 +9,7 @@ import { HOLES } from './holes.js';
 import { LEVEL, STICKS, KIT, soundFrom, soundCalled, hitFrom, kitFrom } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { readShapes } from './chords.js';
+import { NUMERALS } from './numbers.js';
 import { roundFrom } from './round.js';
 
 const STEPS = 'CDEFGAB';
@@ -397,6 +398,7 @@ export function fromXML(doc) {
   const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
   if (Object.hasOwn(NAMES, own('names'))) said.names = own('names');
   if (own('colors') === 'yes') said.colors = true;
+  if (Object.hasOwn(NUMERALS, own('numerals'))) said.numerals = own('numerals');
   const hands = readShapes(own('shapes'));
   if (hands) said.shapes = hands;
   if (PER.includes(Number(own('lines')))) said.per = Number(own('lines'));

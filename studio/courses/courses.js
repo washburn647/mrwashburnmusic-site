@@ -18,6 +18,7 @@ import { pickTune, origin } from '../notation/from.js';
 import { pack, unpack } from '/notation/link.js';
 import { mini } from '/notation/mini.js';
 import { singer } from '/notation/song.js';
+import { chordsIn } from '/notation/chords.js';
 import { place, add, remove, toggle, addBranch } from './edit.js';
 
 const app = document.getElementById('app');
@@ -384,7 +385,7 @@ function stepCard(t, s, i) {
       h('div', { class: 'row' }, h('button', { onclick: async () => takeTune(s, await pickTune()) }, s.tune ? 'Another tune' : 'From Notation Station'), s.from ? origin(s.from, (file) => takeTune(s, file)) : null),
       s.tune ? choose(s.on || '', [['', 'Just the music'], ...ALONG.map((k) => [k, ALONG_NAMES[k]])], 'Play along', (v) => { if (v) s.on = v; else { delete s.on; delete s.wait; } }) : null,
       s.on ? check(s.wait === true, 'Waits for each note they play', (on) => { if (on) s.wait = true; else delete s.wait; }) : null,
-      s.tune ? sung(s) : null],
+      s.tune ? opens(s) : null],
     mic: () => [f('title', 'Title'), choose(s.check, MIC.map((m) => [m, MIC_NAMES[m]]), 'Listen for', (v) => { s.check = v; if (v === 'chord') s.shape ||= 'xxxxxx'; if (v === 'strum') s.bpm ||= 80; }),
       f('text', 'What to say'),
       s.check === 'notes' ? f('notes', 'Notes', { placeholder: 'E2 A2 D3' }) : null,
@@ -406,12 +407,16 @@ function stepCard(t, s, i) {
 async function takeTune(s, file) {
   if (!file) return;
   const { tune, from } = file, text = await pack(tune);
-  edit(() => { if (!s.tune && (tune.tab || tune.holes)) s.on = 'own'; if (singer(tune) === null) delete s.song; Object.assign(s, { tune: text, from, title: s.title || tune.title }); });
+  edit(() => { if (!s.tune && (tune.tab || tune.holes)) s.on = 'own'; for (const is of ['song', 'chart']) if (s[is] && !shows[is](tune)) delete s[is]; Object.assign(s, { tune: text, from, title: s.title || tune.title }); });
 }
-/* Whether it opens on the words, when the tune has any. */
-function sung(s) {
+/* What it opens on, when the tune has words or chords as well as its music. */
+const shows = { song: (tune) => singer(tune) !== null, chart: (tune) => chordsIn(tune).length > 0 };
+function opens(s) {
   const el = h('div');
-  unpack(s.tune).then((tune) => { if (singer(tune) !== null) el.append(check(s.song === true, 'Opens on the words', (on) => { if (on) s.song = true; else delete s.song; })); }, () => {});
+  unpack(s.tune).then((tune) => {
+    const others = [['song', 'Opens on the words'], ['chart', 'Opens on the chord chart']].filter(([is]) => shows[is](tune));
+    if (others.length) el.append(choose(others.find(([is]) => s[is])?.[0] || '', [['', 'Opens on the music'], ...others], 'Opens on', (v) => { delete s.song; delete s.chart; if (v) s[v] = true; }));
+  }, () => {});
   return el;
 }
 /* What a tune's text holds. */

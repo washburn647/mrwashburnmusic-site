@@ -15,8 +15,8 @@
      and round? ({ n, by, times }: it's sung as one, by n voices, round.js)
      and how many measures go on a line: per? (4, unless it says)
      and what's shown for whoever is learning to read it (names.js): names? (one of NAMES, under every
-       note), colors? (each note in its own); shapes? (its chords' shapes on an instrument, over the
-       music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
+       note), colors? (each note in its own); numerals? (its chords by the steps of the key they're on, numbers.js);
+       shapes? (their shapes on an instrument, over the music, chords.js); and tab? (what's under the staff for a guitar or the like, tab.js), strung?
        (the instrument and tuning its notes were put on strings of), or holes? (whose fingerings, holes.js)
    A measure: { ev, chords: [{ t, name }], rs?, re? (repeat starts, ends), x? (with re: how many times it's played, when
        that's more than two), end? (it's in an ending: the times through that's for, 1, 2, or 123 for the first three),

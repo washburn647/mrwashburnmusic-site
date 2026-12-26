@@ -7,6 +7,7 @@
 import { TABS, made, usual, tuningOf, sayTab, readTab, setUp } from './tab.js';
 import { staves } from './staves.js';
 import { KINDS, chordOf, pcOf } from './tune.js';
+import { shown } from './numbers.js';
 import { INSTRUMENTS, shapes, barre } from '../music-tools/shapes.js';
 
 /** Who there are shapes for, as View says it. */
@@ -120,7 +121,7 @@ function keyboard(keys) {
 const wideOf = (said) => [...said].reduce((w, x) => w + (/[A-Zm]/.test(x) ? 0.75 : /[()/j]/.test(x) ? 0.33 : 0.5), 0);
 /** A chord's shape to draw, its name over it: { width, height, body (as SVG) }. */
 export function drawn(on, name, shape = shapeOf(on, name)) {
-  const { width, body } = on.is === PIANO ? keyboard(keysOf(on, name, shape)) : neck(on, shape), said = name.replace(/#/g, '♯').replace(/b/g, '♭');
+  const { width, body } = on.is === PIANO ? keyboard(keysOf(on, name, shape)) : neck(on, shape), said = shown(name);
   // A long name over a narrow neck is smaller, and has some room on both sides of it.
   const middle = on.is === PIANO ? width / 2 : (width + 6) / 2, size = Math.min(16, Math.max(13, width / wideOf(said))), left = Math.max(0, size * wideOf(said) / 2 - middle), all = Math.max(width, middle + size * wideOf(said) / 2) + left;
   return { width: all, height: on.is === PIANO ? 68 : HIGH, body: `<g${left ? ` transform="translate(${left})"` : ''}><text x="${middle}" y="13" font-size="${size}" text-anchor="middle" ${FONT}>${said}</text>${body}</g>` };

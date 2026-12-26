@@ -265,7 +265,7 @@ test('a shared song has its words to read, each lit as it’s sung, from any of 
   await p.click('.ns-tools button:text-is("Words")');
   await p.waitForSelector('.ns-words svg');
   assert.deepEqual(await words(), LINES, 'all of it, as it’s sung');
-  assert.equal(await p.locator('.ns-paper:not(.ns-words)').isVisible(), false);
+  assert.equal(await p.locator('.ns-paper:not([hidden])').count(), 1);
   assert.match(await p.evaluate(() => location.hash), /&song=1$/);
   // From a word: it's lit first, and the ones after it in turn.
   await press('cry');
@@ -297,7 +297,7 @@ test('a shared song has its words to read, each lit as it’s sung, from any of 
   await p.keyboard.press('Escape');
   // The chords can go, and they stay gone; and then it's the music again.
   await p.click('.ns-tools summary:text-is("View")');
-  assert.deepEqual(await p.$$eval('.ns-look > :not([hidden])', (list) => list.map((x) => x.textContent.slice(0, 15))), ['Chords', 'No chord shapes', '−100%+']);
+  assert.deepEqual(await p.$$eval('.ns-look > :not([hidden])', (list) => list.map((x) => x.textContent.slice(0, 15))), ['Chords', 'I IV V', '1 4 5', 'No chord shapes', '−100%+']);
   await p.click('.ns-look button:text-is("Chords")');
   await p.waitForFunction(() => !document.querySelector('.ns-words .chord'));
   await p.reload();

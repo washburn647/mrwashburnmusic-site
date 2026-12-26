@@ -8,7 +8,7 @@ import * as F from './form.js';
 import { TABS, strings, fretAt, putFret, otherString, place, retune } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { fits } from './harmony.js';
-import { shown } from './arrange.js';
+import { chordFrom, sayChord } from './numbers.js';
 import { holds, said as sungIn, sheetOver, typeWord, underlay } from './underlay.js';
 import { chartIn, putChart } from './chart.js';
 import { ready } from './syllables.js';
@@ -95,14 +95,16 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   const beat = (b) => () => b.keep(T.nextBeat(tune, b.at));
   /* What fits there, the best first: one that's tapped is written and heard, and he can try the next. */
   const ideas = fitting();
+  /* A chord as it's typed: by its name, or by its step when that's how the tune shows them. Either way is right in both. */
+  const typed = (m, name) => (tune.numerals && name ? sayChord(tune, m, name).normalize('NFKC') : name);
   const chord = {
     name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' }, class: 'ns-chording',
     shown() {
       const b = open;
-      choose(ideas, fits(tune, b.at).map((name) => [name, name, shown(name)]), T.chordAt(tune, b.at), (name) => { b.input.value = name; b.keep(b.at); hear(b.at.m); });
+      choose(ideas, fits(tune, b.at).map((name) => [name, name, sayChord(tune, b.at.m, name)]), T.chordAt(tune, b.at), (name) => { b.input.value = typed(b.at.m, name); b.keep(b.at); hear(b.at.m); });
     },
-    get: (at) => T.chordAt(tune, at),
-    put: (at, text) => T.setChord(tune, at, text),
+    get: (at) => typed(at.m, T.chordAt(tune, at)),
+    put: (at, text) => T.setChord(tune, at, (!T.chordOf(text) && chordFrom(text, T.keyAt(tune, at.m), T.modeAt(tune, at.m))) || text),
     bad: (text) => `${text} isn’t a chord I know`,
     where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.on[0].y - 3.4 * b.sp]; },
     keys: (b, e) => ({ ' ': beat(b), Tab: () => b.keep(bar(b.at, e.shiftKey ? -1 : 1)) }),
@@ -117,10 +119,11 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
       return [b.input, ideas, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))];
     },
   };
+  const keyed = (m) => ({ key: T.keyAt(tune, m), mode: T.modeAt(tune, m) });
   /* Chords from a chart, or a sheet with its words, from a place on. Resolves to where to go on from: null at the end of it, and
      where he is when there are none in it. */
   async function pour(text, at) {
-    const chart = chartIn(text, beats(at.m));
+    const chart = chartIn(text, beats(at.m), { ...keyed(at.m), alone: true });
     if (chart) {
       let did = null;
       change(() => { did = putChart(tune, at.m, chart); return did.many > 0; });
@@ -139,7 +142,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
      a line on (at); but from the end of the tune (when he hasn't selected that: loose) it's most likely for all of it. He's after it
      then, for what comes next. False when it's neither. */
   function pasted(text, w, at, loose) {
-    const L = T.line(tune, w), chart = chartIn(text, beats(at.m)), { verses } = chart ? {} : sungIn(text);
+    const L = T.line(tune, w), chart = chartIn(text, beats(at.m), keyed(at.m)), { verses } = chart ? {} : sungIn(text);
     let q = K.singing(L, at), n = 0;
     if (!chart && !verses.length) return false;
     open?.keep(null, true);
@@ -326,7 +329,7 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   async function lay(b, text, at = b.at) {
     const w = v, from = verse;
     let did = null;
-    if (chartIn(text, beats(at.m))) { shut(); await pour(text, at); return null; }
+    if (chartIn(text, beats(at.m), keyed(at.m))) { shut(); await pour(text, at); return null; }
     await ready();
     if ((!b || open !== b) && !(w < T.count(tune) && T.line(tune, w).measures[at.m]?.ev[at.i])) return null;
     change(() => { did = underlay(T.line(tune, w), at, from, text); return !!did?.verses; });

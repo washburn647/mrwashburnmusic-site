@@ -1,10 +1,11 @@
-/* The View menu: what's written under the notes (names.js), the notes' colors, tab (tab.js), a
-   recorder's fingerings (holes.js), the chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
+/* The View menu: what's written under the notes (names.js), the notes' colors, the chords by their names or by their
+   steps (numbers.js), tab (tab.js), a recorder's fingerings (holes.js), the chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
    last are the tune's, so they go along when it's shared or printed; in a shared one (view.js) they're
    the reader's to change, and there's whose part they read and what instrument it's for (readers.js). How
    big it is, is this device's. */
 import { h, choices, remember, recall } from './parts.js';
 import { NAMES } from './names.js';
+import { NUMERALS } from './numbers.js';
 import { PER, perLine } from './tune.js';
 import { TABS, CAPO, usual, made, setTab, sayTab, readTab } from './tab.js';
 import { HOLES } from './holes.js';
@@ -13,6 +14,7 @@ import { HANDS, chordsIn, shapesFor } from './chords.js';
 import { READERS, PLAYS, NOTES, readAt, toPart, toReader } from './readers.js';
 
 export const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.25, 2.5, 3, 3.5, 4];
+const STEPS = { roman: 'Chords as Roman numerals', numbers: 'Chords as numbers' };
 const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', ta: 'Rhythm syllables', count: 'Counting' };
 
 /** change(fn) makes a change to the tune; sized() draws it again, as big as size says; staff() is the
@@ -23,7 +25,9 @@ export function looks(tune, change, sized, staff, as, fit) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
+  const steps = Object.entries(NUMERALS).map(([k, label]) => [k, button(label, () => change(() => { if (tune.numerals === k) delete tune.numerals; else tune.numerals = k; }), { title: STEPS[k] })]);
   // With the words, whether the chords are over them.
+  const beats = button('Beats', () => change(() => { as.beats = !as.beats; remember('notation-beats', as.beats); }), { title: 'A stroke for every beat' });
   const plain = button('Chords', () => change(() => { as.plain = !as.plain; remember('notation-plain', as.plain); }));
   // The staff a tab is for; and whether it's written for some other instrument.
   const its = () => (as ? readAt(tune, as) : staves(tune)[staffOf(tune, staff())]), moved = () => !!as && Object.hasOwn(READERS, as.is);
@@ -69,21 +73,25 @@ export function looks(tune, change, sized, staff, as, fit) {
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, plain, whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, plain, beats, steps.map(([, b]) => b), whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
     fill() {
       // What's only about the music isn't there with the words.
-      const sung = !!as?.song;
-      for (const [k, b] of names) { b.setAttribute('aria-pressed', tune.names === k); b.hidden = sung; }
+      const sung = !!as?.song, chart = !!as?.chart, noted = !sung && !chart, chorded = chordsIn(tune).length > 0;
+      for (const [k, b] of names) { b.setAttribute('aria-pressed', tune.names === k); b.hidden = !noted; }
       colors.setAttribute('aria-pressed', !!tune.colors);
-      colors.hidden = lines.hidden = sung;
-      plain.hidden = !sung || !chordsIn(tune).length;
+      colors.hidden = lines.hidden = !noted;
+      beats.hidden = !chart;
+      beats.setAttribute('aria-pressed', !!as?.beats);
+      plain.hidden = !sung || !chorded;
       plain.setAttribute('aria-pressed', !as?.plain);
-      if (whose) whose.hidden = sung;
+      for (const [k, b] of steps) { b.setAttribute('aria-pressed', tune.numerals === k); b.hidden = !chorded || (sung && !!as.plain); }
+      if (whose) whose.hidden = !noted;
       tabs.fill();
-      for (const s of sung ? tabs.all : []) s.hidden = true;
-      tabs.isS.hidden = sung || its().struck;
+      for (const s of noted ? [] : tabs.all) s.hidden = true;
+      // A chart can be for a clarinet, say.
+      tabs.isS.hidden = sung || its().struck || (chart && !moved());
       hands.fill();
-      hands.isS.hidden = (!sung && moved()) || (!tune.shapes && !chordsIn(tune).length);
+      hands.isS.hidden = (!sung && moved()) || (!tune.shapes && !chorded);
       if (whose) whose.value = as.v;
       lines.value = perLine(tune);
       say();
