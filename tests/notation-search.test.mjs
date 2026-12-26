@@ -8,7 +8,7 @@ import * as S from '../notation/staves.js';
 import * as K from '../notation/marks.js';
 import { fromABC } from '../notation/abc.js';
 import { finder } from '../notation/search.js';
-import { fill, station } from './notation-page.mjs';
+import { fill, sing, station } from './notation-page.mjs';
 
 const abc = (text) => fromABC(text).tune;
 const TUNES = {
@@ -46,7 +46,7 @@ test('a rest stops a rhythm, not a melody; a held note is one; and every staff i
   assert.equal(at('f f'), null);
   const under = S.addStaff(t, 0, { clef: 'bass' });
   fill(T.line(t, under), 'C3:48 G3:48');
-  K.words(T.line(t, under), { m: 0, i: 0 }, 1, 'Doo-wop');
+  sing(T.line(t, under), { m: 0, i: 0 }, 1, 'Doo-wop');
   assert.deepEqual([at('so do'), at('do so'), at('doowop'), at('doo-wop')], [null, [under, 0, 0, 0, 1], 'words', 'words']);
 });
 
@@ -84,7 +84,7 @@ test('the public list: a box once there are nine, with the notes that were found
   await p.waitForSelector('.find');
   assert.deepEqual([await p.inputValue('.find'), await shown()], ['baker', 'Angeline the Baker']);
   await p.fill('.find', '');
-  assert.equal(await p.locator('.tile.new').count(), 3);
+  assert.equal(await p.locator('.tile.new').count(), 4);
   // One that's deleted is gone from what it looks through. With two gone there are only eight, and no box.
   for (const name of ['Tune 1', 'Tune 2']) {
     await p.click(`[aria-label="Delete ${name}"]`);

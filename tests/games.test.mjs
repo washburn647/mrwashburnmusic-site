@@ -1467,9 +1467,9 @@ test('Trivia: a round to the end, each missed question back until it’s right, 
   await page.click('.tv-level[data-level="easy"]');
   await page.waitForSelector('.tv-play');
   assert.equal(await page.locator('.tv-dots i').count(), 6);
-  const right = new Map();
+  // Two questions can look the same (Which is slower? 1 or 2), so one's told by when it's asked: the missed ones come back in turn.
   const asked = [];
-  const missed = new Set();
+  const missed = [];
   for (let k = 0; k < 30; k++) {
     // Wait for a question to answer (its sound played), or the end.
     const state = await (await page.waitForFunction(() => (document.querySelector('.g-end') ? 'end'
@@ -1478,22 +1478,22 @@ test('Trivia: a round to the end, each missed question back until it’s right, 
     const q = await page.evaluate(() => ({ ask: document.querySelector('.tv-q').textContent,
       labels: [...document.querySelectorAll('.tv-choice')].map((b) => b.getAttribute('aria-label')) }));
     const key = `${q.ask} ${q.labels.join(' / ')}`;
+    const again = missed[asked.length - 6];
     asked.push(key);
-    await page.locator('.tv-choice').nth(Math.max(0, q.labels.indexOf(right.get(key)))).click();
+    if (again) assert.equal(key, again.key, 'it came back at the end');
+    await page.locator('.tv-choice').nth(again ? q.labels.indexOf(again.right) : 0).click();
     await page.waitForSelector('.tv-choice.right, .tv-choice.wrong');
     if (await page.locator('.tv-choice.wrong').count()) {
-      assert.ok(!missed.has(key), 'the right one was shown');
-      missed.add(key);
-      right.set(key, await page.locator('.tv-choice.show').getAttribute('aria-label'));
+      assert.ok(!again, 'the right one was shown');
+      missed.push({ key, right: await page.locator('.tv-choice.show').getAttribute('aria-label') });
     }
   }
   await page.waitForSelector('.g-end');
-  assert.equal(asked.length, 6 + missed.size);
-  for (const key of missed) assert.ok(asked.indexOf(key) < 6 && asked.lastIndexOf(key) >= 6, `${key} came back at the end`);
-  const got = 6 - missed.size;
+  assert.equal(asked.length, 6 + missed.length);
+  const got = 6 - missed.length;
   assert.equal(await page.getAttribute('.tv-final', 'aria-label'), `${got} of 6 right the first time`);
   assert.equal(await page.locator('.tv-dots i.on').count(), got);
-  assert.equal(await page.locator('.tv-dots i.late').count(), missed.size);
+  assert.equal(await page.locator('.tv-dots i.late').count(), missed.length);
   assert.equal(await page.locator('.g-end .g-stars.big i.on').count(), TV.stars(got, 6));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('trivia')).stars.easy), TV.stars(got, 6));
   await page.click('.g-end-buttons button:has-text("Menu")');

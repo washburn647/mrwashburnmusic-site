@@ -35,7 +35,7 @@ string from the low E, `x32010`.
 A step has the tune itself, as the text of its link (`tune`, `notation/link.js`), so the lesson needs nothing from
 the studio. `notation/view.js` shows it, as it shows a shared tune. `on` is what's out to play along on from the start:
 `own` (the neck or fingerings the tune has), `piano` or `bars`; `wait` has it wait for each note, played on that or heard by
-the mic (`notation/ear.js`). In the studio `from` says which tune it came from, for Edit the tune and Update.
+the mic (`notation/ear.js`). `song` opens it on its words, when it has some, and `chart` on the chart of its chords. In the studio `from` says which tune it came from, for Edit the tune and Update.
 
 ## Mic steps
 

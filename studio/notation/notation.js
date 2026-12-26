@@ -2,7 +2,8 @@
    (notation/store.js) and in step with his other devices (sync.js), and the editor
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
    it before (versions.js). Open and Paste make new tunes from files and from what's copied, and
-   say what couldn't be kept (notation/open.js). */
+   say what couldn't be kept (notation/open.js). Sight-reading (#read, notation/sight.js) is as it is for everyone, and
+   a copy of one goes with his tunes. */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
@@ -13,6 +14,7 @@ import { pickStart, copyOf } from '/notation/starts.js';
 import { openFiles, openPasted, welcome, KINDS } from '/notation/open.js';
 import { finds } from '/notation/find.js';
 import { mini } from '/notation/mini.js';
+import { sight } from '/notation/sight.js';
 import { paperBook } from '/notation/paper.js';
 import * as tunes from '/notation/store.js';
 import { sync, beforeSync } from './sync.js';
@@ -20,7 +22,7 @@ import { showVersions } from './versions.js';
 
 const app = document.getElementById('app');
 const cloud = syncMark(sync);
-let open = null;          // { rec, ed, save, unsaved }
+let open = null;          // { rec, ed, save, unsaved }; or for sight-reading, { ed }
 let news = '';            // said on the next page drawn
 
 async function start(tune) {
@@ -55,6 +57,7 @@ function list(all) {
       h('button', { onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
       all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
+      h('button', { onclick: () => { location.hash = 'read'; } }, 'Sight-reading'),
       h('button', { onclick: async () => { const got = await pickStart(all.map((r) => r.tune)); if (got) start(got.tune); } }, 'New score'),
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
@@ -99,11 +102,19 @@ function edit(rec) {
   }
 }
 
+function reader(text) {
+  document.body.classList.add('editing');
+  const host = h('div');
+  app.replaceChildren(h('div', { class: 'nt-top' }, h('a', { href: '#' }, '‹ Tunes')), host);
+  open = { ed: sight(host, { text, edit: start, called: (tune) => { document.title = `${tune.title} · Notation Station`; } }) };
+}
+
 let turn = 0;
 async function route() {
   const me = ++turn, was = open;
   open = null;
-  if (was) { was.ed.destroy(); await was.save(); }
+  if (was) { was.ed.destroy(); await was.save?.(); }
+  if (/^#read(&|$)/.test(location.hash)) { reader(location.hash.slice(1)); return; }
   const id = location.hash.slice(1), rec = id && await tunes.get(id), all = rec ? [] : await tunes.all();
   if (me !== turn) return;
   if (rec) edit(rec); else list(all);
@@ -112,6 +123,7 @@ async function route() {
 /* What's here may have changed: by sync, or in another tab. */
 async function freshen() {
   if (!open) { route(); return; }
+  if (!open.rec) return;
   const was = open, rec = await tunes.get(was.rec.id);
   if (open !== was || was.unsaved() || rec?.u === was.rec.u) return;
   news = rec ? 'Changed on another device' : `${was.rec.tune.title || 'That tune'} was deleted on another device`;
@@ -119,13 +131,13 @@ async function freshen() {
 }
 
 welcome(add, () => !open);
-beforeSync(() => open?.save());
+beforeSync(() => open?.save?.());
 sync.onPulled(freshen);
 addEventListener('hashchange', route);
-addEventListener('pagehide', () => open?.save());
+addEventListener('pagehide', () => open?.save?.());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { freshen(); return; }
-  open?.save();
+  open?.save?.();
   sync.syncNow();
 });
 route();

@@ -4,15 +4,15 @@ import { view } from './view.js';
 import { h } from './parts.js';
 import { lastUsed } from './tune.js';
 
-/** Shows it. as: whose part they read and what for (readers.js), to begin with. */
-export function present(tune, as = { v: '', is: '' }) {
+/** Shows it. as: whose part they read and what for (readers.js), to begin with; another: there are more of them (view.js); closed(): once they're done. */
+export function present(tune, as = { v: '', is: '' }, another = undefined, closed = () => {}) {
   const it = structuredClone(tune), from = document.querySelector(':focus-visible'), stage = h('div', { class: 'ns-stage', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Present' });
   it.measures.length = lastUsed(it) + 1;
   // Nothing under it can be pressed or tabbed to.
   const under = [...document.body.children].filter((x) => !x.inert);
   for (const x of under) x.inert = true;
   document.body.append(stage);
-  const page = view(stage, it, { from: as, close });
+  const page = view(stage, it, { from: as, close, another });
 
   /* A screen that goes dark in the middle of a song is no use to a class. */
   let lock = null;
@@ -43,6 +43,7 @@ export function present(tune, as = { v: '', is: '' }) {
     stage.remove();
     for (const x of under) x.inert = false;
     from?.focus();
+    closed();
   }
   return { close };
 }

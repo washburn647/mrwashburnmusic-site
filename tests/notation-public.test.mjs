@@ -8,7 +8,7 @@ import * as K from '../notation/marks.js';
 import * as S from '../notation/staves.js';
 import { pack, unpack, toText, fromText } from '../notation/link.js';
 import { toXML } from '../notation/xml.js';
-import { music, chords, n, fill, station, type, settled } from './notation-page.mjs';
+import { music, chords, n, fill, sing, station, type, settled } from './notation-page.mjs';
 
 /* A tune with something of everything. */
 function everything() {
@@ -29,7 +29,7 @@ function everything() {
   K.mark(tune, { m: 1, i: 0 }, { m: 1, i: 1 }, 'staccato'); K.mark(tune, { m: 1, i: 0 }, { m: 1, i: 0 }, 'up-bow'); K.mark(tune, { m: 1, i: 4 }, { m: 1, i: 4 }, 'fermata');
   K.dynamic(tune, { m: 1, i: 0 }, 'mf'); K.hairpin(tune, { m: 1, i: 1 }, { m: 1, i: 3 }, '<'); K.dynamic(tune, { m: 2, i: 0 }, 'ff');
   K.grace(tune, { m: 1, i: 3 }, n('F5')); K.grace(tune, { m: 1, i: 3 }, n('G#5'));
-  K.words(tune, { m: 1, i: 0 }, 0, 'Oh Su-san-na_ don’t'); K.word(tune, { m: 1, i: 1 }, 2, 'a-b c_d\\e');
+  sing(tune, { m: 1, i: 0 }, 0, 'Oh Su-san-na_ don’t'); K.word(tune, { m: 1, i: 1 }, 2, 'a-b c_d\\e');
   const bass = S.addStaff(tune, 0, { clef: 'bass', brace: true });
   fill(T.line(tune, bass), 'r:24 D3:96 A2:96');
   const under = S.secondVoice(tune, bass);
@@ -166,7 +166,7 @@ test('a tune is deleted at once, and Undo brings it back; one from a file is add
   assert.equal(await p.inputValue('.ns-title'), 'From a file');
   await p.click('text=My tunes');
   await p.waitForSelector('.tile');
-  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'New rhythm', 'New score', 'From a file', 'Untitled']);
+  assert.deepEqual(await p.locator('.tile strong').allInnerTexts(), ['New tune', 'New rhythm', 'New score', 'Sight-reading', 'From a file', 'Untitled']);
   await p.setInputFiles('input[type=file]', { name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await p.waitForSelector('.news:has-text("Couldn’t open x.txt")');
   assert.equal((await mine(p)).length, 2);

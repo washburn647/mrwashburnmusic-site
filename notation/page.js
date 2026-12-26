@@ -1,12 +1,13 @@
 /* Notation Station for everyone (/notation/): a visitor's own tunes, kept on this device and
    nowhere else; the editor on one of them (#<id>) or on a new one (#new, #rhythm, or #new-piano and the rest of starts.js), with only its
-   first tools out until they ask for more; and a tune someone shared, which is all in its link
-   (#t=…, link.js), or an activity (task.js), which opens on a copy to write in. The first time
+   first tools out until they ask for more; a tune someone shared, which is all in its link
+   (#t=…, link.js), or an activity (task.js), which opens on a copy to write in; and sight-reading (#read, sight.js). The first time
    there's no list to see, so it opens on an empty tune, which is kept once there's something in it. */
 import { h, svg, TWO } from './parts.js';
 import { editor } from './editor.js';
 import { view } from './view.js';
 import { present } from './big.js';
+import { sight } from './sight.js';
 import { mini } from './mini.js';
 import { newTune } from './tune.js';
 import { newRhythm } from './staves.js';
@@ -43,7 +44,8 @@ const tiler = (all, news, says = abouts(all.map((r) => r.tune))) => (r, at, name
     h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': `Delete ${name}`, onclick: remove }, '×'));
   return li;
 };
-const plus = (to, name) => h(typeof to === 'string' ? 'a' : 'button', { class: 'tile new', ...(typeof to === 'string' ? { href: to } : { type: 'button', onclick: to }) }, h('span', { 'aria-hidden': 'true' }, '+'), h('strong', {}, name));
+const plus = (to, name, sign = '+') => h(typeof to === 'string' ? 'a' : 'button', { class: 'tile new', ...(typeof to === 'string' ? { href: to } : { type: 'button', onclick: to }) }, h('span', { 'aria-hidden': 'true' }, sign), h('strong', {}, name));
+const eye = () => svg('0 0 28 28', '<path d="M2.5 14q11.5-14 23 0q-11.5 14-23 0z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="14" cy="14" r="3.7" fill="currentColor"/>');
 
 function list(all, said = '') {
   document.body.classList.remove('open');
@@ -51,7 +53,7 @@ function list(all, said = '') {
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
   const news = h('p', { class: 'news', role: 'status' }, said), tile = tiler(all, news);
   const score = async () => { const got = await pickStart(all.map((r) => r.tune)); if (got?.k) location.hash = `new-${got.k}`; else if (got) keep(got.tune); };
-  const begin = h('li', { class: 'begin' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'), plus(score, 'New score'));
+  const begin = h('li', { class: 'begin tall' }, plus('#new', 'New tune'), plus('#rhythm', 'New rhythm'), plus(score, 'New score'), plus('#read', 'Sight-reading', eye()));
   const tiles = h('ul', { class: 'tiles' }), find = finds(all.sort((a, b) => b.updated - a.updated), (some, all) => tiles.replaceChildren(...(all ? [begin] : []), ...some.map(({ r, at }) => tile(r, at))));
   main.replaceChildren(news, find, tiles,
     h('div', { class: 'under' }, h('button', { type: 'button', onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file, h('button', { type: 'button', onclick: () => add(openPasted()) }, 'Paste ABC or links'),
@@ -117,6 +119,14 @@ function shared(tune, packed, from) {
   open = view(host, tune, { lead: [brand()], edit: () => keep(tune), from, present, chose: (as) => history.replaceState(null, '', `#t=${packed}${forPlayer(as)}`) });
 }
 
+/* Sight-reading, as the address says: a tune that's made up for them, and more like it. */
+function reader(text) {
+  document.body.classList.add('open');
+  const host = h('div');
+  main.replaceChildren(host);
+  open = sight(host, { text, lead: [brand(), mine()], edit: keep, called });
+}
+
 /* An activity, from its link's text: a copy to write in, or if some have been written on this device already,
    those and a new one. */
 function activity({ task, ...tune }, from, all) {
@@ -140,6 +150,7 @@ async function route() {
     if (me !== turn) return;
     if (tune) { if (tune.task) activity(tune, from, some); else shared(tune, packed, who); return; }
   }
+  if (/^read(&|$)/.test(at)) { reader(at); return; }
   const all = await tunes.all().catch(() => []), rec = all.find((r) => r.id === at), [, start] = at.match(/^new-(\w+)$/) || [];
   if (me !== turn) return;
   if (rec) edit(rec);

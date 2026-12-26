@@ -26,7 +26,11 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `readers.js`: a tune as somebody reads it: one player's part, for what they play, or written for a clarinet
   or anyone else in a band or an orchestra.
 - `song.js`: a tune's words as a song sheet has them, verse by verse and line by line, each with its chords. `songsheet.js`
-  sets that out, on paper or on the screen.
+  sets that out, on paper or on the screen. `underlay.js` is the other way round: words as they're written, laid under the notes.
+  `syllables.js`: a word's syllables; `syllables-en.js`, which it gets when it's wanted, is what it knows about English.
+  `chordsheet.js`: the chords that are written over those words, put on the beats. `chart.js`: chords with no words, a measure at a time,
+  read from text, or a tune's own as a chart of them, which `grid.js` sets out in rows and draws, on paper or on the screen.
+  `numbers.js`: chords as steps of the key. `astext.js`: a chart, or a song's words and chords, as text to paste somewhere.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -52,12 +56,17 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tune is selected, that's blue instead, and keys and buttons are for all of it. `parts.js` has
   the pictures on the buttons. He's always on one line of music; in a second voice the band and the
   line are green.
+- `tools.js`: the box that finds any tool by its name, and the keys. `called.js`: what else people call each one, and which some
+  typing means.
 - `box.js`: the box that chords, words, fingers and frets are typed in, over the music, and the ones for another clef, key, time
   signature or tempo. `piano.js`: the keys along the bottom. `neck.js` and `blocks.js`: what's there in place of them: the neck of the instrument a tab is for,
   and whole rhythms, a drum set's drums, or the few notes of an activity.
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
   copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
   `found.js`: how much is right, on the music and in words.
+- `sight.js`: sight-reading, and the menu of what's in it. `invent.js` makes up a tune out of the notes and rhythms there are.
+  `levels.js`: which those are, by a level or one thing at a time, and how that goes in an address. `some.js`: the small piano
+  and the pictures of rhythms to pick from, there and for an activity. `pick.js`: the lists of keys and time signatures.
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
@@ -69,7 +78,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
   `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
-  a QR code that opens the tune if that's asked for; worksheets; and song sheets. `cards.js`: measures as cards to cut out.
+  a QR code that opens the tune if that's asked for; worksheets; song sheets and chord charts. `cards.js`: measures as cards to cut out.
   `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
 - `mp3.js`: the tune as an MP3, made in a worker (`mp3-worker.js`) by LAME (`assets/vendor/lame`,
   which the Recorder uses too).
@@ -78,7 +87,7 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `store.js`: the tunes on this device (IndexedDB: `mwm-notation` for Kyle's, `mwm-tunes` for a
   visitor's).
 - `link.js`: a whole tune as the text of a link. `share.js` is the box with that link and its QR code,
-  to copy or send, a picture, an MP3, the MusicXML and MIDI files and the ABC. A press on the code fills the screen
+  to copy or send, a picture, an MP3, the MusicXML and MIDI files, the ABC, and its chart or words as text. A press on the code fills the screen
   with it, for a room to scan. `view.js` is a tune someone shared: to read, for whatever they play, play at any
   speed and print. `along.js` is what they can play along on, under it, and `ear.js` hears what they play of their own. `big.js` puts it all over the whole
   screen, and `cover.js` covers up measures there.
@@ -86,6 +95,21 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   copied, on both pages. `starts.js`: what a new score can start as. `search.js`: what finds a tune, and
   `find.js`, its box over both lists.
 - `from.js`: which tune, and which version of it, some music on the site came from.
+
+## Finding a tool
+
+**Find a tool** (`?`) finds anything in the editor by its name, or by what it's called in other programs and countries:
+"pickup", "anacrusis" or "upbeat"; "hairpin"; "3/4"; "violin". Enter does it. It says each one's key, so the next time that's
+quicker, and where its button is. "Measure 12", or only 12, goes there, "go to B" to a section, and "tempo 96" sets it. A list
+(Key, Pickup, Tab) has what there is to choose in it. Small words and a wrong letter or two don't matter ("how do I add a slur",
+"cresendo"). Till something's typed it has all the keys; or on a tablet with no keyboard, all the tools, by where they are.
+
+- **It takes them from the page** (`gather` in `tools.js`): every button, list, box and menu in the editor's rows, as it is
+  then. So a new one is in it by itself. One whose button says too little without its menu (Split) has its whole name in
+  `data-tool`; what has no button is in `unseen`, in `editor.js`.
+- **Other names are in `ALSO`** (`called.js`), as they'd be written, since the one that was typed is shown. A test checks that
+  each is for a tool there is, and that every tool comes first for its own name.
+- One of the tools in a row that's put away is done without it coming out. A menu opens, with More if that's what it takes.
 
 ## Keys
 
@@ -110,11 +134,15 @@ before the note he's on; `/` twice takes its grace notes off.
 `\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
 slides up into the note, from its grace note if it has one, or else from nowhere. Both are in the Marks row.
 
-Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
-goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
-syllable to a note (`Oh Su-san-na`). I types fingers over them, and goes on by itself once a note has
-one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a, L2 and H3 (a low second finger, a high
-third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
+Ctrl or ⌘ with L types words under the notes, from the one he's on. At the end of the tune, that's where he left off; or its
+first note, when it has no words yet, or for the next verse once he's got to the end with one. A word goes over as many notes as it has
+syllables, and Space goes on to the next note. Backspace straight after puts it back on one note, and it stays on one from then on. Or he
+splits it himself, with `-` where it goes on, and `_` when it's held. Notes that are slurred to are passed over, unless some of them have
+words. ← → go along, and ↑ ↓ to another verse. A word can be dragged to another note, or taken to the next with Alt (⌥) and ← →; those
+after it go too, as far as a note that has none. A whole song can be pasted (see Words, below).
+
+I types fingers over the notes, and goes on by itself once a note has one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a,
+L2 and H3 (a low second finger, a high third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
 
 L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
 Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
@@ -127,7 +155,9 @@ Shift with ← → selects by the note, with Ctrl or ⌘ too by the measure; Ctr
 copy, cut, paste and select everything, from one tune to another as well. R writes the measure just
 finished again (in the middle of one, the last note; with something picked or selected, that, right
 after it), and again each time it's pressed. What's copied goes in at the line, over what's there: at
-the start of a measure whole measures take the place of whole measures, with their chords.
+the start of a measure whole measures take the place of whole measures, with their chords. What's been copied anywhere else goes in the
+same way: words, a chord sheet or a chart (see Chord sheets and charts, below), or a tune's ABC. Whichever was copied last is what's
+pasted, and what's copied here is ABC anywhere else.
 
 With the mouse, dragging along the music selects, a double click takes the measure, and Shift and
 a click selects up to there (on the note he's on, it adds a note to it). A finger does the same,
@@ -224,8 +254,8 @@ and the link, but not in a picture. It's the tune's `below`: plain text, 4,000 c
 
 **Open MusicXML, MIDI or ABC** takes files, several at once, as does dropping them anywhere on the page. A book
 of tunes shows a list of them, to pick one, or open them all (when there are 100 or fewer). **Paste ABC or
-links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too. **Copy ABC** is
-in Share.
+links** opens what's been copied from a page; Ctrl or ⌘ with V on the list of tunes does too, and in a tune it goes in at
+the line (in a new one it's the tune, with its title and key). **Copy ABC** is in Share.
 
 - ABC in the wild is untidy, and it's read the way its players mean it: barlines left out at the end of
   a line or in the middle of one, quotes that are words, fingers or how loud and not chords, a `-` between two
@@ -356,6 +386,30 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
 - **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
   or all of them, or print them as a book without keeping any.
 
+## Sight-reading
+
+**Sight-reading**, over the list on either page, writes a tune nobody has seen, or with Rhythm for a staff, a rhythm.
+**Another** (N) writes the next, in about a tenth of a second. It's a shared tune in every other way (`view.js`, with
+`another`): its View, Sound, Play along, Loop and speed stay as they are from one to the next, so a class that waits for each
+note goes on doing that.
+
+- **What’s in it** has eight levels, from three notes by step in quarters and halves to anything on the staff with leaps and
+  sixteenths. Or he picks for himself: the staff, key, time signature, how many measures, which notes, how far it goes from one
+  to the next, and which rhythms. At a level, those say what the level has, and a change to one starts from there.
+- **It sounds like a tune** (`invent.js`). Its rhythm comes first, in phrases, with measures that come again as a song's do.
+  Then there's a note for each, and they're moved one at a time, a few thousand times, till it's as good a tune as it gets
+  (`cost`): mostly by step, a leap turns back, strong beats have the notes of a chord that goes there, a phrase before the
+  last is left open, and the last ends at home. The same number (`seed`) always makes the same one.
+- **The address has what's picked** (`#read&staff=…`, `said` and `heard` in `levels.js`), and never which one it made: opened
+  from a link or a bookmark, it writes a new one. Loaded again, or gone back to, it's the one that was there (its number is in
+  the page's history). What an address says can be added to, never changed.
+- **Share** asks who gets which: a different one each, or this one for everyone, which is a tune's link like any other.
+- **On the big screen** the arrow or a clicker past the last page writes another, and the other way goes back over those there
+  have been. What's in it is there too.
+- **Print** has how many: up to thirty different ones, each with its number, one after another on the page; cards out of all of
+  them; or a worksheet of each.
+- **Edit a copy** puts the one on the page with his tunes, or a visitor's, to change it, keep it or make an activity of it.
+
 ## On paper
 
 **Print** opens a box with the pages as they'll come out. It has the whole tune, or what's selected; with
@@ -380,6 +434,50 @@ order they're picked (All takes the rest, from A to Z, or those the search finds
 fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it, and who
 each is by.
 
+## Words
+
+A song's words can be pasted into the words box as they're written anywhere, and each syllable finds its note (`underlay.js`).
+
+- **It's read as people write one** (`said`): verses with an empty line between them, `Verse 2`, `[Chorus]` or `3.`, `(x2)`, and
+  `Chorus` alone where it's sung again. The tune's title is left out. Chords, over the words or in them, go over the notes. If the
+  words have their hyphens already, those are where they're split.
+- **Each verse goes under the one before**, from the note the box is on, by the order the tune's played in (its endings, D.C. and all). What's
+  sung again to the same notes with the same words is only written once. Verses shorter than the tune go on through it and round again. The
+  chorus' words may be given once, or not at all: a verse goes back to the notes of the last one when it's sung better there.
+- **Nothing says which notes are held**, so it finds the best way to sing each line out of all there are (`fit`). A strong syllable
+  goes on the beat, a line starts where a phrase does, slurred notes are held, and a verse goes as the others do. Its weights (`W`)
+  were found by taking the words off 40 lines of chorales and 27 songs and laying them again: 94 in 100 of the chorales' syllables
+  go back on their own notes, and 90 of the songs'. Do that again after changing any. Two words share a note only when there's no other
+  way, and it says so when there's no room for some of them.
+- **A word's syllables** (`syllables.js`) are learned patterns in English, since it isn't spelled as it's said: out of 9,755 words they
+  weren't learned from, 97 in 100 have as many as they should. One that's wrong goes in `words`, in `syllables-en.js`. Spanish, French, German, Italian and Latin go by
+  rules. Which it is, it tells by the small words. A word that can be sung with one fewer (`shorter`: wan-d'ring) is, where that fits better.
+
+## Chord sheets and charts
+
+Chords can be pasted in all at once too, from a song sheet with its words or from a chart with none: in the chord box, in the words
+box, or right on the music with Ctrl or ⌘ with V (Paste, on an iPad). They go in from the measure he's on. From the end of the tune they're
+for all of it, and then he can paste the next part.
+
+- **A sheet** (`chordsheet.js`) has its chords in a row over the words, or in them (`[G]`). Which syllable each one is over says about when
+  it comes, and it goes on a beat near there: a measure's first if it can, or its middle one. Where they go and where the words go
+  are found together, since a syllable with a chord over it is most likely on a strong beat.
+- **The words go in too** when the tune has none. In the chord box, or when they're there already, only the chords go in.
+- **It may have been lined up in Word**, or have lost its spaces on the way (a web page can take them out). Then how the chords go with the
+  notes says where they belong.
+- **A chart** (`chart.js`) is a measure at a time: `D | G | A | D A`. It can also have spaces only, a stroke for each beat (`D / / A`),
+  `%` for the measure before again, `x2`, repeat signs, endings (`1. A :| 2. D`) and what the parts are called. Between barlines, or in the chord
+  box, its chords can be steps of the key (`I | IV | V7`, `1 | 4 | 5`), and they go in as chords in the tune's own. It's read each way that it could be, with the repeats and endings
+  the tune has or written out, and the one that fits the tune best is it. A tune that's still empty gets as many measures as the chart has.
+- **They're moved into the tune's key** when they go a good deal better with its notes there (`moving`), and it says so. When they could
+  well be in its key already they're left.
+- **The weights** (`W` in each) were found by taking the chords off 945 dance tunes, writing them out as people do, neatly and
+  not, over made-up words, and putting them back: 99 in 100 come back on their own beats, 96 when they're not well lined up, and 77 when
+  their spaces are gone. Of 315 sheets in another key, 312 are moved to the right one. All but one of 920 charts come back right. Do that
+  again after changing any.
+- **What a chord can be** is `KINDS` in `tune.js`: its MusicXML kind, the ways it's typed (Major7, Δ and M7 are maj7; `typed` has the
+  rest) and its notes. A new one needs a shape in `music-tools/shapes.js` only if the easiest there is isn't the one people play.
+
 ## Song sheets
 
 A tune with words under it is a song, too: its words, line by line, with each chord over the syllable it comes on. **Song
@@ -392,7 +490,7 @@ sheet**, in Print, has that on paper. **Words**, on a shared tune and on the big
   changing any.
 - **He has the last word.** In Print, a press on a word starts a line there, or joins it to the line before if one starts
   there already. That goes for every verse with a word beginning on that note, until he presses the same note's word in
-  another: that verse is different, then. Words he pastes in lines stay in them. It's kept on the syllable (`nl`), in the
+  another: that verse is different, then. Words that are pasted in lines stay in them. It's kept on the syllable (`nl`), in the
   link (`b`), and in a file as karaoke programs have it (`<end-line/>`), or in a MIDI file's words.
 - **Every verse is there in turn**, as they're sung, through the repeats, endings and D.C. as many times as that takes. What
   they all share is the chorus, if there's enough of it, and a section's own name is what that part is called. On paper what
@@ -407,6 +505,29 @@ sheet**, in Print, has that on paper. **Words**, on a shared tune and on the big
   every line, so a class sings a little more of it from memory each time through, and the arrows show them again a line at a
   time.
 - The address says it's the words that are open (`&song=1`), so a link can open them.
+
+## Chord charts
+
+A tune's chords are a chart, too: a box for each measure, as they're read at a jam or by a class with ukuleles. **Chord chart**, in Print,
+has that on paper. **Chart**, on a shared tune and on the big screen, has it in place of the music, and `&chart=1` in the address opens it.
+
+- **What's in a box** (`chartOf` in `chart.js`) is what's on in that measure, new or not, down to the last that has anything in it. One
+  that's split at a repeat is one box, a crooked one says how long it is, and a pickup's chord is before the first. Endings with the
+  same chords as each other are only a repeat.
+- **They're in rows of four** (`rowsOf` in `grid.js`), or of the tune's own Measures on a line when that's three, five or six. A part begins a
+  row, a second ending is under the first, and one box left over goes on the row before. On a phone there are two to a row when a
+  chord would be too small to read with four, or for Bigger.
+- **The chords are as big as nearly all of them fit in at.** A long one takes some of the room of the others in its box, and only then is
+  smaller. On paper they're as big as keeps it to a page, in rows of eight if that's a good deal bigger. **Beats** has a stroke for each
+  beat there's no chord on.
+- **On the screen** each chord is lit while it's on, a press on a box plays from there, and drawing across some loops them. On the big
+  screen it's as big as fits, and boxes can be covered up like measures.
+- **I IV V** and **1 4 5**, in View, have a tune's chords by the steps of its key, everywhere there are chords (`numerals`; `numbers.js`): as
+  a harmony class writes them (V⁷, vii°), or as they're called at a jam (5⁷, 2m). They can be typed that way in the chord box
+  whichever it is: `57` in D is A7. They count up the major scale, so a mixolydian tune has a ♭VII; only a minor key's numerals go
+  by its own. In a file each chord keeps its name, and the tune says how they're shown.
+- **Copy chart** and **Copy words and chords**, in Share, are plain text (`astext.js`) for a message or a document, and come back the same when
+  they're pasted on a tune.
 
 ## Tab
 

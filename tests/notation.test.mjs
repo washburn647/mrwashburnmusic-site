@@ -15,7 +15,8 @@ import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
 import * as Tab from '../notation/tab.js';
 import { toText, fromText } from '../notation/link.js';
-import { music, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
+import { typeWord, underlay } from '../notation/underlay.js';
+import { music, n, fill, sing, station, type, kept, settled, printed } from './notation-page.mjs';
 
 test('a note takes the place of what was there, the rest of the measure kept to the beat, and one too long goes on tied', () => {
   const t = T.newTune({ measures: 2, key: 0 });
@@ -162,7 +163,8 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => T.clear(t, a, b), () => T.moveAll(t, a, b, R(9) - 4), () => T.setKey(all, R(13) - 6, 'major'), () => T.transpose(all, R(13) - 6),
         () => { clip = { ...T.copy(t, a, b), clef: t.clef }; }, () => paste(t, pos), () => paste(t, pos), () => paste(t, pos),
         () => K.mark(t, a, b, marks[R(marks.length)]), () => K.slur(t, a, b, !R(2)), () => K.slide(t, a, b), () => K.hairpin(t, a, b, '<>'[R(2)]), () => K.dynamic(t, pos, K.DYNAMICS[R(K.DYNAMICS.length)]),
-        () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => K.words(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
+        () => note && K.grace(t, pos, R(4) ? { n: T.topOf(t) - 5 + R(9), a: R(3) - 1 } : null), () => sing(t, K.singing(t, pos), R(2), 'Oh Su-san-na'), () => note && typeWord(t, K.singing(t, pos), R(2), ['buttons', 'rolling_', 'by'][R(3)]),
+        () => note && underlay(t, K.singing(t, pos), R(2), 'Seven yellow buttons\nroll away'), () => { const q = note && K.singing(t, pos), to = q && K.sung(t, q, R(2) || -1); if (to) K.moveWord(t, q, R(2), to); }, () => T.setClef(all, Object.keys(T.CLEFS)[R(5)], v),
         () => (m || !all.pickup) && T.resize(all, m, T.cap(all, m) + (R(3) - 1) * 24),
         () => T.setTime(all, T.TIMES[R(11)].split('/').map(Number), m), () => T.setKey(all, R(13) - 6, 'minor', m), () => T.setTempo(all, 60 + 20 * R(5), m), () => F.section(all, m), () => F.setText(all, { m, t: T.starts(t.measures[m])[pos.i], v }, R(3) ? 'rit.' : ''),
         () => m && F.toggle(all, m, 'nl'), () => F.toggle(all, m, 'sign', Object.keys(F.SIGNS)[R(2)]), () => F.toggle(all, m, 'jump', Object.keys(F.JUMPS)[R(4)]),
@@ -170,7 +172,7 @@ test('hundreds of changes at random, on one staff or several, always leave measu
         () => note && K.finger(t, pos, ['0', '13', '-2', ''][R(4)]), () => note && T.addPitch(t, pos, { n: T.topOf(t) - 10 + R(14), a: 0 }),
         () => Tab.setTab(all, v, R(5) ? Tab.made(tabs[R(tabs.length)]) : null), () => strung(all, v) && Tab.putFret(all, v, pos, 1 + R(3), ['0', '2', '3', '7', ''][R(5)], { d: T.VALUES[R(6)], dots: 0 }), () => strung(all, v) && Tab.otherString(all, v, pos, 1 + R(3)),
         () => St.setHoles(all, v, ['recorder', 'alto', 'whistle'][R(3)]), () => T.gather(t, a, b, [undefined, [5], [3], [7, 8]][R(4)]), () => T.gather(t, a, b), () => T.at(t, pos).tup && T.regroup(t, pos, OF[R(8)].slice(0, 1 + R(2))),
-        () => turn(all, v, a, R(2) && T.next(t, b)), () => turn(all, v, a, R(2) && T.next(t, b))][R(55)]();
+        () => turn(all, v, a, R(2) && T.next(t, b)), () => turn(all, v, a, R(2) && T.next(t, b))][R(58)]();
       const tidy = structuredClone(all);
       T.every(all).forEach((L, w) => {
         L.measures.forEach((M, q) => {
@@ -585,6 +587,11 @@ ${note('B', 4, 5)}${note('C', 5, 1, '<notations><articulations><falloff/></artic
   const t = await kept(p);
   assert.deepEqual(t.measures[0].texts, [{ t: 0, text: 'Slow' }]);
   assert.deepEqual([t.title, t.key, t.tempo, ...music(t), ...music(T.line(t, 1))], ['From Noteflight', -1, 90, 'B4:96~ B4:24 C5:24', 'C4:144']);
+  // It ends with a full measure, so what comes after is a new one for him to go on in, there to stay once he writes in it.
+  await type(p, 'End ArrowRight');
+  assert.equal((await kept(p)).measures.length, 1);
+  await type(p, 'd');
+  assert.deepEqual(music(await kept(p)), ['B4:96~ B4:24 C5:24', 'D5:24 r:24 r:48 r:48']);
   await p.click('a:text-is("‹ Tunes")');
   await p.setInputFiles('input[type="file"]', { name: 'b.xml', mimeType: 'application/xml', buffer: Buffer.from('<html/>') });
   await p.waitForFunction(() => /Couldn’t open b.xml/.test(document.querySelector('.status').textContent));

@@ -13,7 +13,7 @@ const STAFF = { bass: PART.bass, above: PART.harmony, below: PART.harmony, bordu
 const LETTERS = 'CDEFGAB';
 
 /* A chord's notes: [{ n (its letter, 0 to 6), a, pc }], the root first. */
-const OVER = { 0: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 14: 8 };       // how many letters over it, by semitones
+const OVER = { 0: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 13: 8, 14: 8, 15: 8, 17: 10, 18: 10, 21: 12 };       // how many letters over it, by semitones
 function notesOf(name) {
   const { root, kind } = chordOf(name), from = { n: 28 + LETTERS.indexOf(root.step), a: root.alter };
   return KINDS.find(([k]) => k === kind)[2].map((up) => { const x = shift(from, kind === 'diminished-seventh' && up === 9 ? 6 : OVER[up], up); return { n: x.n % 7, a: x.a, pc: midi(x) % 12 }; });

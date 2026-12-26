@@ -11,7 +11,7 @@ import { fromABC, toABC } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
 import { writtenFor } from '../notation/readers.js';
 import { accompany } from '../notation/accompany.js';
-import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, n, fill, sing, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i }), when = (m, t = 0) => ({ m, t });
 const tuneOf = (text, more) => { const t = T.newTune({ key: 0, measures: 1, ...more }); fill(t, text); return t; };
@@ -221,7 +221,7 @@ test('files: ours are the same after, and other programs’ are read', async () 
 test('it’s drawn in front of its notes, and they’re on the lines and spaces it says', async () => {
   const p = await page({ viewport: { width: 1200, height: 800 } }), t = tuneOf('C4:48 C4:48 C4:48 C4:48 C4:192 C4:192');
   T.setClef(t, 'bass', 0, when(0, 96)); T.setClef(t, 'treble', 0, when(1)); T.setClef(t, 'alto', 0, when(2));
-  T.setChord(t, when(0, 96), 'F'); K.words(t, at(0, 0), 0, 'one two three four five six');
+  T.setChord(t, when(0, 96), 'F'); sing(t, at(0, 0), 0, 'one two three four five six');
   await see(p, t);
   const heads = await drawn(p, '.vf-notehead'), signs = await drawn(p, CLEF), y = heads.map((h) => h[1]);
   assert.equal(signs.length, 4);

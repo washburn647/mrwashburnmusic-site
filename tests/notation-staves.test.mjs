@@ -6,7 +6,7 @@ import * as K from '../notation/marks.js';
 import * as St from '../notation/staves.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
-import { music, chords, n, fill, station, type, kept, settled, printed } from './notation-page.mjs';
+import { music, chords, n, fill, sing, station, type, kept, settled, printed } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /** Each line of a tune, as text. */
@@ -140,7 +140,7 @@ const read = (p, xml) => p.evaluate(async (x) => {
 test('a score comes back from its file as it was, and other programs’ scores come in', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
   const t = trio();
-  K.words(T.line(t, 3), at(0, 0), 0, 'low words');
+  sing(T.line(t, 3), at(0, 0), 0, 'low words');
   K.slur(T.line(t, 1), at(0, 0), at(0, 1)); K.slur(T.line(t, 3), at(0, 0), at(1, 0));
   K.dynamic(T.line(t, 2), at(0, 1), 'pp'); K.hairpin(T.line(t, 3), at(0, 0), at(0, 1), '>');
   const got = await read(p, toXML(t));

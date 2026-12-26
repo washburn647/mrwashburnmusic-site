@@ -3,9 +3,8 @@ import { h } from './parts.js';
 import { keyAt, modeAt, lastUsed } from './tune.js';
 import { choices, harmonize } from './harmony.js';
 import { PARTS, accompany } from './accompany.js';
+import { shown } from './numbers.js';
 
-/** A chord as it's shown: B♭, F♯m. */
-export const shown = (name) => name.replace(/#/g, '♯').replace(/b/g, '♭');
 const listed = (names) => names.map(shown).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /** at() is the measure he's in, some() the first and last he selected, if he has, and v() the line he's on, which
@@ -34,7 +33,7 @@ export function arranger(tune, { at, some, v, added, change, say }) {
     ours = music();
   }
   const few = button('', () => suggest(false)), others = button('', () => suggest(true));
-  few.title = 'Shift+K';
+  few.title = 'Suggest chords (Shift+K)';
   const off = button('Take out the chords', () => { const [from, to] = some() || [0, tune.measures.length - 1]; change(() => { for (let m = from; m <= to; m++) tune.measures[m].chords = []; }); });
   return {
     el: h('div', {}, few, others, off, h('div', { class: 'ns-parts' }, Object.entries(PARTS).map(([k, name]) => button(name, () => part(k))))), suggest,

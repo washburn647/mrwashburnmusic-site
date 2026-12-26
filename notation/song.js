@@ -4,6 +4,7 @@
    as the others; and before a capital, or after a comma, if that's what those are for in this song. Pure, like tune.js. */
 import { cap, chordOn, count, cut, every, evOf, full, isRest, keyAt, lastUsed, line, midi, modeAt, pace, phase, resize, settle, tempoAt, timeAt } from './tune.js';
 import { order } from './form.js';
+import { sayChord } from './numbers.js';
 
 const CHORUS = 8;                            // how many syllables every verse shares, at least, for them to be a chorus
 
@@ -231,20 +232,20 @@ function choruses(words) {
   return runs.flatMap((r) => Array(r.words).fill(r.shared && runs.length > 1));
 }
 
-/* A song's chords and its words together, for the words from a to b: [{ t, on (its word goes on), hyphen (it's written with one), chord, m, i, at, row, of }]. What
+/* A song's chords and its words together, for the words from a to b: [{ t, on (its word goes on), hyphen (it's written with one), chord, says (how that's shown), m, i, at, row, of }]. What
    comes while a word's held has no t. */
 function bitsOf(list, chords, begins, next) {
   const from = list[0].from, bar = begins.find((t) => t >= from) ?? from, down = list[0].bar / 2 <= bar - from ? from : bar;
   const bits = list.flatMap((w) => { const joins = hyphens(w.syl.map((s) => s.t)); return w.syl.map((s, k) => ({ t: s.t, on: k < w.syl.length - 1, hyphen: joins[k], m: s.m, i: s.i, at: s.at, till: s.till, row: s.row, of: s.of })); });
-  const put = (at, name) => {
+  const put = (at, { name, says }) => {
     const k = bits.findLastIndex((b) => b.at <= at), b = bits[Math.max(0, k)];
-    if (b.at === at || k < 0) b.chord = name; else bits.splice(k + 1, 0, { t: '', on: b.on, chord: name, m: b.m, i: b.i, at, row: b.row, of: b.of });
+    if (b.at === at || k < 0) Object.assign(b, { chord: name, says }); else bits.splice(k + 1, 0, { t: '', on: b.on, chord: name, says, m: b.m, i: b.i, at, row: b.row, of: b.of });
   };
   // It begins with the chord there is by its first beat; and what's played after it isn't part of it for long.
   const till = Math.min(next, begins[bits.at(-1).m + 2] ?? Infinity), here = chords.filter((c) => c.at >= from && c.at < till), first = chords.findLast((c) => c.at <= down);
   let now = '';
-  if (first && !here.some((c) => c.at <= down)) put(bits.find((b) => b.at >= down)?.at ?? from, now = first.name);
-  for (const c of here) { if (c.name !== now) put(c.at, c.name); now = c.name; }
+  if (first && !here.some((c) => c.at <= down)) { put(bits.find((b) => b.at >= down)?.at ?? from, first); now = first.name; }
+  for (const c of here) { if (c.name !== now) put(c.at, c); now = c.name; }
   return bits;
 }
 
@@ -302,7 +303,7 @@ export function turnLine(tune, b, own = false, v = singer(tune)) {
     if (words.has(is) && (of === b.of && (!own || row === b.row) ? on : was.has(is))) w.nl = true; else if (w) delete w.nl;
   })));
 }
-const chordsOf = (tune, begins) => tune.measures.flatMap((M, m) => M.chords.map((c) => ({ at: begins[m] + c.t, name: c.name })));
+const chordsOf = (tune, begins) => tune.measures.flatMap((M, m) => M.chords.map((c) => ({ at: begins[m] + c.t, name: c.name, says: sayChord(tune, m, c.name) })));
 
 /* ---- Hyphens ----
    In the music a word's syllables have a hyphen between them, with nothing to say which of those it's written with anywhere: a one-horse

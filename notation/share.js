@@ -1,10 +1,14 @@
 /* Sharing a tune: a link that has all of it (link.js), to copy, send or scan with a phone; a picture of
-   it (picture.js); an MP3 (mp3.js); and the MusicXML or MIDI (midifile.js) file, or ABC (abc.js), for other programs and sites. A link opens in view.js,
+   it (picture.js); an MP3 (mp3.js); and the MusicXML or MIDI (midifile.js) file, or ABC (abc.js), for other programs and sites; and its chords, or its words
+   with them, as text (astext.js). A link opens in view.js,
    on the public page (page.js). */
 import { pack } from './link.js';
 import { toXML } from './xml.js';
 import { toABC } from './abc.js';
 import { toMidi } from './midifile.js';
+import { chartText, wordsText } from './astext.js';
+import { chordsIn } from './chords.js';
+import { singer } from './song.js';
 import { picture } from './picture.js';
 import { mp3, seconds } from './mp3.js';
 import { hush } from './play.js';
@@ -82,12 +86,13 @@ export async function share(tune, bars, how, activity) {
   const copyB = copier('Copy link', () => navigator.clipboard.writeText(link), { class: 'primary', disabled: true });
   const sendB = linkSender(tune.title || 'A tune', () => link, { disabled: true });
   const pair = (...two) => h('div', { class: 'ns-pair' }, two), file = (kind, act) => button(kind, () => act(tune), { title: 'Download', 'aria-label': `Download ${kind}` });
+  const chorded = chordsIn(tune).length > 0, copies = (label, as) => copier(label, () => navigator.clipboard.writeText(as(tune)));
   const lookB = button(bars ? 'Picture of what’s selected' : 'Picture', () => { box.close(); sharePicture(tune, bars); }), soundB = button(bars ? 'MP3 of what’s selected' : 'MP3', () => { box.close(); shareSound(tune, bars, how); });
   const box = open('Share', code.el, copyB, sendB,
     activity && button('Make an activity', () => { box.close(); activity(); }),
     ...(bars ? [lookB, soundB] : [pair(lookB, soundB)]),
     pair(file('MusicXML', saveFile), file('MIDI', saveMidi)),
-    copier('Copy ABC', () => navigator.clipboard.writeText(toABC(tune))),
+    copies('Copy ABC', toABC), chorded && copies('Copy chart', chartText), singer(tune) !== null && copies(chorded ? 'Copy words and chords' : 'Copy words', wordsText),
     h('p', {}, `The link has the tune as it is now${tune.found ? ', and how much of it is right' : ''}.`));
   link = await linkTo(tune);
   for (const b of [copyB, sendB]) if (b) b.disabled = false;

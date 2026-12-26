@@ -298,13 +298,19 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
 - Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`, `tab.js`, `chords.js`), the writer
   (`xml.js`), the reader (`read.js`), ABC (`abc.js`), a link (`link.js`), playback (`perform.js`) and the
   tests together, so nothing is lost on the way through.
+- What finds where things go by weighing them up (words under notes in `underlay.js`, chords in `chordsheet.js` and `chart.js`) has its
+  weights in `W`. Try a change on many tunes, not on one (the README says how they were found). The words in the tests are made up.
 - A visitor's tunes stay on their device, and a shared tune is all in its link, after the `#`: never
   send one to the site. What a link's text means can be added to, never changed, so old links open.
 - An activity is a tune given out with only some notes and rhythms to write with: `rules` in `task.js` has the
   last word on every change in someone's copy. What students write stays on their device.
+- Sight-reading makes up a tune at the press of a button (`invent.js`, `levels.js`, `sight.js`). What its address says
+  (`#read&…`) can be added to, never changed, as for a tune's link.
 - Wait for me hears them play (`ear.js`, through `musician-maker/mic.js`) under the echo videos' mic rules: measured in
   memory only, never recorded, kept or sent (`tests/notation-mic.test.mjs` checks its code too).
 - Ease and flow come first: a keypress writes at once, and nothing in the way of typing asks a question.
+- Find a tool (`?`) gets the editor's tools from its own buttons. A new one gets the names other programs give it in `ALSO`
+  (`called.js`).
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).
   A tool that takes them keeps `from` with the music, through its `clean.js`.

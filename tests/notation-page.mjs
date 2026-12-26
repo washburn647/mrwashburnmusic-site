@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startMock } from './mock-server.mjs';
 import * as T from '../notation/tune.js';
+import { sung, word } from '../notation/marks.js';
 
 const NAMES = 'CDEFGAB';
 const say = (e) => (e.p.length ? e.p.map((x) => NAMES[x.n % 7] + ({ 1: '#', '-1': 'b' }[x.a] || '') + Math.floor(x.n / 7)).join('+') : 'r') + ':' + Math.round(e.len) + (e.tie ? '~' : '');
@@ -23,6 +24,18 @@ export function fill(tune, text, pos = { m: 0, i: 0 }) {
   for (const w of text.split(' ')) {
     const [name, len] = w.split(':');
     pos = T.write(tune, pos, { ...T.valueOf(Number(len)), p: name === 'r' ? [] : [n(name)] }).next;
+  }
+  return pos;
+}
+
+/** Words from a note on, a syllable to each that's sung: 'sil-ver sea_', the last one held; in lines, if there's more than one. Returns the note after them, or null at the tune's end. */
+export function sing(tune, pos, verse, text) {
+  const lines = text.trim().split(/\s*\n\s*/);
+  for (const line of lines) for (const [k, w] of line.split(/\s+/).flatMap((x) => x.match(/[^-]+-?/g)).entries()) {
+    if (!pos) return null;
+    const [, t, to] = /^(.*?)([-_]?)$/.exec(w);
+    word(tune, pos, verse, t, to || undefined, lines.length > 1 ? !k : undefined);
+    pos = sung(tune, pos);
   }
   return pos;
 }

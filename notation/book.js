@@ -36,8 +36,8 @@ function first(title, list) {
 
 /** Puts a book's pages in host. list: [{ id, tune, code (a QR code, or null) }], in order; title: what it's
     called, if anything; contents: has a list of them first; each: every tune starts a page; size: the
-    music's (print.js); made: a Map this keeps, from one time to the next, of each tune's pages. */
-export async function book(host, list, { title = '', contents = false, each = false, size, made = new Map() }) {
+    music's (print.js), and tempo, whether that's on it; made: a Map this keeps, from one time to the next, of each tune's pages. */
+export async function book(host, list, { title = '', contents = false, each = false, size, tempo, made = new Map() }) {
   const away = h('div'), out = [], on = [];
   away.style.width = `${WIDE}px`;
   host.replaceChildren(away);
@@ -45,7 +45,7 @@ export async function book(host, list, { title = '', contents = false, each = fa
   for (const { id, tune, code } of list) {
     const known = `${id} ${size || ''} ${!!code}`;
     if (!made.has(known)) {
-      await pages(away, tune, { size, code: code?.cloneNode(true) });
+      await pages(away, tune, { size, tempo, code: code?.cloneNode(true) });
       made.set(known, [...away.children].map(({ firstElementChild: svg }) => {
         // How far down it goes, as big as it's printed.
         const by = WIDE / svg.viewBox.baseVal.width, { y, height } = svg.getBBox();

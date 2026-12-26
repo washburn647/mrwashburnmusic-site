@@ -8,13 +8,16 @@ import * as F from './form.js';
 import { TABS, strings, fretAt, putFret, otherString, place, retune } from './tab.js';
 import { staves, staffOf } from './staves.js';
 import { fits } from './harmony.js';
-import { shown } from './arrange.js';
+import { chordFrom, sayChord } from './numbers.js';
+import { holds, said as sungIn, sheetOver, typeWord, underlay } from './underlay.js';
+import { chartIn, putChart } from './chart.js';
+import { ready } from './syllables.js';
 import { h } from './parts.js';
 
 /** tune: the music; area: what the box goes on; page: () → what's drawn (draw.js); change, say and
     follow: the editor's, and pen and tuplets, what writing frets and those needs of it; hear(m) plays a measure; anew(m) is told when the
     key, time or tempo is another one, from measure m. Returns { chord(at), text(at),
-    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), clef(at), key(at), time(at), tempo(at), lay, done, el }, at being { m, t }, a time
+    section(at), tuplet(at), words(v, at, verse), fingers(v, at), fret(v, at, s), clef(at), key(at), time(at), tempo(at), pasted(text, v, at), lay, done, el }, at being { m, t }, a time
     in a measure (and for text its staff's first line, v, or for a tuplet its line), or one of what the page has as its signs, and for words, fingers and frets a place in
     the tune's line v. s: the string, 1 the top line. chord(at, true) leaves an iPad's keyboard away until
     he taps what's written: idle, till then, is what a key goes to (when it's a box to type in) and what closes it. */
@@ -52,8 +55,8 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
         if (!b.idle) { input.focus({ preventScroll: true }); input.select(); }
         follow();
       },
-      /* Keeps what's typed, then goes on to another place, or closes. False when it can't be kept;
-         on leaving, that's let go. */
+      /* Keeps what's typed, then goes on to another place (or what a function then says is one), or closes. False when it
+         can't be kept; on leaving, that's let go. */
       keep(to = null, leaving = false) {
         if (open !== b) return true;
         if (!still(b.at)) { shut(); return true; }
@@ -64,7 +67,8 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
           input.select();
           return false;
         }
-        if (to) b.go(to); else shut();
+        const next = typeof to === 'function' ? to() : to;
+        if (next) b.go(next); else shut();
         return true;
       } };
     if (kind.class) el.classList.add(...kind.class.split(' '));
@@ -91,19 +95,89 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   const beat = (b) => () => b.keep(T.nextBeat(tune, b.at));
   /* What fits there, the best first: one that's tapped is written and heard, and he can try the next. */
   const ideas = fitting();
+  /* A chord as it's typed: by its name, or by its step when that's how the tune shows them. Either way is right in both. */
+  const typed = (m, name) => (tune.numerals && name ? sayChord(tune, m, name).normalize('NFKC') : name);
   const chord = {
     name: 'Chord', attrs: { maxLength: 12, autocapitalize: 'characters' }, class: 'ns-chording',
     shown() {
       const b = open;
-      choose(ideas, fits(tune, b.at).map((name) => [name, name, shown(name)]), T.chordAt(tune, b.at), (name) => { b.input.value = name; b.keep(b.at); hear(b.at.m); });
+      choose(ideas, fits(tune, b.at).map((name) => [name, name, sayChord(tune, b.at.m, name)]), T.chordAt(tune, b.at), (name) => { b.input.value = typed(b.at.m, name); b.keep(b.at); hear(b.at.m); });
     },
-    get: (at) => T.chordAt(tune, at),
-    put: (at, text) => T.setChord(tune, at, text),
+    get: (at) => typed(at.m, T.chordAt(tune, at)),
+    put: (at, text) => T.setChord(tune, at, (!T.chordOf(text) && chordFrom(text, T.keyAt(tune, at.m), T.modeAt(tune, at.m))) || text),
     bad: (text) => `${text} isn’t a chord I know`,
     where: (at) => { const b = page().boxes[at.m]; return [page().xAt(at.m, at.t) - 14, b.on[0].y - 3.4 * b.sp]; },
     keys: (b, e) => ({ ' ': beat(b), Tab: () => b.keep(bar(b.at, e.shiftKey ? -1 : 1)) }),
-    build: (b) => [b.input, ideas, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))],
+    build(b) {
+      // A chart of them, or a sheet with its words.
+      b.input.addEventListener('paste', (e) => {
+        const text = e.clipboardData.getData('text');
+        if (!/\S[\s|]+\S/.test(text)) return;
+        e.preventDefault();
+        pour(text, b.at).then((to) => { if (open === b) { if (to) b.go(to); else shut(); } });
+      });
+      return [b.input, ideas, button('Next beat (Space)', '›', beat(b)), button('Next measure (Tab)', '»', () => b.keep(bar(b.at, 1)))];
+    },
   };
+  const keyed = (m) => ({ key: T.keyAt(tune, m), mode: T.modeAt(tune, m) });
+  /* Chords from a chart, or a sheet with its words, from a place on. Resolves to where to go on from: null at the end of it, and
+     where he is when there are none in it. */
+  async function pour(text, at) {
+    const chart = chartIn(text, beats(at.m), { ...keyed(at.m), alone: true });
+    if (chart) {
+      let did = null;
+      change(() => { did = putChart(tune, at.m, chart); return did.many > 0; });
+      told({ room: did.left && `the last ${did.left > 1 ? `${did.left} measures` : 'measure'}`, chords: did });
+      return did.next === null ? null : { m: did.next, t: 0 };
+    }
+    const w = pen.v, L = () => T.line(tune, w), i = T.starts(L().measures[at.m]).findIndex((t) => t >= (at.t || 0)), from = K.singing(L(), { m: at.m, i: Math.max(0, i) });
+    let did = null;
+    await ready();
+    if (from) change(() => { did = sheetOver(L(), from, text); return !!did?.chords; });
+    if (!did?.chords) { say(from ? 'There are no chords in that' : 'Write the notes its words go under first'); return at; }
+    laid(did);
+    return did.verses === 1 && did.to ? { m: did.to.m, t: T.starts(L().measures[did.to.m])[did.to.i] } : null;
+  }
+  /* What's been copied elsewhere and pasted on the music: a chart, or words with chords or none. It goes from a note or a rest of
+     a line on (at); but from the end of the tune (when he hasn't selected that: loose) it's most likely for all of it. He's after it
+     then, for what comes next. False when it's neither. */
+  function pasted(text, w, at, loose) {
+    const L = T.line(tune, w), chart = chartIn(text, beats(at.m), keyed(at.m)), { verses } = chart ? {} : sungIn(text);
+    let q = K.singing(L, at), n = 0;
+    if (!chart && !verses.length) return false;
+    open?.keep(null, true);
+    if (!chart && !q) { say('Write some notes for the words first'); return true; }
+    if (loose && q && !K.sung(L, q)) { at = { m: 0, i: 0 }; q = K.singing(L, at); }
+    const go = (to) => pen.go(to || q || at);
+    // A sheet for words that are there already is for its chords.
+    const here = new Set(L.measures.flatMap((M) => M.ev.flatMap((e) => (e.ly || []).filter(Boolean).map((x) => bare(x.t)))));
+    const all = (verses || []).flatMap((x) => x.lines.flat()).map((y) => bare(y.t)), chords = !!verses?.some((x) => x.over.some((y) => y.length));
+    if (chart || (chords && all.filter((x) => here.has(x)).length > 0.7 * all.length)) {
+      pour(text, { m: at.m, t: T.starts(L.measures[at.m])[at.i] }).then((to) => go(to && { m: to.m, i: T.indexAt(T.line(tune, w).measures[to.m], to.t) }));
+      return true;
+    }
+    while (n < 7 && K.wordAt(L, q, n)) n++;
+    v = w; verse = n;
+    lay(null, text, q).then(go);
+    return true;
+  }
+  const bare = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const beats = (m) => { const n = T.full(tune, m) / T.beatOf(tune, m); return Number.isInteger(n) ? n : T.full(tune, m) / 24; };
+  /* What there is to say of what's been put in: what there was no room for, the key its chords were in, that the tune kept its own,
+     or the title that's left out. */
+  function told({ room, chords, title }) {
+    const inKey = (x) => (tune.mode === 'major' ? x : `${x} ${tune.mode}`);
+    say([
+      room && `There’s no room for ${room}`,
+      chords?.from && `The chords were in ${inKey(chords.from)}, so they’re in ${inKey(chords.to)} now`,
+      chords?.kept && 'The tune’s own chords are as they were',
+      title && `Left out the title, “${title}”`,
+    ].filter(Boolean).slice(0, 2).join('. '));
+  }
+  function laid({ left, over, title, chords }) {
+    const last = (n, what) => (n > 1 ? `the last ${n} ${what}s` : `the last ${what}`);
+    told({ room: over ? `${last(over, 'line')}${left ? ' of that verse, or the rest' : ''}` : left && last(left, 'verse'), chords, title });
+  }
 
   /* ---- Text over a staff, and a section's name ---- */
 
@@ -207,17 +281,64 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   });
 
   /* ---- Words ----
-     A syllable, as it's typed: "Su-" when its word goes on over the next note, "la_" when it's held. */
+     A word goes a syllable to a note, from the one it's typed at (underlay.js); or he types them himself: "Su-" when its word goes on
+     over the next note, "la_" when it's held. */
 
   let verse = 0, v = 0;
+  let split = null;                  // the word that's gone over some notes last: { at, text, on (the notes, and what each had), next (where that left him) }
+  const whole = new Set();           // words he wants on one note
+  let resume = null;                 // the last free note he came to with them: { v, verse, at }, at being null at the end of the tune
+  setTimeout(ready, 2000);           // so that the words to split them by are here before he types one
   const line = () => T.line(tune, v);
   const which = h('button', { type: 'button', title: 'Verse (↑ ↓)' });
-  const on = (b, by = 1) => () => b.keep(K.sung(line(), b.at, by));
+  /* To the next note, or the one before; over: not to one that's slurred, where what's sung is held. */
+  const on = (b, by = 1, over = false) => () => b.keep(() => {
+    const L = line(), past = over && holds(L);
+    const its = by > 0 && split?.at === b.at && split;
+    let q = K.sung(L, its ? its.on.at(-1).at : b.at, by);
+    while (q && past && K.slurred(L, q) && !K.wordAt(L, q, verse)) q = K.sung(L, q, by);
+    if (its) its.next = q;
+    if (!q && by > 0) resume = { v, verse, at: null };
+    return q;
+  });
   /* Space goes on to the next note, and so do a hyphen and a line, which stay with the word. */
   function sign(b, x) {
     const text = b.input.value.trim().replace(/[-_]+$/, '');
     if (x !== ' ' && text) b.input.value = text + x;
-    on(b)();
+    on(b, 1, true)();
+  }
+  /* Backspace right after a word has gone over some notes has it on one, as he typed it; and after that it stays that way. */
+  function back(b) {
+    const s = split;
+    if (!s || !same(b.at, s.next)) { on(b, -1, true)(); return; }
+    whole.add(s.text.toLowerCase());
+    change(() => s.on.forEach(({ at, was }) => K.word(line(), at, verse, was?.t || '', was?.to, was?.nl || false)));
+    b.go(s.at);
+    b.input.value = s.text;
+    b.input.setSelectionRange(s.text.length, s.text.length);
+  }
+  const same = (a, b) => !!a && !!b && a.m === b.m && a.i === b.i;
+  /* The word he's on goes a note along, or back, and those after it with it. */
+  const nudge = (b, by) => () => {
+    b.keep(b.at);
+    let to = null;
+    change(() => { const L = line(), q = K.sung(L, b.at, by); to = q && K.moveWord(L, b.at, verse, q); return !!to; });
+    if (to) b.go(to); else say(by > 0 ? 'There’s no more room after it' : 'There’s no free note before it');
+  };
+  /* A whole song at once, or a line of one; from the box b, or with none from a note. Resolves to the note after it, or null at the end of the tune. */
+  async function lay(b, text, at = b.at) {
+    const w = v, from = verse;
+    let did = null;
+    if (chartIn(text, beats(at.m), keyed(at.m))) { shut(); await pour(text, at); return null; }
+    await ready();
+    if ((!b || open !== b) && !(w < T.count(tune) && T.line(tune, w).measures[at.m]?.ev[at.i])) return null;
+    change(() => { did = underlay(T.line(tune, w), at, from, text); return !!did?.verses; });
+    if (!did?.verses) { say(did ? 'There’s no room for that from here' : 'There are no words in that'); return null; }
+    resume = { v: w, verse: did.to?.verse, at: did.to };
+    // After a line of them, or one verse, there can be more to come. He can have closed it meanwhile.
+    if (b && open === b) { if (did.to && did.verses === 1) { verse = did.to.verse; b.go(did.to); } else shut(); }
+    laid(did);
+    return did.to;
   }
   /* Another verse on the same note: around those there are, and one more. */
   function turn(b, by) {
@@ -229,35 +350,52 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
   const words = {
     name: 'Words', attrs: { maxLength: 60 },
     get: (at) => { const w = K.wordAt(line(), at, verse); return w ? w.t + (w.to || '') : ''; },
-    put: (at, text) => { const [, t, to] = /^(.*?)([-_]?)[-_]*$/.exec(text); K.word(line(), at, verse, t, to); },
+    put(at, text) {
+      const [, t, to] = /^(.*?)([-_]?)[-_]*$/.exec(text);
+      split = null;
+      if (to === '-' || !t) { K.word(line(), at, verse, t, to); return; }
+      const on = typeWord(line(), at, verse, t, to, whole.has(t.toLowerCase())), next = K.sung(line(), on.at(-1).at), over = on[0].was;
+      if (on.length > 1) split = { at, text: t, on };
+      if (!over && !(next && K.wordAt(line(), next, verse))) resume = { v, verse, at: next };
+    },
     where: (at) => { const p = page(), { sp } = p.boxes[at.m]; return [p.xAt(at.m, T.starts(line().measures[at.m])[at.i]) - 1.8 * sp, p.wordsY(line(), at.m, verse) - 0.7 * sp]; },
-    shown: () => { which.textContent = `${verse + 1}.`; which.setAttribute('aria-label', `Verse ${verse + 1}`); },
+    shown() {
+      const none = !K.verses(line());
+      if (!K.wordAt(line(), open.at, verse)) resume = { v, verse, at: open.at };
+      which.textContent = `${verse + 1}.`;
+      which.setAttribute('aria-label', `Verse ${verse + 1}`);
+      open.input.placeholder = none ? 'Type or paste words' : '';
+      open.input.classList.toggle('long', none);
+    },
     keys: (b, e) => {
       const { value, selectionStart: from, selectionEnd: to } = b.input, all = !from && to === value.length;
-      return { Tab: on(b, e.shiftKey ? -1 : 1), ArrowDown: () => turn(b, 1), ArrowUp: () => turn(b, -1), Backspace: value ? null : on(b, -1),
+      return { Tab: on(b, e.shiftKey ? -1 : 1), ArrowDown: () => turn(b, 1), ArrowUp: () => turn(b, -1), Backspace: value ? null : () => back(b),
         // From either end of a word, to the note next to it.
-        ...(e.shiftKey ? {} : { ArrowLeft: all || !to ? on(b, -1) : null, ArrowRight: all || from === value.length ? on(b) : null }) };
+        ...(e.altKey ? { ArrowLeft: nudge(b, -1), ArrowRight: nudge(b, 1) } : e.shiftKey ? {} : { ArrowLeft: all || !to ? on(b, -1) : null, ArrowRight: all || from === value.length ? on(b) : null }) };
     },
     build(b) {
-      verse = Math.min(verse, Math.max(0, K.verses(line()) - 1));
+      ready();
+      split = null;
       which.onpointerdown = which.onmousedown = (e) => e.preventDefault();
       which.onclick = () => turn(b, 1);
       // As they go in rather than as keys, which an iPad's or a phone's own keyboard may not name.
       b.input.addEventListener('beforeinput', (e) => {
-        if (![' ', '-', '_'].includes(e.data) || b.input.selectionEnd < b.input.value.length) return;
+        const { input } = b;
+        if (!/[\s_-]/.test(e.data || '') || input.selectionEnd < input.value.length) return;
         e.preventDefault();
-        sign(b, e.data);
+        // There can be a whole word with the space, from a tablet's keyboard.
+        for (const x of e.data) {
+          if (open !== b) return;
+          if (/[\s_-]/.test(x)) sign(b, x.trim() || ' '); else input.setRangeText(x, input.selectionStart, input.selectionEnd, 'end');
+        }
       });
-      // Whole lines of them at once go a syllable to a note.
       b.input.addEventListener('paste', (e) => {
         const text = e.clipboardData.getData('text').trim();
         if (!/[\s-]/.test(text)) return;
         e.preventDefault();
-        let to = null;
-        change(() => { to = K.words(line(), b.at, verse, text); });
-        if (to) b.go(to); else shut();
+        lay(b, text);
       });
-      return [which, b.input, button('The word goes on (-)', '-', () => sign(b, '-')), button('Next note (Space)', '›', on(b))];
+      return [which, b.input, button('The word goes on (-)', '-', () => sign(b, '-')), button('Next note (Space)', '›', on(b, 1, true))];
     },
   };
 
@@ -391,11 +529,18 @@ export function boxes({ tune, area, page, change, say, follow, pen, tuplets, hea
 
   return {
     chord: (at, quiet) => start(chord, at, quiet), text: (at) => start(text, at), section: (at) => start(section, at), tuplet: (at, quiet) => start(tuplet, at, quiet),
-    words(w, at, n = verse) { open?.keep(null, true); v = w; verse = n; start(words, at); },
+    words(w, at, n) { open?.keep(null, true); v = w; verse = n ?? Math.min(verse, Math.max(0, K.verses(line()) - 1)); start(words, at); },
+    /* Where he'd go on with the words of a line of music: from its start, if it has none yet, or for another verse once he's got to the end; or
+       from where he left off. { at, verse }, or null. */
+    goOn(w) {
+      const L = T.line(tune, w), n = K.verses(L), here = resume?.v === w && resume;
+      if (!n || (here && !here.at && n < 8)) return { at: K.singing(L, { m: 0, i: 0 }), verse: n };
+      return here?.at && L.measures[here.at.m]?.ev[here.at.i]?.p.length ? { at: K.singing(L, here.at), verse: here.verse } : null;
+    },
     fingers(w, at) { open?.keep(null, true); v = w; start(fingers, at); },
     fret(w, at, s) { open?.keep(null, true); v = w; string = s; start(frets, at); },
     clef: (at) => start(clef, at), key: (at) => start(key, at), time: (at, quiet) => start(time, at, quiet), tempo: (at, quiet) => start(tempo, at, quiet),
-    lay: () => open?.lay(), get el() { return open?.el; },
+    pasted, lay: () => open?.lay(), get el() { return open?.el; },
     /* He's gone on to something else: what's typed is kept, if it can be. */
     done() { open?.keep(null, true); },
     /* The box, while it's open with nothing typed in it yet. */

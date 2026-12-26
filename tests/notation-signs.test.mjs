@@ -11,7 +11,7 @@ import { fromABC, toABC } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
 import { writtenFor } from '../notation/readers.js';
 import { performance as perform } from '../notation/perform.js';
-import { n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { n, fill, sing, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /* 'C5:48>breath-mark,accent!sfz C4+E4:96': notes, each with its marks and how loud it is. */
@@ -187,7 +187,7 @@ test('a whole note’s strokes, and a breath, keep clear of what’s over and un
   K.dynamic(t, at(2, 0), 'pp');
   for (const m of [0, 1, 2, 3]) T.setChord(t, { m, t: 0 }, 'G7');
   T.setChord(t, { m: 3, t: 144 }, 'Bm7b5');
-  K.words(t, at(0, 0), 0, 'Oh my dar- ling');
+  sing(t, at(0, 0), 0, 'Oh my dar- ling');
   await see(p, t);
   const signs = await drawn(p), words = await drawn(p, 'svg text');
   assert.equal(signs.length, 16, 'three strokes on each of five notes, and a breath');

@@ -26,36 +26,41 @@ import { boxes } from './box.js';
 import { mixer, controls } from './mix.js';
 import { looks } from './look.js';
 import { chordRow } from './shapes.js';
+import { fromABC, toABC, tunesIn } from './abc.js';
 import { arranger } from './arrange.js';
 import { neck as makeNeck } from './neck.js';
+import { keyPick, timePick } from './pick.js';
 import { pianoKeys } from './piano.js';
 import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } from './blocks.js';
 import { playIn } from './playin.js';
+import { toolbox } from './tools.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, FIND, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
-const typing = (el) => el?.closest?.('input, select, textarea, dialog');
+/* Is a key for something other than the music? A box that's closed can still be given them, in some browsers, till the next time they draw. */
+const typing = (el) => !!el?.closest?.('input, select, textarea, dialog')?.getClientRects().length;
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
 
-const HELP = [[
-  ['A to G', 'Write a note'], ['Shift+A to G', 'Add a note to it'], ['Space', 'Rest'],
-  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer'], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], [',', 'Tie'],
+/* What the keys do (tools.js); the ones that no button does have a 1. */
+const HELP = [{ list: [
+  ['?', 'Find a tool'], ['A to G', 'Write a note', 1], ['Shift+A to G', 'Add a note to it', 1], ['Space', 'Rest'],
+  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer', 1], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], [',', 'Tie'],
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
-], [
-  ['Click a tab', 'Type frets'], ['↑ ↓', 'Another string'], ['Space', 'The next note'], ['/', 'Slide'], ['Shift+H P', 'Hammer on, pull off'], [`${CTRL}↑ ↓`, 'The same note on another string'], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
-], [
-  ['Q E H W S', 'On a rhythm: a quarter, eighth, half, whole, 16th'], ['Shift+Q', 'Its rest'],
-  ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
-], [
-  ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
+] }, { of: 'On a tab', list: [
+  ['Click a tab', 'Type frets', 1], ['↑ ↓', 'Another string', 1], ['Space', 'The next note', 1], ['/', 'Slide', 1], ['Shift+H P', 'Hammer on, pull off', 1], [`${CTRL}↑ ↓`, 'The same note on another string', 1], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
+] }, { list: [
+  ['Q E H W S', 'On a rhythm: a quarter, eighth, half, whole, 16th', 1], ['Shift+Q', 'Its rest'],
+  ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash', 1], ['E D A', 'High, middle and low toms', 1], ['#', 'Open hi-hat, rim or ride bell', 1],
+] }, { list: [
+  ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], [`${ALT}← →`, 'Move a word to the next note', 1], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
   ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['Shift+R', 'Tremolo, roll'], ["'", 'Breath'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
-], [
-  ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
-  ['Shift+← →', 'Select'], [`Shift+${CTRL}← →`, 'Select by the measure'], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
-  ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below'], ['Backspace', 'Take out'], ['P', 'Play or stop'], ['Shift+P', 'Play or tap music in'], [`${CTRL}Z`, 'Undo'],
-]];
+] }, { list: [
+  ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave', 1], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure', 1],
+  ['Shift+← →', 'Select', 1], [`Shift+${CTRL}← →`, 'Select by the measure', 1], [`${CTRL}C X V`, 'Copy, cut, paste'], ['R', 'Repeat the last measure'],
+  ['U L', 'Upper or lower voice'], [`${ALT}↑ ↓`, 'The staff above or below', 1], ['Backspace', 'Take out'], ['P', 'Play or stop'], ['Shift+P', 'Play or tap music in'], [`${CTRL}Z`, 'Undo'],
+] }];
 
 /* What a key taps in, in an activity on a rhythm: the first of these it has. */
 const TAPS = { q: ['q', 'q.'], Q: ['Q', 'Q.'], e: ['ee', 'eee'], h: ['h', 'h.'], w: ['w'], s: ['ssss', 'ssssss'] };
@@ -140,7 +145,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   const undo = () => step(past, future), redo = () => step(future, past);
   /* stays: till something else is said, or the music's changed. */
-  function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, 3500); }
+  function say(text, stays = false) { status.textContent = text; say.stays = stays; clearTimeout(say.t); if (!stays) say.t = setTimeout(() => { status.textContent = ''; }, Math.max(3500, 60 * text.length)); }
 
   /* The top line of his staff in the clef it's in at a place, and its middle one. */
   const topOn = (q) => T.CLEFS[T.clefAt(tune, v, q.m, T.starts(own().measures[q.m])[q.i])].top, middle = (q) => topOn(q) - 4;
@@ -380,13 +385,21 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     refresh();
     follow();
   }
-  const left = () => go(sel ? span()[0] : typed || T.prev(own(), c)), right = () => go(sel ? span()[1] : typed ? c : T.next(own(), c));
+  const left = () => go(sel ? span()[0] : typed || T.prev(own(), c)), right = () => go(sel ? span()[1] : typed ? c : beyond(c));
+  /* The place after this one. When the tune's last measure ends here, that's in a new one, for him to go on in. */
+  function beyond(q) {
+    const to = T.next(own(), q);
+    if (to || job || T.isBlank(tune.measures.at(-1))) return to;
+    const made = T.after(own(), q);
+    redraw();
+    return made;
+  }
   /* After the last note there is. */
   function goEnd() {
     const L = own();
     let q = T.measureAt(L, T.lastUsed(tune))[1];
     while (T.isRest(ev(q)) && T.prev(L, q)) q = T.prev(L, q);
-    go(T.isRest(ev(q)) ? q : T.next(L, q) || q);
+    go(T.isRest(ev(q)) ? q : beyond(q) || q);
   }
   /* To the start of this measure, or the one before when he's there already; or of the next one. */
   const jump = (by) => {
@@ -461,7 +474,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   /* ---- Copying ---- */
 
-  /* The last thing copied, in this tune or another. */
+  /* The last thing copied, in this tune or another. text: what the clipboard has of it, so it's known when something else has been
+     copied since, somewhere else. */
   let clip = null;
   function copied() {
     clip = JSON.parse(recall('notation-clip')) || clip;       // none in a private window: what was copied here
@@ -471,8 +485,10 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const copyOf = (a, b) => ({ ...T.copy(own(), a, b), strung: S.about(tune, T.headOf(tune, v)).strung });
   function copy() {
     if (!held()) { say('Select some music first'); return false; }
-    clip = copyOf(...held());
-    remember('notation-clip', JSON.stringify(clip));
+    const [a, b] = held(), its = clip = copyOf(a, b), text = toABC(T.excerpt(tune, a.m, b.m));
+    const keep = () => remember('notation-clip', JSON.stringify(its));
+    keep();
+    navigator.clipboard?.writeText(text).then(() => { its.text = text; if (clip === its) keep(); }, () => {});
     say('Copied');
     return true;
   }
@@ -490,6 +506,21 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   function paste() {
     if (copied()) put(clip, () => (sel ? span()[0] : c)); else say('Nothing copied yet');
+  }
+  /* The button, when there's nothing from here: the browser may ask him first. */
+  function pasteAny() {
+    if (copied() || job || !navigator.clipboard?.readText) paste(); else navigator.clipboard.readText().then(pasteText, paste);
+  }
+  /* What was copied last, when it was somewhere else: a tune's ABC, or words and chords (box.js). */
+  function pasteText(text) {
+    const was = copied(), bare = (x) => x.replace(/\s+/g, ' ').trim(), at = sel ? span()[0] : target() || c;
+    if (job || !bare(text) || (was && (!was.text || bare(was.text) === bare(text)))) { paste(); return; }
+    const [abc] = tunesIn(text);
+    if (!abc) { if (!box.pasted(text, v, at, !sel)) paste(); return; }
+    let got;
+    try { got = fromABC(abc.text); } catch { say('That couldn’t be read'); return; }
+    if (tune.measures.every(T.isBlank) && !tune.title) { replace(got.tune); return; }
+    put(T.copy(T.line(got.tune, 0), { m: 0, i: 0 }, T.measureAt(got.tune, T.lastUsed(got.tune))[1]), () => (sel ? span()[0] : c));
   }
   /* R: what he selected or picked once more, right after it. While he's writing, the measure he
      just finished, or in the middle of one his last note. Pressed again, the same again. */
@@ -563,13 +594,13 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const endB = ['First', 'Second', 'Third', 'Fourth'].map((nth, k) => btn(`${nth} ending`, `${k + 1}.`, () => ending(k + 1), { id: `end-${k + 1}` }));
   const timesS = h('select', { 'aria-label': 'Times through', title: 'Times through', onchange: () => { change(() => T.setTimes(tune, bars()[1], Number(timesS.value))); timesS.blur(); } },
     Array.from({ length: T.MOST_TIMES }, (_, k) => h('option', { value: k + 1 }, F.timesText(k + 1))));
-  const splitB = h('button', { type: 'button', onclick: splitting }, 'Split');
+  const splitB = h('button', { type: 'button', 'data-tool': 'Split the measure', onclick: splitting }, 'Split');
   const menu = h('details', { class: 'ns-menu' }, h('summary', {}, 'Measure'), h('div', {},
-    h('button', { type: 'button', onclick: () => selectBars(...bars()) }, 'Select'),
-    h('button', { type: 'button', onclick: () => add(bars()[0]) }, 'Add before'),
-    h('button', { type: 'button', onclick: () => add(bars()[1] + 1) }, 'Add after'),
-    h('button', { type: 'button', onclick: deleteMeasures }, 'Delete'),
-    h('button', { type: 'button', onclick: startHere }, 'Start one here'),
+    h('button', { type: 'button', 'data-tool': 'Select the measure', onclick: () => selectBars(...bars()) }, 'Select'),
+    h('button', { type: 'button', 'data-tool': 'Add a measure before', onclick: () => add(bars()[0]) }, 'Add before'),
+    h('button', { type: 'button', 'data-tool': 'Add a measure after', onclick: () => add(bars()[1] + 1) }, 'Add after'),
+    h('button', { type: 'button', 'data-tool': 'Delete the measure', onclick: deleteMeasures }, 'Delete'),
+    h('button', { type: 'button', 'data-tool': 'Start a measure here', onclick: startHere }, 'Start one here'),
     splitB,
     h('button', { type: 'button', onclick: () => sizeBy(-1) }, 'A beat shorter'),
     h('button', { type: 'button', onclick: () => sizeBy(1) }, 'A beat longer')));
@@ -596,7 +627,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tupB = btn('Tuplet', icon(TUPLET), (e) => openTuplet(e), { key: ';', id: 'tuplet' });
   const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
-  const pasteB = btn('Paste', 'Paste', paste, { key: `${CTRL}V`, id: 'paste' });
+  const pasteB = btn('Paste', 'Paste', pasteAny, { key: `${CTRL}V`, id: 'paste' });
 
   const plays = (name, key, act, kind = '') => h('button', { type: 'button', class: kind, title: `${name} (${key})`, onclick: act }, name);
   const playB = plays('Play', 'P', () => toggle(), `${ear ? '' : 'primary '}ns-play`);
@@ -630,26 +661,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const signB = Object.keys(F.SIGNS).map((k) => [k, btn(F.SIGNS[k], icon(SIGN[k]), () => putSign(k), { id: k })]);
   const jumpB = Object.keys(F.JUMPS).map((k) => [k, btn(F.JUMPS[k], k === 'to' ? ['To', icon(SIGN.coda)] : F.JUMPS[k], () => putJump(k), { id: k })]);
   const dblB = btn('Double bar', svg('0 0 24 32', DOUBLE), () => change(() => F.toggle(tune, bars()[1], 'dbl')), { id: 'dbl' });
-  /* What says the key, the time signature or the tempo, to see and to change: { el, show(what it is) }.
-     Once it's changed the keyboard writes notes again. */
-  function keyPick(label, set) {
-    const el = h('select', { 'aria-label': label, onchange: () => { const [k, mode] = el.value.split(' '); set(Number(k), mode); el.blur(); } },
-      ['major', 'minor', 'mixolydian', 'dorian'].map((mode) => h('optgroup', { label: mode[0].toUpperCase() + mode.slice(1) },
-        [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, T.keyName(k, mode))))));
-    return { el, show(k, mode) {
-      const now = `${k} ${mode}`;
-      if (![...el.options].some((o) => o.value === now)) el.append(h('option', { value: now }, T.keyName(k, mode)));
-      el.value = now;
-    } };
-  }
-  function timePick(label, set) {
-    const el = h('select', { 'aria-label': label, onchange: () => { set(el.value.split('/').map(Number)); el.blur(); } });
-    return { el, show(time) {
-      const now = time.join('/');
-      if (![...el.options].some((o) => o.value === now)) el.replaceChildren(...[...new Set([...T.TIMES, now])].map((t) => h('option', { value: t }, t)));
-      el.value = now;
-    } };
-  }
+  /* What says the tempo, as pick.js has the key and the time signature. */
   function tempoPick(label, set) {
     const box = h('input', { type: 'number', min: 20, max: 300, 'aria-label': label, onchange: () => { set(box.value && Math.max(20, Math.min(300, Math.round(Number(box.value)) || 100))); fields(); refresh(); } });
     const beat = h('span', { class: 'ns-beat' });
@@ -904,7 +916,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const tall = () => { below.style.height = 'auto'; below.style.height = `${below.scrollHeight}px`; };
   const keyS = keyPick('Key', (k, mode) => { change(() => Tab.retune(tune, () => T.setKey(tune, k, mode))); fields(); });
   const staffName = h('input', { 'aria-label': 'Staff name', placeholder: 'Name', maxLength: 40, onchange: () => change(() => S.nameStaff(tune, v, staffName.value.trim())) });
-  const clefB = [...Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', onclick: () => toClef(k) }, name)]), ['rhythm', h('button', { type: 'button', onclick: toRhythm }, 'Rhythm')]];
+  const clefB = [...Object.entries(T.CLEFS).map(([k, { name }]) => [k, h('button', { type: 'button', 'data-tool': k === 'drums' ? name : T.clefName(k), onclick: () => toClef(k) }, name)]), ['rhythm', h('button', { type: 'button', 'data-tool': 'Rhythm staff', onclick: toRhythm }, 'Rhythm')]];
   const voiceB = h('button', { type: 'button', title: 'Second voice (L, and U to go back)', onclick: () => voice(v === T.headOf(tune, v)) }, 'Second voice');
   const addB = h('button', { type: 'button', onclick: () => addStaff({ clef: own().clef, rhythm: staff().rhythm }) }, 'Add a staff');
   const leftB = h('button', { type: 'button', onclick: () => addStaff({ clef: 'bass', brace: true }) }, 'Add a left hand');
@@ -958,24 +970,41 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
 
   const paperCopy = () => toPaper(tune, sel ? bars() : undefined, {}, (b, own) => change(() => turnLine(tune, b, own)));
   const status = h('p', { class: 'ns-status', role: 'status' });
-  const help = h('dialog', { class: 'ns-help', 'aria-label': 'Keys', onclick: (e) => { if (e.target === help) help.close(); } },
-    h('div', {}, HELP.map((list) => h('dl', {}, list.map(([k, what]) => h('div', {}, h('dt', {}, k), h('dd', {}, what)))))),
-    h('button', { type: 'button', onclick: () => help.close() }, 'Close'));
   const paper = h('div', { class: 'ns-paper' });
   const band = h('div', { class: 'ns-band', hidden: true }), line = h('div', { class: 'ns-line', hidden: true });
-  const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true });
+  const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true }), lifted = h('div', { class: 'ns-lifted', hidden: true });
   const marks = h('div', { class: 'ns-marks' }), stays = h('div', { class: 'ns-marks ns-stays' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
-    [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
-  const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, grips, callout);
+    [['Copy', copy, 'C'], ['Cut', cut, 'X'], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does, key]) => h('button', { type: 'button', title: key && `${name} (${CTRL}${key})`, 'data-tool': does === paste || does === sameAgain ? '' : null, onclick: () => { does(); hand = false; refresh(); } }, name)));
+  const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, lifted, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, tools3, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
-  const root = h('div', { class: 'ns' },
-    h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
+  const setRow = h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, arrangeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB);
+  const headRow = h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
       h('button', { type: 'button', onclick: () => share(ear ? { ...tune, found: { ...(v ? { v } : {}), is: checked(tune, task) } } : tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
-      h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-presents', onclick: () => { halt(); present(tune); } }, 'Present'), !job && h('button', { type: 'button', class: 'ns-keysb', onclick: () => help.showModal() }, 'Keys')),
-    h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, arrangeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB),
-    task?.ask && h('p', { class: 'ns-ask' }, task.ask), chords.el, area, foot, help);
+      h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-presents', onclick: () => { halt(); present(tune); } }, 'Present'), !job && h('button', { type: 'button', class: 'ns-findb', title: 'Find a tool (?)', 'aria-label': 'Find a tool', 'data-tool': '', onclick: (e) => find.open({ pressed: e.detail > 0, keyed }) }, svg('0 0 24 24', FIND), h('span', { class: 'ns-word' }, 'Find a tool')));
+  /* ---- Any tool, by its name (tools.js) ---- */
+
+  /* The ones there's no button for. */
+  const unseen = () => [{ name: 'Select everything', key: `${CTRL}A`, does: selectAll }, { name: 'Go to the beginning', key: 'Home', does: () => go({ m: 0, i: 0 }) }, { name: 'Go to the end', key: 'End', does: goEnd },
+    ...tune.measures.flatMap(({ sec }, m) => (sec ? [{ name: `Go to ${sec}`, also: `section ${sec}, ${sec} part`, does: () => go({ m, i: 0 }) }] : []))];
+  /* What a number is: a measure's, or how fast. */
+  function numbered(typed) {
+    const [, says, n] = typed.toLowerCase().match(/^(.*?)[\s=]*(\d{1,3})(?: ?bpm)?$/) || [], m = n && /^(go\b ?)?(to\b ?)?(measure|meas|bar|m)?\.?$/.test(says) ? tune.measures.findIndex((_, k) => T.barName(tune, k) === n) : -1;
+    const fast = Number(n) >= 20 && Number(n) <= 300 && (/^(tempo|speed)$/.test(says) || /bpm$/i.test(typed) || (!says && n >= 40));
+    return [m >= 0 && { name: `Go to measure ${n}`, does: () => go({ m, i: 0 }) }, fast && { name: `Tempo: ${n}`, does() { change(() => T.setTempo(tune, Number(n))); fields(); } }].filter(Boolean);
+  }
+  /* Gets out the row or the menu that one of them's in. */
+  function getOut(el) {
+    const its = el.closest('details');
+    if (markRow.contains(el) && markRow.hidden) marksB.click();
+    if (formRow.contains(el) && formRow.hidden) formB.click();
+    if (few && !(its || el).getClientRects().length) moreB.click();
+    if (its) its.open = true;
+  }
+  const find = !job && toolbox({ keys: HELP, parts: () => [tools, tools2, setRow, markRow, formRow, headRow, callout, below], unseen, numbered, show: getOut });
+  const root = h('div', { class: 'ns' }, headRow, setRow,
+    task?.ask && h('p', { class: 'ns-ask' }, task.ask), chords.el, area, foot, find.el);
   host.append(root);
 
   // What a first tune doesn't need, put away at first on the public page; and in an activity, all that it hasn't got.
@@ -1161,6 +1190,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* To the line a press was on. */
   function take(s) { turn(s.v); s.v = v; }
+  /* The word he pressed on, along to another note: it's shown where it would go, and goes there when he lets go. */
+  function dragWord(s, p) {
+    const { v: w, verse, at, t } = s.word, L = T.line(structuredClone(tune), w), to = K.singing(L, p);
+    if (!s.does) { s.does = 'word'; turn(w); refresh(); lifted.textContent = t; ghost.hidden = lifted.hidden = true; area.setPointerCapture(s.id); area.style.cursor = 'grabbing'; }
+    if (!to) return;
+    s.word.to = K.moveWord(L, at, verse, to) || at;
+    const { m, i } = s.word.to, { sp } = page.boxes[m];
+    Object.assign(lifted.style, { left: `${page.xAt(m, T.starts(L.measures[m])[i]) - sp}px`, top: `${page.wordsY(T.line(tune, w), m, verse) - 1.05 * sp}px`, fontSize: `${2 * sp}px` });
+    lifted.hidden = false;
+  }
   /* Nothing's pressed on any more: the music is another now. */
   function unpress() { clearTimeout(press?.hold); press = tapped = text = null; }
   /* He's pressed on p, or on text: what he was typing is kept first, wherever that was. A tuplet can make p another of its measure's
@@ -1194,7 +1233,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       twice: tap && e.timeStamp - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < (touch ? 24 : 8) };
     // From a clef or a key he can select along the music too, as from beside it.
     press.sign = text?.sign;
-    if (text && !touch) { if (!text.sign) press.does = 'done'; ghost.hidden = true; return; }
+    if (text?.is === 'word') { const L = T.line(tune, text.v), at = { m: text.m, i: T.starts(L.measures[text.m]).indexOf(text.t) }, is = K.wordAt(L, at, text.verse); if (is) press.word = { v: text.v, verse: text.verse, at, to: at, t: is.t }; }
+    if (text && !touch) { if (!text.sign && !press.word) press.does = 'done'; ghost.hidden = true; return; }
     if (!touch) take(press);
     if (end) {
       const [a, b] = span(), [stays, goes] = end === 'a' ? [b, a] : [a, b], k = page.column(own(), goes), r = paper.getBoundingClientRect();
@@ -1230,6 +1270,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (dx + dy) s.moved = true;
     if (dx + dy > 10) { clearTimeout(s.hold); text = null; }
     if (!p || s.does === 'done') return;
+    if (s.word && (s.does === 'word' || (!s.does && dx > 12 && dx > dy))) { dragWord(s, p); return; }
+    if (s.word && !s.touch) return;
     if (!s.does && dx > 12 && dx > dy * 1.5 && !same(p, s.at)) {
       s.does = 'notes';
       take(s);
@@ -1252,10 +1294,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (s?.id !== e.pointerId) return;
     clearTimeout(s.hold);
     press = null;
-    ghost.hidden = true;
+    ghost.hidden = lifted.hidden = true;
+    if (s.does === 'word' && !off && !same(s.word.at, s.word.to)) change(() => !!K.moveWord(own(), s.word.at, s.word.verse, s.word.to));
     // What was typed when he pressed may have moved the music since; it's still what he pressed on.
     const p = !s.does && !off && (s.moved ? point(e, s.v) : { v: s.v, ...s.at, n: s.n });
-    if (s.does || s.sign) tap = null;
+    if (s.does || s.sign || (s.word && !s.touch)) tap = null;
     else if (p && s.touch) tapped = { ...s, p };
     else if (p) done(e, () => { if (!s.q) write({ ...s.at, n: p.n }); });
     mark();
@@ -1357,7 +1400,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* From the note he's on, or the nearest. */
   const openOn = (what) => { const q = K.singing(own(), sel ? span()[0] : target() || c); if (q) box[what](v, q); else say('Write some notes first'); };
-  const openWords = () => openOn('words'), openFingers = () => { if (!staff().struck) openOn('fingers'); };
+  /* From the end of the tune, it's most likely not for the last note. */
+  function openWords() {
+    const L = own(), q = !sel && K.singing(L, target() || c), to = q && !K.sung(L, q) && box.goOn(v);
+    if (to) box.words(v, to.at, to.verse); else openOn('words');
+  }
+  const openFingers = () => { if (!staff().struck) openOn('fingers'); };
 
   /* ---- Playing ---- */
 
@@ -1447,8 +1495,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (k === ' ' && (!job.rests || job.steady)) { if (!e.target.closest?.('button, summary, a')) e.preventDefault(); return false; }
     return /^([rp ]|Arrow\w+|Backspace|Delete|Escape|Home|End)$/i.test(k) || (staff().rhythm ? /^[whqes]$/i : job.notes ? /^[a-g2-7]$/i : /^[a-g2-7#=+-]$/i).test(k);
   }
+  // Has he a keyboard? One on the screen is only there to type in a box.
+  let keyed = !matchMedia('(pointer: coarse)').matches;
   function keys(e) {
     if (typing(e.target) || document.querySelector('dialog[open], .ns-stage')) return;
+    keyed = true;
     if (box.idle) {
       if (/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
       if (box.idle.key && !e.ctrlKey && !e.metaKey && !e.altKey) { box.idle.key(e); return; }
@@ -1458,12 +1509,14 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (solo.on) { playKey(e); return; }
     const k = e.key, cmd = e.ctrlKey || e.metaKey;
     if (job && !ours(e, k, cmd)) return;
+    // The browser says what there is to paste, right after this; if it doesn't, it's what was copied here.
+    if (cmd && /^v$/i.test(k)) { clearTimeout(pasting); pasting = setTimeout(() => { pasting = 0; paste(); }, 400); return; }
     let does = null;
     if (cmd) {
       const far = (by) => () => (e.shiftKey ? extend(by, true) : jump(by));
       does = { z: e.shiftKey ? redo : undo, y: redo, ArrowUp: () => move(7), ArrowDown: () => move(-7), ArrowLeft: far(-1), ArrowRight: far(1),
         // With nothing to copy, the browser's own copy.
-        c: held() && copy, x: held() && cut, v: paste, a: selectAll, p: paperCopy, l: openWords }[k.length === 1 ? k.toLowerCase() : k];
+        c: held() && copy, x: held() && cut, a: selectAll, p: paperCopy, l: openWords }[k.length === 1 ? k.toLowerCase() : k];
     } else if (e.altKey) does = { ArrowUp: () => staffBy(-1), ArrowDown: () => staffBy(1) }[k];
     else if (staff().rhythm && /^[whqes]$/i.test(k)) does = () => tapOne(T.VALUES['whqes'.indexOf(k.toLowerCase())], e.shiftKey);
     else if (/^[a-g]$/i.test(k)) does = () => (e.shiftKey ? stack : letter)('CDEFGAB'.indexOf(k.toUpperCase()));
@@ -1477,7 +1530,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       does = { ' ': () => enter([]), R: sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
-        '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
+        '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '?': () => find.open({ keyed }), '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, 'Shift+K': () => arrange.suggest(false), I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, 'Shift+P': playAlong, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),
         Escape: () => { if (shutMenus()) return; if (playing || loading) halt(); else { letGo(); typed = gracing = null; refresh(); } },
@@ -1489,6 +1542,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     unpress();
     does();
   }
+  let pasting = 0;
+  function onPaste(e) {
+    if (typing(e.target) || document.querySelector('dialog[open], .ns-stage') || solo.on || (!pasting && !root.contains(e.target) && e.target !== document.body)) return;
+    clearTimeout(pasting);
+    pasting = 0;
+    e.preventDefault();
+    unpress();
+    pasteText(e.clipboardData?.getData('text/plain') || '');
+  }
+  document.addEventListener('paste', onPaste);
   document.addEventListener('keydown', keys);
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ns-box')) box.idle?.shut(); }, true);
   letGoOf(root);
@@ -1512,5 +1575,5 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     });
     fields();
   }
-  return { tune, ready, replace, destroy() { if (solo.on) solo.stop(); gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); root.remove(); } };
+  return { tune, ready, replace, destroy() { if (solo.on) solo.stop(); gone = true; halt(); keyboard?.stop(); seen.disconnect(); document.removeEventListener('paste', onPaste); document.removeEventListener('keydown', keys); document.removeEventListener('keyup', keyUp); root.remove(); } };
 }
