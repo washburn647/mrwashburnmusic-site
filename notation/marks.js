@@ -1,7 +1,7 @@
 /* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
    slurs, slides, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up
    after a change. */
-import { at, next, prev, places, before, isRest, tidy, into, onDrums } from './tune.js';
+import { at, next, prev, places, before, chain, isRest, tidy, into, onDrums } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
     in. A note has one from each group. A link has them by a letter (MARKED in link.js). A scoop
@@ -142,22 +142,38 @@ export function word(tune, pos, verse, text, to, nl = wordAt(tune, pos, verse)?.
   while (list.length && !list.at(-1)) list.pop();
   set(e, 'ly', list);
 }
-/** Several words at once, a syllable to a note from pos on ("Oh Su-san-na"), in lines if there's more than one. Returns the note after
-    them, or null at the tune's end. */
-export function words(tune, pos, verse, text) {
-  const lines = text.trim().split(/\s*\n\s*/);
-  for (const said of lines) {
-    for (const [j, w] of said.split(/\s+/).entries()) {
-      const parts = w.split('-').filter(Boolean);
-      for (const [k, t] of parts.entries()) {
-        if (!pos) return null;
-        const held = t.endsWith('_');
-        word(tune, pos, verse, t.replace(/_+$/, ''), k < parts.length - 1 ? '-' : held ? '_' : undefined, lines.length > 1 ? !j && !k : undefined);
-        pos = sung(tune, pos);
-      }
-    }
-  }
-  return pos;
+/** Whether a note's slurred to from the one before, which is most often to hold what's sung there. */
+export function slurred(tune, pos) { const p = prev(tune, pos); return !!p && !!at(tune, p).slur && !isRest(at(tune, pos)) && at(tune, pos).slur !== 's'; }
+/** Moves the word on a note to another that's sung, and those after it with it, as far as a note that has none; or as near as there's room for it.
+    Returns where it is now, or null when it hasn't moved. */
+export function moveWord(tune, pos, verse, to) {
+  const by = before(to, pos) ? -1 : 1;
+  let now = null;
+  for (let q = pos; q && (q.m !== to.m || q.i !== to.i);) { q = shift(tune, q, verse, by); now = q || now; }
+  return now;
+}
+/* To the next one (by 1), or the one before (-1). */
+function shift(tune, pos, verse, by) {
+  const to = sung(tune, pos, by), run = [pos];
+  if (!to || !wordAt(tune, pos, verse) || (by < 0 && wordAt(tune, to, verse))) return null;
+  for (let q = sung(tune, pos); q && wordAt(tune, q, verse); q = sung(tune, q)) run.push(q);
+  const on = run.map((q, k) => (by < 0 ? run[k - 1] || to : run[k + 1] || sung(tune, q)));
+  if (!on.at(-1)) return null;
+  const list = run.map((q) => wordAt(tune, q, verse));
+  for (const q of run) word(tune, q, verse, '');
+  on.forEach((q, k) => word(tune, q, verse, list[k].t, list[k].to, list[k].nl));
+  // What's next to them is held for a note more, or a note less.
+  let before = sung(tune, by < 0 ? to : pos, -1);
+  while (before && !wordAt(tune, before, verse)) before = sung(tune, before, -1);
+  for (const q of [before, on.at(-1)]) if (q) hold(tune, q, verse);
+  return to;
+}
+/* Whether a word's held over the note after it, which has none, or not; the last there is, only if it was. */
+function hold(tune, pos, verse) {
+  const w = wordAt(tune, pos, verse), q = sung(tune, pos), over = q && !wordAt(tune, q, verse) && !isRest(at(tune, next(tune, chain(tune, pos).at(-1))));
+  let more = q;
+  while (more && !wordAt(tune, more, verse)) more = sung(tune, more);
+  if (w.to !== '-') word(tune, pos, verse, w.t, over && (more || w.to) ? '_' : undefined);
 }
 /** Where lines of words end, in the verses of some events where he has said where they start: a Set of their last syllables; and
     the other way round, from a file, which only says that (ends). */

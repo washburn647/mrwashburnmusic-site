@@ -165,6 +165,11 @@ test('a measure can start on any note: whatâ€™s after it is barred again, whatâ€
   fill(rest, 'r:96 C5:48 D5:48 E5:96 F5:96');
   rest.measures.length = 2;
   assert.deepEqual([T.startHere(rest, { m: 0, i: 1 }), rest.pickup, music(rest)], [0, 0, ['C5:48 D5:48 E5:96', 'F5:96 r:96']]);
+  // With only rests before another time signature, there's nothing to start.
+  const none = T.newTune({ key: 0, measures: 2 });
+  T.setTime(none, [3, 4], 1);
+  fill(none, 'r:48');
+  assert.deepEqual([music(none), T.startHere(none, { m: 0, i: 1 }), music(none)], [['r:48 r:48 r:96', 'r:144'], false, ['r:48 r:48 r:96', 'r:144']]);
   // Further on, the measure it was in is as short as it takes; and another time signature comes in when it did.
   const on = T.newTune({ key: 0, measures: 6 });
   fill(on, Array(6).fill('C5:48 D5:48 E5:48 F5:48').join(' '));

@@ -6,7 +6,7 @@ import * as T from '../notation/tune.js';
 import * as K from '../notation/marks.js';
 import { toXML } from '../notation/xml.js';
 import { performance as perform } from '../notation/perform.js';
-import { music, n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { music, n, fill, sing, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 const tuneOf = (text, more = {}) => { const t = T.newTune({ key: 0, measures: 2, ...more }); fill(t, text); return t; };
@@ -56,16 +56,16 @@ test('a slur grows as he writes, two can share a note, and it keeps to notes', (
 test('words go on the notes that are sung, a syllable to each, in as many verses as there are', () => {
   const t = tuneOf('C5:48 r:48 D5:96 D5:48 E5:48 F5:48 G5:48');
   T.tie(t, at(0, 2));
-  const end = K.words(t, at(0, 0), 0, ' Oh  Su-san-na ');
+  const end = sing(t, at(0, 0), 0, ' Oh  Su-san-na ');
   assert.deepEqual(carried(t), ['Oh', '', 'Su-', '', 'san-', 'na', '']);
   assert.deepEqual(end, at(1, 3));
   K.word(t, at(1, 0), 1, 'x');
   assert.deepEqual(K.singing(t, at(1, 0)), at(0, 2));       // a held note's word is where it began
   K.word(t, at(1, 0), 1, '');
-  K.words(t, at(0, 2), 1, 'la_ me');
+  sing(t, at(0, 2), 1, 'la_ me');
   assert.deepEqual(carried(t), ['Oh', '', 'Su- la_', '', 'san- me', 'na', '']);
   assert.equal(K.verses(t), 2);
-  assert.equal(K.words(t, at(1, 2), 0, 'far too man-y'), null);
+  assert.equal(sing(t, at(1, 2), 0, 'far too man-y'), null);
   assert.deepEqual(carried(t).slice(-2), ['far', 'too']);
 });
 
@@ -74,7 +74,7 @@ test('what notes carry goes with them: copied, barred again, in another key or c
   K.slur(t, at(0, 1), at(1, 0));
   K.dynamic(t, at(0, 0), 'p');
   K.hairpin(t, at(0, 0), at(0, 2), '<');
-  K.words(t, at(0, 0), 0, 'one two three four five');
+  sing(t, at(0, 0), 0, 'one two three four five');
   K.grace(t, at(0, 2), n('D5'));
   const was = ['p < one', '< slur two', '< slur three grace', 'slur four', 'five', ''];         // and a rest
   assert.deepEqual(carried(t), was.slice(0, 5));
@@ -140,8 +140,8 @@ test('everything a note can carry is the same after MusicXML and back, and other
   K.dynamic(t, at(0, 0), 'pp'); K.dynamic(t, at(1, 2), 'ff');
   K.hairpin(t, at(0, 1), at(1, 0), '<'); K.hairpin(t, at(2, 0), at(2, 3), '>');
   K.grace(t, at(0, 4), n('F#5')); K.grace(t, at(2, 1), n('E5')); K.grace(t, at(2, 1), n('C5'));
-  K.words(t, at(0, 0), 0, 'Oh Su-san-na don’t you_ cry');
-  K.words(t, at(0, 1), 2, 'third <verse> & all');
+  sing(t, at(0, 0), 0, 'Oh Su-san-na don’t you_ cry');
+  sing(t, at(0, 1), 2, 'third <verse> & all');
   t.clef = 'treble8';
   T.setClef(t, 'treble8');
   const got = await back(p, toXML(t));
@@ -167,7 +167,7 @@ test('the studio’s other tools take a tune with marks and words as they do a p
   await p.goto(S.mock.base + '/studio/notation/');
   const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:96', { title: 'Marked' }), plain = toXML(t);
   Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i % 8]; K.mark(t, q, q, k); });
-  K.slur(t, at(0, 0), at(0, 3)); K.dynamic(t, at(0, 0), 'p'); K.hairpin(t, at(0, 0), at(1, 0), '<'); K.words(t, at(0, 0), 0, 'Oh Su-san-na don’t you cry'); K.grace(t, at(0, 4), n('F5'));
+  K.slur(t, at(0, 0), at(0, 3)); K.dynamic(t, at(0, 0), 'p'); K.hairpin(t, at(0, 0), at(1, 0), '<'); sing(t, at(0, 0), 0, 'Oh Su-san-na don’t you cry'); K.grace(t, at(0, 4), n('F5'));
   const got = await p.evaluate(async (files) => {
     const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');
     const { melody } = await import('/studio/tunes/melody.js');
@@ -227,11 +227,11 @@ test('words are typed under the notes: on with Space or a hyphen, back, another 
   // The second verse, pasted.
   await type(p, 'Home Control+l ArrowDown');
   assert.equal(await p.textContent('.ns-box [title^="Verse"]'), '2.');
-  await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', 'I come from\n Al-a-'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
-  assert.deepEqual(carried(await kept(p)).slice(0, 7), ['Oh I', 'Su- come', 'san- from', '', '. Al-', '. a', '']);
+  await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', 'Down they go\n rolling'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  assert.deepEqual([carried(await kept(p)).slice(0, 7), await p.locator(box).count()], [['Oh Down', 'Su- they', 'san- go', '', '. roll-', '', '. ing'], 0]);
   // Escape is done, and keeps the word; a chord that isn't one is let go.
-  await type(p, 'x Escape');
-  assert.deepEqual([carried(await kept(p))[6], await p.locator(box).count()], ['. x', 0]);
+  await type(p, 'Home Control+l U p Escape');
+  assert.deepEqual([carried(await kept(p))[0], await p.locator(box).count()], ['Oh Up', 0]);
   await type(p, 'Home k h Enter');
   assert.equal(await p.locator('.ns-box.bad').count(), 1);
   await type(p, 'Escape');
@@ -240,7 +240,7 @@ test('words are typed under the notes: on with Space or a hyphen, back, another 
   await type(p, 'Home Control+l');
   await p.keyboard.type('Strengths ');
   await settled(p);
-  const [mine, drawn] = [await p.locator(box).boundingBox(), await p.locator('.ns-paper text', { hasText: /^come$/ }).boundingBox()];
+  const [mine, drawn] = [await p.locator(box).boundingBox(), await p.locator('.ns-paper text', { hasText: /^they$/ }).boundingBox()];
   assert.ok(Math.abs(mine.x + 8 - drawn.x) < 8 && Math.abs(mine.y + mine.height / 2 - drawn.y - drawn.height / 2) < 8, JSON.stringify([mine, drawn]));
   await done(p);
 });
@@ -288,11 +288,14 @@ test('on an iPad: marks from their row, a grace note from the piano or the staff
   t = await kept(p);
   assert.deepEqual([music(t)[0], t.measures[0].ev[2].grace], ['G4:24 A4:24 B4:24 r:24 r:96', [n('C5'), n('F#5')]]);
   await p.tap(id('lyrics'));
-  await p.keyboard.type('Lon');
+  // They begin where the tune does.
+  await p.keyboard.type('Gig');
   await p.tap('.ns-box [aria-label="The word goes on"]');
+  await p.keyboard.type('gle');
+  await p.tap('.ns-box [aria-label="Next note"]');
   await p.waitForTimeout(100);
-  assert.equal(await p.locator('.ns-box').count(), 0);      // no note after it
-  assert.equal(carried(await kept(p))[2], 'mf up-bow Lon- grace');
+  assert.equal(await p.locator('.ns-box').count(), 0);      // it's held over the last note, which is slurred
+  assert.deepEqual(carried(await kept(p)).slice(0, 3), ['Gig-', 'slur gle_', 'mf up-bow grace']);
   await done(p);
 });
 
@@ -321,10 +324,10 @@ test('a line too full for the page is cut in half, not left with a measure over'
   await settled(p);
   assert.deepEqual(await lines(), [4, 4, 1]);
   await type(p, 'Home Control+l');
-  await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', 'strong '.repeat(24)); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await p.evaluate(() => { const d = new DataTransfer(); d.setData('text', 'strong '.repeat(64)); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   await type(p, 'Escape');
   await settled(p);
-  assert.deepEqual(await lines(), [2, 2, 4, 1]);
+  assert.deepEqual(await lines(), [2, 2, 2, 2, 1]);
   await type(p, 'Control+z');
   await settled(p);
   assert.deepEqual(await lines(), [4, 4, 1]);

@@ -11,7 +11,7 @@ import { performance as perform } from '../notation/perform.js';
 import { pack, unpack, toText, fromText } from '../notation/link.js';
 import { toABC, fromABC } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
-import { n, fill, station, type, kept, settled } from './notation-page.mjs';
+import { n, fill, sing, station, type, kept, settled } from './notation-page.mjs';
 
 const at = (m, i) => ({ m, i });
 /* A tune, and what joins its notes: 'A4/B4 C5(D5 >E5', a slide, a slur and a slide in; + between those together. */
@@ -212,7 +212,7 @@ const drawn = (p) => p.evaluate(() => [...document.querySelectorAll('.ns-paper .
 test('they’re on the page, on the staff and the tab, clear of the notes and of the words between', async () => {
   const p = await page({ viewport: { width: 1000, height: 900 } });
   const t = tuneOf('A4/B4( A4 D4+A4/D4+B4 E4+C5/D5 >B4 G4', { tab: { is: 'guitar' } });
-  K.words(t, at(0, 0), 0, 'Slide on down to the riv-er gin');
+  sing(t, at(0, 0), 0, 'Slide on down to the riv-er gin');
   await p.goto(`${S.mock.base}/notation/#t=${await pack(t)}`);
   await p.waitForSelector('.ns-view[data-drawn]');
   assert.deepEqual(await drawn(p), ['4', '5 sl. P sl. sl.']);

@@ -26,7 +26,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `readers.js`: a tune as somebody reads it: one player's part, for what they play, or written for a clarinet
   or anyone else in a band or an orchestra.
 - `song.js`: a tune's words as a song sheet has them, verse by verse and line by line, each with its chords. `songsheet.js`
-  sets that out, on paper or on the screen.
+  sets that out, on paper or on the screen. `underlay.js` is the other way round: words as they're written, laid under the notes.
+  `syllables.js`: a word's syllables; `syllables-en.js`, which it gets when it's wanted, is what it knows about English.
 - `harmony.js`: which chords go with a tune. `accompany.js`: a part to go with it: a bass line, a left hand,
   a harmony or a bordun. `arrange.js`: the Arrange menu, which has these. `round.js`: a tune as a round.
 - `xml.js`: a tune as MusicXML (`toXML`). Pickups and the second half of a split measure are
@@ -110,11 +111,15 @@ before the note he's on; `/` twice takes its grace notes off.
 `\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
 slides up into the note, from its grace note if it has one, or else from nowhere. Both are in the Marks row.
 
-Ctrl or ⌘ with L types words under the notes: Space goes on to the next note, `-` too when the word
-goes on, `_` when it's held; ← → go along, ↑ ↓ to another verse, and a line that's pasted goes a
-syllable to a note (`Oh Su-san-na`). I types fingers over them, and goes on by itself once a note has
-one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a, L2 and H3 (a low second finger, a high
-third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
+Ctrl or ⌘ with L types words under the notes, from the one he's on. At the end of the tune, that's where he left off; or its
+first note, when it has no words yet, or for the next verse once he's got to the end with one. A word goes over as many notes as it has
+syllables, and Space goes on to the next note. Backspace straight after puts it back on one note, and it stays on one from then on. Or he
+splits it himself, with `-` where it goes on, and `_` when it's held. Notes that are slurred to are passed over, unless some of them have
+words. ← → go along, and ↑ ↓ to another verse. A word can be dragged to another note, or taken to the next with Alt (⌥) and ← →; those
+after it go too, as far as a note that has none. A whole song can be pasted (see Words, below).
+
+I types fingers over the notes, and goes on by itself once a note has one for each pitch, from the lowest: 0 to 5, T (a thumb), p i m a,
+L2 and H3 (a low second finger, a high third), `-` for none. A click or a tap on a word, a finger or a chord opens it.
 
 L goes to the staff's second voice (stems down), under the note he's on, and U back to the first;
 Alt (⌥) with ↑ and ↓ goes to the staff above or below. A click or a tap writes on the staff it's on,
@@ -380,6 +385,25 @@ order they're picked (All takes the rest, from A to Z, or those the search finds
 fit whole, or one to a page. It has page numbers, and a first page with its title and what's in it, and who
 each is by.
 
+## Words
+
+A song's words can be pasted into the words box as they're written anywhere, and each syllable finds its note (`underlay.js`).
+
+- **It's read as people write one** (`said`): verses with an empty line between them, `Verse 2`, `[Chorus]` or `3.`, `(x2)`, and
+  `Chorus` alone where it's sung again. Chords, over the words or in them, are left out, and so is the tune's title. If the words
+  have their hyphens already, those are where they're split.
+- **Each verse goes under the one before**, from the note the box is on, by the order the tune's played in (its endings, D.C. and all). What's
+  sung again to the same notes with the same words is only written once. Verses shorter than the tune go on through it and round again. The
+  chorus' words may be given once, or not at all: a verse goes back to the notes of the last one when it's sung better there.
+- **Nothing says which notes are held**, so it finds the best way to sing each line out of all there are (`fit`). A strong syllable
+  goes on the beat, a line starts where a phrase does, slurred notes are held, and a verse goes as the others do. Its weights (`W`)
+  were found by taking the words off 40 lines of chorales and 27 songs and laying them again: 94 in 100 of the chorales' syllables
+  go back on their own notes, and 90 of the songs'. Do that again after changing any. Two words share a note only when there's no other
+  way, and it says so when there's no room for some of them.
+- **A word's syllables** (`syllables.js`) are learned patterns in English, since it isn't spelled as it's said: out of 9,755 words they
+  weren't learned from, 97 in 100 have as many as they should. One that's wrong goes in `words`, in `syllables-en.js`. Spanish, French, German, Italian and Latin go by
+  rules. Which it is, it tells by the small words. A word that can be sung with one fewer (`shorter`: wan-d'ring) is, where that fits better.
+
 ## Song sheets
 
 A tune with words under it is a song, too: its words, line by line, with each chord over the syllable it comes on. **Song
@@ -392,7 +416,7 @@ sheet**, in Print, has that on paper. **Words**, on a shared tune and on the big
   changing any.
 - **He has the last word.** In Print, a press on a word starts a line there, or joins it to the line before if one starts
   there already. That goes for every verse with a word beginning on that note, until he presses the same note's word in
-  another: that verse is different, then. Words he pastes in lines stay in them. It's kept on the syllable (`nl`), in the
+  another: that verse is different, then. Words that are pasted in lines stay in them. It's kept on the syllable (`nl`), in the
   link (`b`), and in a file as karaoke programs have it (`<end-line/>`), or in a MIDI file's words.
 - **Every verse is there in turn**, as they're sung, through the repeats, endings and D.C. as many times as that takes. What
   they all share is the chorus, if there's enough of it, and a section's own name is what that part is called. On paper what

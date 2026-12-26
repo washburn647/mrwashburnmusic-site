@@ -10,7 +10,7 @@ import { writeMidi, saying } from '../notation/smf.js';
 import { performance as perform } from '../notation/perform.js';
 import { song, singer, turnLine, hyphens } from '../notation/song.js';
 import { pack, toText, fromText, split, forPlayer } from '../notation/link.js';
-import { fill, station, type, kept, settled, printed } from './notation-page.mjs';
+import { fill, sing, station, type, kept, settled, printed } from './notation-page.mjs';
 
 const SUSANNA = `X:1
 T:Oh, Susanna
@@ -142,11 +142,11 @@ test('some of a song has only the words there are in it', () => {
 test('words that are pasted in lines stay in them', () => {
   const tune = T.newTune({ measures: 4 });
   fill(tune, Array(16).fill('D5:48').join(' '));
-  assert.equal(K.words(tune, { m: 0, i: 0 }, 0, 'Hot cross\nbuns, one a\r\n\r\npen-ny two a pen-ny\nhot cross buns, and more'), null, 'as many as there are notes');
+  assert.equal(sing(tune, { m: 0, i: 0 }, 0, 'Hot cross\nbuns, one a\r\n\r\npen-ny two a pen-ny\nhot cross buns, and more'), null, 'as many as there are notes');
   assert.deepEqual(said(tune), [': Hot cross / buns, one a / penny two a penny / hot cross buns, and more']);
   const plain = T.newTune({ measures: 4 });
   fill(plain, Array(16).fill('D5:48').join(' '));
-  assert.deepEqual(K.words(plain, { m: 0, i: 0 }, 0, 'Hot cross buns'), { m: 0, i: 3 });
+  assert.deepEqual(sing(plain, { m: 0, i: 0 }, 0, 'Hot cross buns'), { m: 0, i: 3 });
   assert.ok(plain.measures[0].ev.every((e) => !e.ly?.[0]?.nl));
 });
 

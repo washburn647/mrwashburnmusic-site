@@ -10,7 +10,7 @@ import * as S from '../notation/staves.js';
 import { fromABC, toABC, tunesIn } from '../notation/abc.js';
 import { toXML } from '../notation/xml.js';
 import { pack, fromText, toText } from '../notation/link.js';
-import { music, chords, n, fill, station, kept, settled, printed } from './notation-page.mjs';
+import { music, chords, n, fill, sing, station, kept, settled, printed } from './notation-page.mjs';
 
 /* The tune in some ABC, with nothing left out. */
 function read(text) {
@@ -199,8 +199,8 @@ test('everything ABC can hold is the same when it’s read back', () => {
   K.hairpin(top, at(2, 0), at(2, 3), '<');
   K.grace(top, at(2, 0), n('A5'));
   K.finger(top, at(0, 1), '1');
-  K.words(top, K.sung(top, K.words(top, at(0, 0), 0, 'Down in the val-ley_')), 0, 'low');
-  K.words(top, at(0, 0), 1, 'Late in the eve-ning');
+  sing(top, K.sung(top, sing(top, at(0, 0), 0, 'Down in the val-ley_')), 0, 'low');
+  sing(top, at(0, 0), 1, 'Late in the eve-ning');
   T.tie(top, at(4, 0));
   Object.assign(tune.measures[0], { rs: true });
   Object.assign(tune.measures[2], { end: 1, re: true });

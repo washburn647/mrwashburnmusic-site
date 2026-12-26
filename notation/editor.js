@@ -49,7 +49,7 @@ const HELP = [[
   ['Q E H W S', 'On a rhythm: a quarter, eighth, half, whole, 16th'], ['Shift+Q', 'Its rest'],
   ['F C G B', 'On a drum set: bass drum, snare, hi-hat, crash'], ['E D A', 'High, middle and low toms'], ['#', 'Open hi-hat, rim or ride bell'],
 ], [
-  ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
+  ['S', 'Slur'], ['\\ |', 'Slide, slide in'], ['K', 'Chord'], ['Shift+K', 'Suggest chords'], [`${CTRL}L`, 'Lyrics'], [`${ALT}← →`, 'Move a word to the next note'], ['V N', 'Up bow, down bow'], ['< >', 'Louder, softer'], ['H', 'Fermata'],
   ['Shift+S', 'Staccato'], ['Shift+N', 'Tenuto'], ['Shift+V', 'Accent'], ['Shift+T', 'Trill'], ['Shift+R', 'Tremolo, roll'], ["'", 'Breath'], ['I', 'Fingers'], ['{ }', 'Repeat marks'], ['M', 'Section'], ['W', 'Text over the staff'], ['Enter', 'New line'],
 ], [
   ['↑ ↓', 'Up or down a step'], [`${CTRL}↑ ↓`, 'Up or down an octave'], ['← →', 'Move'], [`${CTRL}← →`, 'Move by a measure'],
@@ -963,12 +963,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     h('button', { type: 'button', onclick: () => help.close() }, 'Close'));
   const paper = h('div', { class: 'ns-paper' });
   const band = h('div', { class: 'ns-band', hidden: true }), line = h('div', { class: 'ns-line', hidden: true });
-  const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true });
+  const now = h('div', { class: 'ns-now', hidden: true }), others = voices(), ghost = h('div', { class: 'ns-ghost', hidden: true }), lifted = h('div', { class: 'ns-lifted', hidden: true });
   const marks = h('div', { class: 'ns-marks' }), stays = h('div', { class: 'ns-marks ns-stays' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['a', 'b'].map((end) => h('div', { class: `ns-grip ${end}`, 'data-grip': end, hidden: true }));
   const callout = h('div', { class: 'ns-callout', hidden: true, role: 'toolbar', 'aria-label': 'What’s selected' },
     [['Copy', copy], ['Cut', cut], ['Paste', paste], ['Repeat', sameAgain], ['Picture', () => sharePicture(tune, bars())]].map(([name, does]) => h('button', { type: 'button', onclick: () => { does(); hand = false; refresh(); } }, name)));
-  const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, grips, callout);
+  const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, lifted, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, tools3, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const root = h('div', { class: 'ns' },
     h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
@@ -1161,6 +1161,16 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* To the line a press was on. */
   function take(s) { turn(s.v); s.v = v; }
+  /* The word he pressed on, along to another note: it's shown where it would go, and goes there when he lets go. */
+  function dragWord(s, p) {
+    const { v: w, verse, at, t } = s.word, L = T.line(structuredClone(tune), w), to = K.singing(L, p);
+    if (!s.does) { s.does = 'word'; turn(w); refresh(); lifted.textContent = t; ghost.hidden = lifted.hidden = true; area.setPointerCapture(s.id); area.style.cursor = 'grabbing'; }
+    if (!to) return;
+    s.word.to = K.moveWord(L, at, verse, to) || at;
+    const { m, i } = s.word.to, { sp } = page.boxes[m];
+    Object.assign(lifted.style, { left: `${page.xAt(m, T.starts(L.measures[m])[i]) - sp}px`, top: `${page.wordsY(T.line(tune, w), m, verse) - 1.05 * sp}px`, fontSize: `${2 * sp}px` });
+    lifted.hidden = false;
+  }
   /* Nothing's pressed on any more: the music is another now. */
   function unpress() { clearTimeout(press?.hold); press = tapped = text = null; }
   /* He's pressed on p, or on text: what he was typing is kept first, wherever that was. A tuplet can make p another of its measure's
@@ -1194,7 +1204,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       twice: tap && e.timeStamp - tap.t < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < (touch ? 24 : 8) };
     // From a clef or a key he can select along the music too, as from beside it.
     press.sign = text?.sign;
-    if (text && !touch) { if (!text.sign) press.does = 'done'; ghost.hidden = true; return; }
+    if (text?.is === 'word') { const L = T.line(tune, text.v), at = { m: text.m, i: T.starts(L.measures[text.m]).indexOf(text.t) }, is = K.wordAt(L, at, text.verse); if (is) press.word = { v: text.v, verse: text.verse, at, to: at, t: is.t }; }
+    if (text && !touch) { if (!text.sign && !press.word) press.does = 'done'; ghost.hidden = true; return; }
     if (!touch) take(press);
     if (end) {
       const [a, b] = span(), [stays, goes] = end === 'a' ? [b, a] : [a, b], k = page.column(own(), goes), r = paper.getBoundingClientRect();
@@ -1230,6 +1241,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (dx + dy) s.moved = true;
     if (dx + dy > 10) { clearTimeout(s.hold); text = null; }
     if (!p || s.does === 'done') return;
+    if (s.word && (s.does === 'word' || (!s.does && dx > 12 && dx > dy))) { dragWord(s, p); return; }
+    if (s.word && !s.touch) return;
     if (!s.does && dx > 12 && dx > dy * 1.5 && !same(p, s.at)) {
       s.does = 'notes';
       take(s);
@@ -1252,10 +1265,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     if (s?.id !== e.pointerId) return;
     clearTimeout(s.hold);
     press = null;
-    ghost.hidden = true;
+    ghost.hidden = lifted.hidden = true;
+    if (s.does === 'word' && !off && !same(s.word.at, s.word.to)) change(() => !!K.moveWord(own(), s.word.at, s.word.verse, s.word.to));
     // What was typed when he pressed may have moved the music since; it's still what he pressed on.
     const p = !s.does && !off && (s.moved ? point(e, s.v) : { v: s.v, ...s.at, n: s.n });
-    if (s.does || s.sign) tap = null;
+    if (s.does || s.sign || (s.word && !s.touch)) tap = null;
     else if (p && s.touch) tapped = { ...s, p };
     else if (p) done(e, () => { if (!s.q) write({ ...s.at, n: p.n }); });
     mark();
@@ -1357,7 +1371,12 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   }
   /* From the note he's on, or the nearest. */
   const openOn = (what) => { const q = K.singing(own(), sel ? span()[0] : target() || c); if (q) box[what](v, q); else say('Write some notes first'); };
-  const openWords = () => openOn('words'), openFingers = () => { if (!staff().struck) openOn('fingers'); };
+  /* From the end of the tune, it's most likely not for the last note. */
+  function openWords() {
+    const L = own(), q = !sel && K.singing(L, target() || c), to = q && !K.sung(L, q) && box.goOn(v);
+    if (to) box.words(v, to.at, to.verse); else openOn('words');
+  }
+  const openFingers = () => { if (!staff().struck) openOn('fingers'); };
 
   /* ---- Playing ---- */
 

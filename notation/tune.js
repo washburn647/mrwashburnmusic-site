@@ -880,6 +880,7 @@ export function startHere(from, { m, i }) {
   if (to < tune.measures.length && over > 0) resize(part, last, cap(part, last) - over);
   // A pickup with nothing in it isn't one.
   const none = !first && lead > 0 && isBlank(part.measures[0]);
+  if (none && !part.measures[1]) return false;
   if (none) { handOn(...part.measures); part.measures.shift(); part.pickup = 0; }
   tune.measures.splice(first, to - first, ...part.measures);
   if (!first) tune.pickup = part.pickup;
