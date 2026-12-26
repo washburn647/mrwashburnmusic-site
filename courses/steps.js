@@ -66,7 +66,7 @@ const styled = (href) => document.querySelector(`link[href="${href}"]`) || new P
 function music(s) {
   const host = h('div', { class: 'tune' }), me = open = { destroy() {} };
   Promise.all([import('/notation/view.js'), import('/notation/link.js').then(({ unpack }) => unpack(s.tune)), styled('/notation/editor.css')]).then(([{ view }, tune]) => {
-    if (open === me) open = view(host, tune, { step: true, from: { v: '', is: '', on: s.on, wait: s.wait } });
+    if (open === me) open = view(host, tune, { step: true, from: { v: '', is: '', on: s.on, wait: s.wait, song: s.song } });
   }).catch(() => host.replaceChildren(h('p', { class: 'result', role: 'status' }, 'The music couldn’t be loaded. Check the connection and open it again.')));
   return [s.text ? h('p', { class: 'ask' }, h('span', {}, s.text)) : null, host];
 }

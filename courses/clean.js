@@ -117,6 +117,7 @@ function cleanStep(s) {
     put('text', str(s.text, 300));
     o.tune = s.tune;
     put('from', cleanFrom(s.from));
+    if (s.song === true) o.song = true;
     if (ALONG.includes(s.on)) { o.on = s.on; if (s.wait === true) o.wait = true; }
   }
   if (s.type === 'mic') {
