@@ -38,14 +38,20 @@ export function toolbox({ parts, unseen, numbered, show, keys }) {
   const box = h('input', { type: 'search', class: 'find', role: 'combobox', 'aria-label': 'Find a tool', 'aria-expanded': 'true', 'aria-controls': 'ns-does', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterKeyHint: 'go', oninput: () => look() });
   const list = h('ul', { id: 'ns-does', role: 'listbox', 'aria-label': 'Tools' });
   const sheet = h('div', { class: 'ns-keylist' }, keys.map(({ list }) => h('dl', {}, list.map(([k, what]) => h('div', {}, h('dt', {}, k), h('dd', {}, what))))));
-  const el = h('dialog', { class: 'ns-finder', 'aria-label': 'Find a tool', onclick: (e) => { if (e.target === el) shut(); }, onclose: () => { for (const what of ['resize', 'scroll']) visualViewport.removeEventListener(what, fit); letGo(); } },
+  const el = h('dialog', { class: 'ns-finder', 'aria-label': 'Find a tool', onclick: (e) => { if (e.target === el) shut(); }, onclose: closed },
     h('div', { class: 'ns-findbox' }, box, h('button', { type: 'button', class: 'ns-x', 'aria-label': 'Close', onclick: () => shut() }, '×')), h('div', { class: 'ns-findin' }, list, sheet));
   const all = { name: 'All the keys', also: 'keyboard shortcuts, help, hotkeys', key: '', place: 'Tune', sheet: true }, plain = keys.flatMap(({ of = '', list }) => list.filter(([, , only]) => only).map(([key, name]) => ({ name, key, place: of, menu: !!of, info: true })));
 
   const row = ({ tool: t, by }, k) => h('li', t.info ? { class: 'info' } : { role: 'option', id: `ns-do-${k}`, 'aria-selected': 'false', 'aria-disabled': t.off ? 'true' : null, class: t.on ? 'on' : null, onpointermove: () => mark(k), onclick: () => choose(t) },
     h('span', { class: 'pic' }, t.pic), h('strong', {}, t.name), by && h('span', {}, by), (t.of || t.menu) && h('small', {}, t.of || t.place), t.key && !touch && h('kbd', {}, t.key));
-  /* The keys are the music's again, unless he came by the button with one, and is going back there. */
-  const letGo = () => { if (byHand) document.activeElement?.blur(); }, shut = () => { el.close(); letGo(); };
+  /* The keys are the music's again, unless he came by the button with one, and is going back there. Some browsers leave them with the box till they next draw. */
+  const letGo = () => { if (byHand || el.contains(document.activeElement)) document.activeElement?.blur(); }, shut = () => { el.close(); letGo(); };
+  /* It's told a moment later, when it may be open again. */
+  function closed() {
+    if (el.open) return;
+    for (const what of ['resize', 'scroll']) visualViewport.removeEventListener(what, fit);
+    letGo();
+  }
   /* What's found ends over a tablet's own keyboard, which covers the bottom of the page. */
   function fit() { el.style.setProperty('--tall', `${visualViewport.height}px`); el.style.setProperty('--down', `${visualViewport.offsetTop}px`); }
   const rows = () => list.querySelectorAll('[role="option"]');

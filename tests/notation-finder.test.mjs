@@ -91,6 +91,22 @@ test('? and a name does it, and the keys are the music’s again', async () => {
   await at.done(p);
 });
 
+test('a key pressed the moment a box closes is the music’s, before the page has drawn again', async () => {
+  const p = await at.fresh();
+  p.setDefaultTimeout(6000);
+  // The page is held up, so they all come at once when it's free.
+  const together = (text) => Promise.all([p.evaluate(() => { const till = performance.now() + 300; while (performance.now() < till); }), ...text.split(' ').map((k) => p.keyboard.press(k))]);
+  await p.keyboard.press('?');
+  await p.keyboard.type('measure 9');
+  await together('Escape 5 d ? m 3 Enter e');
+  assert.deepEqual(music(await kept(p)).slice(0, 3), ['D5:48 r:48 r:96', 'r:192', 'E5:48 r:48 r:96']);
+  await p.click('.ns-head button:text-is("Print")');
+  await p.focus('.ns-printing select, .ns-printing input');
+  await together('Escape f');
+  assert.equal(music(await kept(p))[2], 'E5:48 F#5:48 r:96');
+  await at.done(p);
+});
+
 test('keys, times and the rest are chosen from it; and a number’s a measure, or how fast', async () => {
   const p = await at.fresh();
   p.setDefaultTimeout(6000);

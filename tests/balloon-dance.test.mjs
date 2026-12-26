@@ -58,9 +58,11 @@ test('the music waits for the intro, then starts with the first round', async ()
   await page.waitForSelector('#skip:not(.hide)');
   await page.waitForTimeout(1500);
   assert.equal(await page.evaluate(() => document.getElementById('music').paused), true, 'quiet in the intro');
+  // Its words as they come: where the page is slow, the first pump may have had its own by the time they're read.
+  await page.evaluate(() => { const word = document.getElementById('word'); window.words = []; new MutationObserver(() => window.words.push(word.textContent)).observe(word, { childList: true }); });
   await page.click('#skip');
   await page.waitForFunction(() => !document.getElementById('music').paused, null, { timeout: 5000 });
-  assert.match(await page.textContent('#word'), /Start small!/);
+  assert.match(await page.evaluate(() => window.words[0]), /Start small!/);
   assert.deepEqual(errors, []);
   await page.close();
 });

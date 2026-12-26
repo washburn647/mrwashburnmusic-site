@@ -37,7 +37,8 @@ import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
 import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, FIND, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
-const typing = (el) => el?.closest?.('input, select, textarea, dialog');
+/* Is a key for something other than the music? A box that's closed can still be given them, in some browsers, till the next time they draw. */
+const typing = (el) => !!el?.closest?.('input, select, textarea, dialog')?.getClientRects().length;
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
 
