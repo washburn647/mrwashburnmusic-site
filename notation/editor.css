@@ -494,8 +494,8 @@ body:has(> .ns-stage) { overflow: hidden; }
 .ns-keylist dl > div { break-inside: avoid; display: grid; grid-template-columns: 116px 1fr; gap: 12px; padding: 4px 0; }
 .ns-keylist dt { font-weight: 600; }
 .ns-keylist dd { margin: 0; }
-.ns-findb { display: inline-flex; align-items: center; gap: 7px; }
-.ns-findb svg { display: block; width: 21px; height: 21px; }
+.ns-findb { box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; }
+.ns-findb svg { display: block; width: 21px; height: 21px; margin: -3px 0; }
 /* Its printed pages (print.js), off to the side until then. */
 .ns-print { position: absolute; left: -9999px; top: 0; }
 @media print {
