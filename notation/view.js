@@ -28,8 +28,9 @@ const TURNS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change; from: whose part they
     read and what for (readers.js), and what they play along on, as the address says it; chose(as): when they've picked another; present(tune, as): shows
     it on the big screen. On that, there's only close(): when they're done, and host is what scrolls. step: it's part of a lesson
-    (courses/steps.js), which says what it is, so there's only the music and what plays it. Returns { ready, destroy }. */
-export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close, step }) {
+    (courses/steps.js), which says what it is, so there's only the music and what plays it. another: there are more where it came from
+    (sight.js, which says what's in this). Returns { ready, destroy }. */
+export function view(host, tune, { lead = [], edit, from, chose = () => {}, present, close, step, another }) {
   let page = null, playing = null, starting = false, gone = false, here = 0;
   // Theirs to turn up and down, and to see another way; the tune, and a copy to edit, stay as they came.
   const mine = structuredClone(tune), sings = singer(mine) !== null, as = { ...picks(mine, from), ...(sings && from.song ? { song: true, plain: recall('notation-plain') === 'true' } : {}) };
@@ -49,22 +50,24 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   });
   const status = h('p', { class: 'ns-status', role: 'status' }), say = (text) => { status.textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { status.textContent = ''; }, 3500); };
   /* What they play along on, and what the address says of that and of what they read. */
-  const along = playAlong({ from: from.on, wait: from.wait, say, at: (place) => still(place), sized() { chose(seen()); if (close) draw(); } }), seen = () => ({ ...as, on: along.is });
+  const along = playAlong({ from: from.on, wait: from.wait, say, at: (place) => still(place), sized() { chose(seen(), mine); if (close) draw(); } }), seen = () => ({ ...as, on: along.is });
   /* What it sounds like has changed. */
   const mixed = () => { if (sung) Object.assign(sung.tune, { ...mine, measures: sung.tune.measures }); playing?.mix(); };
   const mix = mixer(mine, (fn, more, looks) => { fn(); mixed(); if (!more) along.fit(played(), as); if (looks) { draw(); if (playing) start(0); } });
   const soundM = h('details', { class: 'ns-menu' }, h('summary', {}, 'Sound'), h('div', { class: 'ns-sound' }, mix.el, h('div', { class: 'ns-how' }, quicker, clicks, !close && button('Save as MP3', () => { soundM.open = false; shareSound(played(), bars() || undefined, how); }))));
   // On the big screen, as big as fits until they pick another size.
   let fits = !!close;
-  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); mixed(); along.fit(played(), as); chose(seen()); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
+  const look = looks(mine, (fn) => { fn(); look.fill(); mix.fill(); mixed(); along.fit(played(), as); chose(seen(), mine); draw(); }, () => { fits = false; draw(); }, null, as, close && (() => { fits = true; draw(); }));
   const viewM = h('details', { class: 'ns-menu' }, h('summary', {}, 'View'), look.el);
+  const what = another?.menu(mine, swap), whatM = what && h('details', { class: 'ns-menu' }, h('summary', {}, 'What’s in it'), what.el);
+  const anotherB = another && button('Another', () => swap(another.next(mine)), { class: 'primary ns-another', title: 'N' });
   const chords = chordRow(mine);
   const who = h('p', { class: 'ns-by', hidden: true });
 
   const paper = h('div', { class: 'ns-paper', hidden: !!as.song }), lyrics = h('div', { class: 'ns-paper ns-words', hidden: !as.song }), on = () => (as.song ? lyrics : paper), now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
   const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => (as.song ? page?.tiles || [] : shown.measures).length, title, () => (as.song ? page.lines() : null));
-  const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => { const its = dressed(mine, as); toPaper(its, (!as.song && loops) || undefined, as, (b, own) => { for (const one of new Set([its, mine])) turnLine(one, b, own); if (as.song) sing(); }); });
+  const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => { const its = dressed(mine, as); toPaper(its, (!as.song && loops) || undefined, as, (b, own) => { for (const one of new Set([its, mine])) turnLine(one, b, own); if (as.song) sing(); }, another && (() => dressed(another.like(mine), as))); });
   // The music, or the words.
   const wordsB = sings && button('Words', () => {
     loops = null;
@@ -72,21 +75,45 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     if (as.song) delete as.song; else Object.assign(as, { song: true, plain: recall('notation-plain') === 'true' });
     wordsB.setAttribute('aria-pressed', !!as.song);
     cover?.none();
-    chose(seen());
+    chose(seen(), mine);
     look.fill();
     sing();
     along.rest(null);
   }, { 'aria-pressed': String(!!as.song) });
   const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, lyrics, cover?.el, under, grips);
-  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, playB, rate, loop, soundM, viewM, wordsB, along.button, step && printB, cover?.tools));
+  const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, anotherB, playB, rate, loop, whatM, soundM, viewM, wordsB, along.button, step && printB, cover?.tools));
   const head = h('div', { class: 'ns-head' }, step ? who : [lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
-    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), printB, button('Present', () => { halt(); along.shut(); present(mine, seen()); }, { class: 'ns-presents' })]].flat());
+    close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), printB, another && button('Share', () => another.share(mine, seen())), button('Present', big, { class: 'ns-presents' })]].flat());
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : step ? ' ns-step' : ''}` }, head, chords.el, area, foot);
   host.append(root);
   along.fit(played(), as);
 
-  const shutMenus = menus(root, [soundM, viewM], [soundM, viewM]);
+  const opens = [whatM, soundM, viewM].filter(Boolean), shutMenus = menus(root, opens, opens);
   letGoOf(root);
+
+  function big() {
+    halt();
+    along.shut();
+    // The one that's on it when it's closed is here then, too.
+    const was = another?.on;
+    present(mine, seen(), another, () => { if (another?.on !== was) swap(another.now(mine)); });
+  }
+  /* Another tune in its place, seen and heard just as this one is. */
+  function swap(next) {
+    if (!next) return;
+    halt();
+    loops = null;
+    for (const k of Object.keys(mine)) delete mine[k];
+    Object.assign(mine, next);
+    title.textContent = mine.title;
+    cover?.none();
+    along.fit(mine, as);
+    if (along.waits) along.to({ m: 0 });
+    for (const x of [what, look, mix]) x.fill();
+    chose(seen(), mine);
+    if (close) host.scrollTop = 0; else scrollBy(0, Math.min(0, area.getBoundingClientRect().top - 10));
+    draw();
+  }
 
   function halt() { playing?.stop(); playing = null; for (const x of [now, ...others]) x.hidden = true; chords.light(null); cover?.rest(); playB.textContent = 'Play'; along.rest(bars()); }
   async function start(from) {
@@ -182,6 +209,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     // A button or link they tabbed to keeps Space.
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select') || document.querySelector('dialog[open]')) return;
     if (close && TURNS[e.key] && !e.target.closest?.('.ns-grip')) { e.preventDefault(); go(TURNS[e.key]); return; }
+    if (another && /^n$/i.test(e.key)) { if (!e.repeat) anotherB.click(); return; }
     // F is the big screen's own.
     if (!close && /^[a-g]$/i.test(e.key)) { if (!e.repeat && along.key('CDEFGAB'.indexOf(e.key.toUpperCase()))) e.preventDefault(); return; }
     if (!(/^p$/i.test(e.key) || (e.key === ' ' && !e.target.closest?.('button, a, summary')))) return;
@@ -195,7 +223,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
   const below = () => !as.song && under, lines = (its, list = page.systems(its)) => { const at = on().getBoundingClientRect().top + host.scrollTop; return list.map((x) => ({ ...x, top: at + x.top, bottom: at + x.bottom })); };
   const words = () => { const r = under.getBoundingClientRect(); return { top: r.top + host.scrollTop, bottom: r.bottom + host.scrollTop }; };
   const room = () => foot.getBoundingClientRect().top;
-  /* The next measure that's covered, or the next page; or back. */
+  /* The next measure that's covered, or the next page; or back. After the last page there can be another one. */
   function go(by) {
     if (!page) return;
     const all = lines(shown), m = cover.on ? (by > 0 ? cover.next() : cover.back()) : undefined, on = m !== undefined && all.find((x) => x.to >= m), tall = room(), end = host.scrollHeight - host.clientHeight;
@@ -207,6 +235,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
       while (bottom - pages.at(-1) > tall) pages.push(pages.at(-1) + 0.8 * tall);
     }
     const now = pages.findLastIndex((y) => Math.min(y, end) <= host.scrollTop + 2), its = on ? pages.findLastIndex((y) => y <= on.top) : now + by;
+    if (another && (its < 0 || its >= pages.length)) { swap(by > 0 ? another.next(mine) : another.back(mine)); return; }
     host.scrollTop = pages[Math.max(0, Math.min(pages.length - 1, its))];
   }
 

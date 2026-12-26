@@ -33,9 +33,11 @@ main > .ns-ask { margin-bottom: 20px; }
 .tile .mini { flex: 1; display: grid; align-items: center; }
 .mini svg { display: block; width: 100%; height: auto; }
 .tiles .begin { gap: 14px; }
+.tiles .tall { grid-row: span 2; }
 .tile.new { flex-direction: row; align-items: center; justify-content: center; gap: 10px; min-height: 72px; padding: 6px 16px; background: #2F4A3A; color: #F6F1E4; box-shadow: 0 6px 0 rgba(47,74,58,.45); }
 .tile.new:active { box-shadow: 0 2px 0 rgba(47,74,58,.45); }
 .tile.new span { font-size: 36px; line-height: 1; }
+.tile.new svg { display: block; width: 30px; height: 30px; }
 .tiles :is(.x, .again) { position: absolute; bottom: 5px; right: 6px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; box-shadow: none; color: #8A968C; font-size: 22px; line-height: 1; }
 .tiles .again { right: 46px; }
 .tiles .again svg { display: block; width: 20px; height: 20px; margin: auto; }
@@ -63,5 +65,6 @@ main > .ns-ask { margin-bottom: 20px; }
   .open .ns-view h1 { order: 1; flex: 1 1 100%; }
   .open .ns-view .ns-by { order: 1; }
   .open .ns-view .brand { margin-right: auto; }
+  .open .ns-view .mine { display: none; }
   .open .ns-set { margin: 4px 0 8px; }
 }

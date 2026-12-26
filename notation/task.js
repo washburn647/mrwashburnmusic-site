@@ -30,7 +30,7 @@ const singles = [...SINGLES.split(' '), REST].map((text) => [text, eventsOf(text
 /* ---- Notes to choose from ---- */
 
 /** Some to begin with, by how many lines and spaces up from do. */
-export const SETS = { 'Mi re do': [0, 1, 2], 'So mi': [2, 4], 'So mi la': [2, 4, 5], 'Do re mi so la': [0, 1, 2, 4, 5], 'La do re mi so': [-2, 0, 1, 2, 4], 'Do to do': [0, 1, 2, 3, 4, 5, 6, 7], 'La to la': [-2, -1, 0, 1, 2, 3, 4, 5] };
+export const SETS = { 'Mi re do': [0, 1, 2], 'So mi': [2, 4], 'So mi la': [2, 4, 5], 'Do re mi so la': [0, 1, 2, 4, 5], 'La do re mi so': [-2, 0, 1, 2, 4], 'Do to so': [0, 1, 2, 3, 4], 'La to mi': [-2, -1, 0, 1, 2], 'Do to do': [0, 1, 2, 3, 4, 5, 6, 7], 'La to la': [-2, -1, 0, 1, 2, 3, 4, 5] };
 /** One of them on a staff: from the do that's nearest the bottom of it. */
 export function setOn(tune, clef, steps) {
   const key = keyAt(tune), low = topOf({ clef }) - 10, letter = (key * 4 + 28) % 7, first = low + (letter - low % 7 + 7) % 7;

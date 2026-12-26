@@ -88,14 +88,13 @@ export function putShapes(svg, { body, height, width }, x, y, size = 1) {
 const wideOf = (code) => (code ? Math.max(22, code.viewBox.baseVal.width * 0.35) * MM : 0);
 
 /* Draws the tune's pages in host; the number of them. code: a QR code for the first one, at its top
-   left. head: what's over the
-   title: Name, with a line for it, or Answers. */
-async function fill(O, host, tune, size, code, head) {
+   left. head: what's over the title: Name, with a line for it, or Answers. tempo: whether that's on it. */
+async function fill(O, host, tune, size, code, head, tempo) {
   host.replaceChildren();
   const wide = wideOf(code), unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
     autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: !!tune.part, drawCredits: false,
-    drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true,
+    drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true, drawMetronomeMarks: tempo,
   });
   osmd.setCustomPageFormat(215.9, TALL / MM);
   const r = osmd.EngravingRules;
@@ -148,9 +147,9 @@ export function stage() {
   return host;
 }
 /** Puts a tune's pages in host, the music so big (size), or as big as keeps them to the fewest. code: a
-    QR code to put on the first (share.js); head: what's over the title. */
-export async function pages(host, tune, { size, code = null, head = '' } = {}) {
-  const O = await loadOSMD(), draw = (is) => fill(O, host, tune, is, code, head), most = await draw(size || SIZES[0]);
+    QR code to put on the first (share.js); head: what's over the title; tempo: false when it doesn't say how fast it goes. */
+export async function pages(host, tune, { size, code = null, head = '', tempo = true } = {}) {
+  const O = await loadOSMD(), draw = (is) => fill(O, host, tune, is, code, head, tempo), most = await draw(size || SIZES[0]);
   if (size || most < 2) return;
   let best = SIZES[0], fewest = most;
   for (const is of SIZES.slice(1)) { const k = await draw(is); if (k < fewest) { best = is; fewest = k; } if (k === 1) break; }

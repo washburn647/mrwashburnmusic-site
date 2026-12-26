@@ -55,14 +55,14 @@ export function menus(root, list, stay = []) {
   // From the keyboard; and before the button that's pressed opens one of its own.
   root.addEventListener('click', (e) => { if (onButton(e)) away(e); }, true);
   root.addEventListener('click', (e) => { if (inside && onButton(e) && !stay.includes(inside)) inside.open = false; });
-  // Where the tools slide along, a menu that opens over them is told where they are; and one that would go off the
-  // side of the screen moves back onto it.
+  // Where the tools slide along, a menu that opens over them is told where they are; and one that would go off a side
+  // of the screen moves back onto it.
   for (const x of list) x.addEventListener('toggle', () => {
     const [box] = x.querySelectorAll(':scope > div');
     x.style.setProperty('--up', `${innerHeight - x.getBoundingClientRect().top + 6}px`);
     box.style.translate = '';
-    const over = Math.ceil(box.getBoundingClientRect().right - document.documentElement.clientWidth + 8);
-    if (x.open && over > 0) box.style.translate = `${-over}px`;
+    const { left, right } = box.getBoundingClientRect(), by = Math.min(0, Math.floor(document.documentElement.clientWidth - 8 - right)) || Math.max(0, Math.ceil(8 - left));
+    if (x.open && by) box.style.translate = `${by}px`;
   });
   return () => { const open = list.filter((x) => x.open); for (const x of open) x.open = false; return open.length > 0; };
 }

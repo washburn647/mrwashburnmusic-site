@@ -59,6 +59,9 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
 - `task.js`: an activity: what it can be set up with, and its rules, which the editor goes by on someone's
   copy; and how much of a tune that's written by ear is right. `activity.js`: the box that makes one.
   `found.js`: how much is right, on the music and in words.
+- `sight.js`: sight-reading, and the menu of what's in it. `invent.js` makes up a tune out of the notes and rhythms there are.
+  `levels.js`: which those are, by a level or one thing at a time, and how that goes in an address. `some.js`: the small piano
+  and the pictures of rhythms to pick from, there and for an activity. `pick.js`: the lists of keys and time signatures.
 - `playin.js`: playing music in along with a click, and the row and the pad he does it with. `dictation.js`:
   what he played as it would be written.
 - `perform.js`: what a tune sounds like, as it's marked, every staff and the chords together: repeats,
@@ -360,6 +363,30 @@ or as many as they like. It has a link and a QR code of its own. Try it opens it
   has the marks on the music until it's changed. They aren't on the big screen, where a room would see them.
 - **A class's links** can be pasted in together, out of an email or a document, on either page: to open one
   or all of them, or print them as a book without keeping any.
+
+## Sight-reading
+
+**Sight-reading**, over the list on either page, writes a tune nobody has seen, or with Rhythm for a staff, a rhythm.
+**Another** (N) writes the next, in about a tenth of a second. It's a shared tune in every other way (`view.js`, with
+`another`): its View, Sound, Play along, Loop and speed stay as they are from one to the next, so a class that waits for each
+note goes on doing that.
+
+- **What’s in it** has eight levels, from three notes by step in quarters and halves to anything on the staff with leaps and
+  sixteenths. Or he picks for himself: the staff, key, time signature, how many measures, which notes, how far it goes from one
+  to the next, and which rhythms. At a level, those say what the level has, and a change to one starts from there.
+- **It sounds like a tune** (`invent.js`). Its rhythm comes first, in phrases, with measures that come again as a song's do.
+  Then there's a note for each, and they're moved one at a time, a few thousand times, till it's as good a tune as it gets
+  (`cost`): mostly by step, a leap turns back, strong beats have the notes of a chord that goes there, a phrase before the
+  last is left open, and the last ends at home. The same number (`seed`) always makes the same one.
+- **The address has what's picked** (`#read&staff=…`, `said` and `heard` in `levels.js`), and never which one it made: opened
+  from a link or a bookmark, it writes a new one. Loaded again, or gone back to, it's the one that was there (its number is in
+  the page's history). What an address says can be added to, never changed.
+- **Share** asks who gets which: a different one each, or this one for everyone, which is a tune's link like any other.
+- **On the big screen** the arrow or a clicker past the last page writes another, and the other way goes back over those there
+  have been. What's in it is there too.
+- **Print** has how many: up to thirty different ones, each with its number, one after another on the page; cards out of all of
+  them; or a worksheet of each.
+- **Edit a copy** puts the one on the page with his tunes, or a visitor's, to change it, keep it or make an activity of it.
 
 ## On paper
 

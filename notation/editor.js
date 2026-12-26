@@ -28,6 +28,7 @@ import { looks } from './look.js';
 import { chordRow } from './shapes.js';
 import { arranger } from './arrange.js';
 import { neck as makeNeck } from './neck.js';
+import { keyPick, timePick } from './pick.js';
 import { pianoKeys } from './piano.js';
 import { blocks as makeBlocks, pads as makePads, bars as makeBars, eventsOf } from './blocks.js';
 import { playIn } from './playin.js';
@@ -630,26 +631,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const signB = Object.keys(F.SIGNS).map((k) => [k, btn(F.SIGNS[k], icon(SIGN[k]), () => putSign(k), { id: k })]);
   const jumpB = Object.keys(F.JUMPS).map((k) => [k, btn(F.JUMPS[k], k === 'to' ? ['To', icon(SIGN.coda)] : F.JUMPS[k], () => putJump(k), { id: k })]);
   const dblB = btn('Double bar', svg('0 0 24 32', DOUBLE), () => change(() => F.toggle(tune, bars()[1], 'dbl')), { id: 'dbl' });
-  /* What says the key, the time signature or the tempo, to see and to change: { el, show(what it is) }.
-     Once it's changed the keyboard writes notes again. */
-  function keyPick(label, set) {
-    const el = h('select', { 'aria-label': label, onchange: () => { const [k, mode] = el.value.split(' '); set(Number(k), mode); el.blur(); } },
-      ['major', 'minor', 'mixolydian', 'dorian'].map((mode) => h('optgroup', { label: mode[0].toUpperCase() + mode.slice(1) },
-        [0, 1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((k) => h('option', { value: `${k} ${mode}` }, T.keyName(k, mode))))));
-    return { el, show(k, mode) {
-      const now = `${k} ${mode}`;
-      if (![...el.options].some((o) => o.value === now)) el.append(h('option', { value: now }, T.keyName(k, mode)));
-      el.value = now;
-    } };
-  }
-  function timePick(label, set) {
-    const el = h('select', { 'aria-label': label, onchange: () => { set(el.value.split('/').map(Number)); el.blur(); } });
-    return { el, show(time) {
-      const now = time.join('/');
-      if (![...el.options].some((o) => o.value === now)) el.replaceChildren(...[...new Set([...T.TIMES, now])].map((t) => h('option', { value: t }, t)));
-      el.value = now;
-    } };
-  }
+  /* What says the tempo, as pick.js has the key and the time signature. */
   function tempoPick(label, set) {
     const box = h('input', { type: 'number', min: 20, max: 300, 'aria-label': label, onchange: () => { set(box.value && Math.max(20, Math.min(300, Math.round(Number(box.value)) || 100))); fields(); refresh(); } });
     const beat = h('span', { class: 'ns-beat' });
