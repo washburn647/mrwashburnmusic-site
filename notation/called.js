@@ -9,8 +9,8 @@ export const ALSO = {
   Present: 'big screen, projector, full screen, smart board, cover, show, chord chart, song sheet',
   // The staff
   Staff: 'stave, instrument, clef', 'Staff name': 'instrument name, label', 'Treble clef': 'G clef', 'Bass clef': 'F clef', 'Alto clef': 'C clef, viola', 'Tenor clef': 'C clef, cello',
-  'Treble clef, octave down': 'tenor voice, guitar, G clef with an 8', 'Bass clef, octave down': 'F clef with an 8, string bass', 'Drum set': 'drum kit, percussion, drums', 'Rhythm staff': 'one line, percussion, clapping, unpitched',
-  'Second voice': 'layer, voice 2, lower voice, two parts, divisi, stems down', 'Add a staff': 'instrument, part, new stave, duet, score', 'Add a left hand': 'grand staff, piano, two hands, brace', 'Take out this staff': 'delete, remove the instrument',
+  'Treble clef, octave down': 'tenor voice, guitar, G clef with an 8', 'Bass clef, octave down': 'F clef with an 8, string bass', 'Drum set': 'drum kit, percussion, drums', 'Body percussion': 'snap, clap, patsch, pat, stamp, Orff, hands and feet', 'Rhythm staff': 'one line, percussion, clapping, unpitched',
+  'Second voice': 'layer, voice 2, lower voice, two parts, divisi, stems down', 'Add a staff': 'instrument, part, new stave, duet, score', 'Add a left hand': 'grand staff, piano, two hands, brace', 'Add strums': 'strum pattern, strumming, down and up, rhythm guitar, ukulele, D DU UDU', 'Take out this staff': 'delete, remove the instrument',
   // The tune
   Key: 'key signature, mode', Transpose: 'change key, move it higher or lower, shift', 'Up an octave': '8va, higher', 'Down an octave': '8vb, lower',
   'Time signature': 'meter, metre, beats in a measure', Pickup: 'anacrusis, upbeat, lead-in, partial measure', Tempo: 'speed, BPM, beats per minute, metronome mark',
@@ -19,7 +19,7 @@ export const ALSO = {
   // Sound and looks
   Sound: 'instrument, mixer, playback', volume: 'loud, quiet, mix, mute', Swing: 'shuffle, jazz', Slower: 'practice speed, playback', Faster: 'practice speed, playback', Speed: 'practice speed, playback', Loop: 'over and over, keep playing',
   'Faster each time': 'practice, speed up', Click: 'metronome', 'Count in': 'metronome, countdown', Round: 'canon',
-  View: 'layout, show, note names', 'A B C': 'note names', 'Do re mi': 'solfa, movable do, note names, Kodály', 'Du de': 'Gordon, counting', 'Ta ti-ti': 'Kodály, counting', '1 & 2 &': '1 e and a, count the beats', Colors: 'colours, Boomwhackers, bells, chroma, rainbow',
+  View: 'layout, show, note names', 'A B C': 'note names', Names: 'words, snap, clap, pat, stamp, labels', 'Do re mi': 'solfa, movable do, note names, Kodály', 'Du de': 'Gordon, counting', 'Ta ti-ti': 'Kodály, counting', '1 & 2 &': '1 e and a, count the beats', Sticks: 'stick notation, Kodály, no noteheads, stems only, rhythm sticks, rhythm', Colors: 'colours, Boomwhackers, bells, chroma, rainbow',
   'I IV V': 'Roman numerals, chord numbers, chord functions, chord analysis', '1 4 5': 'Nashville numbers, chord numbers',
   Tab: 'tablature, frets, fingerings, recorder, tuning, capo', 'Chord shapes': 'chord diagrams, chord boxes, fingering charts, frets, tuning, capo', 'Measures on a line': 'measures per line, bars per system, layout, spacing',
   Smaller: 'zoom out, size', Bigger: 'zoom in, size', Size: 'zoom', Piano: 'keyboard, keys', Neck: 'fretboard, fingerboard', MIDI: 'MIDI keyboard, piano, plug in', 'Play it in': 'record, live, real time, perform', 'Tap it in': 'record, live, real time, clap',
@@ -31,10 +31,11 @@ export const ALSO = {
   Chord: 'chord symbol, chord name, Am7, guitar chords, lead sheet, chord sheet, chord chart, paste chords, Roman numerals, chord numbers', Lyrics: 'words, verse, syllables, hyphens, text under the notes, sing, paste words', 'Repeat from here': 'repeat sign, start a repeat', 'Repeat back': 'repeat sign, end a repeat',
   'First ending': '1st ending, volta, first time bar', 'Second ending': '2nd ending, volta, second time bar', 'Third ending': '3rd ending, volta', 'Fourth ending': '4th ending, volta', Play: 'listen, hear, playback', Undo: 'take back, mistake', Redo: 'do it again',
   // Marks
-  Staccato: 'short, dot over the note, articulation', Tenuto: 'held, line over the note, articulation', Accent: 'stress, emphasis, articulation', 'Strong accent': 'marcato, hat, articulation', 'Down bow': 'bowing', 'Up bow': 'bowing', Fingers: 'fingering, finger numbers',
+  Staccato: 'short, dot over the note, articulation', Tenuto: 'held, line over the note, articulation', Accent: 'stress, emphasis, articulation', 'Strong accent': 'marcato, hat, articulation', 'Down bow': 'bowing, down strum, downstroke', 'Up bow': 'bowing, up strum, upstroke', Fingers: 'fingering, finger numbers',
   Trill: 'tr, ornament, shake', Mordent: 'ornament', Turn: 'ornament, gruppetto', Fermata: 'pause, hold, bird’s eye', 'Grace note': 'acciaccatura, appoggiatura, crushed note, flam, ornament', Tuplet: 'quintuplet, sextuplet, duplet, five, seven',
   Slide: 'glissando, portamento', 'Slide in': 'scoop, bend', Breath: 'breath mark, comma, breathe', Caesura: 'railroad tracks, cut off, grand pause', Staccatissimo: 'wedge, very short', Portato: 'mezzo-staccato, articulation', 'Inverted mordent': 'pralltriller, upper mordent, ornament',
-  'Inverted turn': 'ornament', Harmonic: 'flageolet, open', 'Rolled chord': 'arpeggio, strum', 'Tremolo, one stroke': 'slash', 'Tremolo, two strokes': 'slashes', 'Tremolo or roll': 'drum roll, buzz, slashes', 'More marks': 'ornaments, tremolo, articulations',
+  'Inverted turn': 'ornament', Harmonic: 'flageolet, open', 'Rolled chord': 'arpeggio, strum', 'Tremolo, one stroke': 'slash', 'Tremolo, two strokes': 'slashes', 'Tremolo or roll': 'drum roll, buzz, slashes', 'Clap or spoken': 'x notehead, cross, rap, speech, hand clap, dead note, muted, chop, unpitched',
+  Strum: 'rhythm slash, slash notation, comping, chord on each beat, guitar, ukulele', Parentheses: 'ghost note, brackets, optional note', 'Diamond note': 'harmonic notehead', 'More marks': 'ornaments, tremolo, articulations',
   ppp: 'as quiet as can be, dynamics', pp: 'pianissimo, very quiet, dynamics', p: 'piano, quiet, soft, dynamics', mp: 'mezzo piano, dynamics', mf: 'mezzo forte, dynamics', f: 'forte, loud, dynamics', ff: 'fortissimo, very loud, dynamics', fff: 'as loud as can be, dynamics',
   fp: 'forte-piano, dynamics', sfp: 'sforzando-piano, dynamics', sf: 'sforzando, dynamics', sfz: 'sforzando, dynamics', fz: 'forzando, dynamics', Louder: 'crescendo, hairpin, dynamics', Softer: 'diminuendo, decrescendo, hairpin, dynamics, quieter',
   Marks: 'articulations, ornaments, dynamics', Form: 'structure, signs, navigation',

@@ -1,6 +1,9 @@
-/* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck. Pure,
-   like tune.js; perform.js puts it in time with the rest. */
-import { Q, KINDS, chordOf, pcOf, cap, full, phase, compound, timeAt } from './tune.js';
+/* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck; and what slashes
+   strum. Pure, like tune.js; perform.js puts it in time with the rest. */
+import { Q, KINDS, chordOf, pcOf, cap, full, phase, compound, timeAt, keyAt, modeAt, tonic, chordOn, evOf, starts, group, strummed, isRest } from './tune.js';
+import { staves } from './staves.js';
+import { STRUM } from './sounds.js';
+import { shapesFor, keysOf, shapeOf } from './chords.js';
 
 /** Who can play the chords (a guitar, unless the tune says): what they're called, their sound
     (sounds.js), their lowest bass note (0: only strums), the lowest note of their strums, how long
@@ -68,5 +71,56 @@ export function strums(tune, m, end = null) {
     const len = how === 'ring' ? size - t : (next - t) * (by.bass ? 0.55 : 0.85), vol = how === 'chuck' || by.bass ? 0.34 : 0.46;
     played.strum.forEach((midi, s) => out.push({ t, len, midi, vol: vol * by.vol, late: s * by.apart }));
   });
+  return out;
+}
+
+/* ---- Strums that are written: the slashes on a staff, or a whole staff of them ---- */
+
+/* Who has a hand to strum with, and whose chord shapes it takes. */
+const HAND = { guitar: 'guitar', 'electric-guitar': 'guitar', ukulele: 'ukulele', banjo: 'banjo' };
+/** Who strums on a staff with this sound: that, if it's one of those; or else whoever plays the tune's chords, or a guitar. */
+export const strummer = (tune, sound) => (HAND[sound] ? sound : PLAYERS[playerOf(tune)]?.sound || PLAYERS.guitar.sound);
+/* The strings a chord is strummed on, as MIDI has them, from the lowest: in the shape the tune shows, if that's for the same instrument. */
+function strings(tune, by, name) {
+  const is = HAND[by] || 'piano', on = tune.shapes?.is === is ? tune.shapes : shapesFor(tune, is);
+  if (shapeOf(on, name) === undefined) return shape(name, PLAYERS.guitar).strum;
+  const keys = keysOf(on, name);
+  return is === 'piano' && keys[0] > 64 ? keys.map((x) => x - 12) : keys;
+}
+/* What's strummed where there are no chords yet: the key's own. */
+const home = (tune, m) => tonic(keyAt(tune, m), modeAt(tune, m)).replace('♯', '#').replace('♭', 'b') + (/minor|dorian/.test(modeAt(tune, m)) ? 'm' : '');
+
+/** One strum, at a time in measure m: { keys (MIDI's, in the order they're struck), vol, apart (seconds from each to the
+    next), dead (they only thud) }. A hand on its way up catches only the highest strings. */
+export function strumAt(tune, by, m, t, { up = false, dead = false } = {}) {
+  const all = strings(tune, by, tune.measures[m].chords.findLast((c) => c.t <= t)?.name || chordOn(tune, m) || home(tune, m));
+  const keys = up ? all.slice(-Math.max(3, Math.min(4, all.length - 2))).reverse() : all;
+  return { keys, vol: (up ? 0.76 : 0.95) / Math.sqrt(keys.length), apart: HAND[by] ? (up ? 0.008 : 0.012) : 0, dead };
+}
+/** The strums of a line in measure m: for each of its events, null or what strumAt says. by: who strums; all: that's all
+    there is on its staff. A hand goes down on the beats and up between them, or by sixteenths in a beat that has some,
+    unless a bow's mark says. */
+export function hands(tune, m, v, by, all) {
+  const ev = evOf(tune.measures[m], v);
+  if (!all && !ev.some(strummed)) return [];
+  const ph = phase(tune, m), s = starts({ ev }).map((t) => t + ph), [, unit] = timeAt(tune, m);
+  const fine = new Set(ev.flatMap((e, i) => (!isRest(e) && !e.tup && s[i] % (Q / 2) ? [Math.floor(s[i] / Q)] : [])));
+  return ev.map((e, i) => {
+    const has = (x) => !!e.marks?.includes(x), t = s[i];
+    if (isRest(e) || !(all || strummed(e) || has('x'))) return null;
+    const between = e.tup ? (i - group({ ev }, i)[0]) % 2 : t % (unit > 4 ? 192 / unit : fine.has(Math.floor(t / Q)) ? Q / 2 : Q);
+    return strumAt(tune, by, m, t - ph, { up: has('up-bow') || (!has('down-bow') && !!between), dead: has('x') });
+  });
+}
+/** The measures where strums are written, so nobody else plays the chords there. */
+export function strummedIn(tune) {
+  const out = new Set(), all = tune.measures.map((M, m) => m);
+  for (const { v, two, sound } of staves(tune)) {
+    for (const w of two ? [v, v + 1] : [v]) {
+      const some = all.filter((m) => evOf(tune.measures[m], w).some((e) => !isRest(e) && (sound === STRUM || strummed(e))));
+      // On a staff of them its rests are silences.
+      (sound === STRUM && some.length ? all : some).forEach((m) => out.add(m));
+    }
+  }
   return out;
 }

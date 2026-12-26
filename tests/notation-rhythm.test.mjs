@@ -69,7 +69,7 @@ test('a drum set has a letter for the usual ones, another way to play some, and 
   const names = [];
   for (let k = 0; k < 12; k++) { names.push(inKit(t.measures[0].ev[1].p[0]).name); if (!T.move(t, at(0, 1), 1)) break; }
   assert.deepEqual(names, ['Bass drum', 'Low tom', 'Snare', 'Middle tom', 'High tom', 'Ride', 'Hi-hat', 'Crash', 'Splash']);
-  assert.equal(T.drumsFrom(drum('Bass drum').n, drum('Snare').n), 2);
+  assert.equal(T.drumsFrom(t, drum('Bass drum').n, drum('Snare').n), 2);
   // Two of them can't be brought onto one line, and nothing else can be written there.
   T.repitch(t, at(0, 0), () => [drum('Low tom'), drum('Snare')]);
   assert.equal(T.repitch(t, at(0, 0), (p) => [p[0], { ...p[0] }]), false);

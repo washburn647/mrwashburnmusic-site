@@ -20,7 +20,7 @@
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
          are under it ('recorder'), s: strings, b: how many syllables are on each line of the words, in each
          verse where that's been said ('7 6 7 6'),
-         o: 1 when only its rhythm is shown, h: what that's tapped on, u: the clefs it changes to [[measure, ticks, clef]] }] }
+         o: 1 when only its rhythm is shown, h: what that's tapped on, k: 'body' for hands and feet where a drum set would be, d: 1 when its notes are sticks, u: the clefs it changes to [[measure, ticks, clef]] }] }
    b: each measure's own things, between commas: '[' ']' repeats (']x3' one that's played three times), '1' '2'
    endings ('123' one for the first three times), 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
@@ -41,7 +41,7 @@ import { MOST, staves, staffOf } from './staves.js';
 import { MOST_ASK } from './task.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { HOLES } from './holes.js';
-import { SOUNDS, HITS, LEVEL, inKit } from './sounds.js';
+import { SOUNDS, HITS, LEVEL, STRUM, inKit, drumsOn } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { sayShapes, readShapes } from './chords.js';
 import { NUMERALS } from './numbers.js';
@@ -50,7 +50,7 @@ import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
 
 const VALUE = 'whqest', HEADS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;/|?$', BENT = { '!': -2, '-': -1, '=': 0, '+': 1, '*': 2 };
 /* What an event carries, by its character in r: a dynamic or a mark has the one in its place here. */
-const LOUD = 'jabcdgiklmnop', MARKED = '0123456789uvxyzABCDFGI', CARRY = {
+const LOUD = 'jabcdgiklmnop', MARKED = '0123456789uvxyzABCDFGIJKLM', CARRY = {
   '-': ['tie', true], '~': ['slur', true], '^': ['slur', 's'], '/': ['slide', true], '<': ['hair', '<'], '>': ['hair', '>'],
   ...Object.fromEntries(DYNAMICS.map((d, k) => [LOUD[k], ['dyn', d]])), ...Object.fromEntries(Object.keys(MARKS).map((x, k) => [MARKED[k], ['marks', x]])),
 };
@@ -84,7 +84,7 @@ export function toText(tune, task) {
     const about = v ? tune.lines[v - 1] : tune, ev = measures.flatMap((M) => evOf(M, v)), sung = ev.filter((e) => !isRest(e));
     const verses = Math.max(0, ...sung.map((e) => e.ly?.length || 0));
     return some({
-      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit, u: at((M) => (M.clefs || []).filter((x) => (x.v || 0) === v).map(({ t, clef }) => [t, clef])),
+      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit, k: about.kit, d: about.sticks && 1, u: at((M) => (M.clefs || []).filter((x) => (x.v || 0) === v).map(({ t, clef }) => [t, clef])),
       r: ev.map((e) => `${groupStarts(e) ? `(${e.tup === 's' ? '' : e.tup}` : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
@@ -194,7 +194,7 @@ function eventsOf(rhythm, pitches) {
 const FIGURES = /^(?:[whqes]\.?|\([whqes]{3}\))+(?: (?:[whqes]\.?|\([whqes]{3}\))+){0,39}$/i, NOTES = new RegExp(`^(?:${NOTE}){1,99}$`);
 function taskFrom(e, tune) {
   const v = whole(e?.v ?? 0, 0, count(tune) - 1), on = line(tune, v), all = e.n === undefined ? [] : NOTES.test(e.n) ? headsIn(e.n, tune.key) : no();
-  if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x) : within(on, x.n)))) no();
+  if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x, drumsOn(on.kit)) : within(on, x.n)))) no();
   const notes = all.filter((x, k) => all.findIndex((y) => y.n === x.n && y.a === x.a) === k).sort((x, y) => midi(x) - midi(y));
   const task = some({ v: v || undefined, with: e.w, notes: notes.length ? notes : undefined, size: e.m === 1 ? undefined : tune.measures.length, ask: prose(e.a, MOST_ASK) });
   if (e.h === undefined) return some({ ...task, keep: e.k === undefined ? undefined : named(e.k, KEEP) && KEEP[e.k] });
@@ -223,14 +223,15 @@ export function fromText(text) {
   x.l.forEach((l, v) => {
     const second = l?.v === 2;
     if (!l || (second && (!v || x.l[v - 1].v === 2))) no();
-    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, holes: known(l.t, HOLES), rhythm: l.o === 1, hit: known(l.h, HITS) });
+    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, holes: known(l.t, HOLES), rhythm: l.o === 1, hit: l.h === STRUM ? l.h : known(l.h, HITS), kit: l.k === undefined || l.k === 'body' ? l.k : no(), sticks: l.d === 1 });
     if (v) (tune.lines ||= []).push(about); else Object.assign(tune, about);
     const line = eventsOf(string(l.r), string(l.p)), next = (m) => line.bar(cap(tune, m), keyAt(tune, m));
     if (v) M.forEach((bar, m) => (bar.lines ||= []).push(next(m)));
     else while (!line.done()) { if (M.push({ ...barFrom(bars[M.length] || ''), ...changes.get(M.length) }) > MOST_BARS) no(); M.at(-1).ev = next(M.length - 1); }
     if (!line.over()) no();
     // A drum set has only what's in it.
-    if ((v ? tune.lines[headOf(tune, v) - 1] || tune : tune).clef === 'drums' && !line.sung.every((e) => [...e.p, ...(e.grace || [])].every(inKit))) no();
+    const { clef, kit } = (v && tune.lines[headOf(tune, v) - 1]) || tune;
+    if (clef === 'drums' ? !line.sung.every((e) => [...e.p, ...(e.grace || [])].every((x) => inKit(x, drumsOn(kit)))) : kit) no();
     if (l.w !== undefined && (!Array.isArray(l.w) || l.w.length > 8)) no();
     l.w?.forEach((verse, k) => {
       const list = [...string(verse).matchAll(/((?:\\.|[^\\ _-])*)([ _-]|$)/g)];

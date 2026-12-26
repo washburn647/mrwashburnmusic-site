@@ -128,13 +128,15 @@ test('it plays as it’s marked', () => {
 
 const S = station();
 const { page, fresh, done } = S;
+// All but a strum, which has no pitch in a file: it's in the middle of the staff (tests/notation-heads.test.mjs).
+const PITCHED = Object.keys(K.MARKS).filter((k) => k !== 'slash');
 const back = (p, xml) => p.evaluate(async (x) => { const { toXML } = await import('/notation/xml.js'), { fromXML } = await import('/notation/read.js'); const got = fromXML(new DOMParser().parseFromString(x, 'application/xml')); return { ...got, xml: toXML(got.tune) }; }, xml);
 
 test('everything a note can carry is the same after MusicXML and back, and other programs’ ways are read too', async () => {
   const p = await fresh({ viewport: { width: 1280, height: 900 } });
-  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48 C5:48 D5:48 E5:48 F5:48 G5:48 A5:48 B5:48 C5:48 C5:48 D5:48 E5:48 F5:48', { title: 'All of it' });
-  const places = T.places(t, at(0, 0), at(5, 3)).filter((x) => !T.isRest(T.at(t, x)));
-  Object.keys(K.MARKS).forEach((k, i) => { if (k === 'arpeggiate') T.addPitch(t, places[i], n('E4')); assert.equal(K.mark(t, places[i], places[i], k), true, k); });
+  const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:48 r:48 C5:48 D5:48 E5:48 F5:48 C5:48 D5:48 E5:48 F5:48 G5:48 A5:48 B5:48 C5:48 C5:48 D5:48 E5:48 F5:48 G5:48 E5:48 D5:96', { title: 'All of it' });
+  const places = T.places(t, at(0, 0), at(6, 2)).filter((x) => !T.isRest(T.at(t, x)));
+  PITCHED.forEach((k, i) => { if (k === 'arpeggiate') T.addPitch(t, places[i], n('E4')); assert.equal(K.mark(t, places[i], places[i], k), true, k); });
   K.mark(t, at(0, 0), at(0, 0), 'fermata');
   K.slur(t, at(0, 0), at(0, 2)); K.slur(t, at(0, 2), at(0, 4)); K.slur(t, at(0, 5), at(1, 1)); K.slur(t, at(2, 0), at(2, 3));
   K.dynamic(t, at(0, 0), 'pp'); K.dynamic(t, at(1, 2), 'ff');
@@ -166,7 +168,7 @@ test('the studio’s other tools take a tune with marks and words as they do a p
   const p = await page({ viewport: { width: 1200, height: 900 } });
   await p.goto(S.mock.base + '/studio/notation/');
   const t = tuneOf('C5:24 D5:24 E5:24 F5:24 G5:48 A5:48 B5:96 C6:96', { title: 'Marked' }), plain = toXML(t);
-  Object.keys(K.MARKS).slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i % 8]; K.mark(t, q, q, k); });
+  PITCHED.slice(2).forEach((k, i) => { const q = T.places(t, at(0, 0), at(1, 1))[i % 8]; K.mark(t, q, q, k); });
   K.slur(t, at(0, 0), at(0, 3)); K.dynamic(t, at(0, 0), 'p'); K.hairpin(t, at(0, 0), at(1, 0), '<'); sing(t, at(0, 0), 0, 'Oh Su-san-na don’t you cry'); K.grace(t, at(0, 4), n('F5'));
   const got = await p.evaluate(async (files) => {
     const { parseXML, slimXML, pieceInfo } = await import('/lesson/score.js');

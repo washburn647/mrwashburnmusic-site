@@ -3,7 +3,7 @@
    which chords come before and after. What's suggested is what does best from one end to the other. The
    weights were found by trying them on a thousand dance tunes and thirty songs everyone knows, against the
    chords they're played with. Pure, like tune.js. */
-import { chordOf, pcOf, KINDS, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf, timesOf } from './tune.js';
+import { chordOf, pcOf, KINDS, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf, timesOf, unpitched } from './tune.js';
 import { staves } from './staves.js';
 
 /* The chords there are in each mode, home first: the few that most tunes need, then more. Each is how many
@@ -97,7 +97,7 @@ function stretches(tune, cut) {
       ev.forEach((e, i) => {
         list.forEach((s, k) => {
           const off = (on[i] + ph) % beat > 0;
-          if (!e.p.length || on[i] + e.len <= s.t || on[i] >= (list[k + 1]?.t ?? size)) return;
+          if (!e.p.length || unpitched(e) || on[i] + e.len <= s.t || on[i] >= (list[k + 1]?.t ?? size)) return;
           if (on[i] >= s.t && !held[v]) s.begins = true;
           for (const x of e.p) s.notes.push({ pc: midi(x) % 12, much: PLACE[on[i] <= s.t ? 0 : off ? 2 : 1], light: off && on[i] > s.t });
         });

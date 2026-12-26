@@ -2,7 +2,8 @@
    their rhythm is said (two ways), or how it's counted; and a color for each. They're worked out from
    the notes, so they're always right, and only drawn: a tune keeps which it shows (names, one of
    NAMES, and colors), and the file it's saved as has none of them in its music. Pure, like tune.js. */
-import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, groupsIn, written, heldFrom, prev, next, onDrums } from './tune.js';
+import { Q, full, phase, starts, beatOf, timeAt, keyAt, isRest, midi, group, groupsIn, written, heldFrom, prev, next, onDrums, unpitched } from './tune.js';
+import { inKit } from './sounds.js';
 import { letterName, solfege } from '../lesson/names.js';
 
 /** The names there are, as the View menu says them. The rhythm syllables are the ones Kyle's students
@@ -70,7 +71,9 @@ export function called(L, m, kind) {
   return M.ev.map((e, i) => {
     if (e.full) return [];
     const q = { m, i }, before = prev(L, q), held = heldFrom(before && L.measures[before.m].ev[before.i]), p = e.p.filter((x) => !held.has(midi(x)));
-    if (kind === 'abc' || kind === 'solfa') return onDrums(L) ? [] : p.map(({ n, a }) => (kind === 'abc' ? letterName(n % 7, a) : solfege(n % 7, a, keyAt(L, m)))).reverse();
+    // What hands and feet do has no letter, but it has a word.
+    if ((kind === 'abc' || kind === 'solfa') && onDrums(L) && L.kit) return p.map((x) => inKit(x).name.toLowerCase()).reverse();
+    if (kind === 'abc' || kind === 'solfa') return onDrums(L) || unpitched(e) ? [] : p.map(({ n, a }) => (kind === 'abc' ? letterName(n % 7, a) : solfege(n % 7, a, keyAt(L, m)))).reverse();
     if (!p.length && !(kind === 'count' && isRest(e))) return [];
     const said = SAID[kind](L, q, s[i], e);
     return !said ? [] : [isRest(e) ? `(${said})` : said];

@@ -7,7 +7,7 @@ import { perLine } from './tune.js';
 import { laid } from './chords.js';
 import { HOLES } from './holes.js';
 import { NAMES } from './names.js';
-import { staves, setHoles, keyless, inShort } from './staves.js';
+import { staves, setHoles, keyless, inShort, toName } from './staves.js';
 import { song, setOut, flow, halves, written, measure, PAPER, BETWEEN } from './songsheet.js';
 import { onPages } from './grid.js';
 import { h, drawn, svg as drawing } from './parts.js';
@@ -213,13 +213,13 @@ export async function chartPages(host, tune, { size, code = null, per, beats } =
   }));
 }
 
-/** What there is to fill in on a worksheet of a tune: { is: what it's called }. */
-export const blanks = (tune) => Object.fromEntries([...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)), ...(keyless(tune) ? [] : Object.entries(HOLES).map(([k, { name }]) => [k, name])), ['notes', 'Notes']]);
+/** What there is to fill in on a worksheet of a tune: { is: what it's called }. What hands and feet do has names too. */
+export const blanks = (tune) => Object.fromEntries([...(keyless(tune) && staves(tune).some((s) => s.kit) ? [['abc', 'Names']] : []), ...Object.entries(NAMES).filter(([k]) => !keyless(tune) || !['abc', 'solfa'].includes(k)), ...(keyless(tune) ? [] : Object.entries(HOLES).map(([k, { name }]) => [k, name])), ['notes', 'Notes']]);
 /** Puts a worksheet of a tune in host: with lines to write what its notes are called on, a recorder's holes to
     fill in, or its notes left out to be written from their names (is, one of blanks()). answers: with a
     page of those too, just like the first. */
 export async function worksheet(host, tune, { is, answers, size }) {
-  const sheet = structuredClone(tune), top = staves(sheet).find((s) => !s.struck);
+  const sheet = toName(structuredClone(tune), is), top = staves(sheet).find((s) => !s.struck);
   delete sheet.colors;
   if (Object.hasOwn(HOLES, is)) { sheet.blank = 'holes'; setHoles(sheet, top.v, is); } else if (is === 'notes') { sheet.blank = 'notes'; sheet.names ||= keyless(tune) ? 'du' : 'abc'; } else { sheet.blank = 'names'; sheet.names = is; }
   await pages(host, sheet, { size, head: 'Name' });

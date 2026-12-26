@@ -88,37 +88,38 @@ export function svg(box, body) {
   s.innerHTML = body;         // fixed drawings only, below
   return s;
 }
-const head = (open) => `<ellipse cx="9" cy="27" rx="5.6" ry="4" transform="rotate(-22 9 27)" ${open ? 'fill="none" stroke="currentColor" stroke-width="2"' : ''}/>`;
-const flags = (n) => Array.from({ length: n }, (_, k) => `<path d="M14.2 ${4 + k * 5}c1 5 7 5 5 11 0-3-2-5-5-6z"/>`).join('');
-const NOTE = {
-  192: '<ellipse cx="11" cy="20" rx="7" ry="4.4" fill="none" stroke="currentColor" stroke-width="2.6"/>',
-  96: `${head(true)}<path d="M13.4 4h1.6v21h-1.6z"/>`,
-  48: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>`,
-  24: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(1)}`,
-  12: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(2)}`,
-  6: `${head()}<path d="M13.4 4h1.6v21h-1.6z"/>${flags(3)}`,
+const OPEN = 'fill="none" stroke="currentColor" stroke-width="2"', STEM = '<path d="M13.4 4h1.6v21h-1.6z"/>';
+/* Its head: an ordinary one, an x or a strum's slash. */
+const HEADED = {
+  '': (open) => `<ellipse cx="9" cy="27" rx="5.6" ry="4" transform="rotate(-22 9 27)" ${open ? OPEN : ''}/>`,
+  x: () => `<path d="M4.6 22.4l9.2 9.2M13.8 22.4l-9.2 9.2" ${OPEN}/>`,
+  slash: (open) => (open ? `<path d="M3.6 32L10.4 21.8H14L7.2 32z" ${OPEN}/>` : '<path d="M2.6 32.6l7.8-11.8H15L7.2 32.6z"/>'),
 };
-export const noteIcon = (d, dots = 0) => svg('0 0 22 34', `${NOTE[d]}${dots ? '<circle cx="20" cy="27" r="2"/>' : ''}`);
+const flags = (n) => Array.from({ length: n }, (_, k) => `<path d="M14.2 ${4 + k * 5}c1 5 7 5 5 11 0-3-2-5-5-6z"/>`).join('');
+const FLAGS = { 24: 1, 12: 2, 6: 3 };
+const note = (d, is = '') => (is === 'stick' ? (d < 96 ? `<path d="M13.2 4h2v27h-2z"/>${flags(FLAGS[d] || 0)}` : note(d)) : d < 192 ? `${HEADED[is](d === 96)}${STEM}${flags(FLAGS[d] || 0)}` : is ? `<g transform="translate(2 -7)">${HEADED[is](true)}</g>` : '<ellipse cx="11" cy="20" rx="7" ry="4.4" fill="none" stroke="currentColor" stroke-width="2.6"/>');
+export const noteIcon = (d, dots = 0) => svg('0 0 22 34', `${note(d)}${dots ? '<circle cx="20" cy="27" r="2"/>' : ''}`);
 /* A rest as long as each. */
 const DOT = '<circle cx="8" cy="14" r="2.8"/><path d="M8 16.8c3.4.9 6.4-.9 8-3.6L11.5 29H9.8l3.4-11.2c-1.7.9-3.6 1-5.2.4z"/>';
 const RESTS = { 192: '<path d="M4 13h14v6H4z"/>', 96: '<path d="M4 15h14v6H4z"/>', 48: '<path d="M7 4l7 9c-4 4-3 7 1 12-6-3-9 0-5 5-7-4-5-11 1-9l-6-7c4-4 4-6 2-10z"/>', 24: DOT, 12: `<g transform="translate(1.5 -7)">${DOT}</g>${DOT}` };
 /** A few notes as a small picture, stems up: ev, as tune.js has them; beams, as xml.js beams them; and names, what
-    each is said like, under it. */
-export function figure(ev, beams, names) {
+    each is said like, under it. as: 'strums' or 'sticks', if that's how they're written. */
+export function figure(ev, beams, names, as) {
   const x = [], stem = (k) => x[k] + 14.2;
   let wide = 0, body = '';
-  // Longer ones have more room after them.
+  // Longer ones have more room after them, but not in a whole measure of strums.
   for (const e of ev) { x.push(wide); wide += 9 + 5 * Math.log2(e.len / 6) + (e.dots ? 4 : 0) + (names ? 3 : 0); }
+  const kind = { strums: 'slash', sticks: 'stick' }[as] || '';
   wide = x.at(-1) + (ev.at(-1).dots ? 25 : 21);
   ev.forEach((e, k) => {
     const { d, p } = e, beamed = beams[k].some((b) => /begin|continue|end/.test(b));
-    body += `<g transform="translate(${x[k]} 0)">${!p.length ? RESTS[d] : NOTE[beamed ? 48 : d]}${e.dots ? `<circle cx="${p.length ? 18.5 : 19}" cy="${p.length ? 25 : 16}" r="1.9"/>` : ''}</g>`;
+    body += `<g transform="translate(${x[k]} 0)">${!p.length ? RESTS[d] : note(beamed ? 48 : d, e.marks?.includes('x') ? 'x' : kind)}${e.dots ? `<circle cx="${p.length ? 18.5 : 19}" cy="${p.length ? 25 : 16}" r="1.9"/>` : ''}</g>`;
     beams[k].forEach((b, l) => {
       const y = 4 + 6.5 * l, to = b === 'begin' || b === 'continue' ? stem(k + 1) + 0.8 : b === 'forward hook' ? stem(k) + 8 : b === 'backward hook' ? stem(k) - 8 : 0;
       if (to) body += `<path d="M${Math.min(stem(k) - 0.8, to)} ${y}h${Math.abs(to - stem(k)) + (to > stem(k) ? 0.8 : 0)}v4h${-Math.abs(to - stem(k)) - (to > stem(k) ? 0.8 : 0)}z"/>`;
     });
     if (e.tup === 'm') body += `<text x="${stem(k)}" y="0" text-anchor="middle" font-size="13" font-weight="600">3</text>`;
-    if (names?.[k]) body += `<text x="${x[k] + 9}" y="46" text-anchor="middle" font-size="12.5">${names[k]}</text>`;
+    if (names?.[k]) body += `<text x="${kind === 'stick' && p.length && d < 96 ? stem(k) : x[k] + 9}" y="46" text-anchor="middle" font-size="12.5">${names[k]}</text>`;
   });
   return svg(`-2 -11 ${wide + 4} ${names ? 62 : 45}`, body);
 }
@@ -152,6 +153,8 @@ export const MARK = {
   harmonic: '<circle cx="16" cy="12" r="4.8" fill="none" stroke="currentColor" stroke-width="2.2"/>',
   arpeggiate: `${line('M9 1.5c-4.5 2.6 4.5 4.4 0 7s4.5 4.4 0 7 4.5 4.4 0 7')}${[5, 12, 19].map((y) => `<ellipse cx="21" cy="${y}" rx="4.6" ry="3.2" transform="rotate(-20 21 ${y})"/>`).join('')}`,
   'tremolo-1': strokes(12), 'tremolo-2': strokes(9, 15), 'tremolo-3': strokes(6.5, 12, 17.5),
+  x: line('M11 7l10 10M21 7L11 17'), slash: '<path d="M10.5 18.5L17 5.5h4.5L15 18.5z"/>', diamond: line('M16 5.5l7 6.5-7 6.5L9 12z'),
+  parens: `<ellipse cx="16" cy="12" rx="4.6" ry="3.4" transform="rotate(-20 16 12)"/>${line('M8.5 4.5c-3.4 4.6-3.4 10.4 0 15M23.5 4.5c3.4 4.6 3.4 10.4 0 15')}`,
   'breath-mark': '<path d="M16 4a3.9 3.9 0 0 1 4 4.2c0 4.7-2.7 8.7-6.5 11.3l-1-1.2c2.3-1.9 3.5-4 3.8-6.5A3.9 3.9 0 1 1 16 4z"/>', caesura: line('M9 21l6-18M17 21l6-18'),
 };
 export const SLIDE = `<ellipse cx="5.5" cy="18" rx="4.6" ry="3.4" transform="rotate(-20 5.5 18)"/><ellipse cx="26.5" cy="6" rx="4.6" ry="3.4" transform="rotate(-20 26.5 6)"/>${line('M12 15l8.5-5.5')}`;

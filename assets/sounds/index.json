@@ -4508,6 +4508,30 @@
     }
    ],
    "credit": "rocchio-dulcimer"
+  },
+  "snap": {
+   "label": "Finger snap",
+   "kind": "hit",
+   "file": "hits/snap.mp3",
+   "credit": "snap"
+  },
+  "clap": {
+   "label": "Hand clap",
+   "kind": "hit",
+   "file": "hits/clap.mp3",
+   "credit": "fluid"
+  },
+  "pat": {
+   "label": "Thigh pat",
+   "kind": "hit",
+   "file": "hits/pat.mp3",
+   "credit": "fluid"
+  },
+  "stamp": {
+   "label": "Foot stamp",
+   "kind": "hit",
+   "file": "hits/stamp.mp3",
+   "credit": "fluid"
   }
  },
  "voices": {
@@ -6494,6 +6518,7 @@
   "karoryfer-cello": "Karoryfer x bigcat cello by Karoryfer Samples and bigcat instruments, played by Kamila Borowiak, CC0",
   "vcsl": "Versilian Community Sample Library by Versilian Studios (Sam Gossner), CC0",
   "fluid": "Fluid R3 GM soundfont by Frank Wen, MIT licence",
+  "snap": "Finger snap by SoundCollectah (freesound.org/s/109400), CC0",
   "rocchio-dulcimer": "Mountain Dulcimer by Jeff Rocchio, public domain (CC BY 3.0 where it is mirrored)"
  }
 }
