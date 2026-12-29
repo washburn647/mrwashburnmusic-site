@@ -1,4 +1,6 @@
 /* Notation Station's list of tunes (notation.js). The editor's own look is /notation/editor.css. */
+/* The name has a line to itself, with the sync mark. */
+.bar h1.grow { flex-basis: calc(100% - 60px); }
 .nt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 760px; }
 .nt-list li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 16px; padding-right: 10px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
 .nt-list a { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 16px; color: inherit; text-decoration: none; font-size: 18px; }

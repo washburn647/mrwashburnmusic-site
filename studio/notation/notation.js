@@ -18,11 +18,13 @@ import { sight } from '/notation/sight.js';
 import { paperBook } from '/notation/paper.js';
 import { recall, remember } from '/notation/parts.js';
 import * as tunes from '/notation/store.js';
+import { waiting, bring } from './public.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
 import { FOLDER, folderHref, foldersIn, organize, gather, marks, loadPlaces } from './folders.js';
 
 const app = document.getElementById('app');
+const NAME = 'Mr. Washburn Notation Station';
 const cloud = syncMark(sync);
 let open = null;          // { rec, ed, save, unsaved }; or for sight-reading, { ed }
 let news = '';            // said on the next page drawn
@@ -53,13 +55,23 @@ const SORTS = {
   title: ['A to Z', (a, b) => (a.tune.title || 'Untitled').localeCompare(b.tune.title || 'Untitled', undefined, { numeric: true, sensitivity: 'base' })],
 };
 
-/* All of them: his folders, then what's in none; or what's in one (folder). */
-function list(every, folder) {
+/* Copies the public page's tunes in this browser that aren't here yet (public.js). */
+async function bringOver(some) {
+  let n = 0;
+  try {
+    for (const r of some) { await bring(r); n++; }
+    news = `Brought over ${n === 1 ? 'one tune' : `${n} tunes`}`;
+  } catch { news = `Couldn’t bring over ${n ? 'all of them' : 'the tunes'}. Try again.`; }
+  route();
+}
+
+/* All of them: his folders, then what's in none; or what's in one (folder). there: what there is to bring over. */
+function list(every, folder, there = []) {
   loadPlaces();
   const all = folder === undefined ? every : every.filter((r) => r.folder === folder);
   const by = SORTS[recall(SORT)] ? recall(SORT) : 'new';
   document.body.classList.remove('editing');
-  document.title = `${folder ?? 'Notation Station'} · Studio`;
+  document.title = `${folder ?? NAME} · Studio`;
   const file = h('input', { type: 'file', accept: KINDS, multiple: true, hidden: true, onchange: () => { add(openFiles([...file.files])); file.value = ''; } });
   const ul = h('ul', { class: 'nt-list' }), says = abouts(all.map((r) => r.tune));
   const dirs = h('ul', { class: 'nt-dirs' }, foldersIn(every).map((name) => h('li', {}, h('a', { href: folderHref(name) }, h('span', {}, name), h('small', {}, every.filter((r) => r.folder === name).length)))),
@@ -72,11 +84,12 @@ function list(every, folder) {
     confirmButton('Delete', 'Sure?', async () => { await tunes.remove(r.id); route(); }));
   app.replaceChildren(...[
     folder !== undefined && h('div', { class: 'nt-top' }, h('a', { href: '#' }, '‹ Tunes')),
-    h('div', { class: 'bar' }, folder === undefined ? h('h1', { class: 'grow' }, 'Notation Station') : h('input', { class: 'title', value: folder, maxLength: 60, 'aria-label': 'Folder', onchange: (e) => move(all, e.target.value.trim() || folder) }), cloud,
+    h('div', { class: 'bar' }, folder === undefined ? h('h1', { class: 'grow' }, NAME) : h('input', { class: 'title', value: folder, maxLength: 60, 'aria-label': 'Folder', onchange: (e) => move(all, e.target.value.trim() || folder) }), cloud,
       folder !== undefined && [h('button', { onclick: async () => { const got = await gather(every.filter((r) => r.folder !== folder), folder); if (got) move(got.list, folder); } }, 'Add tunes'),
         confirmButton('Remove folder', 'Keep its tunes, remove it?', () => move(all, undefined))],
       h('button', { onclick: () => file.click() }, 'Open MusicXML, MIDI or ABC'), file,
       h('button', { onclick: () => add(openPasted()) }, 'Paste ABC or links'),
+      folder === undefined && there.length > 0 && h('button', { title: 'From the public Notation Station in this browser', onclick: (e) => { e.currentTarget.disabled = true; bringOver(there); } }, `Bring over ${there.length === 1 ? '1 public tune' : `${there.length} public tunes`}`),
       all.length > 1 && h('button', { onclick: () => paperBook(all) }, 'Print a book'),
       h('button', { onclick: () => { location.hash = 'read'; } }, 'Sight-reading'),
       h('button', { onclick: async () => { const got = await pickStart(all.map((r) => r.tune)); if (got) start(got.tune); } }, 'New score'),
@@ -100,7 +113,7 @@ async function move(some, folder) {
 
 function edit(rec) {
   document.body.classList.add('editing');
-  const name = () => { document.title = `${rec.tune.title || 'Untitled'} · Notation Station`; };
+  const name = () => { document.title = `${rec.tune.title || 'Untitled'} · ${NAME}`; };
   name();
   const status = h('p', { class: 'status', role: 'status' }, news);
   news = '';
@@ -150,7 +163,7 @@ function reader(text) {
   document.body.classList.add('editing');
   const host = h('div');
   app.replaceChildren(h('div', { class: 'nt-top' }, h('a', { href: '#' }, '‹ Tunes')), host);
-  open = { ed: sight(host, { text, edit: start, called: (tune) => { document.title = `${tune.title} · Notation Station`; } }) };
+  open = { ed: sight(host, { text, edit: start, called: (tune) => { document.title = `${tune.title} · ${NAME}`; } }) };
 }
 
 let turn = 0;
@@ -160,11 +173,11 @@ async function route() {
   if (was) { was.ed.destroy(); await was.save?.(); }
   if (/^#read(&|$)/.test(location.hash)) { reader(location.hash.slice(1)); return; }
   const folder = location.hash.startsWith(FOLDER) ? inFolder() : undefined;
-  const id = location.hash.slice(1), rec = id && await tunes.get(id), all = rec ? [] : await tunes.all();
+  const id = location.hash.slice(1), rec = id && await tunes.get(id), all = rec ? [] : await tunes.all(), there = rec || folder !== undefined ? [] : await waiting();
   if (me !== turn) return;
   if (rec) edit(rec);
   else if (folder !== undefined && !all.some((r) => r.folder === folder)) location.replace('#');     // it's gone, or renamed
-  else list(all, folder);
+  else list(all, folder, there);
 }
 
 /* What's here may have changed: by sync, or in another tab. */

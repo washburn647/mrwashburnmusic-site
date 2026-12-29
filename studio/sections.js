@@ -67,7 +67,7 @@ export const SECTIONS = [
   {
     id: 'notation', name: 'Notation Station', tint: '#35618E',
     apps: [{ name: 'Notation Station', href: '/notation/', icon: '🎼' }],
-    tools: [{ id: 'notation', name: 'Notation Station', icon: '🎼' }],
+    tools: [{ id: 'notation', name: 'Mr. Washburn Notation Station', icon: '🎼' }],
   },
   {
     id: 'oldtime', name: 'Old Time Corner', tint: '#8A5A33',

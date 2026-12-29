@@ -38,7 +38,7 @@ main > .ns-ask { margin-bottom: 20px; }
 .tile.new:active { box-shadow: 0 2px 0 rgba(47,74,58,.45); }
 .tile.new span { font-size: 36px; line-height: 1; }
 .tile.new svg { display: block; width: 30px; height: 30px; }
-.tiles :is(.x, .again) { position: absolute; bottom: 5px; right: 6px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; box-shadow: none; color: #8A968C; font-size: 22px; line-height: 1; }
+.tiles :is(.x, .again) { position: absolute; bottom: 3px; right: 6px; width: 40px; height: 34px; padding: 0; border-radius: 17px; background: none; box-shadow: none; color: #8A968C; font-size: 22px; line-height: 1; }
 .tiles .again { right: 46px; }
 .tiles .again svg { display: block; width: 20px; height: 20px; margin: auto; }
 .tiles :is(.x, .again):is(:hover, :focus-visible) { color: #2F4A3A; background: #F6F1E4; }
