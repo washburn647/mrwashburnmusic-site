@@ -2,7 +2,7 @@
    page, no sound), so the tests and later a public page use it too.
 
    A tune:
-     { title, composer, key (sharps, or minus flats), mode, time: [beats, unit], tempo (beats a
+     { title, subtitle?, composer, lyricist?, arranger?, rights? (whose copyright it is), key (sharps, or minus flats), mode, time: [beats, unit], tempo (beats a
        minute, a beat being beatOf()), pickup (ticks, 0 for none), measures, clef? (one of CLEFS,
        treble when there's none), name? (the staff's), lines?, below? (what's under the music: more
        verses, where it's from) }
@@ -49,7 +49,8 @@
      being '-' (the word goes on) or '_' (held over the notes after), and nl when a line of the
      words starts there, in a verse where he has said where they all do (song.js); grace: pitches before it;
      fing: the finger for each pitch, from the lowest ('' where there's none); str: the string he
-     put it on, 1 the tab's top line (0 where that's worked out, tab.js).
+     put it on, 1 the tab's top line (0 where that's worked out, tab.js); beam: 'join' when it's beamed to the one before
+     where it wouldn't be, or 'part' when it isn't where it would (beams.js).
    A measure's events always fill it exactly, so writing a note takes the place of what was
    there, and what's left over becomes rests. A place in a tune is { m, i }: measure, event. */
 
@@ -338,7 +339,7 @@ function put(tune, m, a, b, list) {
 /* What a note carries besides its pitches and length, to go with it when it's written again, though a
    finger and a string only with the pitch they're for (p: its pitches now); and what of it goes on
    over the notes tied to it. */
-const CARRIED = ['marks', 'slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing', 'str'], EACH = { fing: '', str: 0 };
+const CARRIED = ['marks', 'slur', 'slide', 'dyn', 'hair', 'ly', 'grace', 'fing', 'str', 'beam'], EACH = { fing: '', str: 0 };
 /* What joins it to the next note. */
 const ONTO = ['tie', 'slur', 'slide'];
 const alike = (p, q) => p.length === q.length && p.every((x, j) => midi(x) === midi(q[j]));
@@ -375,6 +376,7 @@ export function tidy(tune) {
     }
     if (isRest(e)) for (const k of ['marks', 'ly', 'grace']) delete e[k];
     if (e.p.length < 2 && e.marks?.includes('arpeggiate')) { e.marks = e.marks.filter((x) => x !== 'arpeggiate'); if (!e.marks.length) delete e.marks; }
+    if (e.beam && (!i || e.d >= Q || isRest(e) || isRest(M.ev[i - 1]) || M.ev[i - 1].d >= Q)) delete e.beam;
     for (const k in EACH) if (e[k]) { e[k].length = Math.min(e[k].length, e.p.length); while (e[k].length && !e[k].at(-1)) e[k].pop(); if (!e[k].length) delete e[k]; }
     list.push(e);
   }));
@@ -1013,6 +1015,7 @@ export function copy(tune, a, b) {
     out.bars = structuredClone(tune.measures.slice(a.m, b.m + 1).map((M) => ({ ev: M.ev, ...with1(M.chords), ...(M.len ? { len: M.len } : {}) })));
     lasts.push(out.bars.at(-1).ev.at(-1));
   }
+  if (a.i) delete out.ev[0].beam;
   // Nothing reaches out of it into the next note.
   for (const e of lasts) for (const k of ONTO) delete e[k];
   return out;

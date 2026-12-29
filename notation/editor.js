@@ -10,6 +10,8 @@
 import * as T from './tune.js';
 import * as K from './marks.js';
 import * as F from './form.js';
+import { beam } from './beams.js';
+import { PACES } from './easing.js';
 import * as S from './staves.js';
 import * as Tab from './tab.js';
 import { sheet } from './draw.js';
@@ -36,7 +38,7 @@ import { playIn } from './playin.js';
 import { toolbox } from './tools.js';
 import { inKit, kitFrom } from './sounds.js';
 import { letterName } from '../lesson/names.js';
-import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, REST, SAME, FIND, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
+import { h, svg, remember, recall, keepInSight, letGoOf, menus, voices, noteIcon, TIE, SLUR, SLIDE, TRIPLET, TUPLET, BEAM, REST, SAME, FIND, repeat, MARK, word, HAIR, GRACE, FINGERS, SIGN, DOUBLE } from './parts.js';
 
 /* Is a key for something other than the music? A box that's closed can still be given them, in some browsers, till the next time they draw. */
 const typing = (el) => !!el?.closest?.('input, select, textarea, dialog')?.getClientRects().length;
@@ -46,7 +48,7 @@ const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
 /* What the keys do (tools.js); the ones that no button does have a 1. */
 const HELP = [{ list: [
   ['?', 'Find a tool'], ['A to G', 'Write a note', 1], ['Shift+A to G', 'Add a note to it', 1], ['Space', 'Rest'],
-  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer', 1], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], [',', 'Tie'],
+  ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer', 1], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], ['J', 'Join or part a beam'], [',', 'Tie'],
   ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
 ] }, { of: 'On a tab', list: [
   ['Click a tab', 'Type frets', 1], ['↑ ↓', 'Another string', 1], ['Space', 'The next note', 1], ['/', 'Slide', 1], ['Shift+H P', 'Hammer on, pull off', 1], [`${CTRL}↑ ↓`, 'The same note on another string', 1], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
@@ -352,6 +354,8 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   function slur() { if (!under() || !change(() => K.slur(own(), ...under(), !sel))) say('A slur goes over two notes or more'); }
   /* A slide goes from one of those to the next. */
   function slide() { if (!under() || !change(() => K.slide(own(), ...under()))) say('A slide goes from one note to another'); }
+  /* A beam from the note he's on to the one before; or over all he selected. */
+  function putBeam() { if (!marking() || !change(() => beam(own(), ...marking()))) say('A beam joins two short notes, side by side'); }
   /* Waits for a grace note's pitch. Asked again, it takes off those there are. */
   function grace() {
     if (!one()) return;
@@ -625,6 +629,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const hairB = [['<', 'Louder'], ['>', 'Softer']].map(([k, name]) => [k, btn(name, icon(HAIR[k]), () => putHair(k), { key: k, id: name.toLowerCase() })]);
   const slideB = btn('Slide', icon(SLIDE), slide, { key: '\\', id: 'slide' });
   const tupB = btn('Tuplet', icon(TUPLET), (e) => openTuplet(e), { key: ';', id: 'tuplet' });
+  const beamB = btn('Beam', icon(BEAM), putBeam, { key: 'J', id: 'beam' });
   const graceB = btn('Grace note', icon(GRACE), grace, { key: '/', id: 'grace' }), fingersB = btn('Fingers', icon(FINGERS), () => openFingers(), { key: 'I', id: 'fingers' });
   const sameB = btn('Repeat the last measure', svg('0 0 32 32', SAME), sameAgain, { key: 'R', id: 'same' });
   const pasteB = btn('Paste', 'Paste', pasteAny, { key: `${CTRL}V`, id: 'paste' });
@@ -646,17 +651,18 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     show();
     return b;
   }
-  const inRow = Object.fromEntries([...markB, ...loudB, ...hairB, ['fingers', fingersB], ['grace', graceB], ['tuplet', tupB], ['slide', slideB]]);
+  const inRow = Object.fromEntries([...markB, ...loudB, ...hairB, ['fingers', fingersB], ['grace', graceB], ['tuplet', tupB], ['beam', beamB], ['slide', slideB]]);
   const ofRow = (names) => h('span', {}, names.split(' ').map((k) => inRow[k]));
   const marksM = h('details', { class: 'ns-menu' }, h('summary', { 'aria-label': 'More marks' }, 'More'),
     h('div', { class: 'ns-less' }, LESS.map((k) => inRow[k]), ofRow('tremolo-1 tremolo-2 tremolo-3'), ofRow('ppp fff fp sfp sf sfz fz')));
   const markRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Marks' },
-    ['staccato tenuto accent strong-accent', 'down-bow up-bow fingers', 'trill-mark mordent turn fermata grace tuplet', 'slide scoop', 'pp p mp mf f ff', '< >'].map(ofRow), marksM);
+    ['staccato tenuto accent strong-accent', 'down-bow up-bow fingers', 'trill-mark mordent turn fermata grace tuplet beam', 'slide scoop', 'pp p mp mf f ff', '< >'].map(ofRow), marksM);
 
   /* ---- The shape of it: sections, signs, and other keys, times and tempos along the way (form.js) ---- */
 
   const sectionB = btn('Section', 'Section', () => change(() => F.section(tune, startBar())), { key: 'M', id: 'section' });
   const textB = btn('Text', 'Text', () => openOver(), { key: 'W', id: 'text' });
+  const paceB = Object.entries(PACES).map(([k, name]) => [k, btn(name, k, () => change(() => F.toggleText(tune, overAt(), k)), { id: k.replace(/\W/g, '') })]);
   const lineB = btn('New line', 'New line', () => { if (startBar()) change(() => F.toggle(tune, startBar(), 'nl')); }, { key: 'Enter', id: 'line' });
   const signB = Object.keys(F.SIGNS).map((k) => [k, btn(F.SIGNS[k], icon(SIGN[k]), () => putSign(k), { id: k })]);
   const jumpB = Object.keys(F.JUMPS).map((k) => [k, btn(F.JUMPS[k], k === 'to' ? ['To', icon(SIGN.coda)] : F.JUMPS[k], () => putJump(k), { id: k })]);
@@ -686,7 +692,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const [a, b] = span(), next = T.next(own(), b);
     return [at(a), next && at(next)];
   }
-  const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el, clefHere));
+  const hereM = h('details', { class: 'ns-menu' }, h('summary', {}, 'From here'), h('div', { class: 'ns-here' }, keyHere.el, timeHere.el, tempoHere.el, h('div', { class: 'ns-paces' }, paceB.map(([, b]) => b)), clefHere));
   const formRow = h('div', { class: 'ns-tools small', role: 'toolbar', 'aria-label': 'Form' },
     h('span', {}, sectionB, textB, lineB), h('span', {}, signB.map(([, b]) => b), jumpB.map(([, b]) => b)), h('span', {}, dblB, endB.slice(2), timesS), h('span', {}, hereM));
 
@@ -906,6 +912,9 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const composer = h('input', { class: 'ns-composer', 'aria-label': job ? 'Your name' : 'Composer', placeholder: job ? 'Your name' : 'Composer', maxLength: 120, oninput: () => wide(), onchange: () => change(() => { tune.composer = composer.value.trim(); }) });
   // It's as wide as what's in it, and the title has the rest.
   const wide = () => { composer.size = Math.max(8, Math.min(26, composer.value.length)); };
+  // Who else there is to thank, and what's under the title.
+  const creditB = Object.entries({ subtitle: 'Subtitle', lyricist: 'Words by', arranger: 'Arranged by', rights: 'Copyright' }).map(([k, name]) => [k, h('input', { 'aria-label': name, placeholder: name, maxLength: 120, onchange: (e) => change(() => { const is = e.target.value.trim(); if (is) tune[k] = is; else delete tune[k]; }) })]);
+  const creditsM = !job && h('details', { class: 'ns-menu down ns-credits' }, h('summary', {}, 'Credits'), h('div', {}, creditB.map(([, box]) => box)));
   // What's under the music is kept as it's typed, and undone a visit at a time.
   let writing = false;
   const below = h('textarea', { class: 'ns-under', rows: 1, 'aria-label': 'Under the music', placeholder: 'Verses or notes', maxLength: T.MOST_BELOW, readOnly: !!job, onfocus: () => { writing = false; }, oninput: () => {
@@ -949,10 +958,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const viewM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'View'), look.el);
   const chords = chordRow(tune, (fn) => change(fn), say);
   // Enter goes back to the music.
-  for (const box of [title, composer, staffName]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
+  for (const box of [title, composer, staffName, ...creditB.map(([, x]) => x)]) box.addEventListener('keydown', (e) => { if (e.key === 'Enter') box.blur(); });
   function fields() {
     if (title.value !== tune.title) title.value = tune.title;
     if (composer.value !== tune.composer) composer.value = tune.composer;
+    for (const [k, box] of creditB) if (box.value !== (tune[k] || '')) box.value = tune[k] || '';
     wide();
     if (below.value.trimEnd() !== (tune.below || '')) below.value = tune.below || '';
     tall();
@@ -980,7 +990,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   const area = h('div', { class: 'ns-sheet' }, stays, finds, marks, band, now, others, line, paper, below, ghost, lifted, grips, callout);
   const foot = h('div', { class: 'ns-foot' }, status, markRow, formRow, solo.el, tools, tools2, tools3, piano, neck.el, blocks.el, pads.el, tones.el, solo.pad);
   const setRow = h('div', { class: 'ns-set' }, staffM, keyS.el, transposeM, arrangeM, timeS.el, pickS, tempoS.el, soundM, viewM, pianoB, neckB, midiB, takeB);
-  const headRow = h('div', { class: 'ns-head' }, lead, title, composer, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
+  const headRow = h('div', { class: 'ns-head' }, lead, title, composer, creditsM, !simple && h('button', { type: 'button', onclick: () => saveFile(tune) }, h('span', { class: 'ns-word' }, 'Download '), 'MusicXML'),
       h('button', { type: 'button', onclick: () => share(ear ? { ...tune, found: { ...(v ? { v } : {}), is: checked(tune, task) } } : tune, sel ? bars() : undefined, how, !job && (() => activity(tune, v, (to) => { tune.task = to; changed(tune); }))) }, 'Share'),
       h('button', { type: 'button', title: `Print (${CTRL}P)`, onclick: paperCopy }, 'Print'), !job && h('button', { type: 'button', class: 'ns-presents', onclick: () => { halt(); present(tune); } }, 'Present'), !job && h('button', { type: 'button', class: 'ns-findb', title: 'Find a tool (?)', 'aria-label': 'Find a tool', 'data-tool': '', onclick: (e) => find.open({ pressed: e.detail > 0, keyed }) }, svg('0 0 24 24', FIND), h('span', { class: 'ns-word' }, 'Find a tool')));
   /* ---- Any tool, by its name (tools.js) ---- */
@@ -1118,6 +1128,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     marksM.classList.toggle('on', !!marksM.querySelector('[aria-pressed="true"]'));
     on(slurB, slurred && T.places(own(), ...slurred).slice(0, -1).every((x) => ev(x).slur));
     on(slideB, slurred && K.slid(own(), ...slurred));
+    on(beamB, notes.some((x) => x.beam));
     on(graceB, waiting());
     accB.forEach((b) => on(b, acc === b.a));
     on(fingersB, notes.length && notes.every((x) => x.fing));
@@ -1131,6 +1142,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     on(sectionB, N.sec); on(lineB, N.nl); on(dblB, M.dbl);
     lineB.disabled = !from;
     on(textB, F.textAt(tune, overAt()));
+    paceB.forEach(([k, b]) => on(b, F.textAt(tune, overAt()) === k));
     signB.forEach(([k, b]) => on(b, N.sign === k));
     jumpB.forEach(([k, b]) => on(b, M.jump === k));
     keyHere.show(T.keyAt(tune, from), T.modeAt(tune, from));
@@ -1527,7 +1539,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       const first = { m: 0, i: 0 };
       // A letter is by its key, whether or not Caps Lock is on.
       const name = /^[a-z]$/i.test(k) ? (e.shiftKey ? 'Shift+' : '') + k.toUpperCase() : k;
-      does = { ' ': () => enter([]), R: sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
+      does = { ' ': () => enter([]), R: sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, J: putBeam, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
         '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '?': () => find.open({ keyed }), '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
@@ -1555,7 +1567,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   document.addEventListener('keydown', keys);
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ns-box')) box.idle?.shut(); }, true);
   letGoOf(root);
-  const shutMenus = menus(root, [menu, hereM, marksM, transposeM, arrangeM, staffM, soundM, viewM, chords.pop], [soundM, viewM]);
+  const shutMenus = menus(root, [menu, hereM, marksM, transposeM, arrangeM, staffM, soundM, viewM, chords.pop, creditsM].filter(Boolean), [soundM, viewM]);
   let width = 0;
   const seen = new ResizeObserver(() => { const w = paper.clientWidth; if (w && Math.abs(w - width) > 2) { width = w; tall(); paint(); } });
 

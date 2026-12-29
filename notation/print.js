@@ -85,6 +85,12 @@ export function putShapes(svg, { body, height, width }, x, y, size = 1) {
   svg.append(el);
 }
 
+/* Who else is to be thanked at the top: { left, right: a line each }; who wrote the music is there too, and nothing of it when that's all. */
+const thanks = (tune) => ({ left: tune.lyricist ? `Words by ${tune.lyricist}` : '', right: [tune.composer, tune.arranger && `Arr. ${tune.arranger}`].filter(Boolean) });
+const FINE = { subtitle: 18, by: 15, line: 20, rights: 11.5 };       // as WIDE
+/* Whose copyright it is, at the bottom of the first page. big: how big 1 is there. */
+const rightsOf = (tune, big = 1) => (tune.rights ? [drawn('text', { x: WIDE / 2 / big, y: (TALL - EDGE / 2) / big, 'font-size': FINE.rights / big, 'font-family': PAPER, 'text-anchor': 'middle', fill: '#000' }, tune.rights)] : []);
+
 /* How wide a QR code is on paper: 22 mm, or as many more as keep its squares big enough for a phone. */
 const wideOf = (code) => (code ? Math.max(22, code.viewBox.baseVal.width * 0.35) * MM : 0);
 
@@ -92,9 +98,9 @@ const wideOf = (code) => (code ? Math.max(22, code.viewBox.baseVal.width * 0.35)
    left. head: what's over the title: Name, with a line for it, or Answers. tempo: whether that's on it. */
 async function fill(O, host, tune, size, code, head, tempo) {
   host.replaceChildren();
-  const wide = wideOf(code), unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
+  const more = tune.subtitle || tune.lyricist || tune.arranger, wide = wideOf(code), unit = 10 * size, row = laid(tune, (WIDE - 2 * EDGE) / size);
   const osmd = new O.OpenSheetMusicDisplay(host, {
-    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head), drawComposer: !!tune.composer, drawSubtitle: false, drawLyricist: !!tune.part, drawCredits: false,
+    autoResize: false, backend: 'svg', drawTitle: !!(tune.title || code || row || head || more), drawComposer: !!tune.composer && !more, drawSubtitle: false, drawLyricist: !!tune.part, drawCredits: false,
     drawPartNames: false, drawPartAbbreviations: false, followCursor: false, newSystemFromXML: true, drawMeasureNumbersOnlyAtSystemStart: true, drawMetronomeMarks: tempo,
   });
   osmd.setCustomPageFormat(215.9, TALL / MM);
@@ -102,13 +108,13 @@ async function fill(O, host, tune, size, code, head, tempo) {
   r.PageLeftMargin = r.PageRightMargin = r.PageTopMargin = r.PageBottomMargin = EDGE / unit;
   r.TitleTopDistance = (EDGE + (head ? HEAD : 0)) / unit;
   r.SheetAuthorHeight = 2.6;               // whose part it is
-  r.TitleBottomDistance = tune.composer ? -2 : 0;
+  r.TitleBottomDistance = tune.composer && !more ? -2 : 0;
   // The music starts under the code, and so does whose part it is.
   if (code) r.TitleBottomDistance = Math.max(r.TitleBottomDistance, (wide - EDGE) / unit - TITLE + GAP * (tune.part ? 2 : 1));
   r.MinimumDistanceBetweenSystems = 6;
   r.MinSkyBottomDistBetweenSystems = 3.5;
   // One without a title keeps their place at the top: the drawer would write a title of its own.
-  const shown = tune.title || !(code || row || head) ? tune : { ...tune, title: '\u00a0' };
+  const shown = tune.title || !(code || row || head || more) ? tune : { ...tune, title: '\u00a0' };
   // The last line is as wide as the rest when it's as long.
   const draw = () => drawLines(O, osmd, shown, perLine(tune), { zoom: size, before: (full) => { r.StretchLastSystemLine = full; } });
   await draw();
@@ -119,14 +125,26 @@ async function fill(O, host, tune, size, code, head, tempo) {
     r.TitleBottomDistance += TITLE - r.SheetTitleHeight;
     await draw();
   }
-  // The chords' shapes are under the title and the code, and push down the music, or who it's by or for when that's higher.
-  if (row) {
-    const { MusicPages: [{ MusicSystems: [music] }], Composer, Lyricist } = osmd.GraphicSheet, top = Math.min(...[music, Composer, Lyricist].filter(Boolean).map(({ PositionAndShape: p }) => p.AbsolutePosition.y + p.BorderTop));
-    const y = Math.max(r.TitleTopDistance + r.SheetTitleHeight + 1.5, code ? (EDGE + wide) / unit + 1 : 0);
-    r.TitleBottomDistance += Math.max(0, y + row.height / 10 + 1 - top);
-    await draw();
-    putShapes(host.querySelector('svg'), row, EDGE / size, y * 10);
+  // What's under the title, when there's more than who it's by.
+  const extra = [];
+  let low = r.TitleTopDistance + r.SheetTitleHeight;
+  if (more) {
+    const { left, right } = thanks(tune), put = (x, y, text, big, anchor) => extra.push(drawn('text', { x: x / size, y: y / size, 'font-size': big / size, 'font-family': PAPER, 'text-anchor': anchor, fill: '#000' }, text));
+    let y = low * unit;
+    if (tune.subtitle) { y += 26; put(WIDE / 2, y, tune.subtitle, FINE.subtitle, 'middle'); }
+    if (left) put(EDGE + (code ? wide + 12 : 0), y + FINE.line, left, FINE.by, 'start');
+    right.forEach((text, k) => put(WIDE - EDGE, y + (k + 1) * FINE.line, text, FINE.by, 'end'));
+    low = (y + Math.max(left ? 1 : 0, right.length) * FINE.line) / unit;
   }
+  // The chords' shapes are under the title and the code, and push down the music, or who it's by or for when that's higher.
+  if (row || more) {
+    const { MusicPages: [{ MusicSystems: [music] }], Composer, Lyricist } = osmd.GraphicSheet, top = Math.min(...[music, Composer, Lyricist].filter(Boolean).map(({ PositionAndShape: p }) => p.AbsolutePosition.y + p.BorderTop));
+    const y = Math.max(low + 1.5, code ? (EDGE + wide) / unit + 1 : 0);
+    r.TitleBottomDistance += Math.max(0, y + (row ? row.height / 10 : 0) + 1 - top);
+    await draw();
+    if (row) putShapes(host.querySelector('svg'), row, EDGE / size, y * 10);
+  }
+  host.querySelector('svg').append(...extra, ...rightsOf(tune, size));
   if (code) {
     for (const [k, v] of Object.entries({ x: EDGE / size, y: EDGE / size, width: wide / size, height: wide / size })) code.setAttribute(k, v);
     host.querySelector('svg').append(code);
@@ -167,9 +185,12 @@ function headed(tune, { code, shapes = true, left = '' }) {
   const text = (x, y, big, what, more) => first.append(drawn('text', { x, y, 'font-size': big, 'font-family': PAPER, fill: '#000', ...more }, what));
   let top = EDGE;
   if (tune.title) { text(WIDE / 2, top + 26, Math.min(WORDY.title, (room - 2 * wideOf(code)) / wide(tune.title)), tune.title, { 'text-anchor': 'middle' }); top += 42; }
-  if (left) text(EDGE + (code ? wideOf(code) + 12 : 0), top + 14, WORDY.by, left);
-  if (tune.composer) text(WIDE - EDGE, top + 14, WORDY.by, tune.composer, { 'text-anchor': 'end' });
-  if (left || tune.composer) top += 26;
+  if (tune.subtitle) { text(WIDE / 2, top + 12, FINE.subtitle, tune.subtitle, { 'text-anchor': 'middle' }); top += 24; }
+  const { left: by, right } = thanks(tune), lefts = [left, by].filter(Boolean), rows = Math.max(lefts.length, right.length);
+  lefts.forEach((x, k) => text(EDGE + (code ? wideOf(code) + 12 : 0), top + 14 + k * FINE.line, WORDY.by, x));
+  right.forEach((x, k) => text(WIDE - EDGE, top + 14 + k * FINE.line, WORDY.by, x, { 'text-anchor': 'end' }));
+  if (rows) top += 6 + rows * FINE.line;
+  first.append(...rightsOf(tune));
   if (code) {
     for (const [k, v] of Object.entries({ x: EDGE, y: EDGE, width: wideOf(code), height: wideOf(code) })) code.setAttribute(k, v);
     first.append(code);

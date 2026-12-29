@@ -4,7 +4,7 @@
 import { h } from './parts.js';
 import { CLEFS, clefAt, onDrums, line, before, starts } from './tune.js';
 import { inKit } from './sounds.js';
-import { beams } from './xml.js';
+import { beams } from './beams.js';
 
 const WIDE = 220, SPACE = 7, TOP = 24, MOST = 14;    // a staff space, where the top line is, and how many notes
 

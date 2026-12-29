@@ -4,7 +4,7 @@
 /* Other names for each tool, by the one on its button. The one that was typed is shown beside it, so each is as it would be written; and for what's
    in a box of its own (Share, Print), what's in there. */
 export const ALSO = {
-  Title: 'name', Composer: 'by, arranger, author', Share: 'link, QR code, picture, image, PNG, MP3, audio, recording, MIDI file, ABC, plain text, activity, assignment, export, email, send, download',
+  Title: 'name', Composer: 'by, author, music by', Credits: 'subtitle, lyricist, arranger, copyright', Subtitle: 'second title, dedication', 'Words by': 'lyricist, lyrics, poet, author', 'Arranged by': 'arranger', Copyright: '©, rights, license, public domain', Share: 'link, QR code, picture, image, PNG, MP3, audio, recording, MIDI file, ABC, plain text, activity, assignment, export, email, send, download',
   'Download MusicXML': 'export, save, file, MuseScore, Sibelius, Finale, Noteflight, Flat, backup', Print: 'PDF, paper, worksheet, cards, flash cards, song sheet, lead sheet, chord chart, parts, large print',
   Present: 'big screen, projector, full screen, smart board, cover, show, chord chart, song sheet',
   // The staff
@@ -33,13 +33,13 @@ export const ALSO = {
   // Marks
   Staccato: 'short, dot over the note, articulation', Tenuto: 'held, line over the note, articulation', Accent: 'stress, emphasis, articulation', 'Strong accent': 'marcato, hat, articulation', 'Down bow': 'bowing', 'Up bow': 'bowing', Fingers: 'fingering, finger numbers',
   Trill: 'tr, ornament, shake', Mordent: 'ornament', Turn: 'ornament, gruppetto', Fermata: 'pause, hold, bird’s eye', 'Grace note': 'acciaccatura, appoggiatura, crushed note, flam, ornament', Tuplet: 'quintuplet, sextuplet, duplet, five, seven',
-  Slide: 'glissando, portamento', 'Slide in': 'scoop, bend', Breath: 'breath mark, comma, breathe', Caesura: 'railroad tracks, cut off, grand pause', Staccatissimo: 'wedge, very short', Portato: 'mezzo-staccato, articulation', 'Inverted mordent': 'pralltriller, upper mordent, ornament',
+  Beam: 'join eighth notes, break the beam, flags, connect, separate', Slide: 'glissando, portamento', 'Slide in': 'scoop, bend', Breath: 'breath mark, comma, breathe', Caesura: 'railroad tracks, cut off, grand pause', Staccatissimo: 'wedge, very short', Portato: 'mezzo-staccato, articulation', 'Inverted mordent': 'pralltriller, upper mordent, ornament',
   'Inverted turn': 'ornament', Harmonic: 'flageolet, open', 'Rolled chord': 'arpeggio, strum', 'Tremolo, one stroke': 'slash', 'Tremolo, two strokes': 'slashes', 'Tremolo or roll': 'drum roll, buzz, slashes', 'More marks': 'ornaments, tremolo, articulations',
   ppp: 'as quiet as can be, dynamics', pp: 'pianissimo, very quiet, dynamics', p: 'piano, quiet, soft, dynamics', mp: 'mezzo piano, dynamics', mf: 'mezzo forte, dynamics', f: 'forte, loud, dynamics', ff: 'fortissimo, very loud, dynamics', fff: 'as loud as can be, dynamics',
   fp: 'forte-piano, dynamics', sfp: 'sforzando-piano, dynamics', sf: 'sforzando, dynamics', sfz: 'sforzando, dynamics', fz: 'forzando, dynamics', Louder: 'crescendo, hairpin, dynamics', Softer: 'diminuendo, decrescendo, hairpin, dynamics, quieter',
   Marks: 'articulations, ornaments, dynamics', Form: 'structure, signs, navigation',
   // Its shape
-  Section: 'rehearsal mark, rehearsal letter, A part, B part, verse, chorus', Text: 'expression, direction, words over the staff, rit., dolce', 'New line': 'line break, system break, layout, next line', Segno: 'the sign', Coda: 'the sign', 'D.C.': 'da capo, back to the beginning',
+  Section: 'rehearsal mark, rehearsal letter, A part, B part, verse, chorus', Text: 'expression, direction, words over the staff, dolce', 'Slowing down': 'rit., ritardando, rallentando, slower, tempo', 'Speeding up': 'accel., accelerando, faster, tempo', 'Back to the tempo': 'a tempo', 'New line': 'line break, system break, layout, next line', Segno: 'the sign', Coda: 'the sign', 'D.C.': 'da capo, back to the beginning',
   'D.S.': 'dal segno, back to the sign', Fine: 'the end, stop', 'To Coda': 'jump', 'Double bar': 'barline, bar line', 'Times through': 'play it again, how many times, three times, repeat count', 'From here': 'change, partway',
   'Key from here': 'key change, modulation, new key', 'Time signature from here': 'meter change, new time signature, mixed meter', 'Tempo from here': 'tempo change, new tempo', 'Clef from here': 'clef change, new clef',
   // Measures

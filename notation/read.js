@@ -3,6 +3,7 @@ import { Q, MOST_BELOW, PER, VALUES, VALUE_NAMES, KINDS, MODES, CLEFS, DOWN, mid
 import { jumpFrom, endingFrom, timesFrom } from './form.js';
 import { MARKS, DYNAMICS, marksFrom, lineStarts } from './marks.js';
 import { NAMES } from './names.js';
+import { beamsFrom } from './beams.js';
 import { MOST, usualSound } from './staves.js';
 import { TABS, tabLike, strings, putOn } from './tab.js';
 import { HOLES } from './holes.js';
@@ -81,6 +82,7 @@ function readPart(part, lost) {
   const out = { bars: [], lines: new Map(), clefs: new Map(), turns: [], strung: new Map(), staves: 1, moved: null, loud: [], wedges: [], slurs: [], slides: [], hammers: [] };
   // Where our own rounds come in is found from what the round is (round.js).
   const numbered = part.ownerDocument.querySelector('miscellaneous-field[name="round"]') ? 'words[enclosure="circle"]' : null;
+  const beamed = !!part.querySelector('beam');
   const lineOf = (staff, voice) => {
     const id = `${staff} ${voice}`;
     if (!out.lines.has(id)) out.lines.set(id, { staff, voice: parseInt(voice, 10) || 0, bars: [], open: new Map(), graces: [] });
@@ -180,7 +182,7 @@ function readPart(part, lost) {
         if (q && out.clefs.get(staff) === TAB) q.on = [num(x, 'technical > string'), num(x, 'technical > fret')];
         const tie = !!x.querySelector('tie[type="start"]'), with1 = chord && notes.at(-1);
         if (with1?.t === start) { if (q && !with1.p.some((y) => y.n === q.n && y.a === q.a && y.id === q.id)) { with1.p.push(q); with1.p.sort((a, b) => a.n - b.n); if (tie) with1.tie = true; } join(x, with1, L); continue; }
-        const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x) };
+        const e = { t: start, len, p: q ? [q] : [], ...(tie ? { tie: true } : {}), ...written(x), ...(beamed ? { beam: text(x, 'beam[number="1"], beam:not([number])') || 'none' } : {}) };
         if (L.graces.length) e.grace = L.graces.splice(0);
         join(x, e, L);
         const mod = kid(x, 'time-modification');
@@ -390,6 +392,9 @@ export function fromXML(doc) {
   const read = parts.map((part) => { const el = [...doc.querySelectorAll('score-part')].find((x) => x.id === part.id); return takeDrums(Object.assign(readPart(part, lost), about(el)), drumsOf(el), lost); });
   const credit = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'title'), swing = doc.querySelector('sound > swing'), long = num(swing, 'first') / (num(swing, 'first') + num(swing, 'second'));
   const said = { title: text(doc, 'work > work-title') || text(doc, 'movement-title') || text(credit, 'credit-words'), composer: text(doc, 'identification > creator[type="composer"]'), tempo: quarters(doc) };
+  const under = [...doc.querySelectorAll('credit')].find((c) => text(c, 'credit-type') === 'subtitle');
+  const more = { subtitle: text(under, 'credit-words'), lyricist: text(doc, 'identification > creator[type="lyricist"], identification > creator[type="poet"]'), arranger: text(doc, 'identification > creator[type="arranger"]'), rights: text(doc, 'identification > rights') };
+  for (const [k, is] of Object.entries(more)) if (is) said[k] = is.slice(0, 200);
   if (long > 0.52 && text(swing, 'swing-type') !== '16th') said.swing = long > 0.63 ? 2 : 1;
   // A first measure longer than the rest isn't what the time is.
   const [start, next, after] = read[0].bars;
@@ -524,6 +529,7 @@ export function tuneFrom(read, { tempo: quick, instruments = [], ...said }, lost
     // A direction is for the voice it names, or else the staff's first.
     for (let k = 0; k < Math.max(1, voices.length); k++) markUp(each[v++], part, (x) => x.staff === staff && second.has(parseInt(x.voice, 10)) === (k === 1), lost);
   }
+  each.forEach(beamsFrom);
 
   // Where a staff changes its clef: in front of the note that's next, which can be the next measure's.
   staves.forEach(({ part, staff, clef, hit, voices }, k) => {

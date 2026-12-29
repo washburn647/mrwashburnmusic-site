@@ -131,6 +131,10 @@ after the note, or after all that's selected. The Marks row has the ones that ar
 others are in a menu at its end, **More**. A rolled chord takes two notes or more. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
 before the note he's on; `/` twice takes its grace notes off.
 
+J parts the beam between the note he's on and the one before, or joins them; or makes one beam of all that's selected, and again a
+flag for each, and again as the time signature has them (`beams.js`). A note only keeps what's different from that. Another
+program's file keeps its own beams; ABC from anywhere else has the usual ones, since how it's spaced is seldom meant (ours says `%%beamed`).
+
 `\` slides from one note to the next: the same two that S slurs, or all of those selected. Shift with it (`|`)
 slides up into the note, from its grace note if it has one, or else from nowhere. Both are in the Marks row.
 
@@ -243,6 +247,19 @@ the one just written; with something picked, both are for that.
 Sections, text and changes go along when measures are added and taken out, and are kept in the file
 and the link. A file that has another time signature for a measure or three has crooked measures, not
 changes.
+
+## Slowing down and speeding up
+
+**rit.**, **accel.** and **a tempo** are words over the staff, in Form's **From here**, or typed with W (rall., ritardando, poco rit.,
+molto accel. and the like too), and they're played (`easing.js`). One goes on evenly till the next, or another tempo, and is over at a
+section, a repeat, an ending or a double bar; with nothing to end it, it changes for four measures and stays that way. Just before
+another tempo that's the same way, it goes as far as that. Only the words are kept, so every file and link has them. A round, and what's
+played along with a click to write down, stay in tempo.
+
+## Credits
+
+**Credits**, by the composer, has the subtitle, who wrote the words, who arranged it and whose copyright it is. They're at the top of a printed
+page and at its foot, with a shared tune, and in files (`credit` and `creator` in MusicXML; `C:Words:`, `C:Arr.` and `C:Copyright:` in ABC).
 
 ## Under the music
 

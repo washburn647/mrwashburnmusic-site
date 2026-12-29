@@ -84,6 +84,9 @@ export function setText(tune, at, text) {
   putTexts(M, [...(M.texts || []).filter((x) => !is(x)), ...(text.trim() ? [{ t: at.t, text: text.trim(), ...(v ? { v } : {}) }] : [])]);
 }
 
+/** Puts words there, or takes them off if that's what there is. */
+export function toggleText(tune, at, text) { setText(tune, at, textAt(tune, at) === text ? '' : text); }
+
 /* ---- Playing ---- */
 
 /** The measures in the order they're played, with repeats and endings taken. A D.C. goes back to the

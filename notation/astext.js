@@ -9,7 +9,7 @@ import { song } from './song.js';
 /* A chord as it's typed: F#m, Bb; or its step, V7. */
 const typed = (tune) => ({ name, says }) => (tune.numerals ? says.normalize('NFKC') : name);
 /* What's over it all. */
-const top = (tune) => [tune.title, tune.composer && `by ${tune.composer}`, `Key: ${keyName(tune.key, tune.mode)}, ${tune.time.join('/')}`].filter(Boolean).join('\n');
+const top = (tune) => [tune.title, tune.subtitle, tune.composer && `by ${tune.composer}`, tune.lyricist && `Words by ${tune.lyricist}`, tune.arranger && `Arranged by ${tune.arranger}`, `Key: ${keyName(tune.key, tune.mode)}, ${tune.time.join('/')}`].filter(Boolean).join('\n');
 
 /* The chords in a box: G A when each has as many of its beats, and D / / A, with a mark for every beat, when they don't. */
 function cell(b, say) {

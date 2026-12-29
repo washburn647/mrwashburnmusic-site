@@ -189,7 +189,7 @@ test('on an iPad there’s every tool to look through, and a tap does it, with o
   await p.waitForSelector('.ns[data-drawn]');
   for (const name of ['C5', 'D5']) await p.tap(`.ns-piano [aria-label="${name}"], .ns-piano [value="${{ C5: 72, D5: 74 }[name]}"]`);
   await p.tap('[aria-label="Find a tool"]');
-  assert.deepEqual(await p.$$eval('.ns-findin .of', (all) => all.map((x) => x.textContent)), ['Notes', 'Music', 'Measure', 'Staff', 'Tune', 'Transpose', 'Arrange', 'Sound', 'View', 'Marks', 'Form', 'From here', 'What’s selected']);
+  assert.deepEqual(await p.$$eval('.ns-findin .of', (all) => all.map((x) => x.textContent)), ['Notes', 'Music', 'Measure', 'Staff', 'Tune', 'Transpose', 'Arrange', 'Sound', 'View', 'Marks', 'Form', 'From here', 'Credits', 'What’s selected']);
   assert.equal(await p.locator('.ns-findin kbd').count(), 0, 'with no keys, where there’s no keyboard');
   await p.fill(BOX, 'short');
   await p.tap('.ns-findin li:has-text("Staccato")');

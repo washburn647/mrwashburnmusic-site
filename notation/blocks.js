@@ -5,7 +5,7 @@
 import { h, figure } from './parts.js';
 import { VALUES, VALUE_NAMES, beatOf, compound, full, timeAt } from './tune.js';
 import { KIT } from './sounds.js';
-import { beams } from './xml.js';
+import { beams } from './beams.js';
 import { called, colorOf } from './names.js';
 import { letterName, solfege } from '../lesson/names.js';
 

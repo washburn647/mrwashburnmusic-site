@@ -1,5 +1,6 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
 import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
+import { beams } from './beams.js';
 import { jumpText, endingText, timesText } from './form.js';
 import { MARKS, lineEnds } from './marks.js';
 import { called, colorOf } from './names.js';
@@ -16,44 +17,6 @@ const STEPS = 'CDEFGAB';
 /* Text in a file, without the control characters one can't have. */
 const esc = (s) => String(s).replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ACC = { '-2': 'flat-flat', '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' };
-
-/** The beams of a measure's notes: for each event, one of begin/continue/end/hook for each beam. */
-export function beams(tune, m) {
-  const M = tune.measures[m], s = starts(M), ph = phase(tune, m), [count, unit] = timeAt(tune, m);
-  const short = (e) => !isRest(e) && e.d < Q;
-  const eighths = (win) => M.ev.every((e, i) => Math.floor((s[i] + ph) / 96) !== win || (e.d === 24 && !e.dots && !e.tup && !isRest(e)));
-  // A triplet has its own beam, or in one of quarters or longer each of those has.
-  const groups = groupsIn(M);
-  let first = 0, sum = 0;
-  const home = M.ev.map((e, i) => {
-    const t = s[i] + ph, g = groups[i];
-    if (g) {
-      if (groupStarts(e)) { first = i; sum = 0; }
-      sum += written(e);
-      return `g${first}.${g.unit < Q ? 0 : Math.ceil(sum / g.unit)}`;
-    }
-    if (unit === 8) return Math.floor(t / 72);
-    if (count % 2 === 0 && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
-    return Math.floor(t / Q);
-  });
-  const out = M.ev.map(() => []);
-  for (let a = 0; a < M.ev.length;) {
-    if (!short(M.ev[a])) { a++; continue; }
-    let b = a;
-    while (b + 1 < M.ev.length && short(M.ev[b + 1]) && home[b + 1] === home[a]) b++;
-    if (b > a) {
-      const levels = M.ev.slice(a, b + 1).map((e) => (e.d === 24 ? 1 : e.d === 12 ? 2 : 3));
-      levels.forEach((n, k) => {
-        for (let l = 1; l <= n; l++) {
-          const before = k > 0 && levels[k - 1] >= l, behind = k < levels.length - 1 && levels[k + 1] >= l;
-          out[a + k].push(before && behind ? 'continue' : before ? 'end' : behind ? 'begin' : k ? 'backward hook' : 'forward hook');
-        }
-      });
-    }
-    a = b + 1;
-  }
-  return out;
-}
 
 /* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. step: what's shown
    in place of its name, only to be looked at (lesson/score.js). */
@@ -296,6 +259,9 @@ const SENDS = { dc: 'dacapo="yes"', ds: 'dalsegno="segno"', fine: 'fine="yes"', 
 const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`, { sound: `${sign}="${sign}"` }) : '') + (sec ? directing(`<rehearsal>${esc(sec)}</rehearsal>`) : '') + (!m || tempo ? tempoXML(tune, m) : '');
 const closes = (tune, m, { jump, x }, drawn) => (x && !drawn ? directing(`<words>${timesText(x)}</words>`) : '') + (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
+/* Who else there is to thank. The page writes these itself (print.js). */
+const credits = (tune) => ['lyricist', 'arranger'].map((k) => (tune[k] ? `<creator type="${k}">${esc(tune[k])}</creator>` : '')).join('') + (tune.rights ? `<rights>${esc(tune.rights)}</rights>` : '');
+
 /** The tune as MusicXML text. lines: also says which measures start a line of music, and has the
     names and colors of the notes when the tune shows them, and whose part it is when it's only one's, where
     a page has who wrote the words (for the editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
@@ -342,6 +308,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`
-    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}${lines && tune.part ? `<creator type="lyricist">${esc(tune.name)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
+    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}${lines && tune.part ? `<creator type="lyricist">${esc(tune.name)}</creator>` : ''}${lines ? '' : credits(tune)}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
+    + (tune.subtitle && !lines ? `<credit page="1"><credit-type>subtitle</credit-type><credit-words justify="center" valign="top">${esc(tune.subtitle)}</credit-words></credit>` : '')
     + `<part-list>${names.join('')}</part-list>${music.map((x, p) => `<part id="P${p + 1}">${x}</part>`).join('')}</score-partwise>`;
 }

@@ -1,13 +1,13 @@
 /* ABC (abcnotation.com): the text old-time and Irish tunes are passed around as, to a tune and from
    one. Reading it makes the parts a tune is put together from, as a MusicXML file has them (read.js).
    Pure, like tune.js. */
-import { Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, clefAt, onDrums, timesOf, group, groupStarts, ratio, canGroup } from './tune.js';
+import { every, Q, VALUES, MODES, CLEFS, DOWN, MOST_BELOW, KINDS, chordOf, keyAlter, valueOf, line, starts, isRest, cap, lastUsed, crooked, ownTime, perLine, timeAt, keyAt, modeAt, tempoAt, beatOf, tonic, keyName, clefAt, onDrums, timesOf, group, groupStarts, ratio, canGroup } from './tune.js';
 import { jumpFrom, signFrom, jumpText, endingFrom } from './form.js';
 import { DYNAMICS, marksFrom } from './marks.js';
 import { LEVEL, SOUNDS, HITS, soundFrom, soundCalled, drumsIn } from './sounds.js';
 import { staves, keyless, nothing } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
-import { beams } from './xml.js';
+import { beams } from './beams.js';
 import { chartIn } from './chart.js';
 
 const LETTERS = 'CDEFGAB', WHOLE = 4 * Q;
@@ -121,6 +121,7 @@ function arrange(score, ids) {
 
 /* What's said of where a tune is from, which goes under the music. */
 const NOTES = { S: 'Source', B: 'Book', N: 'Notes', H: 'History', Z: 'Transcription' }, ALSO = 'Also called';
+const CREDITS = { lyricist: /^(?:words|lyrics)(?: by:?|\s*:)\s*(\S.*)$/i, arranger: /^arr(?:\.|anged(?: by)?)\s*:?\s*(\S.*)$/i, rights: /^((?:copyright|©|\(c\)).*)$/i };
 
 /* ---- A tune's text ---- */
 
@@ -143,7 +144,7 @@ export function fromABC(text, long = null) {
   const lost = new Set(), found = new Set(), said = { title: '', composer: '', tempo: 0 }, notes = [], verses = [], voices = new Map(), user = new Map(), drums = new Map();
   /* What there is before the first note is for every voice. */
   const head = { time: [4, 4], unit: 0, key: keyFrom(''), first: {} };
-  let v = null, score = '', rhythm = '', on = false, last = '';        // v: the voice being written; on: past the header; last: the field before this line
+  let v = null, score = '', rhythm = '', on = false, last = '', beamed = false;        // beamed: are the notes that are written together beamed, and no others; v: the voice being written; on: past the header; last: the field before this line
 
   /* ---- Voices and their measures ---- */
 
@@ -213,6 +214,7 @@ export function fromABC(text, long = null) {
   /* A note (or a rest: no pitches) as many of the unit long. */
   function add(p, many) {
     const { bar, more } = v, layer = bar.layers.at(-1), { group } = v, by = (group ? group.by : 1) * (v.bent || 1), e = { t: bar.t, len: WHOLE * v.unit * many * by, p, ...(p.length ? more : {}) };
+    if (beamed) e.beam = v.before && !v.before.apart ? 'continue' : 'begin';
     if (group) {
       if (group.of) Object.assign(e, { tup: 'm', of: group.of, opens: group.fresh });
       group.fresh = false;
@@ -229,6 +231,7 @@ export function fromABC(text, long = null) {
         if (v.dashes?.[1] === before) v.dashes[1] = e; else v.slurs.push(v.dashes = [before, e]);
       }
     }
+    if (v.before) delete v.before.apart;
     v.bent = 0;
     layer.push(e);
     bar.t += e.len;
@@ -282,7 +285,7 @@ export function fromABC(text, long = null) {
 
   const compound = ([beats, unit]) => unit === 8 && beats % 3 === 0, measure = ([beats, unit]) => beats * WHOLE / unit;
   const DO = {
-    space() {},
+    space() { if (v.before) v.before.apart = true; },
     field: ([, letter, x]) => field(letter, x.trim()),
     quoted: ([, x]) => quoted(x),
     called: ([, a, b]) => { if (a || MARK[b] || JUMP[b] || DYNAMICS.includes(b) || /^[0-5]$/.test(b)) decorate(a || b); },
@@ -386,7 +389,11 @@ export function fromABC(text, long = null) {
     const to = v || head;
     if (letter === '+') { if (last === 'w') return; letter = last; } else last = letter;
     if (letter === 'T') { if (on) say({ sec: titled(x).slice(0, 30) }); else if (!said.title) said.title = titled(x); else if (x) notes.push(`${ALSO} ${titled(x)}`); }
-    else if (letter === 'C') said.composer = [said.composer, plain(x)].filter(Boolean).join(', ');
+    else if (letter === 'C') {
+      // Some say here who wrote the words too, who arranged it, or whose copyright it is.
+      const its = plain(x), [k, , is] = Object.entries(CREDITS).map(([k, says]) => [k, ...(says.exec(its) || [])]).find((y) => y[2]) || [];
+      if (k) said[k] = [said[k], is.replace(/^copyright:\s*/i, '')].filter(Boolean).join(', ').slice(0, 200); else said.composer = [said.composer, its].filter(Boolean).join(', ');
+    }
     else if (letter === 'R') rhythm = x;
     else if (letter === 'W') verses.push(plain(x));
     else if (NOTES[letter]) { const t = plain(x).replace(/\s*[<(]?[\w.+-]+@[\w.-]*\w[>)]?/g, '').replace(/"\s*"/g, ', ').replace(/\s+/g, ' ').replace(/^[",\s]+|[",\s]+$/g, ''); if (t) notes.push(`${NOTES[letter]}: ${t}`); }
@@ -416,6 +423,7 @@ export function fromABC(text, long = null) {
   function directive(x) {
     const [, name, rest] = /^(\w+)\s*(.*)$/.exec(x) || [];
     if (/^(score|staves)$/.test(name)) score = rest;
+    if (name === 'beamed') beamed = true;
     // Which of MIDI's drums a note is.
     const [, bent, letter, octave, drum] = new RegExp(`^(?:drummap\\s+)?${PITCH}\\s+(\\d+)`).exec(/^(midi|percmap)$/i.test(name) ? rest : '') || [];
     if (letter) { drums.set(`${lineOf(letter, octave)} ${bend(bent)}`, { key: Number(drum) }); return; }
@@ -430,6 +438,7 @@ export function fromABC(text, long = null) {
     if (/^%%(begin|end)/.test(raw)) { skipping = raw.startsWith('%%begin'); continue; }
     if (skipping) continue;
     if (/^%%/.test(raw)) { directive(raw.slice(2).trim()); continue; }
+    if (!on && /^T:.*[^\\]% subtitle$/.test(raw)) { said.subtitle = titled(raw.slice(2).replace(/% subtitle$/, '')).slice(0, 200); continue; }
     const line = raw.replace(/(^|[^\\])%.*$/, '$1').trimEnd(), [, letter, x] = /^\s*([A-Za-z+]):(.*)$/.exec(line) || [];
     if (!raw.trim()) gap = on;
     if (letter === 'X' || !line.trim() || (!letter && (on ? gap : keyed) && !(on && line.includes('|')))) continue;
@@ -561,7 +570,7 @@ const tempoText = (tune, m) => { const beat = beatOf(tune, m); return `${{ 48: '
    [{ t, says }]) }. clef: the one it begins in, or '' when it's struck; first: it's the
    tune's first, with what's over the staff; over: whose words go over this one. For each measure,
    last: is it the last one, and on: does it go on from the one before, with no barline between them? */
-function writer(tune, { unit, clef, first, over }) {
+function writer(tune, { unit, clef, first, over, asBeamed }) {
   const { rhythm } = tune, drums = onDrums(tune), turns = !!clef && tune.measures.some((M) => M.clefs);
   let before = null, open = false, reads, says;          // open: is there a slur now?
   return (m, { last, on } = {}) => {
@@ -578,6 +587,7 @@ function writer(tune, { unit, clef, first, over }) {
     // Every voice says the clef for itself, but not in a measure where it isn't there.
     const inClef = s.map((t) => (turns && (!tune.v || over !== undefined || !nothing(M.ev)) ? clefAt(tune, tune.v || 0, m, t) : clef));
     const above = [...(first ? M.chords.map(({ t, name }) => ({ t, says: `"${name}"` })) : []), ...(M.texts || []).filter((x) => (x.v || 0) === over).map(({ t, text }) => ({ t, says: inQuotes(`^${text}`) }))].sort((a, b) => a.t - b.t);
+    const close = (i) => (asBeamed ? /begin|continue/.test(beamed[i][0]) : (M.ev[i].tup && M.ev[i].tup !== 'e') || /begin|continue/.test(beamed[i][0]));
     let notes = '', led = false;              // led: is this one the short half of a pair, or the long one after it?
     M.ev.forEach((e, i) => {
       const next = M.ev[i + 1], following = next || (last ? null : tune.measures[m + 1]?.ev[0]);
@@ -600,7 +610,7 @@ function writer(tune, { unit, clef, first, over }) {
       if (e.slide && !rhythm) x += '!~(!';
       x += (e.marks || []).map((y) => MARKED[y]).join('') + ((!rhythm && !drums && e.fing) || []).map((f) => (/^[0-5]$/.test(f) ? `!${f}!` : f === 'T' ? '!thumb!' : '')).join('');
       // A dotted note and a short one that fill a beat are A>B, when there's nothing between them.
-      const pair = !led && !!next && !e.tup && !next.tup && !!e.p.length && !!next.p.length && s[i] % unit === 0 && e.len + next.len === 2 * unit && (e.len === 3 * next.len || next.len === 3 * e.len);
+      const pair = !led && !!next && !(asBeamed && !close(i)) && !e.tup && !next.tup && !!e.p.length && !!next.p.length && s[i] % unit === 0 && e.len + next.len === 2 * unit && (e.len === 3 * next.len || next.len === 3 * e.len);
       const leads = pair && !e.tie && !ends && !(next.slur && (!e.slur || next.slur === 's')) && !e.slide && !['grace', 'marks', 'dyn', 'hair', 'fing', 'slide'].some((k) => next[k]) && !above.some(({ t }) => t === s[i + 1]) && inClef[i + 1] === clef && !(first && M.jump && i + 2 === M.ev.length);
       const len = leads || led ? '' : many(e.full ? e.len : e.d * (e.dots ? 1.5 : 1), unit);
       // A silent measure is one rest, unless that's shorter than a whole one and no length there is (five eighths).
@@ -609,7 +619,7 @@ function writer(tune, { unit, clef, first, over }) {
       led = leads;
       open = !!e.slur;
       before = e;
-      notes += x + (next && !leads && !(e.tup && e.tup !== 'e') && !/begin|continue/.test(beamed[i][0]) ? ' ' : '');
+      notes += x + (next && !leads && !close(i) ? ' ' : '');
     });
     return { notes, late: above.filter(({ t }) => !s.includes(t)) };
   };
@@ -647,9 +657,10 @@ export function toABC(tune) {
 }
 function written(all, unit) {
   const last = lastUsed(all), bars = all.measures.slice(0, last + 1), tune = { ...all, measures: bars }, list = staves(tune), alone = list.length === 1 && !list[0].two, bare = keyless(tune);
+  const asBeamed = every(tune).some((L) => L.measures.some((M) => M.ev.some((e) => e.beam)));
   const voices = list.flatMap((s) => (s.two ? [0, 1] : [0]).map((j) => ({ ...s, j, v: s.v + j })));
   // sang: how the last word of each verse goes on.
-  voices.forEach((x, k) => { x.id = k + 1; x.sang = []; x.line = line(tune, x.v); x.write = writer(x.line, { unit, clef: x.struck ? '' : x.clef, first: !x.v, over: x.j ? undefined : x.v }); });
+  voices.forEach((x, k) => { x.id = k + 1; x.sang = []; x.line = line(tune, x.v); x.write = writer(x.line, { unit, clef: x.struck ? '' : x.clef, first: !x.v, over: x.j ? undefined : x.v, asBeamed }); });
   const clef = (x) => ` clef=${x.struck ? `perc${x.rhythm ? ' stafflines=1' : ''}` : clefText(x.clef)}`, usual = (x) => x.clef === 'treble' && !x.struck;
   const called = (x) => `${usual(x) && alone ? '' : clef(x)}${x.name && !x.j ? ` name=${inQuotes(x.name)}` : ''}`;
   // Which are on a staff together, and which staves are a piano's.
@@ -659,7 +670,10 @@ function written(all, unit) {
   // What's under it goes at the top as far as it says where the tune is from, and the rest at the end.
   const under = (tune.below || '').split('\n'), about = under.map((x) => { const [, name, said] = /^(Also called|\w+:) (.+)$/.exec(x) || [], letter = name === ALSO ? 'T' : Object.keys(NOTES).find((k) => `${NOTES[k]}:` === name); return letter && `${letter}:${words(said)}`; });
   const top = [...about, ''].findIndex((x) => !x), rest = under.slice(top).join('\n').trim();
-  const out = ['X:1', `T:${words(tune.title)}`, ...(tune.composer ? [`C:${words(tune.composer)}`] : []), ...about.slice(0, top), `M:${tune.time.join('/')}`, `L:1/${192 / unit}`, `Q:${tempoText(tune, 0)}`];
+  const out = ['X:1', `T:${words(tune.title)}`, ...(tune.subtitle ? [`T:${words(tune.subtitle)} % subtitle`] : []), ...(tune.composer ? [`C:${words(tune.composer)}`] : []),
+    ...(tune.lyricist ? [`C:Words: ${words(tune.lyricist)}`] : []), ...(tune.arranger ? [`C:Arr. ${words(tune.arranger)}`] : []), ...(tune.rights ? [`C:Copyright: ${words(tune.rights)}`] : []), ...about.slice(0, top), `M:${tune.time.join('/')}`, `L:1/${192 / unit}`, `Q:${tempoText(tune, 0)}`];
+  // Where he's put beams of his own, what's written together is beamed, and nothing else.
+  if (asBeamed) out.push('%%beamed');
   if (!alone) out.push(`%%score ${score.map((x) => (x.length > 1 ? `{${x.join(' ')}}` : x[0])).join(' ')}`);
   if (!alone || list[0].name) out.push(...voices.map((x) => `V:${x.id}${called(x)}`));
   out.push(`K:${bare ? 'C' : keyText(tune.key, tune.mode)}${alone && !list[0].name && !usual(list[0]) ? clef(list[0]) : ''}`);

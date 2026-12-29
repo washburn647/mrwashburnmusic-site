@@ -131,6 +131,9 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-menu.down > div { top: 46px; bottom: auto; left: 0; right: auto; z-index: 4; }
 .ns-menu.down > div button { min-height: 44px; padding: 0 12px; text-align: left; }
 .ns-menu.down > div input { box-shadow: inset 0 0 0 1px #CFC7B2; margin-bottom: 4px; }
+.ns-credits summary { background: none; box-shadow: none; }
+.ns-menu.down.ns-credits > div { left: auto; right: 0; gap: 4px; padding: 10px; }
+.ns-credits input { width: 240px; box-sizing: border-box; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; }
 .ns-clefs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-bottom: 4px; }
 .ns-clefs button:nth-child(5), .ns-clefs button:nth-child(6) { grid-column: 1 / -1; }
 .ns-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-top: 4px; }
@@ -149,6 +152,9 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 /* Another key, time or tempo from a measure on. */
 .ns-menu > .ns-here { gap: 6px; width: max-content; padding: 10px; }
 .ns-here .ns-tempo input { flex: 1; }
+.ns-paces { display: flex; gap: 6px; }
+.ns-tools.small .ns-menu > div .ns-paces button { flex: 1 0 auto; height: 44px; padding: 0 12px; justify-content: center; background: #F6F1E4; }
+.ns-tools.small .ns-menu > div .ns-paces button[aria-pressed="true"] { background: var(--ink); }
 .ns-how { display: flex; flex-wrap: wrap; gap: 6px; }
 .ns-how span { flex: 1 0 100%; display: flex; gap: 6px; }
 .ns-menu > div .ns-how button { flex: 1 0 auto; min-width: 44px; height: 44px; padding: 0 10px; justify-content: center; text-align: center; background: #F6F1E4; }
@@ -238,6 +244,8 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 /* A tune someone shared (view.js). */
 .ns-view h1 { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 26px; font-weight: 600; overflow-wrap: anywhere; }
 .ns-view .ns-by { margin: 0 8px 0 0; }
+.ns-view h1 small { display: block; font-size: .65em; font-weight: 400; }
+.ns-view .ns-rights { margin: 16px 24px 0; font-size: 14px; text-align: center; }
 .ns-view .ns-head { margin-bottom: 12px; }
 .ns-view .ns-sheet { cursor: pointer; }
 .ns-view .ns-tools { justify-content: center; }

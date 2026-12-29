@@ -6,6 +6,7 @@ import { staves } from './staves.js';
 import { flows } from './sounds.js';
 import { strums } from './backing.js';
 import { together } from './round.js';
+import { easing, eased, paceIn } from './easing.js';
 
 const LOUD = { ppp: 0.33, pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6, fff: 1.9, fp: 0.6, sfp: 0.6 };
 const SWELL = 1.4;                          // how much a hairpin changes when no dynamic says
@@ -72,9 +73,9 @@ export const SWING = [1 / 2, 3 / 5, 2 / 3];
 /* Where a measure's times fall as it's played: ticks → ticks at the tune's first tempo, from 0 at its
    start. Eighths swing, if the tune does, but not in a triplet (from a to b), and its fermatas are
    held, for everyone, who all wait a beat after a caesura: ends() is when something stops, before that.
-   list: each line's events. */
+   list: each line's events; ease: where it slows down or speeds up in it (easing.js). */
 const HELD = 0.75;
-function timing(tune, m, list) {
+function timing(tune, m, list, ease) {
   const ph = phase(tune, m), first = timeAt(tune, m)[1] > 4 ? 1 / 2 : SWING[tune.swing || 0], rate = pace(tune) / pace(tune, m), held = [], waits = new Set();
   const swung = (t) => { const beat = Math.floor(t / Q), f = t / Q - beat; return Q * (beat + (f < 0.5 ? 2 * f * first : 2 * f * (1 - first) + 2 * first - 1)); };
   for (const ev of list) {
@@ -87,13 +88,14 @@ function timing(tune, m, list) {
     let more = 0, to = 0;
     for (const [x, y] of held) { more += Math.max(0, Math.min(t, y) - Math.max(x, to)); to = Math.max(to, y); }
     const from = swung(ph + a), wait = [...waits].filter((x) => x < t + still).length;
-    return rate * (from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph) + HELD * more + Q * wait);
+    return rate * (eased(ease, from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph)) + HELD * more + Q * wait);
   };
   return Object.assign((t, a = t, b = t) => at(t, a, b, 1), { ends: (t, a = t, b = t) => at(t, a, b, -1) });
 }
-/** A tune with nothing in it that players stop or wait for: only as long as it's written. */
+/** A tune with nothing in it that players stop, wait or slow down for: only as long as it's written. */
 export function steady(tune) {
   const out = structuredClone(tune);
+  for (const M of out.measures) if (M.texts) M.texts = M.texts.filter((x) => !paceIn(x.text));
   for (const M of out.measures) for (const e of [M.ev, ...(M.lines || [])].flat()) if (e.marks) e.marks = e.marks.filter((x) => x !== 'fermata' && x !== 'caesura');
   return out;
 }
@@ -140,7 +142,7 @@ function some(tune, from, [, to, stop]) {
 /* The tune by itself; played: when each of its measures starts, [{ m, t }]. more: there's more after it, so the
    last chord isn't left to ring. */
 function once(tune, from = 0, only = null, bars = null, more = false) {
-  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], chords = [], beats = [], played = [];
+  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), eases = easing(whole), notes = [], steps = [], chords = [], beats = [], played = [];
   const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v);
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   const secs = (s) => s * pace(whole) / 60, began = new Map();       // began: how loud each that's held started
@@ -150,7 +152,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
     if (m !== was + 1) { held = new Map(); joined = new Map(); }       // a tie doesn't follow a repeat back
     was = m;
     played.push({ m, t: t / Q });
-    const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v))), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
+    const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v)), eases[m]), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
     // Only what's selected: from where that starts, to where it ends.
     let a = 0, b = size;
     if (only) {

@@ -1,9 +1,10 @@
 /* A MIDI file as a tune, and a tune as a MIDI file (smf.js has the bytes). A file only says when each key goes down and comes up,
    so how that's written is worked out: where each note is meant to be and how long (dictation.js), which hand it's for, what's held while
    something else moves, and the key, when the file doesn't say. Pure, like tune.js. */
-import { Q, CLEFS, valueOf, midi, spell, keyAlter, pace, timeAt, keyAt, modeAt, full, cap, ownTime, drumAt } from './tune.js';
+import { Q, CLEFS, valueOf, midi, spell, keyAlter, pace, timeAt, keyAt, modeAt, full, cap, ownTime, beatOf, drumAt } from './tune.js';
 import { beatsOf, settleOn, asWritten, lastBy } from './dictation.js';
 import { performance as perform, steady, SWING } from './perform.js';
+import { easing, eased } from './easing.js';
 import { staves, staffOf } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
 import { SOUNDS, HITS, LEVEL, soundFrom, soundCalled } from './sounds.js';
@@ -418,19 +419,24 @@ const PER = 480;                             // ticks in a quarter note, in a fi
     the chords (all of each at once: a strum is only something to hear). */
 export function toMidi(tune) {
   // How long to hold a fermata is up to whoever plays it.
-  const even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
+  const eases = easing(tune), even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
   const { notes, played = [{ m: 0, t: 0 }] } = perform(even), bars = [];
   let n = 0;
   for (const { m, t } of played) { bars.push({ m, t, n, rate: pace(tune, m) / pace(tune) }); n += cap(tune, m); }
   const tick = (t) => { const b = bars.findLast((x) => x.t <= t + 1e-6) || bars[0]; return Math.round((b.n / Q + (t - b.t) * b.rate) * PER); };
   // What's so of all of it, wherever that changes.
-  const head = [['title', 0x03], ['composer', 0x01]].filter(([k]) => tune[k]).map(([k, type]) => [0, saying(type, tune[k])]), now = {};
+  const head = [['title', 0x03], ['composer', 0x01], ['rights', 0x02]].filter(([k]) => tune[k]).map(([k, type]) => [0, saying(type, tune[k])]), now = {};
   for (const { m, n } of bars) {
     const time = played.length > 1 && cap(tune, m) !== full(tune, m) ? ownTime(tune, m) : timeAt(tune, m), us = Math.round(60e6 * Q / pace(tune, m));
-    const say = (type, data) => { if (same(now[type], data)) return; now[type] = data; head.push([Math.round(n / Q * PER), saying(type, data)]); };
+    const say = (type, data, t = 0) => { if (same(now[type], data)) return; now[type] = data; head.push([Math.round((n + t) / Q * PER), saying(type, data)]); };
     say(0x58, [time[0], Math.log2(time[1]), 24, 8]);
     say(0x59, [keyAt(tune, m) & 255, modeAt(tune, m) === 'minor' ? 1 : 0]);
-    say(0x51, [us >> 16, (us >> 8) & 255, us & 255]);
+    // Where it slows down or speeds up, another tempo for every beat, as fast as that is on the whole.
+    const beat = beatOf(tune, m), of = eases[m];
+    for (let t = 0; t < (of ? cap(tune, m) : 1); t += beat) {
+      const to = Math.min(cap(tune, m), t + beat), is = of ? Math.round(us * (eased(of, to) - eased(of, t)) / (to - t)) : us;
+      say(0x51, [is >> 16, (is >> 8) & 255, is & 255], t);
+    }
   }
   // A staff each; or a voice each, of one that's a round; and the chords.
   const singers = Math.max(0, ...notes.map((x) => x.voice + 1 || 0)), called = ({ name, rhythm, struck, sound }) => name || (rhythm ? 'Rhythm' : struck ? 'Drums' : SOUNDS[sound].name);

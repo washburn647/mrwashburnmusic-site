@@ -27,6 +27,9 @@ import { h, letGoOf, menus, recall, remember, voices } from './parts.js';
    that can be read there at all. */
 const TURNS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }, EASY = SIZES.indexOf(1.5), LEAST = SIZES.indexOf(1.15);
 
+/* Who it's by, and who wrote the words and arranged it. */
+const byWhom = (tune) => [tune.composer, tune.lyricist && `Words by ${tune.lyricist}`, tune.arranger && `Arr. ${tune.arranger}`].filter(Boolean).join(' · ');
+
 /** The tune on host. lead: what the page puts first; edit(): when they want a copy to change; from: whose part they
     read and what for (readers.js), and what they play along on, as the address says it; chose(as): when they've picked another; present(tune, as): shows
     it on the big screen. On that, there's only close(): when they're done, and host is what scrolls. step: it's part of a lesson
@@ -71,7 +74,7 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
 
   const [paper, lyrics, grid] = ['', 'ns-words', 'ns-chart'].map((is) => h('div', { class: `ns-paper ${is}`, hidden: true })), papers = { music: paper, words: lyrics, chart: grid }, on = () => papers[kind()], now = h('div', { class: 'ns-now', hidden: true }), others = voices(), marks = h('div', { class: 'ns-marks' }), finds = h('div', { class: 'ns-marks ns-found' });
   const grips = ['Start of the loop', 'End of the loop'].map((label) => h('button', { type: 'button', class: 'ns-grip', 'aria-label': label, hidden: true }));
-  const title = h('h1', {}, tune.title || (close ? '' : 'Untitled')), cover = close && covers(() => (kind() === 'music' ? shown.measures : page?.tiles || []).length, title, () => (as.song ? page.lines() : null));
+  const title = h('h1', {}, tune.title || (close ? '' : 'Untitled'), tune.subtitle && h('small', {}, tune.subtitle)), cover = close && covers(() => (kind() === 'music' ? shown.measures : page?.tiles || []).length, title, () => (as.song ? page.lines() : null));
   const under = tune.below && h('p', { class: 'ns-under' }, tune.below), printB = button('Print', () => { const its = dressed(mine, as); toPaper(its, (!as.song && bars()) || undefined, as, (b, own) => { for (const one of new Set([its, mine])) turnLine(one, b, own); if (as.song) sing(); }, another && (() => dressed(another.like(mine), as))); });
   // The music, or its words, or the chart of its chords.
   const wordsB = sings && button('Words', () => turn('song')), chartB = chorded && button('Chart', () => turn('chart'), { title: 'Its chords, a box for each measure' });
@@ -91,9 +94,9 @@ export function view(host, tune, { lead = [], edit, from, chose = () => {}, pres
     along.rest(null);
   }
   said();
-  const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, lyrics, grid, cover?.el, under, grips);
+  const area = h('div', { class: 'ns-sheet' }, finds, marks, now, others, paper, lyrics, grid, cover?.el, under, !close && tune.rights && h('p', { class: 'ns-rights' }, tune.rights), grips);
   const foot = h('div', { class: 'ns-foot' }, status, along.el, h('div', { class: 'ns-tools', role: 'toolbar', 'aria-label': 'Playing' }, anotherB, playB, rate, loop, whatM, soundM, viewM, wordsB, chartB, along.button, step && printB, cover?.tools));
-  const head = h('div', { class: 'ns-head' }, step ? who : [lead, title, (tune.composer || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : tune.composer), who,
+  const head = h('div', { class: 'ns-head' }, step ? who : [lead, title, (byWhom(tune) || tune.found) && h('p', { class: 'ns-by' }, tune.found && !close ? about(tune) : byWhom(tune)), who,
     close ? button('×', () => close(), { class: 'ns-x', 'aria-label': 'Close' }) : [button('Edit a copy', edit), printB, another && button('Share', () => another.share(mine, seen())), button('Present', big, { class: 'ns-presents' })]].flat());
   const root = h('div', { class: `ns ns-view${close ? ' ns-big' : step ? ' ns-step' : ''}` }, head, chords.el, area, foot);
   host.append(root);
