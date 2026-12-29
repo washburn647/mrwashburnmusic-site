@@ -16,6 +16,48 @@
 body.editing main, body.editing .studio-nav { max-width: 1240px; }
 body.editing main { padding-bottom: 0; }
 
+/* Folders, and what a tune's for (folders.js). */
+.nt-dirs { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 760px; }
+.nt-dirs[hidden] { display: none; }
+.nt-dirs a, .nt-dirs button { box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 6px 16px 16px 16px; background: #E9DFC6; color: inherit; text-decoration: none; font-size: 18px; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.nt-dirs button { background: transparent; justify-content: center; color: #5B6B5F; box-shadow: inset 0 0 0 2px #E0D6BC; }
+.nt-dirs a:hover, .nt-dirs a:focus-visible, .nt-dirs button:hover, .nt-dirs button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline: none; }
+.nt-dirs span { min-width: 0; overflow-wrap: anywhere; }
+.nt-dirs small { color: #5B6B5F; font-size: 15px; }
+.nt-over { display: flex; align-items: flex-start; justify-content: flex-end; gap: 10px; max-width: 760px; margin-bottom: 10px; }
+.nt-over .finds { flex: 1; margin: 0; }
+.nt-over select { height: 48px; }
+.nt-over select, .nt-ask select { font: inherit; color: inherit; border: 0; border-radius: 12px; padding: 9px 10px; background: #fff; max-width: 100%; }
+.nt-list .nt-in { display: block; }
+.nt-marks { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.nt-marks:empty { display: none; }
+.nt-list .nt-marks a, .nt-top .nt-marks a, .nt-ask a { flex: none; display: inline-block; max-width: 180px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: #F6F1E4; color: #2F4A3A; text-decoration: none; font-size: 14px; }
+.nt-top .nt-marks a { background: #fff; }
+@media (max-width: 720px) {
+  .nt-list li { flex-wrap: wrap; padding-bottom: 8px; }
+  .nt-list li > a { flex-basis: 100%; }
+  .nt-list li > .nt-marks { flex: 1 1 100%; padding-left: 18px; }
+  .nt-list li > button:nth-of-type(1) { margin-left: auto; }
+  .nt-top { flex-wrap: wrap; }
+}
+.nt-ask h2 { margin-bottom: 12px; }
+.nt-ask .search { box-sizing: border-box; width: 100%; margin-bottom: 8px; }
+.nt-ask select { background: #F6F1E4; }
+.nt-ask .bar { margin: 14px 0 0; }
+.nt-ask button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.nt-line { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 6px 0; }
+.nt-line > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.nt-line select { flex: 1; min-width: 0; }
+.nt-line .search { flex: 1 1 100%; margin: 0; }
+.nt-line small { color: #A33B2B; }
+.nt-line small:empty { display: none; }
+@media (max-width: 480px) { .nt-line { grid-template-columns: 1fr; gap: 4px; } }
+.nt-pick { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.nt-pick label { display: flex; align-items: center; gap: 10px; padding: 9px 6px; cursor: pointer; }
+.nt-pick input { width: 20px; height: 20px; accent-color: #2F4A3A; }
+.nt-pick span { flex: 1; min-width: 0; }
+.nt-pick small { color: #5B6B5F; font-size: 15px; }
+
 /* Earlier versions (versions.js). */
 .nt-past { box-sizing: border-box; width: min(960px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); max-width: none; max-height: none; border: 0; border-radius: 20px; padding: 16px 20px; background: #F6F1E4; color: #2F4A3A; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
 .nt-past[open] { display: flex; flex-direction: column; }

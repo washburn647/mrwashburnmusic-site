@@ -19,7 +19,8 @@
      (../notation/from.js) brings one of Kyle's tunes, with whatever isn't here yet: the title, the
      key, and the parts, chords and form (tune.js), for him to check. Update, once he has changed
      the tune, does the same for what's still as the tune had it. When the parts aren't the
-     tune's, Fill in from the tune makes them so.
+     tune's, Fill in from the tune makes them so. Notation Station sends one here itself
+     (#piece=<id>, and &to=<a tune here> for one that's here already), and links to a tune (#<id>).
    - Kept on this device as a draft; "Publish to site" puts it on the site right away
      (/api/live/oldtime.json, checked by cleanOldTime in oldtime/clean.js); Try opens the page
      with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes. */
@@ -33,7 +34,7 @@ import { readPieceFile, slimXML, parseXML } from '/lesson/score.js';
 import { fromXML } from '/notation/read.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 import { partsOf, formFor } from './tune.js';
-import { pickTune, origin, live } from '../notation/from.js';
+import { pickTune, tuneFile, origin, live } from '../notation/from.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
@@ -161,7 +162,27 @@ async function start() {
   let mine = null;
   try { mine = JSON.parse(load(DRAFT_KEY) || 'null'); } catch (e) {}
   draft = mine && Array.isArray(mine.tunes) ? mine : clone(site);
+  const hash = location.hash.slice(1), sent = new URLSearchParams(hash);
+  if (draft.tunes.some((t) => t.id === hash)) choose(hash);
   if (!current()) pick = draft.tunes[0]?.id || '';
+  render();
+  if (sent.has('piece')) {
+    history.replaceState(null, '', location.pathname);     // once, however often the page is loaded
+    await take(sent.get('piece'), sent.get('to'));
+  }
+}
+
+/* A tune sent from Notation Station, for one that's here (to) or as a new one. */
+async function take(id, to) {
+  const file = await tuneFile(id);
+  if (!file) { status = 'That tune isn’t on this device yet'; render(); return; }
+  if (draft.tunes.some((t) => t.id === to)) choose(to); else addTune();
+  const t = current();
+  await addScore(t, file);
+  if (t.score || to) return;
+  const why = status;           // it couldn't be uploaded: no empty tune is left behind
+  deleteTune(t);
+  status = why;
   render();
 }
 

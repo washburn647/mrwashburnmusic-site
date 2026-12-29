@@ -727,6 +727,15 @@ there's something in it; after that, on their tunes.
   each rest of ten minutes or more, one every half hour of steady work, and whatever lost when two
   devices had both changed it; the last forty (`recordsApi` in `worker/index.js`). Going back to
   one can be undone, and keeps the one it takes the place of.
+- **Folders** (`studio/notation/folders.js`): kept with the tune (`folder`), so they sync with it; one is
+  there while something's in it. Organize, on each tune and over an open one, also puts it with a song of
+  the planner (`song`), which then has a 🎼 in the planner's catalog and in Lists that opens it
+  (`class/pieces.js`), and sends it to the Old Time Corner as a new tune or for one that's there, to check
+  and publish. The plan is never written from here: a newer copy of a plan wins, and could undo planning
+  on another device.
+- A record's `u` is its version, for sync, and `updated` is when its music last changed: putting it in a
+  folder makes a new `u` and not a new `updated`, so the other tools don't offer an Update. When one device
+  changed the music and another where it's kept, both stay (`merge` in `sync.js`).
 - **The other tools** (`studio/notation/from.js`): Old Time Corner, Name That Tune, Hall of Fame and
   Lesson pages have From Notation Station beside their file button. It gives them the tune as a
   MusicXML file, and `from` (`<id>.<version>`) to keep with it, so they can link back to the tune
@@ -739,5 +748,5 @@ there's something in it; after that, on their tunes.
 
 Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-slides`, `-tuplets`, `-staves`, `-rhythm`, `-form`,
 `-teach`, `-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-along`, `-ear`, `-mic`, `-abc`, `-midi`, `-search`,
-`-starts`, `-print`, `-song`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
+`-starts`, `-print`, `-song`, `-playin`, `-public`, `-task`, `-sound`, `-sync`, `-folders` and `-tools.test.mjs`;
 `tests/notation-page.mjs` is what they share.

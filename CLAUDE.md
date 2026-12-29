@@ -314,6 +314,7 @@ In the studio, and for everyone at `/notation/`, with fewer tools out to begin w
 - Kyle's tunes sync between his devices, with earlier versions (`recordsApi`'s `past` in
   `worker/index.js`), and go into the studio's other tools without a file (`studio/notation/from.js`).
   A tool that takes them keeps `from` with the music, through its `clean.js`.
+- His folders, and each tune's planner song, are kept on the tune's record (`studio/notation/folders.js`), never in the plan.
 - Tests: `tests/notation*.test.mjs` (what they share is `tests/notation-page.mjs`).
 
 ## Hall of Fame (`hall-of-fame/`, `studio/fame/`)

@@ -61,6 +61,8 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   day's rotation code (A12 = group A, class 12, for K and 1) or what it is instead, PK's week
   number per week. Picking a day lists each grade's class that day with Build/Open. Changing a
   day can move the later classes with it (a lost class day pushes them back one class day).
+- `pieces.js`: the 🎼 beside a song in the planner's catalog and Lists opens the tune Kyle put with it in
+  Notation Station (`studio/notation/folders.js`). Renaming the song in Lists keeps them together.
 - `lists.js` (`#/plan/lists`): a category's songs as on its sheet: details, per-grade Plan / Max
   / Left (the planner's Max), the sheet's extra columns (Key, Lessons, Notes...). Add, rename
   (renames in the plans too), shelve, remove (only when no class uses it).

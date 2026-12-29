@@ -13,6 +13,7 @@ import { fromWorkbook, schoolYear, nextYearLabel, newYear, SPECIALS, KIDS_CHOICE
 import { buildClass, titleLook, blankTitle, applyLook } from './builder.js';
 import { renderCalendar } from './calendar.js';
 import { renderLists } from './lists.js';
+import { pieces } from './pieces.js';
 
 const LONG_CLASS = 30;                      // minutes; a class planned longer shows red
 const r1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
@@ -323,7 +324,7 @@ function render(main, ctx) {
     };
     chip.append(
       el('div', { class: 'body' },
-        el('div', { class: 'row1' }, el('span', { class: 'nm' }, s.name),
+        el('div', { class: 'row1' }, el('span', { class: 'nm' }, s.name, pieces(category, s.name)),
           el('span', { class: 'meta' }, r1(s.min) + ' min · ' + used + '/', maxBtn)),
         bar),
       el('div', { class: 'arrows' }, arrow('▲', -1, 'Move up'), arrow('▼', 1, 'Move down')));
