@@ -30,9 +30,18 @@ const begin = () => (begun ||= load().then(() => {
   sync.start();
 }));
 
-const fromOf = (r) => `${r.id}.${r.u}`;
+const fromOf = (r) => `${r.id}.${r.updated}`;
+/** Has the tune changed since this came from it? */
+export const isNewer = (r, from) => r.updated > Number(from.split('.')[1]);
 const find = (from) => list?.find((r) => sameTune(fromOf(r), from));
 const fileOf = (r) => Object.assign(new File([toXML(r.tune, { tabs: false })], `${r.tune.title || 'Untitled'}.musicxml`, { type: 'application/vnd.recordare.musicxml+xml' }), { from: fromOf(r), tune: r.tune });
+
+/** The tune with this id as its file, or undefined. */
+export async function tuneFile(id) {
+  await begin();
+  const r = list.find((x) => x.id === id);
+  return r && fileOf(r);
+}
 
 /** Asks which tune. Resolves with its file, or null. */
 export async function pickTune() {
@@ -74,4 +83,4 @@ export function live(from, show) {
     calls again(file) with it as it is now. */
 export const origin = (from, again) => live(from, (r) => [
   h('a', { href: `/studio/notation/#${r.id}`, target: '_blank', rel: 'noopener', title: 'In Notation Station' }, 'Edit the tune ↗'),
-  r.u > Number(from.split('.')[1]) && h('button', { onclick: () => again(fileOf(r)) }, 'Update')]);
+  isNewer(r, from) && h('button', { onclick: () => again(fileOf(r)) }, 'Update')]);
