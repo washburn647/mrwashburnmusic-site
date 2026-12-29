@@ -358,7 +358,8 @@ export function musician({ part, kind, color, solo }, wear = 'concert') {
     head.before(g('m-tie', P.hat ? '' : P.tie ? (look.neck || '').replaceAll('#23232b', P.tie) : look.neck || ''));
     if (look.hat && !P.hat) head.append(g('m-hat', look.hat));
     if (P.top) all.append(g('m-ins', P.top));
-    all.append(armOf('l'), armOf('r'));
+    // A bow is nearer to us than the arm that holds the neck, so it's drawn last, over it.
+    all.append(...(P.notes.bow ? ['r', 'l'] : ['l', 'r']).map(armOf));
     if (P.sings) el.classList.add('sings');
   }
   el.classList.toggle('solo', !!solo);

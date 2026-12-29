@@ -308,7 +308,8 @@ export function figure({ part, solo, i = 0, def }, wear = 'concert') {
   const limb = (cls, w) => `<g class="${cls}">${line('', w + 3.6, PAPER)}${line('', w, INK)}</g>`;
   const hand = (s) => `<g class="f-arm-${s}">${limb('f-limb', 5)}<g class="f-held">${F[s] || ''}</g><circle class="f-hand" r="4.2" fill="${INK}" stroke="${PAPER}" stroke-width="1.4"/></g>`;
   const far = F.far || (side ? 'r' : '');
-  const near = ['l', 'r'].filter((s) => s !== far);
+  // A bow is nearer to us than the arm that holds the neck, so it's drawn last, over it.
+  const near = (P.notes.bow ? ['r', 'l'] : ['l', 'r']).filter((s) => s !== far);
   const hair = part === 'conductor' ? HAIR[4] : side && i % 3 === 1 ? HAIR[3] + (side > 0 ? TAIL : `<g transform="scale(-1 1)">${TAIL}</g>`) : HAIR[i % HAIR.length];
   const nose = side ? `<path d="M${side * 11} -3 L${side * 16} 2 L${side * 11} 4 Z" fill="${INK}"/>` : '';
   // Fixed markup only.

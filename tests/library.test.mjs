@@ -264,6 +264,19 @@ test('stick figures: every part has one, and no arm is out of reach', async () =
   await page.close();
 });
 
+test('a bow is drawn over the arm that holds the neck, in both views', async () => {
+  const page = await browser.newPage();
+  await page.goto(mock.base + '/library/');
+  const order = await page.evaluate(async () => {
+    const { figure } = await import('/library/figures.js');
+    const { cast, musician } = await import('/library/players.js');
+    return ['violin', 'fiddle', 'viola', 'cello', 'bass'].flatMap((part) => [figure({ part }), musician(cast([{ part }])[0])])
+      .map(({ el }) => [...el.querySelectorAll('.f-arm-l, .f-arm-r, .m-arm')].at(-1).getAttribute('class').at(-1));
+  });
+  assert.deepEqual(order, Array(10).fill('l'));
+  await page.close();
+});
+
 test('no elbow or knee snaps across as they play, in both views, and figures go down on the beat', async () => {
   const id = lib.tracks.map((t) => t.id).find((x) => x === 'haydn-lark-quartet-1') || lib.tracks[0].id;
   const page = await browser.newPage();
