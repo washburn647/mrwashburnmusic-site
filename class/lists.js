@@ -7,6 +7,7 @@
 
 import { el } from './ui.js';
 import { playCount, slotsOf, normName } from './plans.js';
+import { pieces, renamed } from './pieces.js';
 
 const recall = (k) => { try { return localStorage.getItem('class.' + k); } catch (e) { return null; } };
 const remember = (k, v) => { try { localStorage.setItem('class.' + k, v); } catch (e) { /* private window */ } };
@@ -72,7 +73,7 @@ export function renderLists(main, ctx, head) {
 
   function row(s, list, more) {
     const tr = el('tr', { class: s.shelf ? 'ls-off' : '' });
-    tr.append(el('td', { class: 'ls-name' }, input(s.name, (v) => rename(s, v), 'text', 'Song')));
+    tr.append(el('td', { class: 'ls-name' }, input(s.name, (v) => rename(s, v), 'text', 'Song'), pieces(category, s.name)));
     for (const [k, label, kind] of BASIC) {
       tr.append(fmt(el('td', {}, input(s[k], (v) => { s[k] = v; ctx.save(); paint(); }, kind, label + ', ' + s.name)), k, s[k]));
       if (k === 'min') tr.append(timedCell(s));
@@ -157,8 +158,10 @@ export function renderLists(main, ctx, head) {
     if (list.some((x) => x !== s && x.name.toLowerCase() === v.toLowerCase())) { window.alert(v + ' is already in ' + category + '.'); paint(); return; }
     const idx = slotsOf(rec, category);
     for (const g of rec.grades) for (const c of rec.plan[g] || []) for (const i of idx) if (c.slots[i] === s.name) c.slots[i] = v;
+    const was = s.name;
     s.name = v;
     ctx.save();
+    renamed(category, was, v);
     paint();
   }
 

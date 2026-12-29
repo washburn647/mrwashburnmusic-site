@@ -9,7 +9,18 @@ const BOOK = 'notation.sync';
 // removed by hand, and go everywhere.
 tunes.onMade(() => { try { localStorage.removeItem(BOOK); } catch { /* private window */ } });
 
+/* Two devices changed one, and only one of them changed the tune itself: that tune, kept where the other put it.
+   Otherwise the newer wins (../sync.js). */
+async function merge(mine, theirs, since) {
+  const [here, there] = [mine, theirs].map((r) => r.updated > since);
+  if (here === there || (await tunes.get(mine.id))?.u !== mine.u) return null;
+  const [music, kept] = here ? [mine, theirs] : [theirs, mine];
+  const both = { ...kept, tune: music.tune, updated: music.updated, u: Math.max(Date.now(), mine.u + 1, theirs.u + 1) };
+  await tunes.putAsIs(both);
+  return both;
+}
+
 let save = () => {};
 /** fn saves the tune being written, before sync compares it or writes over it. */
 export const beforeSync = (fn) => { save = fn; };
-export const sync = createSync('/studio/api/notation/', BOOK, ['tunes'], { from: { store: () => tunes, onWrite: tunes.onWrite }, past: true, flush: () => save() });
+export const sync = createSync('/studio/api/notation/', BOOK, ['tunes'], { from: { store: () => ({ ...tunes, merge }), onWrite: tunes.onWrite }, past: true, flush: () => save() });

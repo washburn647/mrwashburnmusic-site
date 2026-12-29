@@ -607,3 +607,9 @@ button.pics-cell.on { border-color: var(--forest); box-shadow: 0 0 0 3px var(--w
 .wg-dinsts { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(217, 178, 111, .25); }
 .wg-dinst .wg-dlname { text-decoration: none; }
 .wg-dlayer.wg-dinst.on .wg-dlname { background: var(--forest); }
+
+/* Links to a song's tunes in Notation Station (pieces.js). */
+.pieces a { text-decoration: none; margin-left: 6px; }
+.pl-chip .pieces a { font-size: 13px; }
+.ls-table .ls-name:has(.pieces a) { white-space: nowrap; }
+.ls-table .ls-name:has(.pieces a) .ls-in { width: calc(100% - 34px); }
