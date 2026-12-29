@@ -775,6 +775,9 @@ there's something in it; after that, on their tunes.
   each rest of ten minutes or more, one every half hour of steady work, and whatever lost when two
   devices had both changed it; the last forty (`recordsApi` in `worker/index.js`). Going back to
   one can be undone, and keeps the one it takes the place of.
+- **From the public page** (`studio/notation/public.js`): it's Notation Station and his is Mr. Washburn Notation
+  Station, and each has its own tunes. Bring over, there when the public page has some in this browser that his
+  hasn't, copies them.
 - **Folders** (`studio/notation/folders.js`): kept with the tune (`folder`), so they sync with it; one is
   there while something's in it. Organize, on each tune and over an open one, also puts it with a song of
   the planner (`song`), which then has a 🎼 in the planner's catalog and in Lists that opens it

@@ -465,7 +465,7 @@ test('Print makes clean pages of just the music, on one page if it can be', asyn
   const one = await pages();
   assert.deepEqual(one.map((x) => [x.staves, x.size]), [[1, '1020']]);
   assert.match(one[0].text, /Cluck Old Hen.*Traditional/);
-  assert.equal(await p.title(), 'Cluck Old Hen · Notation Station');
+  assert.equal(await p.title(), 'Cluck Old Hen · Mr. Washburn Notation Station');
   // On paper there's nothing else, and it's the width of the page.
   await p.emulateMedia({ media: 'print' });
   assert.deepEqual(await p.evaluate(() => [...document.body.children].filter((x) => x.getBoundingClientRect().height).map((x) => x.className)), ['ns-print']);
