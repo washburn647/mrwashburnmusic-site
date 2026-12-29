@@ -10,6 +10,7 @@
      does not show these. */
 
 import { h, confirmButton } from '../dom.js';
+import { inviteLink } from './invite.js';
 import { songbook } from './songbook.js';
 
 const app = document.getElementById('app');
@@ -96,9 +97,6 @@ async function approve(q, btn) {
   render();
 }
 
-const INVITE = 'mailto:?subject=' + encodeURIComponent('You\u2019re in the Song Burner beta') + '&body=' +
-  encodeURIComponent('You\u2019re in! Open https://mrwashburnmusic.com/songburner/ and press Sign in with this email address.');
-
 async function dropRequest(q) {
   const r = await fetch(`/studio/api/songburner/requests/${q.id}`, { method: 'DELETE' });
   if (r.ok) requests = requests.filter((x) => x.id !== q.id);
@@ -116,7 +114,7 @@ function requestsView() {
       q.approveErr ? h('span', { class: 'req-note bad' }, q.approveErr) : null,
       q.approved
         ? [h('span', { class: 'req-note good' }, 'Approved'),
-           h('a', { class: 'req-link', href: INVITE.replace('mailto:', 'mailto:' + encodeURIComponent(q.email)) }, 'Email them')]
+           h('a', { class: 'req-link', href: inviteLink(q.email), target: '_blank', rel: 'noopener' }, 'Email them')]
         : h('button', { onclick: (e) => approve(q, e.target) }, 'Approve'),
       h('button', { onclick: () => dropRequest(q) }, 'Done'))));
 }
