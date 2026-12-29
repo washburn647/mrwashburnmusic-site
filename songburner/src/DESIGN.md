@@ -1972,10 +1972,20 @@ dictionary is fetched and nothing is sent to the server.
 The marks are a **third layer** inside `.fillin-line`, holding the same text in
 the same monospace at the same size with the same padding, every word but the
 marked ones invisible. An input cannot paint one of its own words, and the
-three layers line up for free because they are all `white-space: pre` in one
-font — which is the only reason this is a few lines of CSS rather than a text
-measurer. It sits **below** the input, so what is painted is a block of colour
-behind the letters rather than a copy of them over the top.
+three layers line up for free because they all wrap the same way
+(`white-space: pre-wrap`) in one font — which is the only reason this is a few
+lines of CSS rather than a text measurer. It sits **below** the input, so what is
+painted is a block of colour behind the letters rather than a copy of them over
+the top.
+
+**A long line wraps rather than scrolling sideways** (beta 1.15). The typing box
+used to be a one-line input, so on a phone a long line (Oh! Susanna's) slid the
+typing left while the letters under it stayed put. Now the box is a textarea
+lying over the mask, the mask sits in the flow and sets the row's height, and
+all three layers wrap at the same width: while you type what the mask shows, a
+word breaks onto the next row exactly where its letters do. It is still one line
+of the song: Return moves to the next line, a pasted line break becomes a space,
+and typing past the end of the mask makes the row taller.
 
 **Typing clears the marks on that line.** A mark is a statement about the text
 it was drawn on, and the moment that text changes it is a statement about

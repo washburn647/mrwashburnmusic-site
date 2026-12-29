@@ -372,3 +372,56 @@ test('a way back to the main site: the home button on the tab screens, the back 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a long line in a typing quiz wraps on a phone, with the letters still under the typing', async () => {
+  mock.reset();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('t-init')) {
+      sessionStorage.setItem('t-init', '1');
+      localStorage.setItem('sb-account', JSON.stringify({ email: 't@example.com', lastSync: 0 }));
+    }
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(mock.base + '/songburner/');
+  await page.waitForFunction(() => window.google && google.script && google.script.run);
+  const long = 'It rained all night the day I left the weather it was dry';
+  const id = (await addSong(page, 'Long Lines', { sections: [{ type: 'verse', lines: [{ c: null, t: long }, { c: null, t: 'short one here' }] }] })).data.id;
+  // Every game passed on Easy and the Beginner quiz scored, so the Easy quiz is open.
+  const done = ['verseSort', 'lineSort', 'verseOrder', 'lineOrder', 'wordScramble', 'lineScramble', 'wordImpostor', 'lineImpostor']
+    .map((mode) => ({ mode, level: 'easy' })).concat([{ mode: 'easy' }]);
+  for (const [k, a] of done.entries()) {
+    await call(page, 'saveAttempt', { attempt: { songId: id, date: Date.now() - (5 - k / 10) * 864e5, accuracy: 95,
+      totalWords: 20, correctWords: 19, detail: { mode: a.mode }, ...a } });
+  }
+  await page.reload();
+  await page.waitForTimeout(800);
+  await page.getByText('Pantry', { exact: true }).last().click();
+  await page.getByText('Long Lines').first().click();
+  await page.getByRole('button', { name: 'Start Quiz', exact: true }).click();
+  await page.getByText('Easy', { exact: true }).first().click();
+  await page.getByText('Take it for credit').click();
+  const box = page.locator('.fillin-input').first();
+  await box.click();
+  await page.keyboard.type(long);
+  const r = await page.evaluate(() => {
+    const row = document.querySelector('.fillin-line');
+    const mask = row.querySelector('.fillin-mask');
+    const input = row.querySelector('.fillin-input');
+    return { rowW: row.clientWidth, maskW: mask.scrollWidth, inputW: input.scrollWidth, inputCW: input.clientWidth,
+      scrollLeft: input.scrollLeft, rowH: row.clientHeight, maskH: mask.clientHeight, inputSH: input.scrollHeight,
+      pageW: document.documentElement.scrollWidth, vw: window.innerWidth };
+  });
+  assert.ok(r.rowH >= 60, 'the long line takes two rows');
+  assert.equal(r.inputSH, r.maskH, 'the typing wraps where the letters do');
+  assert.ok(r.inputW <= r.inputCW && r.maskW <= r.rowW && r.scrollLeft === 0, 'nothing scrolls sideways');
+  assert.ok(r.pageW <= r.vw, 'the page does not either');
+  // Return goes on to the next line rather than breaking this one.
+  await page.keyboard.press('Enter');
+  assert.equal(await box.inputValue(), long);
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelectorAll('.fillin-input')[1]), true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

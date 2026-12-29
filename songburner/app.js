@@ -8388,11 +8388,33 @@
             row.innerHTML =
               '<div class="fillin-mask">' + (esc(mask) || NBSP) + '</div>' +
               '<div class="fillin-spell"></div>' +
-              '<input class="fillin-input" type="text" autocomplete="off" ' +
-              'autocapitalize="off" autocorrect="off" spellcheck="false">';
+              '<textarea class="fillin-input" rows="1" autocomplete="off" ' +
+              'autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
             host.appendChild(row);
             var input2 = row.querySelector('.fillin-input');
             var spellHost = row.querySelector('.fillin-spell');
+            /* A textarea so a long line can wrap (see .fillin-line), but it is
+               still one line of the song: Return goes on to the next one, a
+               pasted line break is a space, and typing past the end of the
+               mask makes the row taller rather than scrolling it. */
+            input2.addEventListener('keydown', function (e) {
+              if (e.key !== 'Enter' || e.isComposing) return;
+              e.preventDefault();
+              var list = form.querySelectorAll('.fillin-input');
+              for (var q = 0; q < list.length - 1; q++) {
+                if (list[q] === input2) { list[q + 1].focus(); return; }
+              }
+            });
+            input2.addEventListener('input', function () {
+              var v = input2.value, CR = String.fromCharCode(13);
+              if (v.indexOf(NL) >= 0 || v.indexOf(CR) >= 0) {
+                var at = input2.selectionStart;
+                input2.value = v.split(CR + NL).join(' ').split(CR).join(' ').split(NL).join(' ');
+                input2.setSelectionRange(at, at);
+              }
+              row.style.minHeight = '';
+              if (input2.scrollHeight > row.clientHeight) row.style.minHeight = input2.scrollHeight + 'px';
+            });
             /* A MARK IS ABOUT THE TEXT IT WAS DRAWN ON. The moment that text
                changes the mark is a statement about something that is no longer
                there, and a stale mark on a word you have already fixed is worse
