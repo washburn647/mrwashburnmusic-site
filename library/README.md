@@ -54,7 +54,9 @@ instrument, linked to its exhibit in the museum; taps between them go through to
   few players the museum has no exhibit of.
 - `moves/<track id>.json`: the beats, louds and notes they move to, measured ahead of time by
   `tools/library_moves.py` (the page never touches the sound, so it still plays with the screen
-  locked). After adding recordings, run it (`pip install librosa`) and commit what it writes;
+  locked). The stick figures' knees, heads and feet go with the beats too (`feel` in `stage.js`), as
+  much as the recording marks them; a slow, singing piece goes in `GENTLE` in `ensembles.js`.
+  After adding recordings, run it (`pip install librosa`) and commit what it writes;
   until then they keep a steady beat.
 
 ## Adding a recording

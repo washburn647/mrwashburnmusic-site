@@ -228,7 +228,7 @@ export const PARTS = {
     },
   },
   cymbals: {
-    ext: [18, 182], kinds: [['monkey']], notes: { gap: 0.45, need: 0.72 }, l: CYMBAL, r: CYMBAL,
+    ext: [18, 182], kinds: [['monkey']], hang: [15, 15], notes: { gap: 0.45, need: 0.72 }, l: CYMBAL, r: CYMBAL,
     move: (m) => { const open = 40 * clamp(Math.min(m.since / 0.35, m.next / 0.14)) * m.on + 18 * (1 - m.on); return { l: [84 - open, 160 - open * 0.7, -8 - open * 0.4], r: [116 + open, 160 - open * 0.7, 8 + open * 0.4], lean: sway(m, 2), head: 0, bob: m.hit * 4 }; },
   },
   triangle: {
@@ -303,17 +303,22 @@ const WEAR = {
 
 const SHOULDER = { l: [64, 158], r: [136, 158] };
 /* The elbow: out to the side and down (or up, over a keyboard or a drum), wherever the paw is.
-   A paw close by folds a shorter arm, so it doesn't hide the instrument; a far one stretches it. */
-function elbow([sx, sy], [px, py], side, up) {
+   A paw close by folds a shorter arm, so it doesn't hide the instrument; a far one stretches it.
+   keep: always that side of the arm (1 or -1), so an elbow whose paw moves about never snaps across. */
+function elbow([sx, sy], [px, py], side, up, keep) {
   const dx = px - sx, dy = py - sy;
   const d = Math.hypot(dx, dy) || 1;
   const bone = clamp(d * 0.5 + 9, up ? 16 : 22, 33);
   const bend = Math.sqrt(Math.max(0, bone * bone - (d * d) / 4));
   const out = side === 'l' ? -1 : 1;
   let [nx, ny] = [-dy / d, dx / d];
-  if (nx * out + ny * (up ? -1.2 : 0.9) < 0) { nx = -nx; ny = -ny; }
+  if (keep ? dx * ny - dy * nx < 0 !== keep < 0 : nx * out + ny * (up ? -1.2 : 0.9) < 0) { nx = -nx; ny = -ny; }
   return [sx + dx / 2 + nx * bend, sy + dy / 2 + ny * bend];
 }
+
+/* The side each of these keeps its elbows on (elbow()); the others' paws never move that far. */
+const OUT = { l: 1, r: -1 };
+const KEEP = { bassoon: { r: -1 }, sax: { r: -1 }, flute: { r: -1 }, viola: { l: 1 }, piano: OUT, harpsichord: OUT, snare: OUT, xylophone: OUT, drums: { r: 1 } };
 
 /* Who plays what in a lineup: no animal twice while there's another who can play it. */
 export function cast(parts) {
@@ -383,7 +388,7 @@ export function musician({ part, kind, color, solo }, wear = 'concert') {
         const r = (turn * Math.PI) / 180, dx = x - cx, dy = y - cy;
         p = [cx + ix + dx * Math.cos(r) - dy * Math.sin(r), cy + iy + dx * Math.sin(r) + dy * Math.cos(r)];
       }
-      const s = SHOULDER[side], e = elbow(s, p, side, P.elbows === 'up');
+      const s = SHOULDER[side], e = P.hang ? [s[0] + (side === 'l' ? -1 : 1) * P.hang[0], s[1] + P.hang[1]] : elbow(s, p, side, P.elbows === 'up', KEEP[part]?.[side]);
       const d = `M${s[0]} ${s[1]} L${f(e[0])} ${f(e[1])} L${f(p[0])} ${f(p[1])}`;
       for (const n of a.lines) set(n, 'd', d);
       set(a.held, 'transform', `translate(${f(p[0])} ${f(p[1])}) rotate(${f(spin)})`);

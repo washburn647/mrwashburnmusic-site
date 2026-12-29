@@ -8,7 +8,7 @@
    Tapping one tells about their instrument (about.js); taps between them go through to the
    list. With reduced motion they stand still. */
 
-import { lineupFor, row } from './ensembles.js';
+import { lineupFor, row, gentle } from './ensembles.js';
 import { cast, musician } from './players.js';
 import { figure } from './figures.js';
 import { nameOf } from './about.js';
@@ -43,6 +43,27 @@ export function hear(raw, secs) {
   };
 }
 
+/* The beat as a body feels it: { beats, pulse }. The strong one of each two comes first (the notes
+   on it are harder), and pulse is how plainly each is played, 0 to 1, over the beats around it:
+   a march's all are, a smooth tune's hardly. slow takes every other beat, at half the size. */
+export function feel({ beats, hits }, slow = false) {
+  let i = 0;
+  let felt = beats.map((t) => {
+    while (i < hits.length && hits[i].t < t - 0.07) i++;
+    let hard = 0;
+    for (let j = i; j < hits.length && hits[j].t < t + 0.07; j++) hard = Math.max(hard, hits[j].hard);
+    return { t, hard };
+  });
+  const sum = (odd) => felt.reduce((a, b, k) => a + (k % 2 === odd ? b.hard : 0), 0);
+  if (sum(1) > sum(0) * 1.04) felt = felt.slice(1);
+  if (slow) felt = felt.filter((b, k) => k % 2 === 0);
+  const pulse = felt.map((b, k) => {
+    const near = felt.slice(Math.max(0, k - 3), k + 4);
+    return clamp((near.reduce((a, x) => a + x.hard, 0) / near.length - 0.18) / 0.4) * (slow ? 0.5 : 1);
+  });
+  return { beats: felt.map((b) => b.t), pulse };
+}
+
 /* The notes one kind of player takes: none closer than gap, low ones first for the low
    instruments, and a long gap filled in so nobody freezes. */
 export function notesFor(hits, { gap = 0.15, low = false } = {}) {
@@ -73,7 +94,9 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
 
   let show = null;     // { track, box, players, heard, roomy }
   let heard = hear(null, 60);
+  let body = feel(heard);
   let raf = 0, last = 0, settle = 0, on = 0, loud = 0;
+  let pulse = 0;
   let clock = { at: 0, seen: 0 };
 
   /* The recording's time, smoothly: some browsers only move currentTime a few times a second. */
@@ -89,14 +112,14 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     const note = list[i];
     const start = note ? note.t : 0, end = list[i + 1] ? list[i + 1].t : start + 1;
     const len = Math.max(0.05, end - start);
-    const b = lastAt(heard.beats, t);
-    const b0 = heard.beats[b] ?? 0, b1 = heard.beats[b + 1] ?? b0 + 0.6;
+    const b = lastAt(body.beats, t);
+    const b0 = body.beats[b] ?? 0, b1 = body.beats[b + 1] ?? b0 + 0.6;
     // The brass and drums wait for the loud parts.
     const joins = p.notes.need ? clamp((loud - p.notes.need + 0.12) / 0.12) : 1;
     p.on += (on * joins - p.on) * (still ? 1 : 0.12);
     return {
       time: t, on: p.on, loud, beat: Math.max(0, b) + clamp((t - b0) / (b1 - b0)), n: i + 1, p: clamp((t - start) / len), len,
-      since: note ? t - start : 9, next: Math.max(0, end - t), low: !!note?.low,
+      since: note ? t - start : 9, next: Math.max(0, end - t), low: !!note?.low, pulse,
       hit: note ? note.hard * clamp(1 - (t - start) / 0.22) * p.on : 0,
     };
   }
@@ -108,6 +131,8 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     loud += (lv - loud) * (dt == null ? 1 : 1 - Math.exp(-dt * 7));
     const playing = !audio.paused && !audio.ended && loud > 0.04 ? 1 : 0;
     on += (playing - on) * (dt == null ? 1 : 1 - Math.exp(-dt * 6));
+    const big = (body.pulse[Math.max(0, lastAt(body.beats, t))] ?? 0) * (0.5 + 0.5 * loud);
+    pulse += (big - pulse) * (dt == null ? 1 : 1 - Math.exp(-dt * 3));
     // Laughing with joy at the loud parts, until it's properly quieter.
     const glad = show.box.classList;
     glad.toggle('glad', playing === 1 && loud > (glad.contains('glad') ? 0.62 : 0.88));
@@ -210,7 +235,7 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     draw(performance.now(), null);
     wake();
   }
-  function listen() { for (const p of show.players) p.list = notesFor(heard.hits, p.notes); }
+  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) p.list = notesFor(heard.hits, p.notes); }
 
   addEventListener('resize', () => {
     if (!show) return;

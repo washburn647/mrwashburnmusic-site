@@ -113,6 +113,15 @@ export const TRACKS = {
   'tchaikovsky-symphony-6-3-march': orchestra('flute', 'clarinet', 'bassoon+', 'horn+', 'trumpet', 'trombone', 'tuba', 'timpani', 'cymbals'),
 };
 
+/* Slow, singing pieces: the tracker counts their quick beats, so the musicians go with every
+   other one, and gently. */
+const GENTLE = new Set([
+  'bach-goldberg-aria', 'bach-brandenburg-3-adagio', 'vivaldi-winter-2', 'saint-saens-aquarium', 'saint-saens-swan-kindler-1916',
+  'grieg-peer-gynt-morning', 'grieg-peer-gynt-aases-death', 'borodin-steppes-of-central-asia', 'borodin-nocturne',
+  'haydn-lark-quartet-2', 'dvorak-songs-my-mother-kreisler-1916', 'bach-wtc1-prelude-c-major',
+]);
+export const gentle = (track) => GENTLE.has(track?.id);
+
 /* The instruments a credit can name, in the order they'd stand. */
 const NAMED = [
   [/\b(voice|vocals?|singer|soprano|alto|tenor|baritone|mezzo)\b(?! sax)/i, 'singer'],

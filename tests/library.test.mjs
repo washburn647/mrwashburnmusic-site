@@ -11,7 +11,8 @@
    - The musicians over the player: a lineup for every recording, read from the credit when it
      isn't listed; they pop up, move while it plays, rest when it's paused, let taps
      between them through, and stand still with reduced motion. Animals or stick figures; every
-     stick lands on its drum, every bow slides along itself and no arm is out of reach in either.
+     stick lands on its drum, every bow slides along itself, no arm is out of reach and no
+     elbow snaps across in either. The figures' bodies go with the recording's beat.
    - A tapped musician tells about the instrument, with a link to its museum exhibit.
    - The studio (/studio/library/): reorder, shelves, take away and put back, upload, publish;
      recordings waiting in new.json are added from New.
@@ -203,7 +204,7 @@ test('with reduced motion the musicians stand still', async () => {
   await page.close();
 });
 
-const at = (o = {}) => ({ time: 3, on: 1, loud: 0.9, beat: 4, n: 6, p: 0, len: 0.6, since: 0, next: 0.6, low: false, hit: 1, ...o });
+const at = (o = {}) => ({ time: 3, on: 1, loud: 0.9, beat: 4, n: 6, p: 0, len: 0.6, since: 0, next: 0.6, low: false, hit: 1, pulse: 1, ...o });
 
 test('sticks land on their drums and bows slide along themselves, in both views', async () => {
   const { PARTS } = await import('../library/players.js');
@@ -261,6 +262,67 @@ test('stick figures: every part has one, and no arm is out of reach', async () =
   }, [0, 1, 2, 3, 4, 5, 6, 7].flatMap((n) => [0, 0.5, 1].map((p) => at({ n, p, beat: n + p, since: p * 0.6, next: (1 - p) * 0.6, on: n === 7 ? 0 : 1 }))));
   assert.deepEqual(bad, []);
   await page.close();
+});
+
+test('no elbow or knee snaps across as they play, in both views, and figures go down on the beat', async () => {
+  const id = lib.tracks.map((t) => t.id).find((x) => x === 'haydn-lark-quartet-1') || lib.tracks[0].id;
+  const page = await browser.newPage();
+  await page.goto(mock.base + '/library/');
+  const { bad, low } = await page.evaluate(async (id) => {
+    const { figure } = await import('/library/figures.js');
+    const { PARTS, cast, musician } = await import('/library/players.js');
+    const { hear, notesFor, feel } = await import('/library/stage.js');
+    const heard = hear(await (await fetch(`/library/moves/${id}.json`)).json(), 60);
+    const body = feel(heard);
+    const nums = (n) => n.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+    const bad = new Set();
+    const heads = [];
+    for (const part of Object.keys(PARTS).filter((p) => !PARTS[p].thing)) {
+      const list = notesFor(heard.hits, PARTS[part].notes);
+      for (const [view, x] of [['figure', figure({ part })], ['animal', musician(cast([{ part }])[0])]]) {
+        const limbs = [...x.el.querySelectorAll('.f-limb path:first-child, .f-leg-l path:first-child, .f-leg-r path:first-child, .m-arm > path:first-child')];
+        let was = null;
+        for (let t = 5; t < 25; t += 1 / 30) {
+          const i = list.findLastIndex((n) => n.t <= t), b = body.beats.findLastIndex((n) => n <= t);
+          const start = list[i]?.t ?? 0, end = list[i + 1]?.t ?? start + 1;
+          const beat = b + (t - body.beats[b]) / (body.beats[b + 1] - body.beats[b]);
+          x.pose({ time: t, on: 1, loud: 0.8, beat, n: i + 1, p: (t - start) / (end - start), len: end - start, since: t - start, next: end - t, low: false, hit: 0, pulse: 1 }, 1 / 30);
+          const now = limbs.map(nums);
+          was?.forEach((a, k) => {
+            const c = now[k];
+            const side = (v) => (v[4] - v[0]) * (v[3] - v[1]) - (v[5] - v[1]) * (v[2] - v[0]);
+            if (side(a) * side(c) < 0 && Math.hypot(c[2] - a[2], c[3] - a[3]) > 12) bad.add(`${view} ${part}`);
+          });
+          was = now;
+        }
+      }
+    }
+    // A singer's head is lowest as the beat comes.
+    const s = figure({ part: 'singer' });
+    for (let k = 0; k < 20; k++) {
+      s.pose({ time: 0, on: 1, loud: 0.8, beat: 4 + k / 20, n: 1, p: 0.5, len: 1, since: 0.5, next: 0.5, hit: 0, pulse: 1 }, null);
+      heads.push(Number(/translate\(\S+ (\S+)\)/.exec(s.el.querySelector('.f-head').getAttribute('transform'))[1]));
+    }
+    return { bad: [...bad], low: { at: heads.indexOf(Math.max(...heads)), deep: Math.max(...heads) - Math.min(...heads) } };
+  }, id);
+  assert.deepEqual(bad, []);
+  assert.equal(low.at, 0);
+  assert.ok(low.deep > 4, `goes down ${low.deep}`);
+  await page.close();
+});
+
+test('the beat they feel: the strong one first, plain in a march, faint in a smooth tune', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false });   // the module asks as it loads
+  const { feel } = await import('../library/stage.js');
+  const beats = Array.from({ length: 16 }, (_, i) => i * 0.5);
+  const march = feel({ beats, hits: beats.map((t, i) => ({ t, hard: i % 2 ? 1 : 0.6 })) });
+  assert.equal(march.beats[0], 0.5, 'starts on the harder one');
+  assert.ok(march.pulse.every((p) => p > 0.9));
+  const smooth = feel({ beats, hits: beats.map((t) => ({ t: t + 0.25, hard: 1 })) });
+  assert.ok(smooth.pulse.every((p) => p === 0));
+  const slow = feel({ beats, hits: beats.map((t) => ({ t, hard: 1 })) }, true);
+  assert.deepEqual(slow.beats, beats.filter((b, i) => i % 2 === 0));
+  assert.ok(slow.pulse.every((p) => p === 0.5));
 });
 
 test('animals or stick figures, and a tapped musician tells about the instrument', async () => {
