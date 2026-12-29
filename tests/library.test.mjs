@@ -346,6 +346,30 @@ test('bows, slides, sticks and strums go with the beat', async () => {
   }
 });
 
+test('on the page, as a recording plays, hands, bows, slides and sticks really move', async () => {
+  // [recording, part, what's watched in either view, how far it goes at least]. None of these moves with the body.
+  const L = '.f-arm-l .f-held, .m-arm.l .m-held', R = '.f-arm-r .f-held, .m-arm.r .m-held';
+  const WATCH = [['haydn-lark-quartet-1', 'cello', L, 20], ['oliver-chattanooga-stomp-1923', 'trombone', '[data-bit=slide]', 15],
+    ['oliver-chattanooga-stomp-1923', 'piano', R, 7], ['oliver-chattanooga-stomp-1923', 'drums', L, 5]];
+  await Promise.all(['kids', 'grownups'].flatMap((view) => [...new Set(WATCH.map((w) => w[0]))].map(async (id) => {
+    const page = await browser.newPage();
+    await page.addInitScript((v) => localStorage.setItem('mwm-library-view', v), view);
+    await page.goto(mock.base + '/library/');
+    await page.locator(`[data-id="${id}"]`).first().click();
+    await page.waitForFunction(() => document.getElementById('audio').currentTime > 1.5, null, { timeout: 15000 });
+    const far = await page.evaluate(async (watch) => {
+      const at = watch.map(() => []);
+      for (const end = performance.now() + 3000; performance.now() < end;) {
+        await new Promise(requestAnimationFrame);
+        watch.forEach(([, part, q], i) => { const m = document.querySelector(`.cast:not(.off) [data-part=${part}]`).querySelector(q).getAttribute('transform'); at[i].push(m.match(/-?[\d.]+/g).slice(0, 2).map(Number)); });
+      }
+      return at.map((l) => Math.max(...[0, 1].map((k) => Math.max(...l.map((x) => x[k] || 0)) - Math.min(...l.map((x) => x[k] || 0)))));
+    }, WATCH.filter((w) => w[0] === id));
+    WATCH.filter((w) => w[0] === id).forEach(([, part, , least], i) => assert.ok(far[i] >= least, `${view} ${part} moves ${far[i]}`));
+    await page.close();
+  })));
+});
+
 test('animals or stick figures, and a tapped musician tells about the instrument', async () => {
   const { EXHIBITS } = await import('../museum/data.js');
   const { PARTS } = await import('../library/players.js');

@@ -122,7 +122,7 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
 
   function moment(p, t, still) {
     const list = p.list;
-    const i = lastAt(list, t);
+    const i = lastAt(p.times, t);
     const note = list[i];
     const start = note ? note.t : 0, end = list[i + 1] ? list[i + 1].t : start + 1;
     const len = Math.max(0.05, end - start);
@@ -249,7 +249,7 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     draw(performance.now(), null);
     wake();
   }
-  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) p.list = notesFor(heard, body, p.notes); }
+  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) { p.list = notesFor(heard, body, p.notes); p.times = p.list.map((n) => n.t); } }
 
   addEventListener('resize', () => {
     if (!show) return;
