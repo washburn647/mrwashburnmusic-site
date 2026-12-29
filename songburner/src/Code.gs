@@ -14,7 +14,7 @@
  *   5. Open the /exec URL, hit "Import from Doc" on first run.
  */
 
-var BUILD    = 'beta 1.14';
+var BUILD    = 'beta 1.15';
 var APP_NAME = 'Song Burner';
 
 /* NOTHING IN HERE IDENTIFIES A PARTICULAR PERSON ANY MORE - 1.60.
@@ -4791,13 +4791,19 @@ button { font-family: inherit; }
 }
 
 .fillin-lines { display: flex; flex-direction: column; gap: 6px; }
-.fillin-line { position: relative; height: 30px; }
+/* A LONG LINE WRAPS - beta 1.15. The three layers used to be one-line inputs, so a
+   line wider than a phone scrolled the typing sideways while the letters under
+   it stayed put. Now the mask sits in the flow and sets the row's height, and
+   the other two lie over it, all wrapping the same way in the same font - so
+   while you type what the mask shows, every letter still lands on its own. */
+.fillin-line { position: relative; min-height: 30px; }
 .fillin-mask, .fillin-input, .fillin-spell {
-  position: absolute; left: 0; top: 0; width: 100%; height: 30px; margin: 0;
-  padding: 0 2px; box-sizing: border-box; font-family: var(--font-mono);
-  font-size: 16px; line-height: 30px; white-space: pre;
+  margin: 0; padding: 0 2px; box-sizing: border-box; font-family: var(--font-mono);
+  font-size: 16px; line-height: 30px; white-space: pre-wrap; overflow-wrap: break-word;
+  word-break: normal; letter-spacing: 0; text-align: left;
 }
-.fillin-mask { color: var(--gold-soft); pointer-events: none; user-select: none; z-index: 0; overflow: hidden; }
+.fillin-input, .fillin-spell { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.fillin-mask { color: var(--gold-soft); pointer-events: none; user-select: none; z-index: 0; min-height: 30px; }
 /* THE SPELLCHECK MARKS, as a third layer in the same metrics - 1.61.
    An input cannot paint one of its own words, so the marks go on a layer
    underneath it holding the same text in the same monospace at the same size
@@ -4811,8 +4817,9 @@ button { font-family: inherit; }
   z-index: 0; overflow: hidden;
 }
 .fillin-input {
-  z-index: 1; background: transparent; border: none; outline: none;
+  z-index: 1; background: transparent; border: none; outline: none; border-radius: 0;
   -webkit-appearance: none; appearance: none; color: var(--text-ink); caret-color: var(--teal);
+  resize: none; overflow: hidden; display: block;
 }
 .fillin-line:focus-within .fillin-mask { color: var(--teal); }
 /* The same pink the results screen marks a wrong word with, so the two screens
@@ -14912,11 +14919,33 @@ body {
             row.innerHTML =
               '<div class="fillin-mask">' + (esc(mask) || NBSP) + '</div>' +
               '<div class="fillin-spell"></div>' +
-              '<input class="fillin-input" type="text" autocomplete="off" ' +
-              'autocapitalize="off" autocorrect="off" spellcheck="false">';
+              '<textarea class="fillin-input" rows="1" autocomplete="off" ' +
+              'autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
             host.appendChild(row);
             var input2 = row.querySelector('.fillin-input');
             var spellHost = row.querySelector('.fillin-spell');
+            /* A textarea so a long line can wrap (see .fillin-line), but it is
+               still one line of the song: Return goes on to the next one, a
+               pasted line break is a space, and typing past the end of the
+               mask makes the row taller rather than scrolling it. */
+            input2.addEventListener('keydown', function (e) {
+              if (e.key !== 'Enter' || e.isComposing) return;
+              e.preventDefault();
+              var list = form.querySelectorAll('.fillin-input');
+              for (var q = 0; q < list.length - 1; q++) {
+                if (list[q] === input2) { list[q + 1].focus(); return; }
+              }
+            });
+            input2.addEventListener('input', function () {
+              var v = input2.value, CR = String.fromCharCode(13);
+              if (v.indexOf(NL) >= 0 || v.indexOf(CR) >= 0) {
+                var at = input2.selectionStart;
+                input2.value = v.split(CR + NL).join(' ').split(CR).join(' ').split(NL).join(' ');
+                input2.setSelectionRange(at, at);
+              }
+              row.style.minHeight = '';
+              if (input2.scrollHeight > row.clientHeight) row.style.minHeight = input2.scrollHeight + 'px';
+            });
             /* A MARK IS ABOUT THE TEXT IT WAS DRAWN ON. The moment that text
                changes the mark is a statement about something that is no longer
                there, and a stale mark on a word you have already fixed is worse
