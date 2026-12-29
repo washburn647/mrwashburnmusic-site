@@ -1,4 +1,4 @@
-/* The View menu: what's written under the notes (names.js), the notes' colors, the chords by their names or by their
+/* The View menu: what's written under the notes (names.js), the notes' colors, whether they're only sticks, the chords by their names or by their
    steps (numbers.js), tab (tab.js), a recorder's fingerings (holes.js), the chords' shapes (chords.js), how many measures go on a line, and how big the music is. All but the
    last are the tune's, so they go along when it's shared or printed; in a shared one (view.js) they're
    the reader's to change, and there's whose part they read and what instrument it's for (readers.js). How
@@ -9,7 +9,7 @@ import { NUMERALS } from './numbers.js';
 import { PER, perLine } from './tune.js';
 import { TABS, CAPO, usual, made, setTab, sayTab, readTab } from './tab.js';
 import { HOLES } from './holes.js';
-import { staves, staffOf, setHoles, players } from './staves.js';
+import { staves, staffOf, setHoles, setSticks, canStick, players, keyless } from './staves.js';
 import { HANDS, chordsIn, shapesFor } from './chords.js';
 import { READERS, PLAYS, NOTES, readAt, toPart, toReader } from './readers.js';
 
@@ -24,6 +24,13 @@ const SAYS = { abc: 'Letter names', solfa: 'Solfège', du: 'Rhythm syllables', t
 export function looks(tune, change, sized, staff, as, fit) {
   const button = (label, act, more) => h('button', { type: 'button', onclick: act, ...more }, label);
   const names = Object.entries(NAMES).map(([k, label]) => [k, button(label, () => change(() => { if (tune.names === k) delete tune.names; else tune.names = k; }), { title: SAYS[k] })]);
+  // A tune's notes are nothing without their heads, unless it says what they are.
+  let named = false;
+  const stick = button('Sticks', () => change(() => {
+    const { v, struck, sticks } = its();
+    setSticks(tune, v, !sticks);
+    if (!sticks && !struck && !tune.names) { tune.names = 'solfa'; named = true; } else if (sticks && named) { if (tune.names === 'solfa') delete tune.names; named = false; }
+  }), { title: 'Stick notation: no noteheads' });
   const colors = button('Colors', () => change(() => { if (tune.colors) delete tune.colors; else tune.colors = true; }));
   const steps = Object.entries(NUMERALS).map(([k, label]) => [k, button(label, () => change(() => { if (tune.numerals === k) delete tune.numerals; else tune.numerals = k; }), { title: STEPS[k] })]);
   // With the words, whether the chords are over them.
@@ -73,13 +80,18 @@ export function looks(tune, change, sized, staff, as, fit) {
   }
   const look = {
     size: SIZES.find((x) => String(x) === recall('notation-size')) || 1,
-    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, plain, beats, steps.map(([, b]) => b), whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
+    el: h('div', { class: 'ns-look' }, names.map(([, b]) => b), colors, stick, plain, beats, steps.map(([, b]) => b), whose, tabs.all, hands.all, lines, h('span', {}, smaller, at, bigger)),
     fill() {
       // What's only about the music isn't there with the words.
       const sung = !!as?.song, chart = !!as?.chart, noted = !sung && !chart, chorded = chordsIn(tune).length > 0;
-      for (const [k, b] of names) { b.setAttribute('aria-pressed', tune.names === k); b.hidden = !noted; }
+      // Where there's nothing with a letter there are only the words for what hands and feet do.
+      const bare = keyless(tune), kit = bare && staves(tune).some((s) => s.kit), idle = { abc: bare && !kit, solfa: bare };
+      for (const [k, b] of names) { b.setAttribute('aria-pressed', tune.names === k); b.hidden = !noted || (!!idle[k] && tune.names !== k); if (k === 'abc') b.textContent = kit ? 'Names' : NAMES.abc; }
       colors.setAttribute('aria-pressed', !!tune.colors);
-      colors.hidden = lines.hidden = !noted;
+      lines.hidden = !noted;
+      colors.hidden = !noted || (bare && !tune.colors);
+      stick.setAttribute('aria-pressed', its().sticks);
+      stick.hidden = !noted || !canStick(its());
       beats.hidden = !chart;
       beats.setAttribute('aria-pressed', !!as?.beats);
       plain.hidden = !sung || !chorded;

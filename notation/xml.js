@@ -1,13 +1,14 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
+import { Q, VALUE_NAMES, strummed, unpitched, clefAt, KINDS, NONE, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
+import { beams } from './beams.js';
 import { jumpText, endingText, timesText } from './form.js';
-import { MARKS, lineEnds } from './marks.js';
+import { MARKS, headIn, lineEnds } from './marks.js';
 import { called, colorOf } from './names.js';
 import { staves, nothing, turnsOf } from './staves.js';
 import { tabOf, setUp, joins } from './tab.js';
 import { noteOn } from './holes.js';
-import { SOUNDS, HITS, LEVEL, soundCalled, inKit, drumsIn } from './sounds.js';
-import { playerOf } from './backing.js';
+import { SOUNDS, HITS, LEVEL, STRUM, soundCalled, inKit, drumsIn, drumsOn } from './sounds.js';
+import { playerOf, strummer } from './backing.js';
 import { sayShapes } from './chords.js';
 import { numbered } from './numbers.js';
 import { entries } from './round.js';
@@ -17,52 +18,16 @@ const STEPS = 'CDEFGAB';
 const esc = (s) => String(s).replace(/[^\P{Cc}\t\n\r]|[\uFFFE\uFFFF]/gu, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ACC = { '-2': 'flat-flat', '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' };
 
-/** The beams of a measure's notes: for each event, one of begin/continue/end/hook for each beam. */
-export function beams(tune, m) {
-  const M = tune.measures[m], s = starts(M), ph = phase(tune, m), [count, unit] = timeAt(tune, m);
-  const short = (e) => !isRest(e) && e.d < Q;
-  const eighths = (win) => M.ev.every((e, i) => Math.floor((s[i] + ph) / 96) !== win || (e.d === 24 && !e.dots && !e.tup && !isRest(e)));
-  // A triplet has its own beam, or in one of quarters or longer each of those has.
-  const groups = groupsIn(M);
-  let first = 0, sum = 0;
-  const home = M.ev.map((e, i) => {
-    const t = s[i] + ph, g = groups[i];
-    if (g) {
-      if (groupStarts(e)) { first = i; sum = 0; }
-      sum += written(e);
-      return `g${first}.${g.unit < Q ? 0 : Math.ceil(sum / g.unit)}`;
-    }
-    if (unit === 8) return Math.floor(t / 72);
-    if (count % 2 === 0 && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
-    return Math.floor(t / Q);
-  });
-  const out = M.ev.map(() => []);
-  for (let a = 0; a < M.ev.length;) {
-    if (!short(M.ev[a])) { a++; continue; }
-    let b = a;
-    while (b + 1 < M.ev.length && short(M.ev[b + 1]) && home[b + 1] === home[a]) b++;
-    if (b > a) {
-      const levels = M.ev.slice(a, b + 1).map((e) => (e.d === 24 ? 1 : e.d === 12 ? 2 : 3));
-      levels.forEach((n, k) => {
-        for (let l = 1; l <= n; l++) {
-          const before = k > 0 && levels[k - 1] >= l, behind = k < levels.length - 1 && levels[k + 1] >= l;
-          out[a + k].push(before && behind ? 'continue' : before ? 'end' : behind ? 'begin' : k ? 'backward hook' : 'forward hook');
-        }
-      });
-    }
-    a = b + 1;
-  }
-  return out;
-}
-
 /* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. step: what's shown
    in place of its name, only to be looked at (lesson/score.js). */
 function harmony(c, offset, step) {
+  const at = offset ? `<offset>${offset}</offset>` : '';
+  if (c.name === NONE) return `<harmony><root><root-step text="">C</root-step></root><kind text="${NONE}">none</kind>${at}</harmony>`;
   const x = chordOf(c.name), [kind, ...more] = x.kind.split(' ');
   const say = (tag, r) => `<${tag}-step>${r.step}</${tag}-step>${r.alter ? `<${tag}-alter>${r.alter}</${tag}-alter>` : ''}`;
   const text = KINDS.find(([k]) => k === x.kind)[1][0];
   const degrees = more.map((d) => { const n = d.replace(/\D/, ''); return `<degree><degree-value>${n}</degree-value><degree-alter>${d[0] === 'b' ? -1 : d[0] === '#' ? 1 : 0}</degree-alter><degree-type>${n === '5' ? 'alter' : 'add'}</degree-type></degree>`; }).join('');
-  return `<harmony><root>${say('root', x.root)}</root>${step ? `<function>${step}</function>` : ''}<kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
+  return `<harmony><root>${say('root', x.root)}</root>${step ? `<function>${step}</function>` : ''}<kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${at}</harmony>`;
 }
 
 /* A note's marks, and its finger, inside its <notations>. A portato is a dot and a line, since everybody draws those. */
@@ -88,6 +53,9 @@ function wordsXML(e, joined, breaks) {
 export const NAME_LINES = 'abcdefghijklmnop', HOLE_LINES = 'qrstuv';
 const namedXML = (line, t) => `<lyric number="0${line}"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;
 const namesXML = (names, j) => names.map((t, k) => namedXML(NAME_LINES[8 * j + k], t)).join('');
+/* Which way each strum goes is right under it, over those, as whoever's learning has it. Guitar books, and files, have a bow's marks. */
+const STROKES = { 'down-bow': 'D', 'up-bow': 'U' };
+const strokesXML = (e, j) => (e.marks || []).filter((y) => STROKES[y]).map((y) => namedXML(j, STROKES[y])).join('');
 /* On a worksheet each has a second line, as wide as there's room to write one on: a letter takes less. */
 const blanksXML = (kind) => (names, j) => namesXML(names.slice(0, 4).flatMap((t) => [t, kind === 'abc' ? 'mm' : 'mmm']), j);
 /* Under those, its fingering on an instrument (is), which takes three lines: the first says which of its
@@ -99,7 +67,7 @@ function holesXML(is, q, j) {
 
 const pitchXML = (q) => `<pitch><step>${STEPS[q.n % 7]}</step>${q.a ? `<alter>${q.a}</alter>` : ''}<octave>${Math.floor(q.n / 7)}</octave></pitch>`;
 /* Where one that's struck is on the staff: a rhythm's line is counted as the bottom one of five. */
-const ONE = { n: 30 };
+const ONE = { n: 30 }, FOOT = { n: 26 };       // FOOT: where a stick stands, as far under the middle as the bottom of a barline
 const struckXML = ({ n }) => `<unpitched><display-step>${STEPS[n % 7]}</display-step><display-octave>${Math.floor(n / 7)}</display-octave></unpitched>`;
 const slideXML = (type, number) => `<slide type="${type}" line-type="solid" number="${number}"/>`;
 /* What a note's in, when that's a triplet or the like: three of its length in the time of two, or of another's, which it says. */
@@ -123,6 +91,7 @@ function accidentals(tune, measures, m) {
     M.ev.forEach((e, i) => list.push({ t: s[i], k, e, held: heldFrom(M.ev[i - 1] || P?.ev.at(-1)) }));
   }
   for (const { e, held } of list.sort((x, y) => x.t - y.t || x.k - y.k)) {
+    if (unpitched(e)) continue;
     for (const q of [...(e.grace || []), ...e.p]) {
       if (e.p.includes(q) && held.has(midi(q))) continue;
       const was = reads.get(q.n) ?? keyAlter(key, q.n);
@@ -141,14 +110,26 @@ const directing = (inside, { where = 'above', offset = 0, voice = '', on = '', s
    when that has only one); alone: it's all the part has; k: which of the part's lines it is; chords:
    with the chord symbols; over: with the words over its staff, by that staff's first line; numbers: and
    where each voice of a round comes in (round.js); below: its fingers go under it; struck: 'rhythm', or
-   'drums' (its part's number then says which is which); look: with what's only for reading it, { names,
+   'drums' (its part's number then says which is which); strums: all of a rhythm's notes are strummed; sticks: they're drawn as sticks; look: with what's only for reading it, { names,
    colors, numerals, blank }, and holes, whose fingerings; drawn: only to be looked at, so without its slides and the marks
    that lines.js draws; turns: where it changes its clef in the middle of a measure (staves.js); by: how many times finer than ours its
    file's time is. Returns (m, { acc, stem, last }) → XML. */
-function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, part, look, holes, drawn, turns, by }) {
+function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, struck, strums, sticks, part, look, holes, drawn, turns, by }) {
   const joined = [], breaks = lineEnds(drawn ? [] : tune.measures.flatMap((M) => M.ev)), on = staff ? `<staff>${staff}</staff>` : '';
-  const color = (q) => { const head = struck === 'drums' ? inKit(q)?.head : '', tint = look.colors && struck !== 'drums' ? ` color="${colorOf(q)}"` : ''; return head || tint ? `<notehead${tint}>${head || 'normal'}</notehead>` : ''; };
-  const place = !struck ? pitchXML : struck === 'rhythm' ? () => struckXML(ONE) : struckXML, which = (q) => (struck === 'drums' ? `<instrument id="P${part}-I${inKit(q)?.key}"/>` : '');
+  /* What a note's head is like, and its color. lines.js draws the parentheses. */
+  const headXML = (e, q) => {
+    const is = struck === 'drums' ? inKit(q)?.head : headIn(e) || (strums ? 'slash' : ''), tint = look.colors && struck !== 'drums' && !strums && !unpitched(e) ? ` color="${colorOf(q)}"` : '';
+    const round = !drawn && e.marks?.includes('parens') ? ' parentheses="yes"' : '';
+    return is || tint || round ? `<notehead${tint}${round}>${is || 'normal'}</notehead>` : '';
+  };
+  /* The event at a place, as it's shown: what's strummed is in the middle of the staff, whatever notes it was. */
+  const seen = (m, i) => {
+    const e = tune.measures[m]?.ev[i];
+    if (struck || !e || !strummed(e)) return e;
+    const n = CLEFS[clefAt(tune.whole || tune, tune.v || 0, m, starts(tune.measures[m])[i])].top - 4;
+    return { ...e, p: [{ n, a: keyAlter(keyAt(tune, m), n) }], fing: null };
+  };
+  const place = !struck ? pitchXML : struck === 'rhythm' ? () => struckXML(sticks ? FOOT : ONE) : struckXML, which = (q) => (struck === 'drums' ? `<instrument id="P${part}-I${inKit(q)?.key}"/>` : '');
   let before = null, slurs = 0, slides = 0, coming = new Map();                // before: the event before this one, in any measure; coming: what slides into the next, by which of its pitches
   const nextSlide = () => 4 * (k % 4) + slides++ % 4 + 1;
   return (m, { acc, stem = '', last }) => {
@@ -157,14 +138,14 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
     const direction = (inside) => directing(inside, { where: 'below', ...(alone ? {} : { voice, on }) });
     const texts = [...numbers.filter((x) => x.m === m).map((x) => ({ t: x.t, text: x.k, as: ' font-weight="bold" enclosure="circle"' })), ...(M.texts || []).filter((x) => (x.v || 0) === over)];
     /* slid: the number of the slide from the last of them, if there's one. */
-    const graceXML = (list = [], slid) => list.map((q, j) => {
+    const graceXML = (e, slid, list = e.grace || []) => list.map((q, j) => {
       const one = list.length < 2, beam = one ? '' : [1, 2].map((l) => `<beam number="${l}">${j ? (j < list.length - 1 ? 'continue' : 'end') : 'begin'}</beam>`).join('');
-      return note(`<grace${one ? ' slash="yes"' : ''}/>${place(q)}${which(q)}`, `<type>${one ? 'eighth' : '16th'}</type>${acc.get(q) || ''}`, beam + (slid && j === list.length - 1 ? `<notations>${slideXML('start', slid)}</notations>` : ''), color(q));
+      return note(`<grace${one ? ' slash="yes"' : ''}/>${place(q)}${which(q)}`, `<type>${one ? 'eighth' : '16th'}</type>${acc.get(q) || ''}`, beam + (slid && j === list.length - 1 ? `<notations>${slideXML('start', slid)}</notations>` : ''), headXML({}, q));
     }).join('');
     let x = '';
-    M.ev.forEach((e, i) => {
-      const held = heldFrom(before), reached = before?.slur, hair = before?.hair;
-      const following = M.ev[i + 1] || (last ? null : tune.measures[m + 1]?.ev[0]);
+    M.ev.forEach((_, i) => {
+      const e = seen(m, i), held = heldFrom(before), reached = before?.slur, hair = before?.hair;
+      const following = i + 1 < M.ev.length ? seen(m, i + 1) : last ? null : seen(m + 1, 0);
       before = e;
       for (const { t, clef, j } of turns.get(m) || []) if (t && t === s[i] && j === k % 2) x += `<attributes>${clefXML(CLEFS[clef], staff)}</attributes>`;
       for (const { t, text, as = '' } of texts) if (t >= s[i] && t < s[i] + e.len) x += directing(`<words${as}>${esc(text)}</words>`, { offset: by * (t - s[i]), on });
@@ -192,15 +173,15 @@ function writer(tune, { voice, staff, alone, k, chords, over, numbers, below, st
       if (led) arriving.set(e.p.length - 1, led);
       const leaving = new Map((e.slide && sliding ? into(e, following) : []).map(([j, to]) => [j, { to, number: nextSlide() }]));
       coming = new Map([...leaving.values()].map(({ to, number }) => [to, number]));
-      const own = (e.marks || []).filter((y) => (drawn ? !OURS.test(y) : y !== 'scoop' || !led));
-      x += graceXML(e.grace, led);
+      const swept = drawn && (strums || strummed(e)), own = (e.marks || []).filter((y) => (drawn ? !OURS.test(y) && !(swept && STROKES[y]) : y !== 'scoop' || !led));
+      x += graceXML(e, led);
       (struck === 'rhythm' ? e.p.slice(-1) : e.p).forEach((q, j) => {
         const id = midi(q), stop = held.has(id), start = !!e.tie && !!following?.p.some((y) => midi(y) === id);
         const finger = !struck && e.fing?.[j] ? `<fingering${below ? ' placement="below"' : ''}>${esc(e.fing[j])}</fingering>` : '';
         const slid = (arriving.has(j) ? slideXML('stop', arriving.get(j)) : '') + (leaving.has(j) ? slideXML('start', leaving.get(j).number) : '');
         const marks = `${stop ? '<tied type="stop"/>' : ''}${start ? '<tied type="start"/>' : ''}${j ? '' : ends + begins + mark}${slid}${marksXML(j ? own.filter((y) => y === 'arpeggiate') : own, finger)}`;
         x += note(`${j ? '<chord/>' : ''}${place(q)}<duration>${long}</duration>${stop ? '<tie type="stop"/>' : ''}${start ? '<tie type="start"/>' : ''}${which(q)}`, type + (acc.get(q) || '') + tup,
-          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : naming(names[i] || [], k % 2) + (holes ? holesXML(holes, e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined, breaks)}`, color(q));
+          `${j ? '' : bm[i].map((b, l) => `<beam number="${l + 1}">${b}</beam>`).join('')}${marks && `<notations>${marks}</notations>`}${j ? '' : (swept ? strokesXML(e, k % 2) : '') + naming(names[i] || [], k % 2) + (holes ? holesXML(holes, unpitched(e) ? undefined : e.p.findLast((y) => !held.has(midi(y))), k % 2) : '') + wordsXML(e, joined, breaks)}`, headXML(e, q));
       });
       x += lull;
     });
@@ -228,11 +209,11 @@ function tabWriter(tune, { voice, staff, tab, lines, at, drawn, says, by }) {
       const mark = groupStarts(e) ? '<tuplet type="start" bracket="no" show-number="none"/>' : e.tup === 'e' ? '<tuplet type="stop"/>' : '';
       const on = (w, q, more = '') => `<technical><string>${w.s + 1}</string><fret>${drawn ? w.k + 100 * Math.max(0, q.n - lines[w.s].n) : lines[w.s].fret(w.k)}</fret>${more}</technical>`;
       const grace = (e.grace || []).map((q) => { const w = at.get(q); return w ? `<note><grace/>${pitchXML(q)}<voice>${voice}</voice><type>eighth</type><stem>none</stem>${tail}<notations>${on(w, q)}</notations></note>` : ''; }).join('');
-      const list = e.p.map((q, i) => ({ q, i, w: at.get(e)[i] })).filter(({ w }) => w && !(drawn && w.held));
+      const list = strummed(e) ? [] : e.p.map((q, i) => ({ q, i, w: at.get(e)[i] })).filter(({ w }) => w && !(drawn && w.held));
       if (!list.length) return `${grace}<note><rest${e.full ? ' measure="yes"' : ''}/><duration>${long}</duration><voice>${voice}</voice>${type}${tail}${mark && `<notations>${mark}</notations>`}</note>`;
       return grace + list.map(({ q, i, w }, j) => {
         const id = midi(q), stop = !drawn && held.has(id), start = !drawn && !!e.tie && !!following?.p.some((y) => midi(y) === id), is = (tag) => (stop ? `<${tag} type="stop"/>` : '') + (start ? `<${tag} type="start"/>` : '');
-        return `<note>${j ? '<chord/>' : ''}${pitchXML(q)}<duration>${long}</duration>${is('tie')}<voice>${voice}</voice>${type}<stem>none</stem>${tail}<notations>${is('tied')}${j ? '' : mark}${joinXML(e, i, true)}${on(w, q, joinXML(e, i, false))}</notations></note>`;
+        return `<note>${j ? '<chord/>' : ''}${pitchXML(q)}<duration>${long}</duration>${is('tie')}<voice>${voice}</voice>${type}<stem>none</stem>${headIn(e) === 'x' ? '<notehead>x</notehead>' : ''}${tail}<notations>${is('tied')}${j ? '' : mark}${joinXML(e, i, true)}${on(w, q, joinXML(e, i, false))}</notations></note>`;
       }).join('');
     }).join('');
   };
@@ -245,8 +226,9 @@ function stringsXML(tab, lines, staff) {
 }
 
 /* What a part sounds like, for other programs (MIDI's tenth channel is only for drums). used: which
-   of a drum set's there are. */
-function played({ sound, level, name: called, tab, holes }, p, used) {
+   of a drum set's there are; hand: who strums, if that's all there is on it. */
+function played({ sound: is, level, name: called, tab, holes }, p, used, hand) {
+  const sound = is === STRUM ? hand : is;
   const drums = HITS[sound] ? [{ id: `P${p + 1}-I1`, ...HITS[sound] }] : used && used.map((x) => ({ id: `P${p + 1}-I${x.key}`, ...x }));
   if (drums) {
     return drums.map(({ id, name, xml }) => `<score-instrument id="${id}"><instrument-name>${name}</instrument-name>${xml ? `<instrument-sound>${xml}</instrument-sound>` : ''}</score-instrument>`).join('')
@@ -296,6 +278,9 @@ const SENDS = { dc: 'dacapo="yes"', ds: 'dalsegno="segno"', fine: 'fine="yes"', 
 const opens = (tune, m, { sec, sign, tempo }) => (sign ? directing(`<${sign}/>`, { sound: `${sign}="${sign}"` }) : '') + (sec ? directing(`<rehearsal>${esc(sec)}</rehearsal>`) : '') + (!m || tempo ? tempoXML(tune, m) : '');
 const closes = (tune, m, { jump, x }, drawn) => (x && !drawn ? directing(`<words>${timesText(x)}</words>`) : '') + (jump ? directing(`<words>${jumpText(tune, m)}</words>`, { sound: SENDS[jump] }) : '');
 
+/* Who else there is to thank. The page writes these itself (print.js). */
+const credits = (tune) => ['lyricist', 'arranger'].map((k) => (tune[k] ? `<creator type="${k}">${esc(tune[k])}</creator>` : '')).join('') + (tune.rights ? `<rights>${esc(tune.rights)}</rights>` : '');
+
 /** The tune as MusicXML text. lines: also says which measures start a line of music, and has the
     names and colors of the notes when the tune shows them, and whose part it is when it's only one's, where
     a page has who wrote the words (for the editor's own view and for printing, lines.js). keepBlank: with the empty measures at the end, which a finished file leaves
@@ -304,13 +289,14 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   const last = keepBlank ? tune.measures.length - 1 : lastUsed(tune), bars = frame(tune, last, lines), look = lines ? tune : {}, by = finer(tune);
   // Staves joined with a brace are one part, as a piano's are, and so are one and its tab.
   const parts = [];
-  for (const s of staves(tune)) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
+  // Sticks are drawn as a rhythm is, but a file has the notes.
+  for (const s of staves(tune).map((x) => (lines && x.sticks ? { ...x, rhythm: true, struck: true } : { ...x, sticks: false }))) if (s.brace) parts.at(-1).push(s); else parts.push([s]);
   const music = parts.map((list, p) => {
     const each = [], many = list.length > 1 || (tabs && list.some((s) => s.tab)), { struck, rhythm } = list[0];
     list.forEach((s, k) => {
-      const { v, two, clef, tab, holes } = s, views = (two ? [v, v + 1] : [v]).map((w) => line(tune, w)), n = each.length, turns = turnsOf(tune, s);
-      each.push({ clef: struck ? { sign: 'percussion' } : CLEFS[clef], turns, views, details: rhythm && '<staff-details><staff-lines>1</staff-lines></staff-details>',
-        write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, numbers: v || j ? [] : entries(tune), below: k > 0, struck: rhythm ? 'rhythm' : struck && 'drums', part: p + 1, look, holes: lines && holes, drawn: !!lines, turns, by })) });
+      const { v, two, clef, tab, holes, sound } = s, views = (two ? [v, v + 1] : [v]).map((w) => line(tune, w)), n = each.length, turns = turnsOf(tune, s);
+      each.push({ clef: struck ? { sign: 'percussion' } : CLEFS[clef], turns, views, details: struck && `<staff-details><staff-lines>${rhythm ? 1 : 5}</staff-lines></staff-details>`,
+        write: views.map((L, j) => writer(L, { voice: n * 4 + j + 1, staff: many ? n + 1 : 0, alone: !many && !two, k: n * 2 + j, chords: !p && !n && !j, over: j ? undefined : v, numbers: v || j ? [] : entries(tune), below: k > 0, struck: rhythm ? 'rhythm' : struck && 'drums', strums: sound === STRUM, sticks: s.sticks, part: p + 1, look, holes: lines && holes, drawn: !!lines, turns, by })) });
       if (!tab || !tabs) return;
       const { lines: on, at } = tabOf(tune, v);
       each.push({ clef: { sign: 'TAB', line: 5 }, views, details: stringsXML(tab, on, n + 2), write: views.map((L, j) => tabWriter(L, { voice: (n + 1) * 4 + j + 1, staff: n + 2, tab, lines: on, at, drawn: !!lines, says: lines && !j && setUp(tab), by })) });
@@ -334,14 +320,16 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
     });
     return out;
   });
-  const used = ({ v, two, sound }) => sound === 'drums' && drumsIn((two ? [v, v + 1] : [v]).flatMap((w) => line(tune, w).measures.slice(0, last + 1).flatMap((M) => M.ev)));
-  const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : s.rhythm ? 'Rhythm' : s.struck ? 'Drums' : 'Melody'))}</part-name>${played(s, p, used(s))}</score-part>`);
-  // What only we have. instruments: what the tab or the fingerings under each staff are for.
-  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', numerals: tune.numerals, shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
+  // Hands and feet are all said, which is how a file says that's what they are (takeDrums).
+  const used = ({ v, two, sound, kit }) => sound === 'drums' && kit ? drumsOn(kit) : sound === 'drums' && drumsIn((two ? [v, v + 1] : [v]).flatMap((w) => line(tune, w).measures.slice(0, last + 1).flatMap((M) => M.ev)));
+  const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : s.sound === STRUM ? 'Strums' : s.rhythm ? 'Rhythm' : s.kit ? 'Body percussion' : s.struck ? 'Drums' : 'Melody'))}</part-name>${played(s, p, used(s), strummer(tune, s.sound))}</score-part>`);
+  // What only we have. instruments: what the tab or the fingerings under each staff are for; sticks: and whether its notes are.
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', numerals: tune.numerals, shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), sticks: staves(tune).map((s) => (s.sticks ? 'yes' : '')).join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
     below: tune.below && esc(tune.below) })
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
     + `<score-partwise version="4.0"><work><work-title>${esc(tune.title)}</work-title></work>`
-    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}${lines && tune.part ? `<creator type="lyricist">${esc(tune.name)}</creator>` : ''}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
+    + `<identification>${tune.composer ? `<creator type="composer">${esc(tune.composer)}</creator>` : ''}${lines && tune.part ? `<creator type="lyricist">${esc(tune.name)}</creator>` : ''}${lines ? '' : credits(tune)}<encoding><software>Notation Station</software></encoding>${own && `<miscellaneous>${own}</miscellaneous>`}</identification>`
+    + (tune.subtitle && !lines ? `<credit page="1"><credit-type>subtitle</credit-type><credit-words justify="center" valign="top">${esc(tune.subtitle)}</credit-words></credit>` : '')
     + `<part-list>${names.join('')}</part-list>${music.map((x, p) => `<part id="P${p + 1}">${x}</part>`).join('')}</score-partwise>`;
 }

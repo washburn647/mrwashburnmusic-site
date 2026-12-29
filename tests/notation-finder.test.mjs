@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { ALSO, seeker } from '../notation/called.js';
 import { newTune } from '../notation/tune.js';
 import { setTab, usual } from '../notation/tab.js';
+import { startFor } from '../notation/starts.js';
 import { pack } from '../notation/link.js';
 import { music, station, kept, settled, type, fill } from './notation-page.mjs';
 
@@ -149,13 +150,13 @@ test('keys, times and the rest are chosen from it; and a number’s a measure, o
 });
 
 test('every tool there is comes first for its own name, and every other name is for one there is', async () => {
-  // Between them these have all the tools: a new tune in the studio, one that can be a round, with chords and a tab, and a rhythm.
+  // Between them these have all the tools: a new tune in the studio, one that can be a round, with chords and a tab, a rhythm, and body percussion.
   const p = await at.fresh({ viewport: { width: 1280, height: 800 } }), tune = newTune({ key: 0, measures: 8 }), names = new Set();
   p.setDefaultTimeout(6000);
   fill(tune, 'C5:48 E5:48 G5:48 E5:48 '.repeat(8).trim());
   tune.measures[0].chords = [{ t: 0, name: 'C' }];
   setTab(tune, 0, usual('guitar', 0, 'major'));
-  for (const its of [null, tune, newTune({ measures: 2, rhythm: true })]) {
+  for (const its of [null, tune, newTune({ measures: 2, rhythm: true }), startFor('body')]) {
     if (its) {
       await p.goto(`${at.mock.base}/notation/#t=${await pack(its)}`);
       await p.click('button:text-is("Edit a copy")');
@@ -189,7 +190,7 @@ test('on an iPad there’s every tool to look through, and a tap does it, with o
   await p.waitForSelector('.ns[data-drawn]');
   for (const name of ['C5', 'D5']) await p.tap(`.ns-piano [aria-label="${name}"], .ns-piano [value="${{ C5: 72, D5: 74 }[name]}"]`);
   await p.tap('[aria-label="Find a tool"]');
-  assert.deepEqual(await p.$$eval('.ns-findin .of', (all) => all.map((x) => x.textContent)), ['Notes', 'Music', 'Measure', 'Staff', 'Tune', 'Transpose', 'Arrange', 'Sound', 'View', 'Marks', 'Form', 'From here', 'What’s selected']);
+  assert.deepEqual(await p.$$eval('.ns-findin .of', (all) => all.map((x) => x.textContent)), ['Notes', 'Music', 'Measure', 'Staff', 'Tune', 'Transpose', 'Arrange', 'Sound', 'View', 'Marks', 'Form', 'From here', 'Credits', 'What’s selected']);
   assert.equal(await p.locator('.ns-findin kbd').count(), 0, 'with no keys, where there’s no keyboard');
   await p.fill(BOX, 'short');
   await p.tap('.ns-findin li:has-text("Staccato")');

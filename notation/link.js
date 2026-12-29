@@ -4,7 +4,7 @@
 
    The text is small, so that a link can be sent in a message or be a QR code: what there is, as
    JSON, deflated and base64url encoded, with a check at the end that tells when a link was cut short.
-     { v: 1, t: title, c: composer, k: key, m: mode, s: '4/4', q: tempo, p: pickup, b: bars, h: chords,
+     { v: 1, t: title, T: subtitle, c: composer, W: who wrote the words, A: who arranged it, C: whose copyright it is, k: key, m: mode, s: '4/4', q: tempo, p: pickup, b: bars, h: chords,
        y: who plays the chords, z: how loud, f: swing, n: what's under the notes (NAMES), d: 1 when
        they're in color, a: sections [[measure, name]],
        o: how many measures go on a line, r: the measures that start a new one,
@@ -20,7 +20,7 @@
          ('banjo.doublec.2': the instrument, its tuning, and the fret a capo's on) or whose fingerings
          are under it ('recorder'), s: strings, b: how many syllables are on each line of the words, in each
          verse where that's been said ('7 6 7 6'),
-         o: 1 when only its rhythm is shown, h: what that's tapped on, u: the clefs it changes to [[measure, ticks, clef]] }] }
+         o: 1 when only its rhythm is shown, h: what that's tapped on, k: 'body' for hands and feet where a drum set would be, d: 1 when its notes are sticks, u: the clefs it changes to [[measure, ticks, clef]] }] }
    b: each measure's own things, between commas: '[' ']' repeats (']x3' one that's played three times), '1' '2'
    endings ('123' one for the first three times), 'c' the second
    half of a split one, '|' a double bar, 'S' 'O' a segno or a coda, 'd' 's' 'f' 't' D.C., D.S., Fine
@@ -41,7 +41,7 @@ import { MOST, staves, staffOf } from './staves.js';
 import { MOST_ASK } from './task.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { HOLES } from './holes.js';
-import { SOUNDS, HITS, LEVEL, inKit } from './sounds.js';
+import { SOUNDS, HITS, LEVEL, STRUM, inKit, drumsOn } from './sounds.js';
 import { PLAYERS } from './backing.js';
 import { sayShapes, readShapes } from './chords.js';
 import { NUMERALS } from './numbers.js';
@@ -50,8 +50,8 @@ import { inflateRaw, deflateRaw } from '../lesson/inflate.js';
 
 const VALUE = 'whqest', HEADS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;/|?$', BENT = { '!': -2, '-': -1, '=': 0, '+': 1, '*': 2 };
 /* What an event carries, by its character in r: a dynamic or a mark has the one in its place here. */
-const LOUD = 'jabcdgiklmnop', MARKED = '0123456789uvxyzABCDFGI', CARRY = {
-  '-': ['tie', true], '~': ['slur', true], '^': ['slur', 's'], '/': ['slide', true], '<': ['hair', '<'], '>': ['hair', '>'],
+const LOUD = 'jabcdgiklmnop', MARKED = '0123456789uvxyzABCDFGIJKLM', CARRY = {
+  '-': ['tie', true], ';': ['beam', 'join'], ':': ['beam', 'part'], '~': ['slur', true], '^': ['slur', 's'], '/': ['slide', true], '<': ['hair', '<'], '>': ['hair', '>'],
   ...Object.fromEntries(DYNAMICS.map((d, k) => [LOUD[k], ['dyn', d]])), ...Object.fromEntries(Object.keys(MARKS).map((x, k) => [MARKED[k], ['marks', x]])),
 };
 /* A sign or a jump, by its character in b. */
@@ -84,7 +84,7 @@ export function toText(tune, task) {
     const about = v ? tune.lines[v - 1] : tune, ev = measures.flatMap((M) => evOf(M, v)), sung = ev.filter((e) => !isRest(e));
     const verses = Math.max(0, ...sung.map((e) => e.ly?.length || 0));
     return some({
-      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit, u: at((M) => (M.clefs || []).filter((x) => (x.v || 0) === v).map(({ t, clef }) => [t, clef])),
+      c: about.clef, n: about.name, j: v && about.brace ? 1 : undefined, v: v ? about.voice : undefined, i: about.sound, g: about.level, o: about.rhythm && 1, h: about.hit, k: about.kit, d: about.sticks && 1, u: at((M) => (M.clefs || []).filter((x) => (x.v || 0) === v).map(({ t, clef }) => [t, clef])),
       r: ev.map((e) => `${groupStarts(e) ? `(${e.tup === 's' ? '' : e.tup}` : ''}${e.full ? 'f' : e.dots ? VALUE[VALUES.indexOf(e.d)].toUpperCase() : VALUE[VALUES.indexOf(e.d)]}${carries(e)}${e.tup === 'e' ? ')' : ''}`).join(''),
       p: measures.map((M, m) => { const say = head(keyAt(tune, m)); return evOf(M, v).map((e) => (e.full ? '' : isRest(e) ? '_' : `${e.grace ? `{${e.grace.map(say).join('')}}` : ''}${e.p.map(say).join('&')}`)).join(''); }).join(''),
       w: verses ? Array.from({ length: verses }, (_, k) => sung.map((e) => (e.ly?.[k] ? e.ly[k].t.replace(/[\\ _-]/g, '\\$&') + (e.ly[k].to || ' ') : ' ')).join('').trimEnd()) : undefined,
@@ -97,7 +97,7 @@ export function toText(tune, task) {
   const lined = measures.flatMap((M, m) => (M.nl ? m : []));
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
-    v: 1, t: tune.title, c: tune.composer, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, N: tune.numerals, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below, j: tune.round && [tune.round.n, tune.round.by, tune.round.times],
+    v: 1, t: tune.title, T: tune.subtitle, c: tune.composer, W: tune.lyricist, A: tune.arranger, C: tune.rights, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, N: tune.numerals, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below, j: tune.round && [tune.round.n, tune.round.by, tune.round.times],
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.x ? `x${M.x}` : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
@@ -194,7 +194,7 @@ function eventsOf(rhythm, pitches) {
 const FIGURES = /^(?:[whqes]\.?|\([whqes]{3}\))+(?: (?:[whqes]\.?|\([whqes]{3}\))+){0,39}$/i, NOTES = new RegExp(`^(?:${NOTE}){1,99}$`);
 function taskFrom(e, tune) {
   const v = whole(e?.v ?? 0, 0, count(tune) - 1), on = line(tune, v), all = e.n === undefined ? [] : NOTES.test(e.n) ? headsIn(e.n, tune.key) : no();
-  if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x) : within(on, x.n)))) no();
+  if (headOf(tune, v) !== v || !FIGURES.test(string(e.w)) || !all.every((x) => (onDrums(on) ? inKit(x, drumsOn(on.kit)) : within(on, x.n)))) no();
   const notes = all.filter((x, k) => all.findIndex((y) => y.n === x.n && y.a === x.a) === k).sort((x, y) => midi(x) - midi(y));
   const task = some({ v: v || undefined, with: e.w, notes: notes.length ? notes : undefined, size: e.m === 1 ? undefined : tune.measures.length, ask: prose(e.a, MOST_ASK) });
   if (e.h === undefined) return some({ ...task, keep: e.k === undefined ? undefined : named(e.k, KEEP) && KEEP[e.k] });
@@ -217,20 +217,21 @@ export function fromText(text) {
   if (x?.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: signature(x.s), tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
-  Object.assign(tune, some({ chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, numerals: known(x.N, NUMERALS), shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: prose(x.w, MOST_BELOW), round: Array.isArray(x.j) ? roundFrom(x.j) : undefined }));
+  Object.assign(tune, some({ subtitle: words(x.T, 200), lyricist: words(x.W, 200), arranger: words(x.A, 200), rights: words(x.C, 200), chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, numerals: known(x.N, NUMERALS), shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: prose(x.w, MOST_BELOW), round: Array.isArray(x.j) ? roundFrom(x.j) : undefined }));
   const bars = pieces(x.b), M = tune.measures;
   const changes = listed(x.u, (c) => some({ time: c?.s === undefined ? undefined : signature(c.s), key: c?.k === undefined ? undefined : whole(c.k, -7, 7), mode: c?.k === undefined ? undefined : named(c.m, MODES, 'major'), tempo: c?.q === undefined ? undefined : whole(c.q, 20, 300) }));
   x.l.forEach((l, v) => {
     const second = l?.v === 2;
     if (!l || (second && (!v || x.l[v - 1].v === 2))) no();
-    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, holes: known(l.t, HOLES), rhythm: l.o === 1, hit: known(l.h, HITS) });
+    const about = second ? { voice: 2 } : some({ clef: named(l.c, CLEFS), name: words(l.n, 60), brace: !!l.j && v > 0, sound: known(l.i, SOUNDS), level: loud(l.g), tab: (l.t !== undefined && readTab(string(l.t))) || undefined, holes: known(l.t, HOLES), rhythm: l.o === 1, hit: l.h === STRUM ? l.h : known(l.h, HITS), kit: l.k === undefined || l.k === 'body' ? l.k : no(), sticks: l.d === 1 });
     if (v) (tune.lines ||= []).push(about); else Object.assign(tune, about);
     const line = eventsOf(string(l.r), string(l.p)), next = (m) => line.bar(cap(tune, m), keyAt(tune, m));
     if (v) M.forEach((bar, m) => (bar.lines ||= []).push(next(m)));
     else while (!line.done()) { if (M.push({ ...barFrom(bars[M.length] || ''), ...changes.get(M.length) }) > MOST_BARS) no(); M.at(-1).ev = next(M.length - 1); }
     if (!line.over()) no();
     // A drum set has only what's in it.
-    if ((v ? tune.lines[headOf(tune, v) - 1] || tune : tune).clef === 'drums' && !line.sung.every((e) => [...e.p, ...(e.grace || [])].every(inKit))) no();
+    const { clef, kit } = (v && tune.lines[headOf(tune, v) - 1]) || tune;
+    if (clef === 'drums' ? !line.sung.every((e) => [...e.p, ...(e.grace || [])].every((x) => inKit(x, drumsOn(kit)))) : kit) no();
     if (l.w !== undefined && (!Array.isArray(l.w) || l.w.length > 8)) no();
     l.w?.forEach((verse, k) => {
       const list = [...string(verse).matchAll(/((?:\\.|[^\\ _-])*)([ _-]|$)/g)];

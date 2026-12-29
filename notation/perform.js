@@ -1,11 +1,12 @@
 /* What a tune sounds like: when each note starts, how long and how loud it is, with the repeats
    taken and the marks played, every line of music and the chords together. Pure, like tune.js. */
-import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, moments, evOf, count, phase, beatOf, compound, group, drumAt, chordOn, into } from './tune.js';
+import { Q, lastUsed, midi, isRest, keyAlter, keyAt, timeAt, pace, before, starts, moments, evOf, count, phase, beatOf, compound, group, drumAt, chordOn, into, unpitched } from './tune.js';
 import { order } from './form.js';
 import { staves } from './staves.js';
-import { flows } from './sounds.js';
-import { strums } from './backing.js';
+import { flows, STRUM } from './sounds.js';
+import { strums, strummer, strummedIn, strumAt, hands } from './backing.js';
 import { together } from './round.js';
+import { easing, eased, paceIn } from './easing.js';
 
 const LOUD = { ppp: 0.33, pp: 0.45, p: 0.6, mp: 0.8, mf: 1, f: 1.3, ff: 1.6, fff: 1.9, fp: 0.6, sfp: 0.6 };
 const SWELL = 1.4;                          // how much a hairpin changes when no dynamic says
@@ -57,6 +58,15 @@ const SCOOP = 8;                             // a slide up into a note, in ticks
 const SHORT = { staccato: 0.5, staccatissimo: 0.3, 'detached-legato': 0.8 };
 /* In seconds: from one note of a rolled chord to the next, from one stroke of a roll to the next, and a breath. */
 const ROLL = 0.045, SHAKE = 1 / 13, BREATH = 0.3;
+/* How loud a note in parentheses is; how long a strum that's muted is, in seconds; and what claps or says one with no pitch. */
+const GHOST = 0.5, THUD = 0.045, claps = (e) => (e.ly?.some(Boolean) ? 'claves' : 'clap');
+/** What plays a note on line v when that isn't who plays its staff, for the note by itself: { by (its sound), and for a strum
+    what strumAt() says }, or null. On a staff of strums that's what a rest's place would have, too. */
+export function playedBy(tune, v, { m, i }) {
+  const { sound } = staves(tune).findLast((s) => s.v <= v), by = strummer(tune, sound), ev = evOf(tune.measures[m], v), all = sound === STRUM;
+  const hand = hands(tune, m, v, by, all)[i] || (all && strumAt(tune, by, m, starts({ ev })[i]));
+  return hand ? { by, ...hand } : unpitched(ev[i]) && sound !== 'clap' ? { by: claps(ev[i]) } : null;
+}
 /* How long a slide takes at the end of a note, in ticks: quicker to somewhere near. */
 const glide = (long, by) => Math.min(long / 2, 10 + 2 * Math.abs(by));
 /* The notes a piano goes through on its way from one to another: those of the key, or else the one next to where it's going. */
@@ -72,9 +82,9 @@ export const SWING = [1 / 2, 3 / 5, 2 / 3];
 /* Where a measure's times fall as it's played: ticks → ticks at the tune's first tempo, from 0 at its
    start. Eighths swing, if the tune does, but not in a triplet (from a to b), and its fermatas are
    held, for everyone, who all wait a beat after a caesura: ends() is when something stops, before that.
-   list: each line's events. */
+   list: each line's events; ease: where it slows down or speeds up in it (easing.js). */
 const HELD = 0.75;
-function timing(tune, m, list) {
+function timing(tune, m, list, ease) {
   const ph = phase(tune, m), first = timeAt(tune, m)[1] > 4 ? 1 / 2 : SWING[tune.swing || 0], rate = pace(tune) / pace(tune, m), held = [], waits = new Set();
   const swung = (t) => { const beat = Math.floor(t / Q), f = t / Q - beat; return Q * (beat + (f < 0.5 ? 2 * f * first : 2 * f * (1 - first) + 2 * first - 1)); };
   for (const ev of list) {
@@ -87,13 +97,14 @@ function timing(tune, m, list) {
     let more = 0, to = 0;
     for (const [x, y] of held) { more += Math.max(0, Math.min(t, y) - Math.max(x, to)); to = Math.max(to, y); }
     const from = swung(ph + a), wait = [...waits].filter((x) => x < t + still).length;
-    return rate * (from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph) + HELD * more + Q * wait);
+    return rate * (eased(ease, from + (a === b ? 0 : (swung(ph + b) - from) * (t - a) / (b - a)) - swung(ph)) + HELD * more + Q * wait);
   };
   return Object.assign((t, a = t, b = t) => at(t, a, b, 1), { ends: (t, a = t, b = t) => at(t, a, b, -1) });
 }
-/** A tune with nothing in it that players stop or wait for: only as long as it's written. */
+/** A tune with nothing in it that players stop, wait or slow down for: only as long as it's written. */
 export function steady(tune) {
   const out = structuredClone(tune);
+  for (const M of out.measures) if (M.texts) M.texts = M.texts.filter((x) => !paceIn(x.text));
   for (const M of out.measures) for (const e of [M.ev, ...(M.lines || [])].flat()) if (e.marks) e.marks = e.marks.filter((x) => x !== 'fermata' && x !== 'caesura');
   return out;
 }
@@ -121,7 +132,8 @@ function within(all, [a, b], from) {
     slide is a run of quick notes. One that gets louder or softer while it's held has swell, [[t from its start, how many
     times as loud as it began]]. The chords' notes have late,
     how many seconds after t they are, instead of a line; and an open hi-hat's has ring, how long till
-    the hi-hat's played again. All of it's a round, if the tune is (round.js). */
+    the hi-hat's played again. One that isn't played by who plays its staff has by, the sound (sounds.js): a clap, or a
+    strum's strings, which are late too, and dead when they're muted. All of it's a round, if the tune is (round.js). */
 export function performance(tune, from = 0, only = null, bars = null) {
   if (typeof from === 'object') return tune.round && !bars ? performance(tune, from.m) : some(tune, from, bars || []);
   if (!tune.round || only || bars) return once(tune, from, only, bars);
@@ -140,8 +152,8 @@ function some(tune, from, [, to, stop]) {
 /* The tune by itself; played: when each of its measures starts, [{ m, t }]. more: there's more after it, so the
    last chord isn't left to ring. */
 function once(tune, from = 0, only = null, bars = null, more = false) {
-  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), notes = [], steps = [], chords = [], beats = [], played = [];
-  const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v);
+  const whole = tune.whole || tune, first = tune.v || 0, all = order(whole).filter((m) => m <= lastUsed(whole)), loud = balance(whole), eases = easing(whole), notes = [], steps = [], chords = [], beats = [], played = [];
+  const lines = only ? [first] : Array.from({ length: count(whole) }, (_, v) => v), begins = [], parts = staves(whole), staffAt = (v) => parts.findLast((s) => s.v <= v), written = strummedIn(whole);
   whole.measures.reduce((t, M, m) => { begins[m] = t; return t + M.ev.reduce((s, e) => s + e.len, 0); }, 0);
   const secs = (s) => s * pace(whole) / 60, began = new Map();       // began: how loud each that's held started
   let t = 0, held = new Map(), joined = new Map(), was = -1;     // by line: what's held from the note before, and which pitches of this one it slides or slurs into
@@ -150,7 +162,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
     if (m !== was + 1) { held = new Map(); joined = new Map(); }       // a tie doesn't follow a repeat back
     was = m;
     played.push({ m, t: t / Q });
-    const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v))), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
+    const M = whole.measures[m], when = timing(whole, m, lines.map((v) => evOf(M, v)), eases[m]), times = new Map(), size = M.ev.reduce((s, e) => s + e.len, 0);
     // Only what's selected: from where that starts, to where it ends.
     let a = 0, b = size;
     if (only) {
@@ -159,8 +171,10 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
       if (m === only[1].m) b = s[only[1].i] + ev[only[1].i].len;
     }
     for (const v of lines) {
-      const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v }) && notes.at(-1);
+      let by = null;                       // what plays this one, when it isn't who plays the staff
+      const sound = (at, dur, gate, vol, key, i) => notes.push({ t: at / Q, dur: dur / Q, gate, vol, midi: key, m, i, v, ...(by && { by }) }) && notes.at(-1);
       const ev = evOf(M, v), on = starts({ ev }), real = [...moments({ ev }), size], { rhythm, struck, sound: is } = staffAt(v), flow = flows(is);
+      const guitar = strummer(whole, is), hand = hands(whole, m, v, guitar, is === STRUM);
       /* The end of a note (h, of pitch x) slides on to y, the next one; on a piano and the like, through the notes between. */
       const slideOn = (h, x, y, i) => {
         const by = midi(y) - h.midi, len = glide(h.dur * Q, by) / Q, end = h.t + h.dur;
@@ -185,14 +199,27 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
         const has = (k) => !!e.marks?.includes(k), short = Object.keys(SHORT).find(has), breath = has('breath-mark') && Math.min(secs(BREATH), long / 3) / Q;
         const gate = (h) => (breath ? 1 - breath / h.dur : e.slide && onto.length ? 1 : SHORT[short] || (e.slur ? 1 : 0.96));
         // How loud: at a time in it, and as it's struck.
-        const loudAt = (x) => loud[v](begins[m] + x), hit = STRUCK[e.dyn] || 1, vol = loudAt(start) * hit * (e.marks || []).reduce((x, k) => x * (STRONG[k] || 1), 1);
+        const loudAt = (x) => loud[v](begins[m] + x), hit = STRUCK[e.dyn] || 1, vol = loudAt(start) * hit * (e.marks || []).reduce((x, k) => x * (STRONG[k] || 1), has('parens') ? GHOST : 1);
         const roll = has('arpeggiate') && Math.min(secs(ROLL), long / 2 / e.p.length), strokes = Number(e.marks?.find((k) => k.startsWith('tremolo'))?.at(-1)) || 0;
+        by = hand[i] ? guitar : unpitched(e) && is !== 'clap' ? claps(e) : null;
+        if (hand[i]) {
+          const { keys, vol: each, apart, dead } = hand[i], slow = has('arpeggiate') ? ROLL : apart;
+          const strum = (at, dur, list, vol) => list.map((key, k) => Object.assign(sound(at, dur, dead ? Math.min(1, secs(THUD) / dur) : SHORT[short] || 1, vol * each, key, i), { late: k * slow }, dead && { dead }));
+          // One that's tied rings on; and a roll goes down and up as fast as it says.
+          const many = strokes && Math.max(2, Math.round(long / Math.max(strokes > 2 ? 0 : Q / 2 ** strokes / Math.max(1, Q / e.d), secs(SHAKE))));
+          if (many) for (let j = 0; j < many; j++) strum(at + j * long / many, long / many, j % 2 ? [...keys].reverse() : keys, j ? 0.85 * vol : vol);
+          else if (tied.size) for (const h of tied.values()) h.dur += long / Q;
+          held.set(v, !e.tie || many ? now : tied.size ? tied : new Map(strum(at, long, keys, vol).map((h) => [h.midi, h])));
+          if (!e.tie && !many && !tied.size) strum(at, long, keys, vol);
+          joined.set(v, []);
+          return;
+        }
         // Grace notes take their time from the note they lead to.
         const graces = isRest(e) ? [] : e.grace?.map(midi) || (scoop && !flow ? [midi(e.p.at(-1)) - 1] : []), quick = Math.min(6, long / 2 / graces.length), lead = graces.length && quick * graces.length;
         const grace = graces.map((key, k) => sound(at + k * quick, quick, 1, vol * 0.85, key, i)).at(-1);
         const turn = e.marks?.find((k) => /^trill|mordent$|turn$/.test(k));
-        // A rhythm is tapped once, however many notes are there.
-        (rhythm ? e.p.slice(-1) : e.p).forEach((x, k, p) => {
+        // A rhythm is tapped once, however many notes are there; and so's a clap.
+        (rhythm || by ? e.p.slice(-1) : e.p).forEach((x, k, p) => {
           const from = at + lead + k * roll, all = at + long - from;
           let h = tied.get(midi(x));
           if (strokes) {
@@ -229,7 +256,7 @@ function once(tune, from = 0, only = null, bars = null, more = false) {
       const is = chordOn(whole, m);
       for (const c of [...(is ? [{ t: 0, name: is }] : []), ...M.chords.filter((x) => x.t)]) chords.push({ t: (t + when(c.t)) / Q, name: c.name });
       const sung = nth === list.length - 1 && !bars && !more ? M.ev.findLastIndex((e) => !isRest(e)) : -1;
-      for (const { t: at, len, midi: key, vol, late } of strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when.ends(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
+      for (const { t: at, len, midi: key, vol, late } of written.has(m) ? [] : strums(whole, m, sung < 0 ? null : starts(M)[sung])) notes.push({ t: (t + when(at)) / Q, dur: (when.ends(at + len) - when(at)) / Q, gate: 1, vol, midi: key, m, late });
     }
     const beat = pulse(whole, m), ph = phase(whole, m);
     for (let k = Math.ceil((ph + a) / beat) * beat; k < ph + b; k += beat) beats.push({ t: (t + when(k - ph) - when(a)) / Q, strong: k === 0 });

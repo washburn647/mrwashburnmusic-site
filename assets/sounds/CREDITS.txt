@@ -77,7 +77,12 @@ Mountain dulcimer (mountain-dulcimer/): Mountain Dulcimer soundfont by Jeff Rocc
   https://musical-artifacts.com; its author's own page at https://www.polyphone.io calls it public
   domain). Trimmed, retuned where measured off, converted to mono.
 
-Hammered dulcimer (hammered-dulcimer/): from the Fluid R3 GM soundfont by Frank Wen,
+Finger snap (hits/snap.mp3): by SoundCollectah, https://freesound.org/people/SoundCollectah/sounds/109400/,
+  from Debian's sonic-pi-samples package. Licence: CC0 1.0 (public domain). Trimmed.
+
+Hammered dulcimer (hammered-dulcimer/), hand clap, thigh pat and foot stamp (hits/clap.mp3,
+  hits/pat.mp3, hits/stamp.mp3; the pat and the stamp are its clap, slowed, with VSCO 2's bongo, bass
+  drum and log drum, as above): from the Fluid R3 GM soundfont by Frank Wen,
   https://packages.debian.org/fluid-soundfont-gm. Trimmed and converted to mono. MIT License:
   Copyright (c) 2000-2002, 2008 Frank Wen. Copyright (c) 2008 Toby Smithe.
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

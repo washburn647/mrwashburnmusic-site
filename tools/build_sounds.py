@@ -1,6 +1,6 @@
 """Build the shared instrument samples in assets/sounds/ from the source libraries.
 
-  python tools/build_sounds.py VSCO_DIR PIANO_DIR [DRUMS_DIR] [--guitar DIR] [--banjo DIR] [--ebass SF2] [--freepats DIR] [--sax DIR] [--cello DIR] [--vcsl DIR] [--fluid SF2] [--dulcimer DIR] [--piano-layers V=DIR,...] [--layers] [--only NAME,NAME]
+  python tools/build_sounds.py VSCO_DIR PIANO_DIR [DRUMS_DIR] [--guitar DIR] [--banjo DIR] [--ebass SF2] [--freepats DIR] [--sax DIR] [--cello DIR] [--vcsl DIR] [--fluid SF2] [--snap FLAC] [--dulcimer DIR] [--piano-layers V=DIR,...] [--layers] [--only NAME,NAME]
 
 VSCO_DIR   a clone of https://github.com/sgossner/VSCO-2-CE (CC0)
 PIANO_DIR  the audio/ folder of the npm package @audio-samples/piano-mp3-velocity10
@@ -28,7 +28,9 @@ DRUMS_DIR  salamanderDrumkit.tar.bz2 unpacked, from https://archive.org/details/
 --vcsl     a clone of https://github.com/sgossner/VCSL (Versilian Community Sample Library, CC0):
            the harpsichord, its lute stop and the harmonica
 --fluid    FluidR3_GM.sf2, from Debian's fluid-soundfont-gm package (Fluid R3 by Frank Wen, MIT):
-           the hammered dulcimer
+           the hammered dulcimer; and the claps in BODY
+--snap     perc_snap.flac, from Debian's sonic-pi-samples package (a finger snap by SoundCollectah,
+           https://freesound.org/people/SoundCollectah/sounds/109400/, CC0): snap in BODY
 --dulcimer a folder of the mountain dulcimer's notes, A3.mp3, Gb4.mp3 and so on: Jeff Rocchio's
            Mountain Dulcimer soundfont (public domain on
            https://www.polyphone.io/en/soundfonts/plucked-strings/455-mountain-dulcimer-experimental),
@@ -189,6 +191,17 @@ KIT = {
     'kit-splash': ('Splash', 'OH/splash1_OH_F_1.wav', 2),
 }
 
+# Body percussion: name -> label, seconds kept, and what it's made of: [(source, how fast it's played,
+# what's above it that's left out in Hz, how loud, how quickly it dies away in seconds)]. A source is a
+# recording in Fluid R3, the snap, or a hit that's been built already. A thigh is a duller clap with a
+# hollow under it, and a foot is a drum, a wooden floor and the slap of a shoe.
+BODY = {
+    'snap': ('Finger snap', 0.3, [('snap', 1, None, 1, None)]),
+    'clap': ('Hand clap', 0.35, [('Clap(L)', 1, None, 1, None)]),
+    'pat': ('Thigh pat', 0.3, [('Clap(L)', 0.62, 1000, 1, 0.06), ('bongo-low', 0.8, 450, 0.55, 0.05)]),
+    'stamp': ('Foot stamp', 0.45, [('bass-drum', 1.25, None, 1, 0.09), ('log-drum-low', 0.8, 900, 0.7, 0.06), ('Clap(L)', 0.5, 1500, 0.28, None)]),
+}
+
 # The museum's extra dynamic levels (--layers). Softest first; vel is the top of the touch
 # strength, 0 to 1, that each level plays up to. 'main' is the instrument's usual samples above,
 # which every other page plays. A level only changes the sound's colour and some of its loudness:
@@ -317,6 +330,18 @@ def fluid_dulcimer(path, out):
             w.setframerate(rate)
             w.writeframes(full.astype('<i2').tobytes())
     return out
+
+
+def fluid_sample(path, name):
+    """One recording in the Fluid R3 soundfont, by its name there."""
+    import struct
+    b = open(path, 'rb').read()
+    data = b.index(b'smpl', b.index(b'sdta')) + 8
+    o = b.index(b'shdr', b.index(b'pdta')) + 8
+    while b[o:o + 20].split(b'\0')[0].decode('latin1') != name:
+        o += 46
+    start, end = struct.unpack('<II', b[o + 20:o + 28])
+    return np.frombuffer(b[data + 2 * start:data + 2 * end], '<i2').astype(np.float64) / 32768
 
 
 def decode(path):
@@ -493,6 +518,26 @@ def build_hit(name, spec, src, source='vsco'):
     return entry
 
 
+def build_body(name, spec, src):
+    label, seconds, parts = spec
+    out = np.zeros(int(seconds * SR))
+    for what, rate, top, vol, falls in parts:
+        x = src['snap'] if what == 'snap' else src['claps'] if what.startswith('Clap') else decode(os.path.join(OUT, f'hits/{what}.mp3'))
+        x = trim(x, None)
+        x = np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
+        if top:
+            f = np.fft.rfftfreq(2 * len(x), 1 / SR)
+            x = np.fft.irfft(np.fft.rfft(x, 2 * len(x)) / np.sqrt(1 + (f / top) ** 4))[:len(x)]
+        if falls:
+            x = x * np.exp(-np.arange(len(x)) / SR / falls)
+        x = x[:len(out)]
+        out[:len(x)] += vol * x / np.max(np.abs(x))
+    out = trim(out, seconds)
+    rel = f'hits/{name}.mp3'
+    encode(out * 0.89 / np.max(np.abs(out)), os.path.join(OUT, rel))
+    return {'label': label, 'kind': 'hit', 'file': rel, 'credit': 'snap' if name == 'snap' else 'fluid'}
+
+
 def loudness(x):
     """RMS of the first part of a sound, where its loudness is heard."""
     return float(np.sqrt(np.mean(x[:int(0.3 * SR)] ** 2))) or 1e-9
@@ -576,7 +621,7 @@ def main():
     with_layers = layers_only or '--layers' in argv
     if '--layers' in argv:
         argv.remove('--layers')
-    for flag in ('--only', '--guitar', '--banjo', '--ebass', '--freepats', '--sax', '--cello', '--vcsl', '--fluid', '--dulcimer', '--piano-layers'):
+    for flag in ('--only', '--guitar', '--banjo', '--ebass', '--freepats', '--sax', '--cello', '--vcsl', '--fluid', '--snap', '--dulcimer', '--piano-layers'):
         if flag in argv:
             i = argv.index(flag)
             opts[flag] = argv[i + 1]
@@ -594,6 +639,11 @@ def main():
     if opts.get('--fluid'):
         import tempfile
         src['fluid'] = fluid_dulcimer(opts['--fluid'], tempfile.mkdtemp())
+        src['claps'] = fluid_sample(opts['--fluid'], 'Clap(L)')
+    if opts.get('--snap'):
+        # Not the fingers rubbing before it.
+        x = decode(opts['--snap'])
+        src['snap'] = x[np.argmax(np.abs(x)) - int(0.002 * SR):]
     index_path = os.path.join(OUT, 'index.json')
     index = json.load(open(index_path)) if os.path.exists(index_path) else {}
     instruments = index.get('instruments', {})
@@ -608,6 +658,9 @@ def main():
     for name, spec in ({} if layers_only else HITS).items():
         if not only or name in only:
             instruments[name] = build_hit(name, spec, src)
+    for name, spec in ({} if layers_only else BODY).items():
+        if ('snap' if name == 'snap' else 'claps') in src and (not only or name in only):
+            instruments[name] = build_body(name, spec, src)
     if src['drums'] and not layers_only:
         for name, spec in KIT.items():
             if not only or name in only:
@@ -633,6 +686,7 @@ def main():
         'karoryfer-cello': 'Karoryfer x bigcat cello by Karoryfer Samples and bigcat instruments, played by Kamila Borowiak, CC0',
         'vcsl': 'Versilian Community Sample Library by Versilian Studios (Sam Gossner), CC0',
         'fluid': 'Fluid R3 GM soundfont by Frank Wen, MIT licence',
+        'snap': 'Finger snap by SoundCollectah (freesound.org/s/109400), CC0',
         'rocchio-dulcimer': 'Mountain Dulcimer by Jeff Rocchio, public domain (CC BY 3.0 where it is mirrored)',
     }
     with open(index_path, 'w') as f:

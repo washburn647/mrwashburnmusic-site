@@ -2,7 +2,7 @@
    as Roman numerals, small for a minor chord (I ii V⁷), or as numbers, as they're called at a jam (1 2m 5⁷). A tune keeps which:
    numerals: 'roman' or 'numbers'. A step is counted up the major scale, so a mixolydian tune's next to last is ♭VII; but the numerals
    of a minor key go by its own scale, as they're taught: i iv V VI VII. Pure, like tune.js. */
-import { KINDS, MODES, chordOf, keyAt, modeAt, pcOf, spell } from './tune.js';
+import { KINDS, MODES, NONE, chordOf, keyAt, modeAt, pcOf, spell } from './tune.js';
 
 /** The ways there are besides their names, as View has them. */
 export const NUMERALS = { roman: 'I IV V', numbers: '1 4 5' };
@@ -49,6 +49,7 @@ function tail(kind, roman) {
 
 /** A chord by its step in a key (as key and mode have it), as one of NUMERALS. What's under a slash is a step too: G/B in G is I/3. */
 export function numbered(name, key, mode, as) {
+  if (name === NONE) return name;
   const { root, kind, bass } = chordOf(name), home = key + MODES[mode], roman = as === 'roman', is = third(kind);
   const { n, off } = plain(root, home, scaleOf(mode, roman, kind), is === 'dim'), low = bass && plain(bass, home, scaleOf(mode, roman), true);
   const step = roman ? (is === 'minor' || is === 'dim' ? ROMAN[n].toLowerCase() : ROMAN[n]) : n + 1;

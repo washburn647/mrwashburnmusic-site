@@ -30,7 +30,7 @@ export function activity(tune, v, keep) {
   const ask = h('textarea', { rows: 3, placeholder: 'What to do', 'aria-label': 'What to do', maxLength: MOST_ASK, value: task.ask || '', oninput: () => set(() => { task.ask = ask.value.trim(); }) });
   const staffS = pick('Which staff', (to) => { if (task.hear) { start(task.hear, Number(to)); return; } const was = named(); task.v = Number(to); choose(was); });
   const notesS = pick('Notes', (to) => choose(to)), keys = h('div', { class: 'ns-few' }), piano = somePiano((at) => set(() => flip((task.notes || []).find((x) => midi(x) === at) || { ...spell(at, keyAt(tune), modeAt(tune)) })));
-  const { el: kit } = pads(), rhythms = someRhythms((to) => set(() => { task.with = to; }));
+  const hits = pads(), { el: kit } = hits, rhythms = someRhythms((to) => set(() => { task.with = to; }));
   kit.addEventListener('click', (e) => { const at = e.target.closest('button')?.value; if (at) { const [n, a] = at.split('.').map(Number); set(() => flip({ n, a })); } });
   const keepS = pick('What’s written', (to) => { task.keep = to; }), sizeS = pick('Measures', (to) => { task.size = Number(to); });
   const givenB = h('div', { class: 'ns-given', role: 'group', 'aria-label': 'Measures to show them' });
@@ -50,16 +50,17 @@ export function activity(tune, v, keep) {
   /* ---- Showing it ---- */
 
   function show() {
-    const { hear } = task, rhythm = staff().rhythm || hear === 'rhythm', has = notesIn(tune, task.v || 0), drums = onDrums(own()), ears = hears(tune, task.v || 0);
+    const { hear } = task, rhythm = staff().rhythm || hear === 'rhythm', has = notesIn(tune, task.v || 0), drums = onDrums(own()), ears = hears(tune, task.v || 0), one = staff().kit ? 'sound' : 'drum';
     // What the tune they hear takes is always there.
     const must = hear ? needs(tune, task) : { with: [], notes: [], given: new Set() };
     doesS.show([['', DOES['']], ...ears.map((k) => [k, DOES[k]])], hear || '');
     doesS.el.hidden = !ears.length;
     staffS.show(all.map((s, k) => [String(s.v), s.name || `Staff ${k + 1}`]), String(task.v || 0));
     staffS.el.hidden = all.length < 2;
-    notesS.show([['', drums ? 'Any drum' : 'Any note'], ...(has.length ? [['mine', drums ? 'This tune’s drums' : 'This tune’s notes']] : []), ...(drums ? [] : Object.keys(SETS).map((k) => [k, k])), ['these', drums ? 'These drums' : 'These notes']], named());
+    notesS.show([['', drums ? `Any ${one}` : 'Any note'], ...(has.length ? [['mine', drums ? `This tune’s ${one}s` : 'This tune’s notes']] : []), ...(drums ? [] : Object.keys(SETS).map((k) => [k, k])), ['these', drums ? `These ${one}s` : 'These notes']], named());
     notesS.el.hidden = keys.hidden = rhythm;
     // The piano, or the drums, only where the other was: so a key keeps the focus.
+    if (drums) hits.fit(staff().kit);
     if (!keys.contains(drums ? kit : piano.el)) keys.replaceChildren(drums ? kit : piano.el);
     const notes = task.notes || [], stay = task.notes ? must.notes : [];
     if (!drums) piano.show(notes, own().clef, stay);

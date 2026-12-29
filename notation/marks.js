@@ -1,12 +1,13 @@
 /* What a note can carry besides its pitches (tune.js says how a tune keeps it): the marks over it,
    slurs, slides, how loud, the words, fingers and grace notes. Pure, like tune.js, which tidies up
    after a change. */
-import { at, next, prev, places, before, chain, isRest, tidy, into, onDrums } from './tune.js';
+import { Q, at, next, prev, places, before, chain, isRest, tidy, into, onDrums, write, starts, indexAt, valueOf, phase, compound, timeAt, keyAt, keyAlter, clefAt, CLEFS, strummed } from './tune.js';
 
 /** The marks, by their MusicXML names: what each is called, and which part of <notations> it goes
     in. A note has one from each group. A link has them by a letter (MARKED in link.js). A scoop
     slides up into the note, from its grace note if it has one; a tremolo has so many strokes, and
-    what's at the end of a note (AT_END in tune.js) comes last. */
+    what's at the end of a note (AT_END in tune.js) comes near the end. After those is what its head is like (HEAD): an x is
+    clapped or said, and a slash is strummed, on the chord that's on; and it can be in parentheses. */
 export const MARKS = {
   staccato: { name: 'Staccato', in: 'articulations', group: 'short' }, tenuto: { name: 'Tenuto', in: 'articulations', group: 'short' },
   accent: { name: 'Accent', in: 'articulations', group: 'strong' }, 'strong-accent': { name: 'Strong accent', in: 'articulations', group: 'strong' },
@@ -19,7 +20,17 @@ export const MARKS = {
   harmonic: { name: 'Harmonic', in: 'technical', group: 'harmonic' }, arpeggiate: { name: 'Rolled chord', group: 'arpeggiate' },
   'tremolo-1': { name: 'Tremolo, one stroke', in: 'ornaments', group: 'tremolo' }, 'tremolo-2': { name: 'Tremolo, two strokes', in: 'ornaments', group: 'tremolo' }, 'tremolo-3': { name: 'Tremolo or roll', in: 'ornaments', group: 'tremolo' },
   'breath-mark': { name: 'Breath', in: 'articulations', group: 'breath' }, caesura: { name: 'Caesura', in: 'articulations', group: 'breath' },
+  x: { name: 'Clap or spoken', in: 'notehead', group: 'head' }, slash: { name: 'Strum', in: 'notehead', group: 'head' }, diamond: { name: 'Diamond note', in: 'notehead', group: 'head' },
+  parens: { name: 'Parentheses', in: 'notehead', group: 'parens' },
 };
+/** What a note's head is, by its marks: one of these ('' an ordinary one). */
+export const HEADS = Object.keys(MARKS).filter((k) => MARKS[k].group === 'head');
+export const headIn = (e) => e.marks?.find((k) => HEADS.includes(k)) || '';
+/** What another just like it has of its marks: its head, and which way it goes when it's strummed (all: as everything on its staff is). */
+export function kind(e, all = strummed(e)) {
+  const marks = e.marks?.filter((x) => ['head', 'parens', all && 'bow'].includes(MARKS[x].group));
+  return marks?.length ? { marks } : {};
+}
 /** A note's marks from their names, in order: a dot and a line together are one, a portato. */
 export function marksFrom(names) {
   const has = new Set(names), both = has.has('staccato') && has.has('tenuto');
@@ -37,9 +48,11 @@ function notes(tune, a, b) {
   return played.length ? played : list;
 }
 /* What a mark goes on, of those: chords, to be rolled; the end of the last of them, for a breath; and all of a note that's
-   held over a barline, for a tremolo. */
+   held over a barline, for a tremolo, and for its head, which on a drum is its own. */
 function marked(tune, a, b, { group }) {
   const list = notes(tune, a, b), held = (q) => (at(tune, q).tie ? [q, ...held(next(tune, q))] : [q]);
+  if (group === 'head' && onDrums(tune)) return [];
+  if (group === 'head' || group === 'parens') return list.flatMap((q) => chain(tune, q));
   if (group === 'arpeggiate') return list.filter((q) => at(tune, q).p.length > 1);
   if (group === 'breath') return list.slice(-1).flatMap((q) => held(q).slice(-1));
   return group === 'tremolo' ? list.flatMap(held) : list;
@@ -52,6 +65,24 @@ export function mark(tune, a, b, name) {
   const list = marked(tune, a, b, MARKS[name]).map((q) => at(tune, q)), off = list.every((e) => e.marks?.includes(name));
   for (const e of list) set(e, 'marks', Object.keys(MARKS).filter((x) => (x === name ? !off : e.marks?.includes(x) && MARKS[x].group !== MARKS[name].group)));
   return list.length > 0;
+}
+
+/** Strums on each beat of the rests from a to b, in the middle of the staff. all: its staff has nothing but strums, so they need no mark.
+    False when there are notes, or a triplet's rests, among them. */
+export function strumRests(tune, a, b, all) {
+  const list = places(tune, a, b), whole = tune.whole || tune;
+  if (!list.every((q) => isRest(at(tune, q)) && !at(tune, q).tup)) return false;
+  const times = new Map();              // where the rests begin and end, in each measure
+  for (const { m, i } of list) { const t = starts(tune.measures[m])[i], end = t + at(tune, { m, i }).len; times.set(m, [times.get(m)?.[0] ?? t, end]); }
+  for (const [m, [from, to]] of times) {
+    const unit = timeAt(tune, m)[1], beat = compound(tune, m) ? 72 : unit > 4 ? 192 / unit : Q, ph = phase(tune, m);
+    for (let t = from; t < to;) {
+      const len = Math.min(beat - (ph + t) % beat, to - t), v = valueOf(len) || { d: 24, dots: 0 }, n = CLEFS[clefAt(whole, tune.v || 0, m, t)].top - 4;
+      write(tune, { m, i: indexAt(tune.measures[m], t) }, { ...v, p: [{ n, a: keyAlter(keyAt(tune, m), n) }], ...(!all && { marks: ['slash'] }) });
+      t += v.d * (v.dots ? 1.5 : 1);
+    }
+  }
+  return true;
 }
 
 /** Slurs the notes from a to b, or takes the slur off when they're all in one. on: as more of a

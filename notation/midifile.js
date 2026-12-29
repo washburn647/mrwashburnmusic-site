@@ -1,12 +1,13 @@
 /* A MIDI file as a tune, and a tune as a MIDI file (smf.js has the bytes). A file only says when each key goes down and comes up,
    so how that's written is worked out: where each note is meant to be and how long (dictation.js), which hand it's for, what's held while
    something else moves, and the key, when the file doesn't say. Pure, like tune.js. */
-import { Q, CLEFS, valueOf, midi, spell, keyAlter, pace, timeAt, keyAt, modeAt, full, cap, ownTime, drumAt } from './tune.js';
+import { Q, CLEFS, valueOf, midi, spell, keyAlter, pace, timeAt, keyAt, modeAt, full, cap, ownTime, beatOf, drumAt } from './tune.js';
 import { beatsOf, settleOn, asWritten, lastBy } from './dictation.js';
 import { performance as perform, steady, SWING } from './perform.js';
+import { easing, eased } from './easing.js';
 import { staves, staffOf } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
-import { SOUNDS, HITS, LEVEL, soundFrom, soundCalled } from './sounds.js';
+import { SOUNDS, HITS, LEVEL, STRUM, BODY, soundFrom, soundCalled, soundName as nameOf } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 import { readMidi, writeMidi, saying } from './smf.js';
 
@@ -402,7 +403,7 @@ export function fromMidi(bytes, only) {
       out.clefs.set(staff, struck ? 'drums' : hands.length > 1 ? ['treble', 'bass'][j] : clefOf(groups.flatMap((g) => g.notes.map((y) => y.key)), x.sound));
       lines.forEach((line, v) => out.lines.set(`${staff} ${v + 1}`, lineIn(line, staff, v + 1, struck)));
     });
-    read.push(takeDrums(out, new Map(struck ? x.notes.map(({ key }) => [String(key), { key, xml: '', name: '' }]) : []), lost));
+    read.push(takeDrums(out, new Map(struck ? x.notes.map(({ key }) => [String(key), { key, xml: '', name: (/\bbody\b/i.test(x.name) && BODY.find((y) => y.key === key)?.name) || '' }]) : []), lost));
   }
 
   // What it's called: what a karaoke file says it is, or what the first track is, unless that's who plays.
@@ -414,32 +415,39 @@ export function fromMidi(bytes, only) {
 }
 
 const PER = 480;                             // ticks in a quarter note, in a file from here
-/** A tune as a MIDI file's bytes, as it plays: its repeats taken and its eighths swung, with a track for each staff, and one for whoever plays
-    the chords (all of each at once: a strum is only something to hear). */
+/** A tune as a MIDI file's bytes, as it plays: its repeats taken and its eighths swung, with a track for each staff, and for what else plays on it
+    (claps, or a guitar's strums), and one for whoever plays the chords (all of each at once: one string after another is only something to hear). */
 export function toMidi(tune) {
   // How long to hold a fermata is up to whoever plays it.
-  const even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
+  const eases = easing(tune), even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
   const { notes, played = [{ m: 0, t: 0 }] } = perform(even), bars = [];
   let n = 0;
   for (const { m, t } of played) { bars.push({ m, t, n, rate: pace(tune, m) / pace(tune) }); n += cap(tune, m); }
   const tick = (t) => { const b = bars.findLast((x) => x.t <= t + 1e-6) || bars[0]; return Math.round((b.n / Q + (t - b.t) * b.rate) * PER); };
   // What's so of all of it, wherever that changes.
-  const head = [['title', 0x03], ['composer', 0x01]].filter(([k]) => tune[k]).map(([k, type]) => [0, saying(type, tune[k])]), now = {};
+  const head = [['title', 0x03], ['composer', 0x01], ['rights', 0x02]].filter(([k]) => tune[k]).map(([k, type]) => [0, saying(type, tune[k])]), now = {};
   for (const { m, n } of bars) {
     const time = played.length > 1 && cap(tune, m) !== full(tune, m) ? ownTime(tune, m) : timeAt(tune, m), us = Math.round(60e6 * Q / pace(tune, m));
-    const say = (type, data) => { if (same(now[type], data)) return; now[type] = data; head.push([Math.round(n / Q * PER), saying(type, data)]); };
+    const say = (type, data, t = 0) => { if (same(now[type], data)) return; now[type] = data; head.push([Math.round((n + t) / Q * PER), saying(type, data)]); };
     say(0x58, [time[0], Math.log2(time[1]), 24, 8]);
     say(0x59, [keyAt(tune, m) & 255, modeAt(tune, m) === 'minor' ? 1 : 0]);
-    say(0x51, [us >> 16, (us >> 8) & 255, us & 255]);
+    // Where it slows down or speeds up, another tempo for every beat, as fast as that is on the whole.
+    const beat = beatOf(tune, m), of = eases[m];
+    for (let t = 0; t < (of ? cap(tune, m) : 1); t += beat) {
+      const to = Math.min(cap(tune, m), t + beat), is = of ? Math.round(us * (eased(of, to) - eased(of, t)) / (to - t)) : us;
+      say(0x51, [is >> 16, (is >> 8) & 255, is & 255], t);
+    }
   }
   // A staff each; or a voice each, of one that's a round; and the chords.
-  const singers = Math.max(0, ...notes.map((x) => x.voice + 1 || 0)), called = ({ name, rhythm, struck, sound }) => name || (rhythm ? 'Rhythm' : struck ? 'Drums' : SOUNDS[sound].name);
+  const singers = Math.max(0, ...notes.map((x) => x.voice + 1 || 0)), called = ({ name, rhythm, struck, sound, kit }) => name || (sound === STRUM ? 'Strums' : rhythm ? 'Rhythm' : kit ? 'Body percussion' : struck ? 'Drums' : SOUNDS[sound].name);
   const who = [...list.flatMap((s, k) => (k || !singers ? [{ ...s, name: called(s), its: (x) => staffOf(tune, x.v) === k }] : Array.from({ length: singers }, (_, j) => ({ ...s, name: `${called(s)} ${j + 1}`, its: (x) => x.voice === j })))),
     ...(by ? [{ name: 'Chords', sound: by.sound, level: tune.chordsLevel ?? LEVEL, its: (x) => x.v === undefined }] : [])];
   let free = 0;
-  const tracks = who.map(({ name, sound, level, rhythm, struck, its: is }) => {
-    const its = notes.filter(is), ch = struck ? DRUMS : free === DRUMS ? (free += 2) - 1 : free++;
+  const others = (x) => [...new Set(notes.filter(x.its).map((y) => y.by).filter(Boolean))].map((by) => ({ ...x, name: x.sound === STRUM ? x.name : `${x.name}: ${nameOf(by).toLowerCase()}`, sound: by, rhythm: !!HITS[by], struck: !!HITS[by], its: (y) => x.its(y) && y.by === by }));
+  const tracks = who.flatMap((x) => [{ ...x, its: (y) => x.its(y) && !y.by }, ...others(x)]).map(({ name, sound, level, rhythm, struck, its: is }) => {
+    const its = notes.filter(is);
     if (!its.length) return null;
+    const ch = struck ? DRUMS : free === DRUMS ? (free += 2) - 1 : free++;
     const keyOn = (key) => (rhythm ? HITS[sound].key : struck ? drumAt(key).key : key), offs = [], ons = [];
     for (const x of its) {
       const on = tick(x.t), off = Math.max(on + 10, tick(x.t + x.dur * x.gate)), key = keyOn(x.midi);

@@ -5,7 +5,7 @@
    coda. One with two endings is two parts (A and A2), since each is played with its own last
    measures; a tune with none of these is one part. A measure with no chord over it goes on with the
    one before; those before the first chord are just their beats ("/ /"). */
-import { full, beatOf, starts, lastUsed, crooked, tonic, Q } from '../../notation/tune.js';
+import { full, beatOf, starts, lastUsed, crooked, tonic, Q, NONE } from '../../notation/tune.js';
 import { order } from '../../notation/form.js';
 import { BEATS, CHORD_LEN } from '../../oldtime/clean.js';
 import { rangeText, roundOf, scoreMap } from '../../oldtime/timing.js';
@@ -30,7 +30,7 @@ export function partsOf(tune) {
     const list = [{ t: 0, name: going }];
     let len = 0;
     for (let k = m; k <= last && number[k] === number[m]; k++) {
-      for (const c of M[k].chords) list.push({ t: len + c.t, name: c.name });
+      for (const c of M[k].chords) list.push({ t: len + c.t, name: c.name === NONE ? '' : c.name });
       len += M[k].ev.reduce((a, e) => a + e.len, 0);
     }
     if (!crooked(tune, m)) len = full(tune, m);

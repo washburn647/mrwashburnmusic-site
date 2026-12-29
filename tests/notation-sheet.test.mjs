@@ -25,7 +25,8 @@ test('a chord’s read however it’s typed, and has one name', () => {
     Caug: 'C+', Caug7: 'C+7 C7+ C7#5 C7♯5 C7(#5) C7+5', Csus4: 'Csus C4 CSus4', Csus2: 'Csus2', Cadd9: 'Cadd2 C2 C(add9) CAdd9 Cmaj(add9)', Cmadd9: 'Cm(add9) Cmadd2 Cmin(add9)', C7sus4: 'C7sus Csus7 C7(sus4)', C9sus4: 'C9sus', 'C6/9': 'C69 C6(9)', 'Cm(maj7)': 'CmM7 Cmmaj7 C-maj7 CminMaj7 CmiMa7',
     Cmaj9: 'CM9 CΔ9', Cm9: 'Cmin9 C-9', C7b9: 'C7(b9) C7♭9 C7-9 C7(♭9)', 'C7#9': 'C7(#9) C7♯9 C7+9', 'Cmaj7#11': 'CM7#11 CΔ7#11 Cmaj7(#11)', 'Bbm7/Ab': 'bbm7/ab B♭m7/A♭ Bb-7/Ab', 'C6/9/E': 'C69/E', 'F#7': 'f♯7',
   })) for (const x of [name, ...typed.split(' ')]) assert.equal(named(x), name, x);
-  for (const bad of ['H', 'Dx', '7', 'D/', 'D/H', 'Csus3', 'C7b', 'C77', 'Do', 'Add', '', 'N.C.']) assert.equal(named(bad), bad === 'Do' ? 'Ddim' : null, bad);
+  for (const bad of ['H', 'Dx', '7', 'D/', 'D/H', 'Csus3', 'C7b', 'C77', 'Do', 'Add', '']) assert.equal(named(bad), bad === 'Do' ? 'Ddim' : null, bad);
+  for (const none of ['N.C.', 'nc', 'N.C', 'no chord', 'Tacet']) assert.equal(named(none), 'N.C.', none);
   // No way of typing one is another's too.
   const ways = T.KINDS.flatMap(([, all]) => all);
   assert.equal(new Set(ways).size, ways.length);

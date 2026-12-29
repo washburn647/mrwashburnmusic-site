@@ -3,7 +3,7 @@
 
    how: { staff (one of STAVES), key, mode, time ('4/4'), size (how many measures), level; or in place of that notes (the pitches there are, from the lowest,
      or null for any that are on the staff), leap (how far it goes from one to the next, as invent.js has it) and with (the rhythms: 'q ee Q');
-     names, colors (what's shown with the notes, as a tune has them) } */
+     names, colors, sticks (what's shown with the notes, as a tune has them) } */
 import { invent, LENGTHS } from './invent.js';
 import { setOn, sounds } from './task.js';
 import { figuresIn } from './blocks.js';
@@ -54,8 +54,8 @@ export function made(how, seed) {
 
 /** What's picked, as the page's address says it. What it means can be added to, but never changed. */
 export function said(how) {
-  const { staff, key, mode, time, size, level, notes, leap, names, colors } = how;
-  const has = { staff, ...(flat(how) ? {} : { key, mode }), time, bars: size, ...(level ? { level } : { ...(flat(how) ? {} : { notes: notes ? notes.map(midi).join('.') : 'any', leap }), with: how.with }), ...(names ? { names } : {}), ...(colors ? { colors: 1 } : {}) };
+  const { staff, key, mode, time, size, level, notes, leap, names, colors, sticks } = how;
+  const has = { staff, ...(flat(how) ? {} : { key, mode }), time, bars: size, ...(level ? { level } : { ...(flat(how) ? {} : { notes: notes ? notes.map(midi).join('.') : 'any', leap }), with: how.with }), ...(names ? { names } : {}), ...(colors ? { colors: 1 } : {}), ...(sticks ? { sticks: 1 } : {}) };
   return Object.entries(has).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%20/g, '+').replace(/%2F/g, '/')}`).join('&');
 }
 /** That again, as what it is: each thing's checked, and is as it usually is when it's missing, or isn't one there could be. */
@@ -65,7 +65,7 @@ export function heard(text) {
   how.level = one('level', LEVELS.map((_, k) => k + 1), 0);
   const names = one('names', Object.keys(NAMES)), there = figures(how), some = (has.get('with') || '').split(' '), its = there.map(([x]) => x).filter((x) => some.includes(x)).join(' ');
   if (names) how.names = names;
-  if (has.get('colors')) how.colors = true;
+  for (const what of ['colors', 'sticks']) if (has.get(what)) how[what] = true;
   if (how.level) return how;
   if (!sounds(there, its) && !has.get('notes')) return { ...how, level: FIRST.level };
   const usual = things({ ...how, level: FIRST.level }), clef = clefOf(how);

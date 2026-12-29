@@ -324,7 +324,7 @@ test('everything in a menu fits in it, and the menu’s on the screen', async ()
       assert.deepEqual(out, [], `${seen.at(-1)} at ${viewport.width}`);
       await name.click();
     }
-    assert.deepEqual(seen, ['Staff', 'Transpose', 'Arrange', 'Sound', 'View', 'Measure']);
+    assert.deepEqual(seen, ['Credits', 'Staff', 'Transpose', 'Arrange', 'Sound', 'View', 'Measure']);
     await done(p);
   }
 });

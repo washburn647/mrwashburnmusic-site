@@ -21,7 +21,7 @@ function said(tune) {
       for (const M of L.measures) for (const { ly = [] } of M.ev) ly.forEach((x, k) => { if (x) verses[k] = `${verses[k] || ''}${x.t}${x.to === '-' ? '' : ' '}`; });
       return verses.filter(Boolean);
     });
-    its.said = ` ${plain([tune.title, tune.composer, tune.below, ...sung, inShort(tune)].filter(Boolean).join(' '))} `;
+    its.said = ` ${plain([tune.title, tune.subtitle, tune.composer, tune.lyricist, tune.arranger, tune.below, ...sung, inShort(tune)].filter(Boolean).join(' '))} `;
   }
   return its.said;
 }

@@ -118,7 +118,7 @@ export async function instrument(name, { lo = 0, hi = 127 } = {}) {
   return {
     name,
     label: spec.label,
-    note(midi, t, dur, { vol = 0.25, dest, attack, skip, bend, swell } = {}) {
+    note(midi, t, dur, { vol = 0.25, dest, attack, skip, bend, swell, release = spec.release } = {}) {
       let z = nearest(spec.zones, midi);
       if (!loaded.has(z)) {
         load(z.file).then((s) => loaded.set(z, s));
@@ -126,7 +126,7 @@ export async function instrument(name, { lo = 0, hi = 127 } = {}) {
       }
       const rate = 2 ** ((midi - z.midi - (z.tune || 0) / 100) / 12);
       // Same loudness scale as sound.js, where 0.25 is a normal note.
-      return play(loaded.get(z), t, { vol: vol * 3, dest, rate, dur, release: spec.release, attack, skip, bend, swell });
+      return play(loaded.get(z), t, { vol: vol * 3, dest, rate, dur, release, attack, skip, bend, swell });
     },
   };
 }

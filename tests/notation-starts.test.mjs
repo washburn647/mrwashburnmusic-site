@@ -7,7 +7,7 @@ import { STARTS, startFor, like, theirs, copyOf } from '../notation/starts.js';
 import { pack, unpack } from '../notation/link.js';
 import { toXML } from '../notation/xml.js';
 import { sayTab } from '../notation/tab.js';
-import { SOUNDS, HITS } from '../notation/sounds.js';
+import { SOUNDS, HITS, STRUM } from '../notation/sounds.js';
 import { fill, station, type, kept } from './notation-page.mjs';
 
 const at = station();
@@ -26,6 +26,8 @@ test('each has its staves, with their clefs and sounds, and nothing on them', as
     banjo: [': treble, banjo, banjo'],
     recorder: [': treble, flute, recorder'],
     drums: [': drums, drums'],
+    body: [': drums, drums'],
+    strums: ['Voice: treble, piano', 'Strums: rhythm, strum'],
     rhythms: ['Rhythm sticks: rhythm, claves', 'Hand drum: rhythm, conga'],
     chorus: ['Part 1: treble, piano', 'Part 2: treble, piano', 'Piano: treble, piano', ': bass, piano, joined'],
     choir: ['Soprano: treble, piano', 'Alto: treble, piano', 'Tenor: treble8, piano', 'Bass: bass, piano'],
@@ -35,9 +37,10 @@ test('each has its staves, with their clefs and sounds, and nothing on them', as
     oldtime: ['Fiddle: treble, violin', 'Banjo: treble, banjo, banjo.doublec.2', 'Bass: bass8, bass-pizz'],
     rock: ['Voice: treble, piano', 'Electric guitar: treble, electric-guitar, guitar', 'Electric bass: bass8, electric-bass, bass', 'Drums: drums, drums'],
   });
+  assert.deepEqual(S.staves(startFor('body')).map((s) => s.kit), ['body']);
   for (const k of Object.keys(STARTS)) {
     const t = startFor(k);
-    assert.ok(S.staves(t).every((s) => SOUNDS[s.sound] || HITS[s.sound] || s.sound === 'drums'), k);
+    assert.ok(S.staves(t).every((s) => SOUNDS[s.sound] || HITS[s.sound] || ['drums', STRUM].includes(s.sound)), k);
     assert.ok(Array.from({ length: T.count(t) }, (_, v) => S.isEmpty(t, v)).every(Boolean), `${k} is empty`);
     const { task, ...back } = await unpack(await pack(t));
     assert.deepEqual(says(back), says(t), `${k} in a link`);
