@@ -278,7 +278,7 @@ test('no elbow or knee snaps across as they play, in both views, and figures go 
     const bad = new Set();
     const heads = [];
     for (const part of Object.keys(PARTS).filter((p) => !PARTS[p].thing)) {
-      const list = notesFor(heard.hits, PARTS[part].notes);
+      const list = notesFor(heard, body, PARTS[part].notes);
       for (const [view, x] of [['figure', figure({ part })], ['animal', musician(cast([{ part }])[0])]]) {
         const limbs = [...x.el.querySelectorAll('.f-limb path:first-child, .f-leg-l path:first-child, .f-leg-r path:first-child, .m-arm > path:first-child')];
         let was = null;
@@ -323,6 +323,27 @@ test('the beat they feel: the strong one first, plain in a march, faint in a smo
   const slow = feel({ beats, hits: beats.map((t) => ({ t, hard: 1 })) }, true);
   assert.deepEqual(slow.beats, beats.filter((b, i) => i % 2 === 0));
   assert.ok(slow.pulse.every((p) => p === 0.5));
+});
+
+test('bows, slides, sticks and strums go with the beat', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false });
+  const { feel, notesFor } = await import('../library/stage.js');
+  const { PARTS } = await import('../library/players.js');
+  const { FIGURES } = await import('../library/figures.js');
+  const beats = Array.from({ length: 16 }, (_, i) => 1 + i * 0.5);
+  // The recording's own notes come a little off the beat; two to each.
+  const hits = beats.flatMap((t) => [{ t: t + 0.04, hard: 0.8 }, { t: t + 0.29, hard: 0.6 }]);
+  const play = (part, h = hits, slow = false) => { const heard = { beats, hits: h }; return notesFor(heard, feel(heard, slow), PARTS[part].notes).map((n) => n.t); };
+  const twos = beats.flatMap((t) => [t, t + 0.25]);
+  for (const part of ['violin', 'trombone', 'piano', 'snare', 'guitar']) assert.deepEqual(play(part), twos, part);
+  for (const part of ['cello', 'bass', 'tuba', 'cymbals']) assert.deepEqual(play(part), beats, part);
+  assert.deepEqual(play('violin', []), beats, 'a stroke a beat through a long note');
+  assert.deepEqual(play('violin', hits, true), beats.filter((t, i) => i % 2 === 0), 'long bows when it’s slow');
+  // Every note moves the slide, well out and well in.
+  for (const view of [PARTS, FIGURES]) for (let n = 1; n < 12; n++) {
+    const [a, b] = [n, n + 1].map((k) => Number(/-?[\d.]+/.exec(view.trombone.move(at({ n: k })).bits.slide.t)[0]));
+    assert.ok(Math.abs(a - b) > 5, `note ${n}: ${a} to ${b}`);
+  }
 });
 
 test('animals or stick figures, and a tapped musician tells about the instrument', async () => {

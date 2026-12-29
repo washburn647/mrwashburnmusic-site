@@ -21,7 +21,7 @@
 import { avatarSvg, limbOf } from '../musician-maker/avatar.js';
 import {
   bowed, INK, f, clamp, mix, ease, dice, line, shape, tube, GOLD, FIDDLE, CELLO, BOW, stroke, mixp, sway,
-  finger, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS, GOLD_D, SILVER, SILVER_D,
+  finger, valve, slide, lilt, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS, GOLD_D, SILVER, SILVER_D,
 } from './parts.js';
 
 function violin(size, wood, dark, kinds) {
@@ -29,7 +29,7 @@ function violin(size, wood, dark, kinds) {
   const on = (u) => [x + u * size * Math.cos(turn * Math.PI / 180), y + u * size * Math.sin(turn * Math.PI / 180)];
   const bow = bowed({ at: on(28), turn: -58, from: 18, to: 62 });
   return {
-    ext: [34, 200], kinds, notes: { gap: 0.15 },
+    ext: [34, 200], kinds, notes: { gap: 0.15, bow: true },
     front: `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${FIDDLE(wood, dark)}</g>`,
     l: BOW(78),
     move: (m) => {
@@ -53,7 +53,7 @@ const lit = (name, h) => `<g data-bit="${name}" opacity="0"><rect x="-4.5" y="0"
 function keyboard({ body, edge, trim, inside, white = '#fffdf6', black = INK, kinds }) {
   const spot = (m, side) => (side ? 116 + 56 * dice(Math.floor(m.n / 2), 1) : 34 + 50 * dice(Math.floor(m.n / 2), 2));
   return {
-    ext: [-10, 262], kinds, elbows: 'up', notes: { gap: 0.11 },
+    ext: [-10, 262], kinds, elbows: 'up', hang: { l: [-16, 0] }, notes: { gap: 0.11 },
     back: shape('M112 178 L150 120 L254 62 Q266 118 258 178 Z', body, 3, edge) + `<path d="M126 174 L156 127 L248 77 Q256 124 250 174 Z" fill="${inside}" opacity=".5"/>`
       + line('M206 178 L226 96', 3, trim),
     front: shape('M4 164 H196 L204 176 H252 Q262 178 260 196 L256 226 H-4 L-6 184 Z', body, 3, edge)
@@ -61,14 +61,14 @@ function keyboard({ body, edge, trim, inside, white = '#fffdf6', black = INK, ki
       + keys(12, 188, 169, 16, white, black) + lit('kl', 16) + lit('kr', 16)
       + `<path d="M-2 190 H202" stroke="${trim}" stroke-width="2" opacity=".8"/><path d="M4 197 Q120 192 246 197" stroke="#fff" stroke-width="3" fill="none" opacity=".13" stroke-linecap="round"/>`,
     move: (m) => {
-      const right = m.low ? 0 : m.n % 4 === 3 ? 0 : 1;
-      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(12, 4 + m.len * 14) * m.on;
+      // The right hand comes down on every note, the left on every other one.
+      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(15, 6 + m.len * 16) * m.on, both = m.n % 2;
       const [xl, xr] = [spot(m, 0), spot(m, 1)];
       const down = clamp(1 - m.since / Math.min(0.35, m.len)) * m.on;
       return {
-        l: [xl, 169 - (right ? 2 * m.on : up), 0], r: [xr, 169 - (right ? up : 2 * m.on), 0],
-        head: ((right ? xr : xl) - 100) * 0.08 + sway(m, 5),
-        bits: { kl: { t: `translate(${f(xl)} 169)`, o: right ? 0 : down }, kr: { t: `translate(${f(xr)} 169)`, o: right ? down : 0 } },
+        l: [xl, 169 - (both ? 0 : up), 0], r: [xr, 169 - up, 0],
+        head: (xr - 144) * 0.1 + sway(m, 5),
+        bits: { kl: { t: `translate(${f(xl)} 169)`, o: both ? down : 0 }, kr: { t: `translate(${f(xr)} 169)`, o: down } },
       };
     },
   };
@@ -78,14 +78,14 @@ function keyboard({ body, edge, trim, inside, white = '#fffdf6', black = INK, ki
 
 /* Held to the mouth: up as it plays, down as it rests. */
 const blown = ({ at = [100, 112], base = 0, lift = -8, down = 24, l, r, bits, sway: most = 3 }) => (m) => ({
-  ins: [0, (1 - m.on) * 8, base + mix(down, lift * m.loud + sway(m, 3, 0.3), m.on), ...at], grip: true,
+  ins: [0, (1 - m.on) * 8, base + mix(down, lift * m.loud + sway(m, 2, 0.3), m.on) + Math.sign(lift) * 7 * lilt(m), ...at], grip: true,
   l: l(m), r: r(m), lean: sway(m, most), head: 0, bob: m.hit * 2, bits: bits?.(m),
 });
 
 const brass = (L, kinds) => ({
   ext: [44, 104 + L], kinds, notes: { gap: 0.16, need: 0.42 }, top: `<g transform="translate(102 113)">${TRUMPET(L)}</g>`,
   move: blown({ at: [102, 113], base: 0, lift: -16, down: 34, l: () => [118, 119], r: (m) => [142, 117 - finger(m, 1)],
-    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${dice(m.n, i) > 0.5 ? 4 * m.on : 0})` }])) }),
+    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${5 * valve(m, i)})` }])) }),
 });
 
 const reed = (art, kinds, base = -14) => ({
@@ -98,9 +98,9 @@ const reed = (art, kinds, base = -14) => ({
 /* ---------- plucked ---------- */
 
 const strum = (kinds, front) => ({
-  ext: [34, 192], kinds, notes: { gap: 0.13 }, front,
+  ext: [34, 192], kinds, notes: { gap: 0.13, steady: true }, front,
   move: (m) => ({
-    l: [82 + 5 * dice(m.n), 180 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 20 * m.on, 0],
+    l: [82 + 5 * dice(m.n), 180 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 26 * m.on, 0],
     r: [mix(146, 158, dice(Math.floor(m.n / 3), 4)), 146 - 0], lean: sway(m, 3), head: sway(m, 5, 0.3), bob: Math.abs(Math.sin(Math.PI * m.beat)) * 2.5 * m.on,
   }),
 });
@@ -118,7 +118,7 @@ export const PARTS = {
   cello: (() => {
     const bow = bowed({ at: [116, 181], turn: 9, from: 14, to: 56 });
     return {
-      ext: [32, 172], kinds: [['bear'], ['lion']], notes: { gap: 0.18, low: true },
+      ext: [32, 172], kinds: [['bear'], ['lion']], notes: { gap: 0.18, low: true, bow: true },
       front: `<g transform="translate(113 187) rotate(25)">${CELLO('#a9551f', '#54230c')}</g>`, l: BOW(74),
       move: (m) => ({ l: mixp(bow(m), [52, 186, -100], 1 - m.on), r: mixp([146, 118, 0], [136, 140, 0], dice(m.n, 5) * m.on), lean: sway(m, 3), head: -3 + sway(m, 4, 0.2), bob: m.hit * 2 }),
     };
@@ -126,7 +126,7 @@ export const PARTS = {
   bass: (() => {
     const bow = bowed({ at: [146, 166], turn: 7, from: 22, to: 58 });
     return {
-      ext: [40, 190], kinds: [['elephant'], ['cow', 'brown']], notes: { gap: 0.24, low: true },
+      ext: [40, 190], kinds: [['elephant'], ['cow', 'brown']], notes: { gap: 0.24, low: true, bow: true },
       front: `<g transform="translate(149 170) rotate(9) scale(1.5)">${CELLO('#7c3f1c', '#3c1a08', 1)}</g>`, l: BOW(70),
       move: (m) => ({ l: mixp(bow(m), [54, 186, -100], 1 - m.on), r: mixp([162, 100, 0], [157, 126, 0], dice(m.n, 5) * m.on), lean: -2 + sway(m, 2.5), head: -4 + sway(m, 3, 0.2), bob: m.hit * 2 }),
     };
@@ -137,7 +137,7 @@ export const PARTS = {
       + shape('M54 214 L80 76 L93 82 L74 218 Z', '#c98a34', 2.6, GOLD_D) + shape('M8 206 H78 V222 H8 Z', GOLD, 2.6, GOLD_D) + line('M18 40 Q26 22 42 44 Q58 66 85 78', 13, GOLD_D) + line('M18 40 Q26 22 42 44 Q58 66 85 78', 9, GOLD)
       + strings(8, (i) => `<path d="M${27 + i * 6.4} ${f(38 + i * 5.4)} V${f(i < 5 ? 204 : 214 - (27 + i * 6.4 - 54) * 5.3)}" stroke="${i % 7 === 2 ? '#c4303f' : '#8d8577'}" stroke-width="1.5"/>`),
     move: (m) => {
-      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 6 * m.on : 0);
+      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 11 * m.on : 0);
       const at = (k, x0, x1) => mix(x0, x1, dice(Math.floor(m.n / 2), k));
       return { l: [at(1, 32, 46) - pluck(1), at(3, 132, 156)], r: [at(2, 58, 68) + pluck(0), at(4, 126, 140)], lean: 0, head: -5 + sway(m, 4), bob: 0 };
     },
@@ -161,7 +161,7 @@ export const PARTS = {
     move: (m) => ({ l: [98 - finger(m, 1), 183], r: [124 + finger(m, 2), 148], lean: sway(m, 4), head: 0, bob: m.hit * 2 }),
   },
   sax: {
-    ext: [48, 160], kinds: [['raccoon'], ['tiger']], notes: { gap: 0.15 },
+    ext: [48, 160], kinds: [['raccoon'], ['tiger']], hang: { r: [14, 17] }, notes: { gap: 0.15 },
     top: `<g transform="translate(100 113)">${shape('M-4 -3 H6 V3 H-4 Z', INK, 0)}${coilTube('M6 0 Q14 0 15 8 L17 62 Q18 82 33 80 Q45 78 45 58', 7.5)}${shape('M38 62 Q40 48 30 38 Q46 30 62 36 Q53 48 51 62 Z', GOLD, 2.2, GOLD_D)}<ellipse cx="46" cy="37" rx="16" ry="5" fill="#a87420" stroke="${GOLD_D}" stroke-width="1.6"/>${[18, 27, 36, 46, 55].map((y) => `<circle cx="${f(15.5 + y * 0.025)}" cy="${y}" r="3" fill="#fffdf6" stroke="${GOLD_D}" stroke-width="1"/>`).join('')}</g>`,
     move: blown({ at: [100, 113], base: 0, lift: -12, down: 10, sway: 5, l: (m) => [111 - finger(m, 1), 139], r: (m) => [122 + finger(m, 2), 163] }),
   },
@@ -178,7 +178,7 @@ export const PARTS = {
     ext: [-22, 146], kinds: [['dog'], ['tiger']], notes: { gap: 0.22, need: 0.42 },
     top: `<g transform="translate(98 113)">${tube('M0 0 H-56 M4 9 H-56', 3, SILVER, SILVER_D)}<g data-bit="slide">${tube('M-22 0 H-74 Q-80 0 -80 4.5 Q-80 9 -74 9 H-22', 4, GOLD, GOLD_D)}${line('M-34 0 V9', 3, GOLD_D)}</g>${tube('M4 9 H20 Q28 9 28 17 Q28 25 20 25 H-24', 4.4, GOLD, GOLD_D)}${shape('M-20 22 Q-34 21 -42 7 Q-46 25 -42 43 Q-34 29 -20 28 Z', GOLD, 2.2, GOLD_D)}<ellipse cx="-42" cy="25" rx="4" ry="17" fill="#a87420"/></g>`,
     move: (m) => {
-      const out = 26 * dice(m.n, 6) * m.on;
+      const out = 30 * slide(m);
       return { ...blown({ at: [98, 113], base: 0, lift: 13, down: -26, l: () => [64 - out, 118], r: () => [100, 128] })(m), bits: { slide: { t: `translate(${f(-out)} 0)` } } };
     },
   },
@@ -228,7 +228,7 @@ export const PARTS = {
     },
   },
   cymbals: {
-    ext: [18, 182], kinds: [['monkey']], hang: [15, 15], notes: { gap: 0.45, need: 0.72 }, l: CYMBAL, r: CYMBAL,
+    ext: [18, 182], kinds: [['monkey']], hang: { l: [-15, 15], r: [15, 15] }, notes: { gap: 0.45, need: 0.72 }, l: CYMBAL, r: CYMBAL,
     move: (m) => { const open = 40 * clamp(Math.min(m.since / 0.35, m.next / 0.14)) * m.on + 18 * (1 - m.on); return { l: [84 - open, 160 - open * 0.7, -8 - open * 0.4], r: [116 + open, 160 - open * 0.7, 8 + open * 0.4], lean: sway(m, 2), head: 0, bob: m.hit * 4 }; },
   },
   triangle: {
@@ -318,7 +318,7 @@ function elbow([sx, sy], [px, py], side, up, keep) {
 
 /* The side each of these keeps its elbows on (elbow()); the others' paws never move that far. */
 const OUT = { l: 1, r: -1 };
-const KEEP = { bassoon: { r: -1 }, sax: { r: -1 }, flute: { r: -1 }, viola: { l: 1 }, piano: OUT, harpsichord: OUT, snare: OUT, xylophone: OUT, drums: { r: 1 } };
+const KEEP = { bassoon: { r: -1 }, flute: { r: -1 }, oboe: { r: -1 }, clarinet: { r: -1 }, viola: { l: 1 }, piano: OUT, harpsichord: OUT, snare: OUT, xylophone: OUT, drums: { r: 1 } };
 
 /* Who plays what in a lineup: no animal twice while there's another who can play it. */
 export function cast(parts) {
@@ -388,7 +388,7 @@ export function musician({ part, kind, color, solo }, wear = 'concert') {
         const r = (turn * Math.PI) / 180, dx = x - cx, dy = y - cy;
         p = [cx + ix + dx * Math.cos(r) - dy * Math.sin(r), cy + iy + dx * Math.sin(r) + dy * Math.cos(r)];
       }
-      const s = SHOULDER[side], e = P.hang ? [s[0] + (side === 'l' ? -1 : 1) * P.hang[0], s[1] + P.hang[1]] : elbow(s, p, side, P.elbows === 'up', KEEP[part]?.[side]);
+      const s = SHOULDER[side], hang = P.hang?.[side], e = hang ? [s[0] + hang[0], s[1] + hang[1]] : elbow(s, p, side, P.elbows === 'up', KEEP[part]?.[side]);
       const d = `M${s[0]} ${s[1]} L${f(e[0])} ${f(e[1])} L${f(p[0])} ${f(p[1])}`;
       for (const n of a.lines) set(n, 'd', d);
       set(a.held, 'transform', `translate(${f(p[0])} ${f(p[1])}) rotate(${f(spin)})`);

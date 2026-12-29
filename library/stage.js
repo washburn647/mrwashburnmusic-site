@@ -43,7 +43,7 @@ export function hear(raw, secs) {
   };
 }
 
-/* The beat as a body feels it: { beats, pulse }. The strong one of each two comes first (the notes
+/* The beat as a body feels it: { beats, pulse, slow }. The strong one of each two comes first (the notes
    on it are harder), and pulse is how plainly each is played, 0 to 1, over the beats around it:
    a march's all are, a smooth tune's hardly. slow takes every other beat, at half the size. */
 export function feel({ beats, hits }, slow = false) {
@@ -61,23 +61,37 @@ export function feel({ beats, hits }, slow = false) {
     const near = felt.slice(Math.max(0, k - 3), k + 4);
     return clamp((near.reduce((a, x) => a + x.hard, 0) / near.length - 0.18) / 0.4) * (slow ? 0.5 : 1);
   });
-  return { beats: felt.map((b) => b.t), pulse };
+  return { beats: felt.map((b) => b.t), pulse, slow };
 }
 
-/* The notes one kind of player takes: none closer than gap, low ones first for the low
-   instruments, and a long gap filled in so nobody freezes. */
-export function notesFor(hits, { gap = 0.15, low = false } = {}) {
+/* The notes one kind of player plays, on the beats they feel (body: feel()), so a bow turns, a
+   slide goes and a stick lands with them, and not a little before or after: one a beat, or two or
+   four when the recording has that many around there. None is closer than gap, and what's slower than
+   the beats plays on every other one. low: the bass end, one a beat; steady: always two, down and up;
+   bow: long strokes when it's slow. */
+export function notesFor({ hits }, { beats, slow }, { gap = 0.15, low = false, steady = false, bow = false } = {}) {
+  let i = 0;
+  const heard = beats.map((t, k) => {
+    const end = beats[k + 1] ?? t + (t - beats[k - 1] || 0.6), mine = [];
+    while (i < hits.length && hits[i].t < t - 0.07) i++;
+    for (let j = i; j < hits.length && hits[j].t < end - 0.07; j++) mine.push(hits[j]);
+    return { t, long: end - t, mine };
+  });
   const out = [];
-  for (const h of hits) {
-    const last = out[out.length - 1];
-    if (last && h.t - last.t < gap) {
-      if (low && h.low && !last.low) out[out.length - 1] = h;
-      continue;
+  heard.forEach(({ t, long, mine }, k) => {
+    if (out.length && t - out.at(-1).t < gap) return;
+    const near = heard.slice(Math.max(0, k - 1), k + 2), many = near.reduce((a, b) => a + b.mine.length, 0) / near.length;
+    const fits = (n) => long / n >= gap;
+    let n = 1;
+    if (steady) n = fits(2) ? 2 : 1;
+    else if (!low && !(bow && slow)) n = many >= 3.2 && fits(4) && gap < (slow ? 0.17 : 0.12) ? 4 : many >= 1.6 && fits(2) ? 2 : 1;
+    n = Math.max(n, Math.ceil(long / 1.8));
+    for (let j = 0; j < n; j++) {
+      const at = t + (long * j) / n;
+      const by = mine.filter((h) => Math.abs(h.t - at) < Math.max(0.07, long / n / 2));
+      out.push({ t: at, hard: Math.max(j ? 0.2 : 0.4, ...by.map((h) => h.hard)), low: by.some((h) => h.low) });
     }
-    if (low && !h.low && last && h.t - last.t < gap * 2) continue;
-    while (out.length && h.t - out[out.length - 1].t > 2) out.push({ t: out[out.length - 1].t + 1.2, hard: 0.2, low: false });
-    out.push(h);
-  }
+  });
   return out;
 }
 
@@ -235,7 +249,7 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     draw(performance.now(), null);
     wake();
   }
-  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) p.list = notesFor(heard.hits, p.notes); }
+  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) p.list = notesFor(heard, body, p.notes); }
 
   addEventListener('resize', () => {
     if (!show) return;

@@ -13,7 +13,7 @@
 
 import {
   f, clamp, mix, ease, dice, line, shape, tube, GOLD, GOLD_D, SILVER, SILVER_D, FIDDLE, CELLO, BOW,
-  bowed, mixp, sway, finger, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS,
+  bowed, mixp, sway, finger, valve, slide, lilt, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS,
 } from './parts.js';
 import { PARTS } from './players.js';
 
@@ -49,7 +49,7 @@ function violin(size, wood, dark) {
 }
 /* A wind instrument held out from the mouth: up as it plays, down at rest. */
 const blown = ({ pivot = MOUTH, rest, lift, l, r, bits, most = 3 }) => (m) => ({
-  turn: mix(rest, lift * m.loud + sway(m, 3, 0.3), m.on), pivot,
+  turn: mix(rest, lift * m.loud + sway(m, 2, 0.3), m.on) + Math.sign(lift) * 7 * lilt(m), pivot,
   l: l(m), r: r(m), lean: sway(m, most), nod: mix(5, -2 * m.loud, m.on), foot: tap(m), bits: bits?.(m),
 });
 const reed = (art, turn) => ({
@@ -61,7 +61,7 @@ const brass = (L, size) => ({
   sit: true, face: 'right', ext: [72, 114 + L * size + 6], top: 58,
   held: at(...MOUTH, 0, size, TRUMPET(L)),
   move: blown({ rest: 38, lift: -12, l: () => [12 + 26 * size, -9], r: (m) => [12 + 41 * size, -21 - finger(m, 1) * 0.6],
-    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${dice(m.n, i) > 0.5 ? 4 * m.on : 0})` }])) }),
+    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${5 * valve(m, i)})` }])) }),
 });
 /* A grand from the side: the player at the keys on our left, the lid open to us. */
 function grand({ body, edge, inside, tail = 268, low = 120 }) {
@@ -74,17 +74,17 @@ function grand({ body, edge, inside, tail = 268, low = 120 }) {
       + line(`M126 ${low + 23} V${FLOOR} M${tail - 28} ${low + 23} V${FLOOR}`, 7, edge) + line(`M178 ${low + 23} V${FLOOR - 7} M166 ${FLOOR - 5} H178`, 3.4, edge)
       + line(`M158 ${low - 2} L166 ${low - 32}`, 2.6, edge) + shape(`M154 ${low - 8} L162 ${low - 38} L168 ${low - 38} L160 ${low - 8} Z`, '#fffdf6', 1.4, INK),
     move: (m) => {
-      const right = !(m.low || m.n % 4 === 3);
-      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(12, 4 + m.len * 14) * m.on;
+      // The right hand comes down on every note, the left on every other one.
+      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(15, 6 + m.len * 16) * m.on;
       const x = (k) => 129 + (dice(Math.floor(m.n / 2), k) - 0.5) * 14 * m.on;
-      return { l: [x(1), low - 1 - (right ? 0 : up)], r: [x(2) + 3, low - 1 - (right ? up : 0)], lean: 5 + sway(m, 3.5, 0.2), nod: 9 + sway(m, 4), foot: 0 };
+      return { l: [x(1), low - 1 - (m.n % 2 ? 0 : up)], r: [x(2) + 3, low - 1 - up], lean: 5 + sway(m, 3.5, 0.2), nod: 9 + sway(m, 4), foot: 0 };
     },
   };
 }
 const plucked = (art) => ({
   sit: true, way: { r: [0.1, 1] }, arm: { r: 24 }, ext: [44, 172], top: 60, held: at(-71, -76, 0, 0.74, art),
   move: (m) => ({
-    l: [-8 + 3 * dice(m.n), 59 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 14 * m.on],
+    l: [-8 + 3 * dice(m.n), 59 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 20 * m.on],
     r: mixp([38, 30], [46, 26], dice(Math.floor(m.n / 3), 4)), lean: sway(m, 3), nod: 6 + sway(m, 4, 0.3), foot: tap(m),
   }),
 });
@@ -118,7 +118,7 @@ export const FIGURES = {
     ground: line('M34 198 V44', 9, GOLD_D) + line('M34 198 V44', 6, GOLD) + many(12, (i) => `<path d="M${40 + i * 4.8} ${f([42, 45, 49, 54, 59, 65, 70, 75, 79, 82, 85, 87][i])} V${f(i < 5 ? 194 : 194 - (i - 5) * 16.4)}" stroke="${i % 7 === 2 ? '#c4303f' : '#8d8577'}" stroke-width="1.1"/>`)
       + shape('M60 198 L94 90 L104 95 L78 200 Z', '#c98a34', 2.2, GOLD_D) + line('M34 44 Q42 32 54 46 Q72 72 99 88', 8.6, GOLD_D) + line('M34 44 Q42 32 54 46 Q72 72 99 88', 5.6, GOLD) + shape(`M24 196 H84 V${FLOOR} H24 Z`, GOLD, 2.2, GOLD_D),
     move: (m) => {
-      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 6 * m.on : 0);
+      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 11 * m.on : 0);
       const spot = (k, a, b) => mix(a, b, dice(Math.floor(m.n / 2), k));
       return { l: [spot(1, 62, 74) + pluck(1), spot(3, 118, 134)], r: [spot(2, 60, 78) + pluck(0), spot(4, 98, 112)], lean: -3 + sway(m, 2), nod: -4 + sway(m, 4) };
     },
@@ -127,7 +127,7 @@ export const FIGURES = {
   guitar: plucked(NECK(96, 178, 170, 136) + PEGS(170, 136) + shape('M56 214 C36 202 42 170 62 170 C74 170 76 162 88 157 C108 149 122 172 108 188 C101 197 106 204 97 215 C85 230 68 224 56 214 Z', '#d9964a', 3, '#6b3a1e') + '<circle cx="87" cy="185" r="9" fill="#3a1f12"/>' + line('M66 200 L152 147 M64 197 L150 144', 1.2, '#efe9dc')),
 
   flute: {
-    sit: true, ext: [28, 142], top: 58,
+    bend: { r: -1 }, sit: true, ext: [28, 142], top: 58,
     held: `<g transform="translate(8 -17)">${tube('M0 0 H-72', 3.4, SILVER, SILVER_D)}${[28, 34, 40, 48, 54, 60].map((x) => `<circle cx="-${x}" cy="-1.6" r="2.2" fill="#f7fafb" stroke="${SILVER_D}" stroke-width="1"/>`).join('')}<ellipse cx="-8" cy="-.5" rx="5" ry="3" fill="#c5ced4" stroke="${SILVER_D}" stroke-width="1"/></g>`,
     move: blown({ pivot: FRONT, rest: -26, lift: 5, l: (m) => [-46, -13 - finger(m, 1) * 0.6], r: (m) => [-24, -13 - finger(m, 2) * 0.6] }),
   },
@@ -153,10 +153,10 @@ export const FIGURES = {
   trumpet: brass(80, 0.7),
   cornet: brass(66, 0.7),
   trombone: {
-    sit: true, face: 'left', ext: [-6, 134], top: 52, reach: true,
+    bend: { l: -1 }, arm: { l: 36 }, sit: true, face: 'left', ext: [-6, 134], top: 52, reach: true,
     held: `<g transform="translate(-12 -18) scale(.92)">${tube('M0 0 H-56 M4 9 H-56', 3, SILVER, SILVER_D)}<g data-bit="slide">${tube('M-22 0 H-74 Q-80 0 -80 4.5 Q-80 9 -74 9 H-22', 4, GOLD, GOLD_D)}${line('M-34 0 V9', 3, GOLD_D)}</g>${tube('M4 9 H20 Q28 9 28 17 Q28 25 20 25 H-24', 4.4, GOLD, GOLD_D)}${shape('M-20 22 Q-34 21 -42 7 Q-46 25 -42 43 Q-34 29 -20 28 Z', GOLD, 2.2, GOLD_D)}<ellipse cx="-42" cy="25" rx="4" ry="17" fill="#a87420"/></g>`,
     move: (m) => {
-      const out = 20 * dice(m.n, 6) * m.on;
+      const out = 26 * slide(m);
       return { ...blown({ pivot: [-12, -18], rest: -26, lift: 9, l: () => [-43 - out * 0.92, -14], r: () => [-14, -4] })(m), nod: 0, bits: { slide: { t: `translate(${f(-out)} 0)` } } };
     },
   },

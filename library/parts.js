@@ -36,7 +36,7 @@ export const CELLO = (wood, dark, slope = 0) => shape(`M0 34 C-27 36 -28 12 -17 
 export const BOW = (len = 80) => `<path d="M2 3.6 H${len - 3}" stroke="#2a2024" stroke-width="4"/><path d="M2 3.6 H${len - 3}" stroke="#fffdf6" stroke-width="2.4"/>` + line(`M-4 -1.5 Q${len / 2} 2 ${len} -1.5 l-3 5`, 3.4, '#6b3218') + shape('M0 0 h9 v5 h-9 Z', INK, 0);
 
 /* Bowing: which way and how far along the bow, a stroke a note, longer for longer notes. */
-export const stroke = (m) => { const far = Math.min(1, 0.28 + m.len * 0.75) * m.on; const way = m.n % 2 ? 1 : -1; return 0.5 + way * far * (ease(m.p) - 0.5); };
+export const stroke = (m) => { const far = Math.min(1, 0.45 + m.len * 0.9) * m.on; const way = m.n % 2 ? 1 : -1; return 0.5 + way * far * (ease(m.p) - 0.5); };
 export function bowed({ at, turn, from, to }) {
   const a = (turn * Math.PI) / 180;
   return (m) => { const d = mix(from, to, stroke(m)); return [at[0] - d * Math.cos(a), at[1] - d * Math.sin(a), turn]; };
@@ -45,7 +45,14 @@ export const mixp = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 /* Swaying with the beat: over and back in two beats, more when it's loud. */
 export const sway = (m, most, off = 0) => Math.sin(Math.PI * (m.beat + off)) * most * (0.4 + 0.6 * m.loud) * m.on;
 
-export const finger = (m, k) => 2.5 * clamp(dice(m.n, k) - 0.2) * m.on;
+/* A finger: up off its key before some notes, and down on it as each one starts. */
+export const finger = (m, k) => 5 * clamp(0.35 + dice(m.n, k)) * ease(m.p * 1.6) * m.on;
+/* A valve: down for some notes and up for others, and never the same two notes running. */
+export const valve = (m, i) => ((Math.floor(dice(Math.floor(m.n / 2), 9) * 3) + (m.n % 2) + i) % 3 === 0 || dice(m.n, i) > 0.75 ? m.on : 0);
+/* A trombone's slide: out for one note and in for the next, how far by the note. 0 to 1. */
+export const slide = (m) => (m.n % 2 ? 0.6 + 0.4 * dice(m.n, 6) : 0.35 * dice(m.n, 6)) * m.on;
+/* What's held to the mouth going with the beat: up on it, and down again before the next. 0 to 1. */
+export const lilt = (m) => (1 - ease((m.beat % 1) * 1.3)) * (m.pulse || 0) * m.on;
 export const TRUMPET = (L) => tube(`M4 0 H${L}`, 4.5, GOLD, GOLD_D) + tube(`M22 0 Q16 0 16 6 Q16 13 23 13 H50 Q57 13 57 6 Q57 0 50 0`, 4, GOLD, GOLD_D)
   + shape(`M${L - 16} -3 Q${L - 5} -4 ${L} -17 Q${L + 4} 0 ${L} 17 Q${L - 5} 4 ${L - 16} 3 Z`, GOLD, 2.2, GOLD_D) + `<ellipse cx="${L}" cy="0" rx="3.6" ry="16" fill="#a87420"/>`
   + [0, 1, 2].map((i) => `<g data-bit="v${i}"><path d="M${31 + i * 7} -4 V-10" stroke="${GOLD_D}" stroke-width="2.4"/><circle cx="${31 + i * 7}" cy="-10.5" r="2.6" fill="#fffdf6" stroke="${GOLD_D}" stroke-width="1"/></g>`
