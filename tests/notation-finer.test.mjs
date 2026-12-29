@@ -88,12 +88,38 @@ test('rit. and accel. are played, till something says otherwise', () => {
   assert.equal(readMidi(toMidi(rit)).tempos.length, 5);
 });
 
+test('nobody plays a chord from N.C. to the next one', async () => {
+  const t = eighths(4), { partsOf } = await import('../studio/oldtime/tune.js');
+  for (const [m, name] of [[0, 'D'], [1, 'nc'], [2, 'G']]) assert.ok(T.setChord(t, { m, t: 0 }, name));
+  const strummed = () => [0, 1, 2, 3].map((m) => performance(t).notes.some((x) => x.v === undefined && x.m === m));
+  assert.deepEqual([t.measures[1].chords[0].name, strummed()], ['N.C.', [true, false, true, true]]);
+  for (const back of [fromText(toText(t)), fromABC(toABC(t)).tune]) assert.deepEqual(back.measures.map((M) => M.chords.map((c) => c.name).join()), ['D', 'N.C.', 'G', '']);
+  T.transpose(t, 2);
+  assert.deepEqual(t.measures.map((M) => M.chords.map((c) => c.name).join()), ['E', 'N.C.', 'A', '']);
+  // The Old Time Corner has no such chord.
+  assert.doesNotMatch(JSON.stringify(partsOf(t).parts), /N\.C/);
+});
+
+test('a note is respelled, one by its next name and more as the key has them, all sharps and all flats', () => {
+  const t = T.newTune({ key: 0, measures: 1 }), names = () => t.measures[0].ev.filter((e) => e.p.length).map((e) => 'CDEFGAB'[e.p[0].n % 7] + ({ 1: '#', '-1': 'b' }[e.p[0].a] || '')).join(' ');
+  fill(t, 'F#4:48 A4:48 Bb4:48 G4:48');
+  assert.equal(T.respell(t, q(0)), true);
+  assert.equal(names(), 'Gb A Bb G');
+  T.respell(t, q(0));
+  assert.equal(names(), 'F# A Bb G');
+  const sound = () => performance(t).notes.map((x) => x.midi).join(), was = sound(), seen = new Set();
+  for (let k = 0; k < 3; k++) { T.respell(t, q(0), q(3)); seen.add(names()); assert.equal(sound(), was); }
+  assert.ok(seen.has('F# A A# G') && seen.has('Gb A Bb G'), [...seen].join(' | '));
+  assert.equal(T.respell(T.newTune({ measures: 1 }), q(0)), false);
+});
+
 /* ---- In the browser ---- */
 
 const web = station();
 
 test('a file has the beams and the credits, and one from another program keeps its own beams', async () => {
   const p = await web.page(), t = Object.assign(eighths(2), { title: 'Moon' }, CREDITS);
+  T.setChord(t, { m: 0, t: 0 }, 'D'); T.setChord(t, { m: 1, t: 0 }, 'N.C.');
   beam(t, q(2), q(2)); beam(t, q(1, 1), q(5, 1));
   await p.goto(`${web.mock.base}/notation/`);
   const read = (list) => p.evaluate(async (all) => {
@@ -109,14 +135,17 @@ test('a file has the beams and the credits, and one from another program keeps i
   await web.done(p);
 });
 
-test('J, the credits and rit. in the editor, and all of it on paper', async () => {
+test('Shift+J, the credits and rit. in the editor, and all of it on paper', async () => {
   const p = await web.fresh();
-  await type(p, '4 G G G G J');
+  await type(p, '4 G G G G Shift+J');
   await settled(p);
   const flags = async () => (await kept(p)).measures[0].ev.slice(0, 4).map((e) => e.beam || '');
   assert.deepEqual(await flags(), ['', '', '', 'part']);
-  await type(p, 'J');
+  await type(p, 'Shift+J');
   assert.deepEqual(await flags(), ['', '', '', '']);
+  await type(p, '# J');
+  assert.deepEqual((await kept(p)).measures[0].ev[3].p, [{ n: 33, a: -1 }], 'G sharp is A flat');
+  await type(p, 'J');
   await p.fill('[aria-label="Title"]', 'Moon');
   await p.click('.ns-credits summary');
   for (const [name, k] of [['Subtitle', 'subtitle'], ['Words by', 'lyricist'], ['Arranged by', 'arranger'], ['Copyright', 'rights']]) await p.fill(`.ns-credits [aria-label="${name}"]`, CREDITS[k]);

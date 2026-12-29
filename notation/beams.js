@@ -1,11 +1,14 @@
 /* The beams of a tune's notes: where the time signature puts them, but for those that he has joined or parted (beam on a note, 'join'
    or 'part', which is for the beam from the one before). Pure, like tune.js. */
-import { Q, isRest, starts, phase, timeAt, groupsIn, groupStarts, written, at, places } from './tune.js';
+import { Q, isRest, starts, phase, beatOf, timeAt, groupsIn, groupStarts, written, at, places } from './tune.js';
+import { STRUM } from './sounds.js';
 
 const short = (e) => !isRest(e) && e.d < Q;
-/* Which of a measure's notes are beamed to the one before, as the time signature has them. */
+/* Which of a measure's notes are beamed to the one before, as the time signature has them. Four eighths go together, but on a
+   rhythm and on sticks they're two and two, as they're said and tapped in. */
 function usual(tune, m) {
   const M = tune.measures[m], s = starts(M), ph = phase(tune, m), [count, unit] = timeAt(tune, m);
+  const pairs = beatOf(tune, m) === Q && (tune.rhythm ? tune.hit !== STRUM : tune.sticks && tune.clef !== 'drums');
   const eighths = (win) => M.ev.every((e, i) => Math.floor((s[i] + ph) / 96) !== win || (e.d === 24 && !e.dots && !e.tup && !isRest(e)));
   // A triplet has its own beam, or in one of quarters or longer each of those has.
   const groups = groupsIn(M);
@@ -18,7 +21,7 @@ function usual(tune, m) {
       return `g${first}.${g.unit < Q ? 0 : Math.ceil(sum / g.unit)}`;
     }
     if (unit === 8) return Math.floor(t / 72);
-    if (count % 2 === 0 && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
+    if (count % 2 === 0 && !pairs && eighths(Math.floor(t / 96))) return `h${Math.floor(t / 96)}`;
     return Math.floor(t / Q);
   });
   return M.ev.map((e, i) => i > 0 && short(e) && short(M.ev[i - 1]) && home[i] === home[i - 1]);

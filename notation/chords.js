@@ -6,7 +6,7 @@
    how many of the chord's notes have gone up an octave. Pure, like tune.js. */
 import { TABS, made, usual, tuningOf, sayTab, readTab, setUp } from './tab.js';
 import { staves } from './staves.js';
-import { KINDS, chordOf, pcOf } from './tune.js';
+import { KINDS, NONE, chordOf, pcOf } from './tune.js';
 import { shown } from './numbers.js';
 import { INSTRUMENTS, shapes, barre } from '../music-tools/shapes.js';
 
@@ -15,7 +15,7 @@ export const HANDS = { guitar: 'Guitar', ukulele: 'Ukulele', banjo: 'Banjo', man
 const PIANO = 'piano';
 
 /** A tune's chords, each once, in the order they come. */
-export const chordsIn = (tune) => [...new Set(tune.measures.flatMap((M) => M.chords.map((c) => c.name)))];
+export const chordsIn = (tune) => [...new Set(tune.measures.flatMap((M) => M.chords.map((c) => c.name)))].filter((name) => name !== NONE);
 
 /** The shapes for someone else, as a tune keeps them: like the tab for the same instrument, if there's one,
     or as its players have it for the key. */

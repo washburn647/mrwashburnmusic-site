@@ -134,8 +134,8 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-credits summary { background: none; box-shadow: none; }
 .ns-menu.down.ns-credits > div { left: auto; right: 0; gap: 4px; padding: 10px; }
 .ns-credits input { width: 240px; box-sizing: border-box; min-height: 44px; padding: 7px 10px; border: 0; border-radius: 12px; font: inherit; color: inherit; }
-.ns-clefs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-bottom: 4px; }
-.ns-clefs button:nth-child(5), .ns-clefs button:nth-child(6) { grid-column: 1 / -1; }
+.ns-pairs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+.ns-pairs + .ns-pairs { margin-top: 8px; }
 .ns-parts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; margin-top: 4px; }
 .ns-menu.down > div .ns-parts button { background: #F6F1E4; }
 .ns-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
@@ -200,6 +200,8 @@ textarea.ns-under:hover, textarea.ns-under:focus { background: #F6F1E4; outline:
 .ns-blocks button { min-width: 52px; display: grid; place-items: center; }
 .ns-blocks svg { display: block; height: 46px; overflow: visible; fill: currentColor; font-family: inherit; }
 .ns-blocks:has(text[y="46"]) button { height: 74px; }
+/* A whole measure of strums is as wide as it is. */
+.ns-blocks .whole { max-width: none; }
 .ns-blocks:has(text[y="46"]) svg { height: 63px; }
 .ns-pads button { min-width: 96px; font-size: 16px; }
 .ns-pads i { margin-left: 7px; font-style: normal; font-size: 13px; color: var(--soft); }

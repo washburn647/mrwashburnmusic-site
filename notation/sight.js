@@ -79,7 +79,7 @@ const TWINS = [['Do re mi so la', 'La do re mi so'], ['Do to so', 'La to mi'], [
 /* ---- The page ---- */
 
 /* What a tune has of how it's seen and heard, which the next one has too. */
-const LOOKS = ['names', 'colors', 'per', 'swing', 'sound', 'hit', 'level'], some = (from) => Object.fromEntries(LOOKS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
+const LOOKS = ['names', 'colors', 'sticks', 'per', 'swing', 'sound', 'hit', 'level'], some = (from) => Object.fromEntries(LOOKS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]));
 const chance = () => Math.floor(Math.random() * 2 ** 31), MOST = 100;       // MOST: how many it can go back over
 
 /** Shows one on host. text: the address, after its #; lead: what the page puts first; edit(tune): when they want a copy to change; called(tune): it's
@@ -102,7 +102,7 @@ export function sight(host, { text, lead, edit, called = () => {} }) {
     if (all.length > MOST) all.shift();
     at = all.length - 1;
   }
-  const saying = (mine) => said({ ...now().how, names: mine.names, colors: mine.colors });
+  const saying = (mine) => said({ ...now().how, names: mine.names, colors: mine.colors, sticks: mine.sticks });
   /* When the page is loaded again it's still this one; a link, or a bookmark, makes another. */
   function chose(as, mine) {
     address = `read&${saying(mine)}${forPlayer(as)}`;
@@ -121,7 +121,7 @@ export function sight(host, { text, lead, edit, called = () => {} }) {
 
   const first = heard(asked || recall('notation-sight') || '');
   add(first, history.state?.sight);
-  const tune = { ...like({}), ...(first.names ? { names: first.names } : {}), ...(first.colors ? { colors: true } : {}) };
+  const tune = { ...like({}), ...(first.names ? { names: first.names } : {}), ...(first.colors ? { colors: true } : {}), ...(first.sticks ? { sticks: true } : {}) };
   chose(as, tune);
   /* What its page, and the big screen, know of the others there are (view.js). A tune they show, mine, is the one that's on, as they see it and hear it. */
   const page = view(host, tune, { lead, from: as, present, chose, edit: () => edit(structuredClone(now().tune)), another: {

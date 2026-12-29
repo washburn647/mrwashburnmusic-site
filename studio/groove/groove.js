@@ -803,6 +803,7 @@ const SECTIONS = [
     'kit-hihat-open', 'kit-tom-high', 'kit-tom-low', 'kit-ride', 'kit-ride-bell', 'kit-crash', 'kit-splash']],
   ['Hand drums', ['conga', 'bongo-high', 'bongo-low', 'log-drum-high', 'log-drum-low']],
   ['Shakers and scrapers', ['shaker', 'cabasa', 'guiro', 'tambourine', 'tambourine-shake', 'tambourine-roll', 'sleigh-bells']],
+  ['Hands and feet', ['snap', 'clap', 'pat', 'stamp']],
   ['Bells and wood', ['claves', 'cowbell', 'agogo', 'triangle', 'triangle-roll', 'finger-cymbals']],
   ['Concert percussion', ['snare', 'snare-roll', 'bass-drum', 'cymbal', 'sus-cymbal', 'sus-cymbal-roll', 'gong', 'timpani', 'timpani-roll']],
 ];

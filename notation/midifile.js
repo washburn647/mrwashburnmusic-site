@@ -7,7 +7,7 @@ import { performance as perform, steady, SWING } from './perform.js';
 import { easing, eased } from './easing.js';
 import { staves, staffOf } from './staves.js';
 import { tuneFrom, takeDrums } from './read.js';
-import { SOUNDS, HITS, LEVEL, soundFrom, soundCalled } from './sounds.js';
+import { SOUNDS, HITS, LEVEL, STRUM, BODY, soundFrom, soundCalled, soundName as nameOf } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 import { readMidi, writeMidi, saying } from './smf.js';
 
@@ -403,7 +403,7 @@ export function fromMidi(bytes, only) {
       out.clefs.set(staff, struck ? 'drums' : hands.length > 1 ? ['treble', 'bass'][j] : clefOf(groups.flatMap((g) => g.notes.map((y) => y.key)), x.sound));
       lines.forEach((line, v) => out.lines.set(`${staff} ${v + 1}`, lineIn(line, staff, v + 1, struck)));
     });
-    read.push(takeDrums(out, new Map(struck ? x.notes.map(({ key }) => [String(key), { key, xml: '', name: '' }]) : []), lost));
+    read.push(takeDrums(out, new Map(struck ? x.notes.map(({ key }) => [String(key), { key, xml: '', name: (/\bbody\b/i.test(x.name) && BODY.find((y) => y.key === key)?.name) || '' }]) : []), lost));
   }
 
   // What it's called: what a karaoke file says it is, or what the first track is, unless that's who plays.
@@ -415,8 +415,8 @@ export function fromMidi(bytes, only) {
 }
 
 const PER = 480;                             // ticks in a quarter note, in a file from here
-/** A tune as a MIDI file's bytes, as it plays: its repeats taken and its eighths swung, with a track for each staff, and one for whoever plays
-    the chords (all of each at once: a strum is only something to hear). */
+/** A tune as a MIDI file's bytes, as it plays: its repeats taken and its eighths swung, with a track for each staff, and for what else plays on it
+    (claps, or a guitar's strums), and one for whoever plays the chords (all of each at once: one string after another is only something to hear). */
 export function toMidi(tune) {
   // How long to hold a fermata is up to whoever plays it.
   const eases = easing(tune), even = steady(tune), list = staves(tune), by = PLAYERS[playerOf(tune)];
@@ -439,13 +439,15 @@ export function toMidi(tune) {
     }
   }
   // A staff each; or a voice each, of one that's a round; and the chords.
-  const singers = Math.max(0, ...notes.map((x) => x.voice + 1 || 0)), called = ({ name, rhythm, struck, sound }) => name || (rhythm ? 'Rhythm' : struck ? 'Drums' : SOUNDS[sound].name);
+  const singers = Math.max(0, ...notes.map((x) => x.voice + 1 || 0)), called = ({ name, rhythm, struck, sound, kit }) => name || (sound === STRUM ? 'Strums' : rhythm ? 'Rhythm' : kit ? 'Body percussion' : struck ? 'Drums' : SOUNDS[sound].name);
   const who = [...list.flatMap((s, k) => (k || !singers ? [{ ...s, name: called(s), its: (x) => staffOf(tune, x.v) === k }] : Array.from({ length: singers }, (_, j) => ({ ...s, name: `${called(s)} ${j + 1}`, its: (x) => x.voice === j })))),
     ...(by ? [{ name: 'Chords', sound: by.sound, level: tune.chordsLevel ?? LEVEL, its: (x) => x.v === undefined }] : [])];
   let free = 0;
-  const tracks = who.map(({ name, sound, level, rhythm, struck, its: is }) => {
-    const its = notes.filter(is), ch = struck ? DRUMS : free === DRUMS ? (free += 2) - 1 : free++;
+  const others = (x) => [...new Set(notes.filter(x.its).map((y) => y.by).filter(Boolean))].map((by) => ({ ...x, name: x.sound === STRUM ? x.name : `${x.name}: ${nameOf(by).toLowerCase()}`, sound: by, rhythm: !!HITS[by], struck: !!HITS[by], its: (y) => x.its(y) && y.by === by }));
+  const tracks = who.flatMap((x) => [{ ...x, its: (y) => x.its(y) && !y.by }, ...others(x)]).map(({ name, sound, level, rhythm, struck, its: is }) => {
+    const its = notes.filter(is);
     if (!its.length) return null;
+    const ch = struck ? DRUMS : free === DRUMS ? (free += 2) - 1 : free++;
     const keyOn = (key) => (rhythm ? HITS[sound].key : struck ? drumAt(key).key : key), offs = [], ons = [];
     for (const x of its) {
       const on = tick(x.t), off = Math.max(on + 10, tick(x.t + x.dur * x.gate)), key = keyOn(x.midi);

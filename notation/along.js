@@ -3,7 +3,7 @@
    neck or a recorder's holes; a drum set's pads; or nothing, for more room. What sounds is lit, what comes next has a ring on
    it, and a press plays it. When it waits for them, the music goes on once they've played what's next, however long that takes:
    there, by its letter, on a MIDI keyboard, or on an instrument of their own or by singing it, which the microphone hears (ear.js). */
-import { evOf, indexAt, isRest, keyAlter, keyAt, midi, modeAt, spell, starts } from './tune.js';
+import { evOf, indexAt, isRest, keyAlter, keyAt, midi, modeAt, spell, starts, unpitched } from './tune.js';
 import { staves } from './staves.js';
 import { performance as perform } from './perform.js';
 import { neck as makeNeck } from './neck.js';
@@ -12,7 +12,7 @@ import { pianoKeys } from './piano.js';
 import { HOLES, noteOn, picture } from './holes.js';
 import { TABS, tabOf } from './tab.js';
 import { READERS, dressed, keyFor, readAt } from './readers.js';
-import { drumsIn, kitFrom } from './sounds.js';
+import { drumsIn, drumsOn, kitFrom } from './sounds.js';
 import { colorOf } from './names.js';
 import { context, hold, prepare, wake } from './play.js';
 import * as keyboards from './midi.js';
@@ -51,13 +51,13 @@ export function playAlong({ from = '', wait: waited, sized, say, at: went }) {
 
   /* ---- What's played ---- */
 
-  const L = (v) => tune.measures.map((M) => evOf(M, v)), all = () => lines.flatMap(({ v }) => L(v).flat());
-  /* What sounds at a place on their staff: [{ e, hand, fresh: it begins there, and isn't held on from before }]. */
+  const L = (v) => tune.measures.map((M) => evOf(M, v)), all = () => lines.flatMap(({ v }) => L(v).flat()).filter((e) => !unpitched(e));
+  /* What sounds at a place on their staff: [{ e, hand, fresh: it begins there, and isn't held on from before }]. A clap or a strum isn't theirs to play. */
   function sounding({ m, at }) {
     return lines.flatMap(({ v, hand }) => {
       const ev = evOf(tune.measures[m], v), i = indexAt({ ev }, at), e = ev[i], before = i ? ev[i - 1] : m && evOf(tune.measures[m - 1], v).at(-1);
       const held = before && before.tie && before.p.some((x) => e.p.some((y) => midi(x) === midi(y)));
-      return isRest(e) ? [] : { e, hand, fresh: !held && starts({ ev })[i] === at };
+      return isRest(e) || unpitched(e) ? [] : { e, hand, fresh: !held && starts({ ev })[i] === at };
     });
   }
   const fresh = (step) => (step ? sounding(step).filter((x) => x.fresh) : []);
@@ -281,7 +281,7 @@ export function playAlong({ from = '', wait: waited, sized, say, at: went }) {
   async function plug(quiet) {
     const held = new Map(), here = () => !el.hidden && !document.querySelector('dialog[open]') && !!el.closest('.ns-stage') === !!document.querySelector('.ns-stage');
     try {
-      keyboard = await keyboards.listen((number) => { if (here()) held.set(number, down(staff.struck ? kitFrom(number) : spelled(number))); }, (number) => { held.get(number)?.(); held.delete(number); });
+      keyboard = await keyboards.listen((number) => { if (here()) held.set(number, down(staff.struck ? kitFrom(number, drumsOn(staff.kit)) : spelled(number))); }, (number) => { held.get(number)?.(); held.delete(number); });
       if (gone) { keyboard.stop(); return; }
       press(midiB, true);
       remember('notation-midi', true);

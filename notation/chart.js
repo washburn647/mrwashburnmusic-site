@@ -8,8 +8,8 @@
      |: D | 1. A :| 2. D |    endings, as [1. or 1), too
      I | IV | V7 | I          chords by the steps of the key, or 1 | 4 | 5 | 1, between barlines
    Pure, like tune.js. */
-import { addMeasure, beatOf, cap, chordOn, crooked, every, full, isRest, keyAt, keyName, lastUsed, modeAt, ownTime, phase, setChord, silent, starts, timesOf, timesThrough } from './tune.js';
-import { alphabet, called, hurts, moved, moving } from './chordsheet.js';
+import { addMeasure, beatOf, cap, chordOn, crooked, every, full, isRest, keyAt, keyName, lastUsed, modeAt, NONE, ownTime, phase, setChord, silent, starts, timesOf, timesThrough } from './tune.js';
+import { alphabet, called, hurts, isNone, moved, moving } from './chordsheet.js';
 import { endingFrom, jumpText, order } from './form.js';
 import { chordFrom, sayChord } from './numbers.js';
 
@@ -18,7 +18,7 @@ import { chordFrom, sayChord } from './numbers.js';
 /* What a part of it is called: [A], B:, A part, Part 2, Verse 1. A letter alone is a chord. */
 const PART = /^\s*[[(]?\s*(?:(?:part|section)\s+(\w{1,2})\b|(\w{1,2})\s+(?:part|section)\b|([a-z]\d?)(?=\s*[\]):])|((?:verse|chorus|refrain|bridge|intro|outro|ending|tag|coda|turnaround|solo|break|instrumental|interlude|pre-?chorus)(?:\s*\d+)?)(?=\W|$))\s*[\])]?\s*[:.–-]?\s*/i;
 const TIMES = /^[([]?(?:[x×](\d)|(\d)[x×])[)\]]?$/i, BAR = /^:?\|:?$/;
-const MARK = /^[/.\-–—]$/, STROKES = /^\/{2,}$/, SAME = /^%+$/, NONE = /^\(?N\.?C\.?\)?$/i;
+const MARK = /^[/.\-–—]$/, STROKES = /^\/{2,}$/, SAME = /^%+$/;
 /* An ending; how long a measure is; and where to go from the end of one. */
 const ENDING = /^\[?\d(?:[.,–-]+\d)*[.)]\]?$|^\[\d(?:[,–-]\d)*$/, TIME = /^\d{1,2}\/(?:1|2|4|8|16)$/, GOES = /(^|[\s|:])[([]?(?:(?:d\.\s?[cs]\.?|d[cs](?=\sal\s)|da capo|dal segno)(?:\s+al\s+(?:fine|coda))?|to coda|fine|segno|coda)[.)\]]*(?=$|[\s|:])/gi;
 const sum = (all) => all.reduce((a, [, beats]) => a + beats, 0);
@@ -27,7 +27,7 @@ const sum = (all) => all.reduce((a, [, beats]) => a + beats, 0);
    on a step of the key, for a chart that can have those. */
 function chords(word, step = () => null) {
   const name = (w) => called(w) || step(w), one = name(word), all = word.split(/[-–,]/).map(name);
-  return one || NONE.test(word) ? [one || ''] : all.length > 1 && all.every(Boolean) ? all : null;
+  return one || isNone(word) ? [one || ''] : all.length > 1 && all.every(Boolean) ? all : null;
 }
 /* Some of a row, as it's played: [[a chord, or '' for none, how many beats], …]. n: how many a measure has. */
 function played(words, n, step) {
@@ -242,15 +242,16 @@ export function putChart(tune, m, charts) {
   for (const x of ways) x.cost = x.off + x.late + Math.min(...Array.from({ length: 12 }, (_, by) => each(bad(x, by)) + (by ? 0.1 : 0)));
   const best = ways.reduce((a, b) => (b.cost < a.cost - 0.02 ? b : a)), { on, put, left } = best;
   const names = put.map((x) => x.name).filter(Boolean), { by, ...keys } = names.length ? moving(tune, names, (up) => bad(best, up)) : { by: 0 };
-  let now = '', many = 0;
+  // Where there's none it says so, if there was one before.
+  let now = '', many = 0, some = m > 0 && !['', NONE].includes(measures[m - 1].chords.at(-1)?.name ?? chordOn(tune, m - 1));
   for (const k of on.keys()) for (let j = k; j === k || measures[j]?.cont; j++) measures[j].chords = [];
   for (const { m: k, t, name, first } of put) {
     const M = measures[k], was = measures[k - 1];
     if (name && (name !== now || first || (!t && (M.rs || M.sec || M.end || was?.re || was?.dbl)))) {
       setChord(tune, { m: k, t }, moved(name, by, keyAt(tune, k), modeAt(tune, k)));
       many++;
-    }
-    now = name;
+    } else if (!name && some) setChord(tune, { m: k, t }, NONE);
+    now = name; some = !!name;
   }
   const last = Math.max(...on.keys());
   return { many, left, next: written.find((k) => k > last) ?? null, ...keys };

@@ -58,18 +58,22 @@ const TAPPED = {
   claves: ['Rhythm sticks', 75, 'wood.claves', 0.87], 'log-drum-high': ['Wood block', 76, 'wood.wood-block', 0.44], conga: ['Hand drum', 63, 'drum.hand-drum', 0.41], 'bongo-high': ['Bongo', 60, 'drum.bongo', 0.52],
   snare: ['Snare drum', 38, 'drum.snare-drum', 0.6], 'bass-drum': ['Bass drum', 36, 'drum.bass-drum', 0.42], tambourine: ['Tambourine', 54, 'drum.tambourine', 0.45], triangle: ['Triangle', 81, 'metal.triangle', 0.45],
   'finger-cymbals': ['Finger cymbals', 80, 'metal.cymbal.finger', 0.54], 'sleigh-bells': ['Jingle bells', 83, 'metal.bells.sleigh-bells', 0.43], cowbell: ['Cowbell', 56, 'metal.bells.cowbell', 0.68], agogo: ['Agogo bells', 67, 'metal.bells.agogo', 0.59],
-  shaker: ['Shaker', 82, 'rattle.shaker', 0.69], cabasa: ['Cabasa', 69, 'rattle.cabasa', 0.39], guiro: ['Guiro', 73, 'wood.guiro', 0.65], cymbal: ['Cymbals', 49, 'metal.cymbal.clash', 0.47], gong: ['Gong', 52, 'metal.gong', 0.41],
+  clap: ['Hand claps', 39, 'effect.hand-clap', 0.42], shaker: ['Shaker', 82, 'rattle.shaker', 0.69], cabasa: ['Cabasa', 69, 'rattle.cabasa', 0.39], guiro: ['Guiro', 73, 'wood.guiro', 0.65], cymbal: ['Cymbals', 49, 'metal.cymbal.clash', 0.47], gong: ['Gong', 52, 'metal.gong', 0.41],
 };
+/** What a rhythm sounds like when it's strummed instead, on the chords (backing.js). */
+export const STRUM = 'strum';
 /** What a rhythm can be tapped on, by its name in assets/sounds: { name, key (its number among MIDI's
     drums), xml, level }. */
 export const HITS = Object.fromEntries(Object.entries(TAPPED).map(([k, [name, key, xml, level]]) => [k, { name, key, xml, level }]));
+/** What a sound is called, or undefined for a drum set. */
+export const soundName = (sound) => (sound === STRUM ? 'Strummed chords' : (SOUNDS[sound] || HITS[sound])?.name);
 /** What it's tapped on unless the tune says. */
 export const STICKS = 'claves';
 /* What's nearest to each of MIDI's drums (the last that isn't after it), and to what a part's called. */
-const TAPS = [[35, 'bass-drum'], [37, 'claves'], [38, 'snare'], [39, 'claves'], [40, 'snare'], [41, 'conga'], [42, 'shaker'], [43, 'conga'], [44, 'shaker'], [45, 'conga'], [46, 'shaker'], [47, 'conga'], [49, 'cymbal'], [50, 'conga'],
+const TAPS = [[35, 'bass-drum'], [37, 'claves'], [38, 'snare'], [39, 'clap'], [40, 'snare'], [41, 'conga'], [42, 'shaker'], [43, 'conga'], [44, 'shaker'], [45, 'conga'], [46, 'shaker'], [47, 'conga'], [49, 'cymbal'], [50, 'conga'],
   [51, 'cymbal'], [54, 'tambourine'], [55, 'cymbal'], [56, 'cowbell'], [57, 'cymbal'], [60, 'bongo-high'], [62, 'conga'], [65, 'snare'], [67, 'agogo'], [69, 'cabasa'], [70, 'shaker'], [73, 'guiro'], [75, 'claves'], [76, 'log-drum-high'], [80, 'triangle'],
   [82, 'shaker'], [83, 'sleigh-bells'], [85, 'claves'], [86, 'conga']];
-const TAPS_SAY = [[/sticks|clave|castanet/i, 'claves'], [/block|log drum/i, 'log-drum-high'], [/bongo/i, 'bongo-high'], [/snare|side drum/i, 'snare'], [/bass drum|gran cassa/i, 'bass-drum'], [/tambourine/i, 'tambourine'], [/triangle/i, 'triangle'],
+const TAPS_SAY = [[/strum/i, STRUM], [/\bclap/i, 'clap'], [/sticks|clave|castanet/i, 'claves'], [/block|log drum/i, 'log-drum-high'], [/bongo/i, 'bongo-high'], [/snare|side drum/i, 'snare'], [/bass drum|gran cassa/i, 'bass-drum'], [/tambourine/i, 'tambourine'], [/triangle/i, 'triangle'],
   [/finger cymbal/i, 'finger-cymbals'], [/jingle|sleigh/i, 'sleigh-bells'], [/cowbell/i, 'cowbell'], [/agogo/i, 'agogo'], [/shaker|maraca|egg/i, 'shaker'], [/cabasa/i, 'cabasa'], [/guiro/i, 'guiro'], [/cymbal/i, 'cymbal'], [/gong|tam.?tam/i, 'gong'], [/drum|conga|djembe/i, 'conga']];
 /** The one a staff is called by, if it's one of these; and the nearest to what a file says of a part:
     MusicXML's name for it, its number among MIDI's drums (0 when there's none) and what it's called. */
@@ -106,8 +110,19 @@ export const KIT = [
   { n: 31, a: 0, name: 'Bass drum', file: 'kit-kick', level: 0.63, key: 36, others: [35], head: '', letter: 'F' },
   { n: 29, a: 0, name: 'Hi-hat pedal', file: 'kit-hihat-pedal', level: 0.16, key: 44, others: [], head: 'x' },
 ];
+/** What hands and feet do, the same way: on the spaces of a treble staff, whose letters write them. Each is a flat, which nothing in a
+    drum set is, so a note says by itself which it is. xml is MusicXML's name for it, and says what others call it. */
+export const BODY = [
+  { n: 37, a: -1, name: 'Snap', file: 'snap', level: 0.6, key: 37, others: [26, 28, 31, 75, 76], head: '', letter: 'E', xml: 'effect.snap', says: /snap/i },
+  { n: 35, a: -1, name: 'Clap', file: 'clap', level: 0.42, key: 39, others: [38, 40], head: '', letter: 'C', xml: 'effect.hand-clap', says: /clap/i },
+  { n: 33, a: -1, name: 'Pat', file: 'pat', level: 0.45, key: 41, others: [43, 45, 47, 48, 50], head: '', letter: 'A', xml: 'effect.pat', says: /\b(pat|slap|thigh|knee|lap)/i },
+  { n: 31, a: -1, name: 'Stamp', file: 'stamp', level: 0.6, key: 36, others: [35], head: '', letter: 'F', xml: 'effect.stamp', says: /stamp|stomp|foot|feet/i },
+];
+/** What there is on a staff of drums: a set's, or hands and feet (its kit is 'body' then); and all of them. */
+export const drumsOn = (kit) => (kit === 'body' ? BODY : KIT);
+export const DRUMS = [...KIT, ...BODY];
 /** The one a note is (undefined when there's none there), the nearest to one of MIDI's drums, and which
     of them some events have. */
-export const inKit = ({ n, a }) => KIT.find((x) => x.n === n && x.a === a);
-export const kitFrom = (key) => KIT.find((x) => x.key === key || x.others.includes(key)) || KIT.find((x) => x.name === 'Snare');
-export const drumsIn = (events) => { const all = new Set(events.flatMap((e) => [...e.p, ...(e.grace || [])]).map(inKit)); return KIT.filter((x) => all.has(x)); };
+export const inKit = ({ n, a }, drums = DRUMS) => drums.find((x) => x.n === n && x.a === a);
+export const kitFrom = (key, drums = KIT) => drums.find((x) => x.key === key || x.others.includes(key)) || drums.find((x) => x.letter === 'C');
+export const drumsIn = (events) => { const all = new Set(events.flatMap((e) => [...e.p, ...(e.grace || [])]).map((x) => inKit(x))); return DRUMS.filter((x) => all.has(x)); };

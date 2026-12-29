@@ -36,6 +36,7 @@ The try-out page is `/studio/sounds/`.
   tambourine, sleigh-bells, shaker, cabasa, guiro, snare, bass-drum, conga, bongo-high,
   bongo-low, cymbal, gong, sus-cymbal, and rolls that loop: snare-roll, triangle-roll,
   tambourine-roll, tambourine-shake, sus-cymbal-roll
+- Body percussion: snap, clap, pat (hands on legs), stamp
 - Timpani (pitched, five drums): timpani, timpani-roll
 - Drum kit (`group: "kit"`): kit-kick, kit-snare, kit-snare-ghost, kit-cross-stick,
   kit-hihat-closed, kit-hihat-open, kit-hihat-pedal, kit-tom-high, kit-tom-low, kit-ride,

@@ -287,15 +287,15 @@ the neck, mic checks). For everyone from about 8 up. Read `courses/README.md` fi
 
 ## Notation Station (`notation/`, `studio/notation/`)
 
-Kyle's own notation editor: tunes on one staff or several, rhythms on a line and drums, with chords and
-their shapes, words, bowings and other marks, tab, repeats and playback, written with the computer
-keyboard, the mouse or an iPad, as MusicXML (and ABC and MIDI files, in and out).
+Kyle's own notation editor: tunes on one staff or several, rhythms on a line, drums, strums and body
+percussion, with chords and their shapes, words, bowings and other marks, tab, repeats and playback, written
+with the computer keyboard, the mouse or an iPad, as MusicXML (and ABC and MIDI files, in and out).
 In the studio, and for everyone at `/notation/`, with fewer tools out to begin with. Read
 `notation/README.md` first.
 
 - The editor (`notation/`) knows nothing of the studio: it never imports from `/studio/` (which is
   behind sign-in). The studio's page adds Kyle's list of tunes.
-- Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`, `tab.js`, `chords.js`), the writer
+- Anything a tune can hold goes in `tune.js` (or `marks.js`, `form.js`, `beams.js`, `tab.js`, `chords.js`), the writer
   (`xml.js`), the reader (`read.js`), ABC (`abc.js`), a link (`link.js`), playback (`perform.js`) and the
   tests together, so nothing is lost on the way through.
 - What finds where things go by weighing them up (words under notes in `underlay.js`, chords in `chordsheet.js` and `chart.js`) has its

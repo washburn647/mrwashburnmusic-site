@@ -1,7 +1,7 @@
 /* A tune as somebody reads it: all of it or one player's part, with the tab or the fingerings for what they play; or written
    out for one player of a band or an orchestra, in their clef and their key, so that what they read sounds right along with
    everyone else, in the octave that's best in their reach. Pure, like tune.js. */
-import { every, midi, moveTo } from './tune.js';
+import { every, midi, moveTo, strummed } from './tune.js';
 import { staves, removeStaff, setHoles, players, partOf } from './staves.js';
 import { readTab, setTab } from './tab.js';
 import { HOLES } from './holes.js';
@@ -59,7 +59,7 @@ export function writtenFor(tune, is, own = '') {
   for (const e of all) {
     delete e.str;
     if (!same) delete e.fing;
-    if (to.family !== 'Strings' && e.marks) { e.marks = e.marks.filter((x) => !/bow$|^harmonic$/.test(x)); if (!e.marks.length) delete e.marks; }
+    if (to.family !== 'Strings' && e.marks && !strummed(e)) { e.marks = e.marks.filter((x) => !/bow$|^harmonic$/.test(x)); if (!e.marks.length) delete e.marks; }
   }
   // The octave with the fewest notes out of reach; another one has to be a good deal better than where it's heard.
   const far = (k) => notes.filter((x) => x + to.up + 12 * k < to.low || x + to.up + 12 * k > to.high).length / Math.max(1, notes.length) + 0.05 * Math.abs(k);

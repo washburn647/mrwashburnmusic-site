@@ -5,17 +5,19 @@ import { addStaff, nameStaff, setSound, setHoles, about, staves, players } from 
 import { setTab, usual } from './tab.js';
 import { h, box } from './parts.js';
 
-const LEFT = ['', { clef: 'bass', brace: true }], bass = { clef: 'bass' }, low = { clef: 'bass8' }, drums = { clef: 'drums' }, rhythm = { rhythm: true };
+const LEFT = ['', { clef: 'bass', brace: true }], bass = { clef: 'bass' }, low = { clef: 'bass8' }, drums = { clef: 'drums' }, body = { clef: 'drums', kit: 'body' }, rhythm = { rhythm: true };
 /** Each: [its name, its staves: [what each is called, { clef, brace, rhythm, sound, tab (one of TABS), holes (one of HOLES) }], what else
     a new tune (tune.js) has then]. */
 export const STARTS = {
   piano: ['Piano', [['', {}], LEFT]],
   song: ['Voice and piano', [['Voice', {}], ['Piano', {}], LEFT]],
+  strums: ['Voice and strums', [['Voice', {}], ['Strums', rhythm]]],
   guitar: ['Guitar with tab', [['', { tab: 'guitar' }]]],
   ukulele: ['Ukulele with tab', [['', { tab: 'ukulele' }]]],
   banjo: ['Banjo with tab', [['', { tab: 'banjo' }]], { key: 1 }],
   recorder: ['Recorder with fingerings', [['', { holes: 'recorder' }]]],
   drums: ['Drum set', [['', drums]], { measures: 4 }],
+  body: ['Body percussion', [['', body]], { measures: 4 }],
   rhythms: ['Two rhythms', [['Rhythm sticks', rhythm], ['Hand drum', rhythm]], { measures: 4 }],
   chorus: ['Two-part choir', [['Part 1', {}], ['Part 2', {}], ['Piano', {}], LEFT]],
   choir: ['Four-part choir', [['Soprano', {}], ['Alto', {}], ['Tenor', { clef: 'treble8' }], ['Bass', { ...bass, sound: 'piano' }]]],
@@ -31,7 +33,7 @@ export function startFor(k) {
   const [, list, own] = STARTS[k], tune = newTune({ key: 0, ...own, rhythm: !!list[0][1].rhythm });
   let v = 0;
   list.forEach(([name, { tab, holes, sound, ...staff }], nth) => {
-    if (nth) v = addStaff(tune, v, staff); else if (staff.clef) tune.clef = staff.clef;
+    if (nth) v = addStaff(tune, v, staff); else for (const what of ['clef', 'kit']) if (staff[what]) tune[what] = staff[what];
     if (name) nameStaff(tune, v, name);
     if (tab) setTab(tune, v, usual(tab, tune.key, tune.mode));
     if (holes) setHoles(tune, v, holes);
@@ -41,7 +43,7 @@ export function startFor(k) {
 }
 
 /* What a tune says of a staff, and of how all of it's seen and heard, whatever the notes are. */
-const OF_STAFF = ['clef', 'name', 'sound', 'level', 'tab', 'holes', 'rhythm', 'hit'], OF_ALL = ['chordsBy', 'chordsLevel', 'swing', 'names', 'colors', 'per'];
+const OF_STAFF = ['clef', 'kit', 'name', 'sound', 'level', 'tab', 'holes', 'sticks', 'rhythm', 'hit'], OF_ALL = ['chordsBy', 'chordsLevel', 'swing', 'names', 'colors', 'per'];
 const some = (from, keys) => structuredClone(Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]])));
 /** A new one for the same players as another, in its key and time. */
 export function like(tune) {

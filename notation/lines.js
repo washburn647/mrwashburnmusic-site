@@ -3,9 +3,10 @@
    lines are as long, and one full of notes or words isn't left with a measure over. */
 import { parseXML } from '/lesson/score.js';
 import { toXML, NAME_LINES, HOLE_LINES } from './xml.js';
-import { lastUsed, count, evOf, every, headOf, line, starts, into, midi } from './tune.js';
+import { Q, lastUsed, count, evOf, every, headOf, line, starts, into, midi } from './tune.js';
+import { headIn } from './marks.js';
 import { jumpText, timesText } from './form.js';
-import { staves, rows } from './staves.js';
+import { staves, staffOf, rows } from './staves.js';
 import { strings, tabOf, joins } from './tab.js';
 import { picture } from './holes.js';
 import { entries } from './round.js';
@@ -57,7 +58,7 @@ function setFrets(osmd, tune) {
     if (!on) return;
     for (const row of osmd.GraphicSheet.MeasureList) for (const e of row[i]?.staffEntries || []) for (const { vfStaveNote: note } of e.graphicalVoiceEntries) {
       if (!note?.positions) continue;
-      for (const at of note.positions) at.fret = on[at.str - 1].say(at.fret % 100, Math.floor(at.fret / 100));
+      for (const at of note.positions) if (!/x/i.test(at.fret)) at.fret = on[at.str - 1].say(at.fret % 100, Math.floor(at.fret / 100));
       note.updateWidth();
     }
   });
@@ -85,6 +86,41 @@ function trimTabs(osmd, tune) {
     }
   });
 }
+/* On a staff of sticks a quarter note, or a shorter one, is only its stem, in the middle of where its head was; a longer one keeps its
+   head, which says how long it is, and so does one with a head of another kind. And there's no line for them to be on, or
+   clef. Says how far along each stem went: a Map, by its note. */
+function onlySticks(osmd, tune) {
+  const list = staves(tune), all = rows(tune), by = new Map(), plain = new Set();
+  if (!list.some((s) => s.sticks)) return by;
+  [...osmd.container.querySelectorAll('.staffline')].forEach((el, j) => {
+    const { k, tab } = all[j % all.length];
+    if (tab || !list[k].sticks) return;
+    el.querySelector('.vf-clef')?.remove();
+    for (const { children } of el.querySelectorAll('.vf-measure')) [...children].find((x) => x.nodeName === 'path')?.remove();
+  });
+  eachNote(osmd, tune, (e, note, on, v) => { if (e.p.length && e.d <= Q && !headIn(e) && !note.positions && list[staffOf(tune, v)].sticks) plain.add(note); });
+  const along = (el, x) => el.setAttribute('transform', `translate(${x} 0)`);
+  for (const one of plain) for (const note of one.beam?.notes || [one]) {
+    if (by.has(note)) continue;
+    // Those that are beamed together go together.
+    const el = note.getAttribute('el'), heads = [...el.querySelectorAll('.vf-note > .vf-notehead')], x = -note.getStemDirection() * (note.getNoteHeadEndX() - note.getNoteHeadBeginX()) / 2;
+    by.set(note, x);
+    for (const part of [...el.querySelectorAll('.vf-note > .vf-stem, .vf-note > .vf-flag'), ...[...el.parentNode.children].filter(({ id }) => id.startsWith(`${el.id}-`))]) {
+      along(part, x);
+      // It's all there is of the note, so it's thicker than a stem, and as thick again when its color is what matters.
+      const of = plain.has(note) && part.matches('.vf-stem') ? part.querySelectorAll('path') : [];
+      for (const line of of) for (const [is, to] of Object.entries(tune.colors ? { 'stroke-width': 4, stroke: heads[0].firstChild.getAttribute('fill') } : { 'stroke-width': 2 })) line.setAttribute(is, to);
+    }
+    if (!plain.has(note)) { for (const head of heads) along(head, x); continue; }
+    for (const head of heads) head.remove();
+    // Its dot is as near to it as it was to the head.
+    for (const dot of el.querySelectorAll('.vf-modifiers > path')) if (/A2 2 0/.test(dot.getAttribute('d'))) along(dot, x);
+  }
+  // With no clef under it, the tempo goes past the edge.
+  const tempo = osmd.container.querySelector('.vf-stavetempo'), off = tempo && !osmd.EngravingRules.RenderClefsAtBeginningOfStaffline ? osmd.EngravingRules.PageLeftMargin * 10 - tempo.getBBox().x : 0;
+  if (off > 0) along(tempo, off);
+  return by;
+}
 /* What's over the start of a measure can come out one thing on another when its tempo changes. A
    section's name goes above a sign then, and the tempo after both of them. */
 function untangle(host) {
@@ -111,7 +147,7 @@ function untangle(host) {
   }
 }
 
-/* Is this one of the names under the notes (names.js), and not a word that's sung? */
+/* Is this one of the names under the notes (names.js) or which way it's strummed, and not a word that's sung? */
 export const isName = ({ LyricsEntry }) => LyricsEntry.VerseNumber[0] === '0';
 const INK = '#2F4A3A';
 /* They're in the site's own letters, so nobody sings them, each under the middle of its note; and a
@@ -129,8 +165,9 @@ function dressNames(osmd, tune) {
         if (line % 3 === 0) { g.innerHTML = picture(list[all[j].k].holes, Number(el.textContent), blank === 'holes' && !answers); el.replaceWith(g); } else el.remove();
         continue;
       }
-      if (blank === 'names') {
-        if (NAME_LINES.indexOf(x.LyricsEntry.VerseNumber[1]) % 2) { const wide = el.textContent.length * 13; el.replaceWith(drawn('path', { class: 'ns-blank', d: `M${at - wide / 2} ${el.getAttribute('y')}h${wide}`, stroke: '#000' })); continue; }
+      const name = NAME_LINES.indexOf(x.LyricsEntry.VerseNumber[1]);
+      if (blank === 'names' && name >= 0) {
+        if (name % 2) { const wide = el.textContent.length * 13; el.replaceWith(drawn('path', { class: 'ns-blank', d: `M${at - wide / 2} ${el.getAttribute('y')}h${wide}`, stroke: '#000' })); continue; }
         if (!answers) { el.remove(); continue; }
         el.setAttribute('y', Number(el.getAttribute('y')) + under - 5);
       }
@@ -159,6 +196,8 @@ function eachNote(osmd, tune, fn) {
 const scooped = (e) => !!e.marks?.includes('scoop'), SCOOP = 11;          // how much room a slide up into a note takes
 /* What comes after a note, and how much room that takes: a breath, or two strokes to stop at. */
 const AFTER = { 'breath-mark': 12, caesura: 16 }, afterOf = (e) => Object.keys(AFTER).find((k) => e.marks?.includes(k));
+/* Is it in parentheses? And how much room each of them takes. */
+const aside = (e) => !!e.marks?.includes('parens'), PAREN = 7;
 /* How many strokes its tremolo has. */
 const strokesOf = (e) => Number(e.marks?.find((k) => k.startsWith('tremolo'))?.at(-1)) || 0;
 const LETTERS = { slide: 'sl.', 'hammer-on': 'H', 'pull-off': 'P' }, OVER = 1.4;           // over a tab, and how far over it (in staff spaces)
@@ -173,14 +212,15 @@ function onTabs(tune) {
   }
   return [...out.values()];
 }
-/* Before it's drawn: room for a slide up into a note, and for a breath after one; for a tremolo's strokes, over or under a note
+/* Before it's drawn: room for a slide up into a note, for a breath after one, and for parentheses; for a tremolo's strokes, over or under a note
    with no stem; over a tab for its letters; and over a repeat for how many times it's played. Says where those go: how far
    under the top line, by measure (and that's less than nothing). */
 function makeRoom(osmd, tune) {
   let signs = false;
   eachNote(osmd, tune, (e, note) => {
-    const left = scooped(e) && !e.grace ? SCOOP : 0, right = AFTER[afterOf(e)] || 0;
-    signs ||= !!right || strokesOf(e) > 0;
+    const by = aside(e) ? PAREN : 0, left = (scooped(e) && !e.grace ? SCOOP : 0) + by, right = (AFTER[afterOf(e)] || 0) + by;
+    signs ||= !!afterOf(e) || strokesOf(e) > 0;
+    if (by && note.positions) { for (const at of note.positions) at.fret = `(${at.fret})`; note.updateWidth(); }
     if (!(left || right) || note.positions) return;
     const usual = note.calcExtraPx;
     note.calcExtraPx = function () { usual.call(this); this.extraLeftPx += left; this.extraRightPx += right; };
@@ -225,8 +265,9 @@ function drawTimes(osmd, tune, times) {
     osmd.container.querySelector('svg').append(drawn('text', { class: 'ns-times', x: (x + width) * 10 - 1, y: (y + high) * 10, 'text-anchor': 'end', 'font-family': 'Times New Roman, Times, serif', 'font-weight': 700, 'font-size': 18 }, timesText(tune.measures[m].x)));
   }
 }
-/* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs; breaths; and a tremolo's strokes. */
-function drawJoins(osmd, tune) {
+/* Slides, from one note to another or up into one, and on a tab hammer-ons and pull-offs; breaths; parentheses; and a tremolo's strokes.
+   by: how far along a stem went (onlySticks). */
+function drawJoins(osmd, tune, by) {
   const tabs = new Map(staves(tune).filter((s) => s.tab).map(({ v }) => [v, tabOf(tune, v).at]));
   const onStaff = new Map(), onTab = new Map(), rests = new Map();       // by event: { note, on (its line of the page), x and x2 (where it begins, with its accidentals but not its grace notes, and ends), ys (how high each pitch is), graces }; and where each rest is
   eachNote(osmd, tune, (e, note, on, v) => {
@@ -234,17 +275,23 @@ function drawJoins(osmd, tune) {
     const graces = note.modifiers.find((x) => x.grace_notes)?.grace_notes, tab = !!note.positions && tabs.get(headOf(tune, v)), string = (x) => x && note.getStave().getYForLine(x.s);
     if (tab) { onTab.set(e, { note, on, x: note.getTieLeftX(), x2: note.getTieRightX(), ys: tab.get(e).map(string), graces, led: string(tab.get(e.grace?.at(-1))) }); return; }
     const { modLeftPx, modRightPx } = note.getMetrics(), from = note.getAbsoluteX() - modLeftPx;
-    onStaff.set(e, { note, on, from, x: from + (note.modifiers.find((x) => x.grace_notes)?.getWidth() || 0), x2: note.getNoteHeadEndX() + modRightPx, ys: [...note.getYs()].sort((a, b) => b - a), graces, led: graces?.at(-1).getYs()[0] });
+    const by = aside(e) ? PAREN : 0;
+    onStaff.set(e, { note, on, from, x: from + (note.modifiers.find((x) => x.grace_notes)?.getWidth() || 0) - by, x2: note.getNoteHeadEndX() + modRightPx + by, ys: [...note.getYs()].sort((a, b) => b - a), graces, led: graces?.at(-1).getYs()[0] });
   });
   const put = (note, name, has, ...kids) => note.getAttribute('el').parentNode.append(drawn(name, { class: 'ns-join', ...has }, ...kids));
   const stroke = (note, x, y, x2, y2) => put(note, 'path', { d: `M${x} ${y}L${x2} ${y2}`, stroke: '#000', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
   /* Up or down (1 or -1) from one place to another, clear of what's at each of them and never flat. */
   const slide = (note, up, steep, x, y, x2, y2) => stroke(note, x + 3, y + up * steep, Math.max(x + 6, x2 - 3), y2 - up * steep);
   const rises = (p, q) => (midi(p) < midi(q) ? 1 : -1);
+  /* Around the note, with its accidentals and its dot. */
+  function parens({ note, x, x2, ys }) {
+    const top = ys.at(-1) - 8.5, low = ys[0] + 8.5, deep = Math.min(5, 3.4 + (low - top) / 40);
+    for (const [at, way] of [[x + PAREN - 0.5, -1], [x2 - PAREN + 0.5, 1]]) put(note, 'path', { d: `M${at} ${top}Q${at + way * deep * 2} ${(top + low) / 2} ${at} ${low}Q${at + way * (deep * 2 - 3)} ${(top + low) / 2} ${at} ${top}z` });
+  }
   /* As many as it says, on the stem between the note and its flag or beam; or when it hasn't one, where that would be. */
   function strokes({ note, ys }, e, many) {
     const way = -note.getStemDirection(), head = way < 0 ? ys.at(-1) : ys[0], stem = note.hasStem(), beams = e.d < 48 ? Math.log2(48 / e.d) : 0;
-    const x = stem ? note.getStemX() : (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2, from = head + 8 * way, to = stem ? note.getStemExtents().topY - way * (beams ? 7 * beams + 2 : 3) : from + 26 * way;
+    const x = stem ? note.getStemX() + (by.get(note) || 0) : (note.getNoteHeadBeginX() + note.getNoteHeadEndX()) / 2, from = head + 8 * way, to = stem ? note.getStemExtents().topY - way * (beams ? 7 * beams + 2 : 3) : from + 26 * way;
     const tall = 6.5 * (many - 1), y = Math.abs(to - from) > tall ? (from + to) / 2 : from + way * tall / 2;
     for (let k = 0; k < many; k++) { const at = y - tall / 2 + 6.5 * k; put(note, 'path', { d: `M${x - 6} ${at + 0.2}L${x + 6} ${at - 3.8}v3.6L${x - 6} ${at + 3.8}z` }); }
   }
@@ -268,6 +315,7 @@ function drawJoins(osmd, tune) {
       const f = list[i + 1]?.[0], here = onStaff.get(e);
       if (here && strokesOf(e)) strokes(here, e, strokesOf(e));
       if (here && afterOf(e)) after(here, beside, afterOf(e));
+      if (here && aside(e)) parens(here);
       if (scooped(e)) {
         for (const at of [here, onTab.get(e)]) {
           if (!at) continue;
@@ -305,13 +353,15 @@ function ringNumbers(osmd, tune) {
 
 /** Draws a tune with OpenSheetMusicDisplay (O), per measures to a line at most. tight: a Map this keeps
     from one drawing to the next, of the lines it had to cut. before(full): just before it's drawn,
-    whether the last line is as long as it can be. */
-export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), keepBlank = false, before = () => {} }) {
+    whether the last line is as long as it can be. clefs: whether they're shown. */
+export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), keepBlank = false, clefs = true, before = () => {} }) {
   const measures = keepBlank ? tune.measures : tune.measures.slice(0, lastUsed(tune) + 1);
   const list = groups(tune, measures, per), weights = weigh(tune, measures, list);
   const size = (line) => Math.max(1, Math.ceil(per / 2 ** (tight.get(line)?.cuts || 0)));
   // The staves are named once there's more than one. One player's part says whose it is at the top (print.js, view.js).
   osmd.EngravingRules.RenderPartNames = !tune.part && staves(tune).length > 1;
+  // Where all of them are sticks there's no clef to leave room for.
+  osmd.EngravingRules.RenderClefsAtBeginningOfStaffline = clefs && !staves(tune).every((s) => s.sticks);
   for (const [line, was] of tight) if (!(weights[line] >= was.weight)) tight.delete(line);
   let times;
   for (;;) {
@@ -338,9 +388,10 @@ export async function drawLines(O, osmd, tune, per, { zoom, tight = new Map(), k
   }
   // The measure after a pickup needs no 1 over it, which looks like a finger.
   for (const x of osmd.GraphicSheet.MusicPages[0].MusicSystems[0].MeasureNumberLabels) if (x.Label.text === '1') x.SVGNode?.remove();
-  if (tune.names || staves(tune).some((s) => s.holes)) dressNames(osmd, tune);
+  dressNames(osmd, tune);
+  const moved = onlySticks(osmd, tune);
   if (tune.blank === 'notes' && !tune.answers) for (const el of osmd.container.querySelectorAll('.vf-stavenote, .vf-stavenote ~ *, .vf-ledgers, .vf-curve')) el.remove();
-  else drawJoins(osmd, tune);
+  else drawJoins(osmd, tune, moved);
   drawTimes(osmd, tune, times);
   trimTabs(osmd, tune);
   ringNumbers(osmd, tune);

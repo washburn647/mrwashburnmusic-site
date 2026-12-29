@@ -1,8 +1,8 @@
 # Notation Station (`/notation/`, `/studio/notation/`)
 
 Kyle's notation editor: tunes on one staff or several (up to eight), each with a second voice if it
-needs one, rhythms on a line and a drum set, with chord symbols, words, slurs, slides, bowings, fingers and other
-marks, dynamics, repeats, endings, sections, D.C., D.S. and codas, another key, time
+needs one, rhythms on a line, a drum set, strums and body percussion, with chord symbols, words, slurs, slides, bowings,
+fingers and other marks, noteheads, dynamics, repeats, endings, sections, D.C., D.S. and codas, another key, time
 signature, tempo or clef along the way, note names, tab, chord shapes, and playback, saved as MusicXML for
 the site's other tools (and Noteflight, MuseScore), as ABC, the text that tune sites use, and as MIDI files.
 The same editor is on two pages: Kyle's, in the studio, and one for everyone, at `/notation/`.
@@ -14,8 +14,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   and what changes notes takes that. What changes measures takes the tune, and changes every line.
 - `staves.js`: which staff each line is on, its clef, its name and its sound; adding and taking out
   staves and second voices. A second voice with nothing in it is let go when he leaves it.
-- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills, tremolos, breaths…), slurs,
-  slides, dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
+- `marks.js`: what a note can carry besides its pitches: marks (staccato, bowings, trills, tremolos, breaths…), what its
+  head is, slurs, slides, dynamics and hairpins, grace notes, fingers and words. It goes with the note when it's moved, copied,
   barred again or played over. When a barline cuts the note, a breath stays where it ends and a tremolo is on all of it.
 - `form.js`: the shape of a tune: where its sections start, the signs and words that send players
   back and on, double bars, words over a staff, and the order its measures are played in.
@@ -75,8 +75,8 @@ The same editor is on two pages: Kyle's, in the studio, and one for everyone, at
   tells an iPad that the page plays music (`navigator.audioSession`), or silent mode would mute it.
 - `sounds.js`: the instruments a staff can have, from the site's recordings (`assets/sounds`), evened
   out so that none drowns another, and which is nearest to what another program's file asks for; what a
-  rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`).
-  `backing.js`: what the chord symbols sound like. `mix.js`: the Sound menu.
+  rhythm can be tapped on (`HITS`), and what's in a drum set, and where on its staff (`KIT`), or done with hands and feet
+  (`BODY`). `backing.js`: what the chord symbols and the strums sound like. `mix.js`: the Sound menu.
 - `paper.js`: the box to print from. `print.js`: clean pages with only the music, on Letter paper, and with
   a QR code that opens the tune if that's asked for; worksheets; song sheets and chord charts. `cards.js`: measures as cards to cut out.
   `book.js`: several tunes. `picture.js`: the tune, or some measures of it, as a picture.
@@ -117,7 +117,7 @@ A to G write a note, near the last one and as the key signature reads; Shift add
 before. 2 to 7 are lengths, 32nd to whole (4 an eighth, as in MuseScore and Finale), for the next
 note, or for the one picked. As in Noteflight, `[` and `]` make the note just written shorter and
 longer, `.` dots it, `,` ties it on, K puts a chord over it (Space the next beat, Tab the next
-measure), Shift with K suggests them all, and Space is a rest. T is a triplet, `;` any other group like one, `#` `-` `=` sharp, flat and natural, ↑ ↓ a step (with
+measure; N.C., or nc, for none: nobody plays the chords from there to the next one), Shift with K suggests them all, and Space is a rest. T is a triplet, `;` any other group like one, `#` `-` `=` sharp, flat and natural, J the same note by another name (F♯ as G♭; for more than one, as the key has them, then all sharps, then all flats), ↑ ↓ a step (with
 Ctrl or ⌘ an octave), P plays from the start, or from the measure of the note picked.
 
 Typing over notes keeps their rhythm, unless he picks another length first, and what they carry
@@ -131,7 +131,7 @@ after the note, or after all that's selected. The Marks row has the ones that ar
 others are in a menu at its end, **More**. A rolled chord takes two notes or more. `/` and then a letter (or a piano key, or a place on the staff) is a grace note
 before the note he's on; `/` twice takes its grace notes off.
 
-J parts the beam between the note he's on and the one before, or joins them; or makes one beam of all that's selected, and again a
+Shift+J parts the beam between the note he's on and the one before, or joins them; or makes one beam of all that's selected, and again a
 flag for each, and again as the time signature has them (`beams.js`). A note only keeps what's different from that. Another
 program's file keeps its own beams; ABC from anywhere else has the usual ones, since how it's spaced is seldom meant (ours says `%%beamed`).
 
@@ -665,9 +665,40 @@ of the things in the Sound menu. Its notes keep their pitches, so pressed again 
   rings till the next hi-hat. Another clef's notes become the drums nearest to them.
 - A key has nothing to do with either, so transposing leaves them alone, and music with only those has
   none to set.
+- **Body percussion** is another: snap, clap, pat and stamp, from the top of the staff down as Orff teachers write them, each
+  in the space that has its letter (E C A F). Names, in View, has the words under them.
 - In a file they're unpitched notes, as other programs have them, with each thing struck named by its
-  MIDI drum. Another program's part for drums comes in as a drum set, or as a rhythm when it's all on
+  MIDI drum. Another program's part for drums comes in as a drum set or body percussion, or as a rhythm when it's all on
   one thing. In ABC they're `clef=perc` with a `drummap`. A file or ABC has only a rhythm's rhythm.
+
+## Noteheads and strums
+
+What a note's head is is one of its marks (`HEADS` in `marks.js`), so it goes along with the note as they all do.
+
+- **An x** (X) is a clap, or a word that's spoken: it has no pitch, and is heard as a clap, or a tap with a word under it. A
+  **ghost note** is in parentheses (`(`) and half as loud. A diamond is only how a note looks.
+- **A slash** (Shift with X) strums the chord that's on. Over a rest it's one for each beat of it, and he goes on after them, so
+  pressed again it's the next measure. It has no pitch of its own: on the page, in a file and in ABC it's in the middle of the
+  staff. The tune still has the note it was, for when it's one again.
+- **Add strums**, in the Staff menu, puts a staff of them under the tune, on one line: a rhythm whose sound is `STRUM`, where every
+  note is a strum. D and U write one down and one up, and that's what's under them (a file has a bow's marks for it, as guitar
+  books do). X is one that's muted. Along the bottom are whole measures of them, then a beat or so at a time. With some measures
+  selected a pattern goes in all of them, and they stay selected, to try another.
+- **Who strums** (`strummer` in `backing.js`) is the staff's own instrument, if that's a guitar, a ukulele or a banjo, and else
+  whoever plays the tune's chords. It's the chord's shape that View shows, or the usual one. The hand goes down on the beat and up
+  between, where it isn't marked, and on its way up catches only the highest strings. Nobody else plays the chords in those measures.
+- **In a file** they're noteheads as other programs have them (`slash`, `x`, `diamond`), and theirs come in as these.
+
+## Sticks
+
+**Sticks**, in View, draws a staff's notes with only their stems and beams (a half and a whole note keep their heads), on no staff,
+as Kodály teachers write a rhythm. On a melody it puts do re mi under them, as there's nothing else to say which notes they are.
+
+- It's only how they're drawn (`onlySticks` in `lines.js`): the notes, the sound and a file's music are as they were. The staff
+  has it (`sticks`), so a melody can be over a rhythm in sticks. A new note is the same as the last one, and ↑ ↓ move it.
+- Eighths are beamed two and two there and on a rhythm, as they're said.
+- They're on paper, on cards, on the big screen and in sight-reading too. A worksheet that asks what a melody's notes are puts
+  them back on the staff.
 
 ## Sound
 
@@ -754,7 +785,4 @@ there's something in it; after that, on their tunes.
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
 
-Tests: `tests/notation.test.mjs`, and `tests/notation-select`, `-marks`, `-slides`, `-tuplets`, `-staves`, `-rhythm`, `-form`,
-`-teach`, `-tab`, `-holes`, `-readers`, `-chords`, `-arrange`, `-round`, `-big`, `-along`, `-ear`, `-mic`, `-abc`, `-midi`, `-search`,
-`-starts`, `-print`, `-song`, `-playin`, `-public`, `-task`, `-sound`, `-sync` and `-tools.test.mjs`;
-`tests/notation-page.mjs` is what they share.
+Tests: `tests/notation.test.mjs` and every `tests/notation-*.test.mjs`; `tests/notation-page.mjs` is what they share.

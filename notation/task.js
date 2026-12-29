@@ -15,7 +15,7 @@
    measure at a time, which isn't in the copy's music. */
 import { beatOf, cap, compound, count, evOf, full, groupsIn, headOf, isBlank, isRest, keyAlter, keyAt, lastUsed, line, midi, next, onDrums, starts, tidy, topOf, within, addMeasure } from './tune.js';
 import { staves, staffOf, nothing, showRhythm } from './staves.js';
-import { inKit } from './sounds.js';
+import { inKit, drumsOn } from './sounds.js';
 import { eventsOf, figuresIn } from './blocks.js';
 
 /** The most measures, and characters of what to do. */
@@ -59,7 +59,7 @@ export function taskFor(tune, v, was = tune.task) {
   const some = new Set([...usual.split(' '), ...(at.rhythm ? [] : there.filter(([text, [e]]) => text !== REST && has.has(e.d * 10 + e.dots)).map(([text]) => text))]);
   const mine = was ? order(new Set(was.with.split(' '))) : '';
   const task = { ...(at.v ? { v: at.v } : {}), with: (sounds(there, mine) && mine) || order(some) || there[0][0] };
-  const notes = was?.notes?.filter((x) => (at.clef === 'drums' ? inKit(x) : within(L, x.n)));
+  const notes = was?.notes?.filter((x) => (at.clef === 'drums' ? inKit(x, drumsOn(at.kit)) : within(L, x.n)));
   if (notes?.length && !at.rhythm) task.notes = notes;
   // An empty one comes after the last as a tune's written, which isn't for them unless it makes the measures even.
   const last = lastUsed(tune), many = tune.measures.length - (tune.measures.length === last + 2 && (last + (tune.pickup ? 0 : 1)) % 2 === 0 ? 1 : 0);
@@ -156,7 +156,7 @@ function toHear(tune, at, was) {
   if (!given) return null;
   const list = [...given].filter((m) => m < many).sort((a, b) => a - b), need = needs(tune, { v, hear, given: list }), there = rhythmsOn(tune, { rhythm: plain }).map(([text]) => text);
   const task = { ...(v ? { v } : {}), with: there.filter((text) => need.with.includes(text) || was.with?.split(' ').includes(text)).join(' ') || there[0], size: many, hear };
-  const fits = (x) => (at.clef === 'drums' ? inKit(x) : within(L, x.n));
+  const fits = (x) => (at.clef === 'drums' ? inKit(x, drumsOn(at.kit)) : within(L, x.n));
   if (!plain && (was.notes || !was.with)) task.notes = unique(was.with ? [...was.notes.filter(fits), ...need.notes] : notesIn(tune, v));
   if (list.length) task.given = list;
   if (was.ask) task.ask = was.ask;

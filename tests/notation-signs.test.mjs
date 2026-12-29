@@ -76,7 +76,7 @@ test('they’re the same after a link, ABC and a file, and a link from before st
   const { tune, lost } = fromABC(toABC(t));
   assert.deepEqual([lost, signs(tune)], [[], signs(t)]);
   // What each letter in a link means stays as it is.
-  const link = '{"v":1,"k":0,"s":"4/4","q":100,"l":[{"r":"q0jq1aq2bq3cq4dq5gq6iq7kq8lq9mqnuqovqpxqyqzqAqBqCqDqFqGqIh","p":"j&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&l_"}]}';
+  const link = '{"v":1,"k":0,"s":"4/4","q":100,"l":[{"r":"q0jq1aq2bq3cq4dq5gq6iq7kq8lq9mqnuqovqpxqyqzqAqBqCqDqFqGqIqJqKqLqMh","p":"j&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&lj&l_"}]}';
   assert.deepEqual(signs(fromText(link)), [...Object.keys(K.MARKS).map((k, i) => ['48', k, K.DYNAMICS[i]].filter(Boolean).join(' '))]);
   // ABC as others write it.
   const other = fromABC('X:1\nL:1/4\nK:C\n+breath+C !///!D !uppermordent!E !lowermordent!F | !ppp!C "f"D "_sfz"E !arpeggio![CEG] |');

@@ -4,24 +4,24 @@
 import { h } from './parts.js';
 import { timeAt } from './tune.js';
 import { staves, setSound } from './staves.js';
-import { SOUNDS, HITS, LEVEL } from './sounds.js';
+import { SOUNDS, HITS, STRUM, LEVEL, soundName } from './sounds.js';
 import { PLAYERS, playerOf } from './backing.js';
 import { VOICES, TIMES, apartIn, best } from './round.js';
 
 const option = (value, name, on) => h('option', { value, selected: value === on }, name);
 const EVERY = [...new Set(Object.values(SOUNDS).map((s) => s.group))];
-const sounds = (on) => (SOUNDS[on] ? EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))))
-  : HITS[on] ? Object.keys(HITS).map((k) => option(k, HITS[k].name, on)) : [option(on, 'Drum set', on)]);
+const sounds = (on, kit) => (SOUNDS[on] ? EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))))
+  : HITS[on] || on === STRUM ? [...Object.keys(HITS), STRUM].map((k) => option(k, soundName(k), on)) : [option(on, kit ? 'Body percussion' : 'Drum set', on)]);
 
 /** The tune's sounds. change(fn, more, seen) makes a change to it; more: the same slider still moving; seen: it
     shows over the music too. Returns { el, fill }: fill when the tune has changed some other way. */
 export function mixer(tune, change) {
   const el = h('div', { class: 'ns-mix' });
-  /* A staff, or the chords: pick(value) and loud(level) change it. */
-  function row(name, label, options, level, pick, loud) {
+  /* A staff, or the chords: pick(value) and loud(level) change it, looks(value): and how it's written. */
+  function row(name, label, options, level, pick, loud, looks = () => false) {
     let moving = false;
     return [label && h('span', {}, label),
-      h('select', { 'aria-label': `${name}: sound`, onchange: (e) => { change(() => pick(e.target.value)); e.target.blur(); } }, options),
+      h('select', { 'aria-label': `${name}: sound`, onchange: (e) => { const to = e.target.value; change(() => pick(to), false, looks(to)); e.target.blur(); } }, options),
       h('input', { type: 'range', min: 0, max: 100, step: 5, value: level, 'aria-label': `${name}: volume`,
         oninput: (e) => { change(() => loud(Number(e.target.value)), moving); moving = true; }, onchange: (e) => { moving = false; e.target.blur(); } })];
   }
@@ -39,9 +39,9 @@ export function mixer(tune, change) {
   function fill() {
     const list = staves(tune).filter((s) => !s.brace), chords = tune.measures.some((M) => M.chords.length), many = list.length + chords > 1;
     el.classList.toggle('many', many);
-    el.replaceChildren(...list.flatMap(({ v, name, sound, level }, k) => {
+    el.replaceChildren(...list.flatMap(({ v, name, kit, sound, level }, k) => {
       const what = name || (list.length > 1 ? `Staff ${k + 1}` : 'Tune');
-      return row(what, many && what, sounds(sound), level, (to) => setSound(tune, v, { sound: to }), (to) => setSound(tune, v, { level: to }));
+      return row(what, many && what, sounds(sound, kit), level, (to) => setSound(tune, v, { sound: to }), (to) => setSound(tune, v, { level: to }), (to) => (to === STRUM) !== (sound === STRUM));
     }).filter(Boolean),
     ...(chords ? row('Chords', 'Chords', [...Object.entries(PLAYERS).map(([k, p]) => option(k, p.name, playerOf(tune))), option('none', 'Nobody', playerOf(tune))], tune.chordsLevel ?? LEVEL,
       (to) => { if (to === 'guitar') delete tune.chordsBy; else tune.chordsBy = to; }, (to) => { if (to === LEVEL) delete tune.chordsLevel; else tune.chordsLevel = to; }) : []),
