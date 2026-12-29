@@ -48,7 +48,7 @@ const CTRL = MAC ? '⌘' : 'Ctrl+', ALT = MAC ? '⌥' : 'Alt+';
 const HELP = [{ list: [
   ['?', 'Find a tool'], ['A to G', 'Write a note', 1], ['Shift+A to G', 'Add a note to it', 1], ['Space', 'Rest'],
   ['4 5 6 7', 'Eighth, quarter, half, whole'], ['3 2', '16th, 32nd'], ['[ ]', 'Shorter, longer', 1], ['.', 'Dot'], ['T', 'Triplet'], [';', 'Another tuplet'], [',', 'Tie'],
-  ['# - =', 'Sharp, flat, natural'], ['/ then A to G', 'Grace note'],
+  ['# - =', 'Sharp, flat, natural'], ['J', 'Respell'], ['/ then A to G', 'Grace note'],
 ] }, { of: 'On a tab', list: [
   ['Click a tab', 'Type frets', 1], ['↑ ↓', 'Another string', 1], ['Space', 'The next note', 1], ['/', 'Slide', 1], ['Shift+H P', 'Hammer on, pull off', 1], [`${CTRL}↑ ↓`, 'The same note on another string', 1], ['W H Q E S T', 'Whole, half, quarter, eighth, 16th, 32nd'],
 ] }, { list: [
@@ -350,6 +350,11 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
     const q = target();
     if (!q || waiting()) { acc = acc === a ? null : a; refresh(); return; }
     if (change(() => T.accidental(own(), q, a))) hear(ev(q).p, q);
+  }
+  /* The same notes by other names: F♯ as G♭. */
+  function respell() {
+    if (flat()) return;
+    if (!sel && !target()) say('Pick a note first'); else if (!change(() => T.respell(own(), ...marking()))) say('There’s no other way to write that');
   }
 
   /* ---- Marks ---- */
@@ -1003,7 +1008,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
   };
   const toKeys = h('div', { class: 'ns-keys' });
   const transposeM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'Transpose'), h('div', {}, toKeys,
-    h('button', { type: 'button', onclick: () => octave(7) }, 'Up an octave'), h('button', { type: 'button', onclick: () => octave(-7) }, 'Down an octave')));
+    h('button', { type: 'button', onclick: () => octave(7) }, 'Up an octave'), h('button', { type: 'button', onclick: () => octave(-7) }, 'Down an octave'), h('button', { type: 'button', title: 'F♯ as G♭ (J)', onclick: () => respell() }, 'Respell')));
   const arrange = arranger(tune, { at: () => startBar(), some: () => sel && bars(), v: () => v, added: (w) => { if (w <= v) v++; }, change, say });
   const arrangeM = h('details', { class: 'ns-menu down' }, h('summary', {}, 'Arrange'), arrange.el);
   const { how, rate, loop, quicker, clicks } = controls((x) => playing?.set(x));
@@ -1597,7 +1602,7 @@ export function editor(host, tune, { changed = () => {}, simple = false, lead = 
       const name = /^[a-z]$/i.test(k) ? (e.shiftKey ? 'Shift+' : '') + k.toUpperCase() : k;
       does = { ' ': () => enter([]), R: sameAgain, '[': () => shift(1), ']': () => shift(-1), '.': dot, T: triplet, ';': openTuplet, ',': tie, S: slur,
         ArrowUp: () => move(1), ArrowDown: () => move(-1), ArrowLeft: e.shiftKey ? () => extend(-1) : left, ArrowRight: e.shiftKey ? () => extend(1) : right,
-        '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0),
+        '#': () => accidental(1), '+': () => accidental(1), '-': () => accidental(-1), '=': () => accidental(0), J: respell,
         '<': () => putHair('<'), '>': () => putHair('>'), '/': grace, '?': () => find.open({ keyed }), '\\': slide, '{': () => rsB.click(), '}': () => reB.click(),
         Backspace: backspace, Delete: sel ? empty : () => change(() => { if (target()) { c = T.erase(own(), target()); typed = null; } }), K: openChord, 'Shift+K': () => arrange.suggest(false), I: openFingers, M: () => sectionB.click(), W: openOver, Enter: () => lineB.click(), P: toggle, 'Shift+P': playAlong, U: () => voice(false), L: () => voice(true),
         Home: () => (e.shiftKey ? select(anchor(-1), first) : go(first)), End: () => (e.shiftKey ? select(anchor(1), T.measureAt(own(), T.lastUsed(tune))[1]) : goEnd()),

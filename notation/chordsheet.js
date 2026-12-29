@@ -1,13 +1,15 @@
 /* The chords in a chord sheet: read from the row over some words, or from in brackets among them, and put on the beats
    where those words are sung (underlay.js finds which notes that is). Pure, like tune.js. */
-import { beatOf, chordOf, full, keyAt, KINDS, midi, modeAt, pcOf, phase, setChord, spell, starts, tonic } from './tune.js';
+import { beatOf, chordOf, full, keyAt, KINDS, midi, modeAt, NONE, pcOf, phase, setChord, spell, starts, tonic } from './tune.js';
 
 /* ---- Reading them ---- */
 
 /* What looks like one, of a kind there's a name for here or not; and what else there can be in a row of them. A word that
    ends in o is one (Bo is B diminished) only beside others: Go, Do. */
 const LIKE = /^[A-G][#b♯♭]?(?:maj|min|ma|mi|dim|aug|sus|add|alt|dom|omit|no|[mM°ºøØΔ△+\-(),#b♯♭\d]|o(?=7|$))*(?:\/9)?(?:\/[A-G][#b♯♭]?)?$/, WORD = /^[A-G]o$/;
-const ELSE = /^(?:[/\-–—.:%~>→*]+|[([]?(?:[x×]\d+|\d+[x×]|\d+(?:st|nd|rd|th)?)[)\].:]?|\(?N\.?C\.?\)?)$/i;
+const ELSE = /^(?:[/\-–—.:%~>→*]+|[([]?(?:[x×]\d+|\d+[x×]|\d+(?:st|nd|rd|th)?)[)\].:]?)$/i;
+/** No chord, as it's written over the words or in a chart. */
+export const isNone = (word) => /^[[(]?N\.?C\.?[)\]]?$/i.test(word);
 /* The name here for one that's written some way, or for the nearest there is to it; '' when it isn't one. */
 export function called(word) {
   const w = word.replace(/^[([]+|[)\]*'’,;:.!]+$/g, '');
@@ -22,6 +24,7 @@ export function chordRow(row) {
   let sure = false;
   for (const { 0: word, index } of row.matchAll(/[^\s|]+/g)) {
     if (ELSE.test(word)) continue;
+    if (isNone(word)) { sure = true; out.push({ i: index, name: NONE }); continue; }
     // Some have lines between them: G-D-Em.
     const some = called(word) ? [[word, 0]] : [...word.matchAll(/[^\-–—,>→]+/g)].map((x) => [x[0], x.index]);
     for (const [w, k] of some) {
@@ -38,7 +41,7 @@ export function inBrackets(row, round = false) {
   const over = [];
   let text = '', from = 0;
   for (const { 0: all, 1: square, 2: other, index } of row.matchAll(/\[([^\]\s]+)\]|\(([^)\s]+)\)/g)) {
-    const name = called(square || (round && other) || '');
+    const word = square || (round && other) || '', name = isNone(word) ? NONE : called(word);
     if (!name && !/^\[\*/.test(all)) continue;
     text += row.slice(from, index);
     from = index + all.length;
@@ -112,6 +115,8 @@ function away({ sung }, at, col) {
 /* How badly a chord goes with each of the twelve notes; and with one in a tune, when it's moved so many semitones up. */
 const against = new Map();
 function clash(name) {
+  // No chord goes with them all as well as some chord does, about.
+  if (name === NONE) return Array(12).fill(W.not / 3);
   if (!against.has(name)) {
     const { root, kind } = chordOf(name), up = KINDS.find(([k]) => k === kind)[2].map((x) => x % 12);
     const by = (pc) => (pc - pcOf(root) + 12) % 12;
@@ -123,7 +128,9 @@ export const hurts = ({ e, strong }, name, by) => (strong >= 0.5 ? 1 : W.light) 
 
 /** Whether some chords (names) are in another key than a tune, by how badly they'd go with its notes moved up (bad(by):
     { sum, many (notes) }): { by (how many semitones to move them), and when it's any, from, to (the two keys) }. */
-export function moving(tune, names, bad) {
+export function moving(tune, written, bad) {
+  const names = written.filter((name) => name !== NONE);
+  if (!names.length) return { by: 0 };
   const { key, mode } = tune, home = pcOf(chordOf(tonic(key, mode)).root);
   const far = (name, by, cost) => ((pcOf(chordOf(name).root) + by) % 12 === home ? 0 : cost);
   let many = 0;

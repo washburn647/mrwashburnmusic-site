@@ -1258,6 +1258,35 @@ export function spell(m, key, mode = 'major') {
   return { n: k + ((m - a - STEP_PC[k]) / 12 - 1) * 7, a };
 }
 
+/* The names of a pitch, from the ones with sharps to the ones with flats: F♯ and G♭. D, G and A have only that one without a double sharp or flat,
+   so they have those too. */
+function namesOf(x) {
+  const all = [-2, -1, 0, 1, 2].map((by) => ({ n: x.n + by, a: midi(x) - midi({ n: x.n + by, a: 0 }) })).filter(({ a }) => Math.abs(a) <= 2), plain = all.filter(({ a }) => Math.abs(a) < 2);
+  return plain.length > 1 ? plain : all;
+}
+/** The same notes by other names, F♯ as G♭: one by the next of those it has; and more than one as the key spells them, then all with sharps,
+    then all with flats, but for what's in the key. What they're tied to goes with them. False when there's no other way. */
+export function respell(tune, a, b = a) {
+  const notes = onDrums(tune) ? [] : places(tune, a, b).filter((q) => !isRest(at(tune, q)) && !strummed(at(tune, q)));
+  if (!notes.length) return false;
+  const where = new Map(notes.flatMap((q) => chain(tune, q)).map((q) => [at(tune, q), q.m])), all = [...where.keys()], fits = fitting(tune);
+  const one = all.length === chain(tune, notes[0]).length && all.every((e) => e.p.length === 1);
+  const bent = (sign) => (x, key) => { const names = namesOf(x); return names.find((y) => y.a === keyAlter(key, y.n)) || names.find((y) => !y.a) || names.find((y) => y.a === sign); };
+  const ways = one ? namesOf(all[0].p[0]).map((y) => () => y) : [(x, key, mode) => spell(midi(x), key, mode), bent(1), bent(-1)];
+  const as = ways.map((way) => all.map((e) => {
+    const m = where.get(e), to = structuredClone(e), name = (x) => ({ ...way(x, keyAt(tune, m), modeAt(tune, m)) });
+    if (one) to.p = to.p.map(name); else repitched(to, name);
+    return apart(to);
+  }));
+  // The next that isn't how they are now.
+  const said = (list) => JSON.stringify(list.map(({ p, grace }) => [p, grace])), now = said(all), k = as.findIndex((list) => said(list) === now);
+  const next = as.map((_, j) => as[(k + 1 + j) % as.length]).find((list) => said(list) !== now && list.every((e) => pitches(e).every((x) => fits(x.n))));
+  if (!next) return false;
+  all.forEach((e, j) => Object.assign(e, next[j]));
+  tidy(tune);
+  return true;
+}
+
 /* ---- Chord symbols ---- */
 
 /* What a chord can be: its MusicXML kind, with what's added to that or changed in it; how it's typed, the first way being how it's
@@ -1277,10 +1306,13 @@ export const KINDS = [
 /* What's after a chord's root as one of the ways above, however he puts it: Major7, MA7 and Δ are maj7, Min7 is m7, 7(♭9) and 7-9 are 7b9. */
 const typed = (kind) => kind.replace(/[(),]/g, '').replace(/♭/g, 'b').replace(/♯/g, '#').replace(/º/g, '°').replace(/[Øø]7?/, 'ø').replace(/^-/, 'm').replace(/[Δ△](\d*)/, (_, n) => `maj${n || 7}`).replace(/^(minor|min|mi)(?=maj|ma\d|M|add|b|#|\d|$)/i, 'm').replace(/^(m?)(major|maj|ma)(?=add|b|#|\d|$)/i, '$1maj')
   .replace(/^(m?)maj(?=add)/, '$1').replace(/^dom(?=\d)/i, '').replace(/^(?:dim|aug|sus|add)/i, (x) => x.toLowerCase()).replace(/(\d)-(?=\d)/g, '$1b').replace(/(\d)\+(?=\d)/g, '$1#').replace(/^4$/, 'sus4').replace(/^m7-5$/, 'm7b5');
+/** What's over the music where there's no chord: nobody plays one from there till the next. It's written as they are, and typed any way people have it. */
+export const NONE = 'N.C.';
 /** A chord's root, or what's under it, as a semitone: 0 C .. 11 B. */
 export const pcOf = ({ step, alter }) => (STEP_PC['CDEFGAB'.indexOf(step)] + alter + 12) % 12;
-/** A chord as typed ("d", "Bbm7", "D/F#") → { name, root, kind, bass }, or null. */
+/** A chord as typed ("d", "Bbm7", "D/F#") → { name, root, kind, bass }, or null. For no chord (NONE), kind is 'none' and there's no root. */
 export function chordOf(text) {
+  if (/^(?:n\.?c\.?|nochord|none|tacet)$/i.test(String(text).replace(/\s+/g, ''))) return { name: NONE, root: null, kind: 'none', bass: null };
   const m = /^([A-Ga-g])([#♯b♭]?)(6\/9|[^/]*)(?:\/([A-Ga-g])([#♯b♭]?))?$/.exec(String(text).trim().replace(/\s+/g, ''));
   if (!m) return null;
   const alter = (s) => (s ? /[#♯]/.test(s) ? 1 : -1 : 0), its = typed(m[3]);

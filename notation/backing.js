@@ -1,6 +1,6 @@
 /* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck; and what slashes
    strum. Pure, like tune.js; perform.js puts it in time with the rest. */
-import { Q, KINDS, chordOf, pcOf, cap, full, phase, compound, timeAt, keyAt, modeAt, tonic, chordOn, evOf, starts, group, strummed, isRest } from './tune.js';
+import { Q, KINDS, NONE, chordOf, pcOf, cap, full, phase, compound, timeAt, keyAt, modeAt, tonic, chordOn, evOf, starts, group, strummed, isRest } from './tune.js';
 import { staves } from './staves.js';
 import { STRUM } from './sounds.js';
 import { shapesFor, keysOf, shapeOf } from './chords.js';
@@ -60,10 +60,11 @@ export function strums(tune, m, end = null) {
   if (end !== null) { for (const t of [...hits.keys()]) if (t >= end) hits.delete(t); hits.set(end, 'ring'); }
   const list = [...hits].sort((a, b) => a[0] - b[0]);
   // In 3/4 the bass takes turns from measure to measure.
-  let turn = list.filter(([, how]) => how === 'boom').length < 2 ? (m - from) % 2 : 0, played = on && shape(on, by);
+  const shaped = (name) => (name && name !== NONE ? shape(name, by) : null);
+  let turn = list.filter(([, how]) => how === 'boom').length < 2 ? (m - from) % 2 : 0, played = shaped(on);
   list.forEach(([t, how], k) => {
     const now = chords.findLast((c) => c.t <= t)?.name;
-    if (now && now !== on) { on = now; played = shape(on, by); turn = 0; }
+    if (now && now !== on) { on = now; played = shaped(on); turn = 0; }
     if (!played) return;
     const next = list[k + 1]?.[0] ?? size, boom = list.slice(k + 1).find(([, x]) => x !== 'chuck')?.[0] ?? size;
     if (how !== 'chuck' && by.bass) out.push({ t, len: boom - t, midi: played.bass[how === 'ring' ? 0 : turn++ % 2], vol: 0.75 * by.vol, late: 0 });
@@ -91,11 +92,11 @@ function strings(tune, by, name) {
 const home = (tune, m) => tonic(keyAt(tune, m), modeAt(tune, m)).replace('♯', '#').replace('♭', 'b') + (/minor|dorian/.test(modeAt(tune, m)) ? 'm' : '');
 
 /** One strum, at a time in measure m: { keys (MIDI's, in the order they're struck), vol, apart (seconds from each to the
-    next), dead (they only thud) }. A hand on its way up catches only the highest strings. */
+    next), dead (they only thud, as they do where there's no chord) }. A hand on its way up catches only the highest strings. */
 export function strumAt(tune, by, m, t, { up = false, dead = false } = {}) {
-  const all = strings(tune, by, tune.measures[m].chords.findLast((c) => c.t <= t)?.name || chordOn(tune, m) || home(tune, m));
+  const on = tune.measures[m].chords.findLast((c) => c.t <= t)?.name || chordOn(tune, m), none = on === NONE, all = strings(tune, by, (!none && on) || home(tune, m));
   const keys = up ? all.slice(-Math.max(3, Math.min(4, all.length - 2))).reverse() : all;
-  return { keys, vol: (up ? 0.76 : 0.95) / Math.sqrt(keys.length), apart: HAND[by] ? (up ? 0.008 : 0.012) : 0, dead };
+  return { keys, vol: (up ? 0.76 : 0.95) / Math.sqrt(keys.length), apart: HAND[by] ? (up ? 0.008 : 0.012) : 0, dead: dead || none };
 }
 /** The strums of a line in measure m: for each of its events, null or what strumAt says. by: who strums; all: that's all
     there is on its staff. A hand goes down on the beats and up between them, or by sixteenths in a beat that has some,

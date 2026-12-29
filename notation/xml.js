@@ -1,5 +1,5 @@
 /* A tune (tune.js) as MusicXML. read.js reads it back. */
-import { Q, VALUE_NAMES, strummed, unpitched, clefAt, KINDS, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
+import { Q, VALUE_NAMES, strummed, unpitched, clefAt, KINDS, NONE, CLEFS, cap, full, phase, starts, isRest, lastUsed, beatOf, timeAt, keyAt, modeAt, pace, keyAlter, crooked, ownTime, chordOf, valueOf, midi, line, restsFor, heldFrom, into, spell, timesOf, evOf, count, groupStarts, groupsIn, ratio, written } from './tune.js';
 import { jumpText, endingText, timesText } from './form.js';
 import { MARKS, headIn, lineEnds } from './marks.js';
 import { called, colorOf } from './names.js';
@@ -59,11 +59,13 @@ export function beams(tune, m) {
 /* A chord symbol. What's added to its kind (an add9 is major 9), or changed in it (a 7b5 is dominant b5), is a degree. step: what's shown
    in place of its name, only to be looked at (lesson/score.js). */
 function harmony(c, offset, step) {
+  const at = offset ? `<offset>${offset}</offset>` : '';
+  if (c.name === NONE) return `<harmony><root><root-step text="">C</root-step></root><kind text="${NONE}">none</kind>${at}</harmony>`;
   const x = chordOf(c.name), [kind, ...more] = x.kind.split(' ');
   const say = (tag, r) => `<${tag}-step>${r.step}</${tag}-step>${r.alter ? `<${tag}-alter>${r.alter}</${tag}-alter>` : ''}`;
   const text = KINDS.find(([k]) => k === x.kind)[1][0];
   const degrees = more.map((d) => { const n = d.replace(/\D/, ''); return `<degree><degree-value>${n}</degree-value><degree-alter>${d[0] === 'b' ? -1 : d[0] === '#' ? 1 : 0}</degree-alter><degree-type>${n === '5' ? 'alter' : 'add'}</degree-type></degree>`; }).join('');
-  return `<harmony><root>${say('root', x.root)}</root>${step ? `<function>${step}</function>` : ''}<kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${offset ? `<offset>${offset}</offset>` : ''}</harmony>`;
+  return `<harmony><root>${say('root', x.root)}</root>${step ? `<function>${step}</function>` : ''}<kind text="${esc(text)}">${kind}</kind>${x.bass ? `<bass>${say('bass', x.bass)}</bass>` : ''}${degrees}${at}</harmony>`;
 }
 
 /* A note's marks, and its finger, inside its <notations>. A portato is a dot and a line, since everybody draws those. */

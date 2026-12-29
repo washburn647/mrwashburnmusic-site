@@ -12,7 +12,7 @@ export const ALSO = {
   'Treble clef, octave down': 'tenor voice, guitar, G clef with an 8', 'Bass clef, octave down': 'F clef with an 8, string bass', 'Drum set': 'drum kit, percussion, drums', 'Body percussion': 'snap, clap, patsch, pat, stamp, Orff, hands and feet', 'Rhythm staff': 'one line, percussion, clapping, unpitched',
   'Second voice': 'layer, voice 2, lower voice, two parts, divisi, stems down', 'Add a staff': 'instrument, part, new stave, duet, score', 'Add a left hand': 'grand staff, piano, two hands, brace', 'Add strums': 'strum pattern, strumming, down and up, rhythm guitar, ukulele, D DU UDU', 'Take out this staff': 'delete, remove the instrument',
   // The tune
-  Key: 'key signature, mode', Transpose: 'change key, move it higher or lower, shift', 'Up an octave': '8va, higher', 'Down an octave': '8vb, lower',
+  Key: 'key signature, mode', Transpose: 'change key, move it higher or lower, shift', 'Up an octave': '8va, higher', 'Down an octave': '8vb, lower', Respell: 'enharmonic, change the spelling, sharp to flat, flat to sharp, another name for the note',
   'Time signature': 'meter, metre, beats in a measure', Pickup: 'anacrusis, upbeat, lead-in, partial measure', Tempo: 'speed, BPM, beats per minute, metronome mark',
   Arrange: 'accompaniment, harmonize, add parts', 'Suggest…': 'add chords, harmonize, find chords, accompaniment', 'Take out the chords': 'delete, remove', 'Bass line': 'accompaniment', 'Left hand': 'accompaniment, piano',
   'Harmony above': 'descant, thirds, second part', 'Harmony below': 'alto, thirds, second part', Bordun: 'drone, Orff, open fifth, accompaniment', 'Broken bordun': 'drone, Orff, accompaniment',

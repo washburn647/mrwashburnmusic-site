@@ -3,7 +3,7 @@
    which chords come before and after. What's suggested is what does best from one end to the other. The
    weights were found by trying them on a thousand dance tunes and thirty songs everyone knows, against the
    chords they're played with. Pure, like tune.js. */
-import { chordOf, pcOf, KINDS, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf, timesOf, unpitched } from './tune.js';
+import { chordOf, pcOf, KINDS, NONE, midi, starts, cap, phase, full, compound, beatOf, timeAt, keyAt, modeAt, tonic, lastUsed, evOf, timesOf, unpitched } from './tune.js';
 import { staves } from './staves.js';
 
 /* The chords there are in each mode, home first: the few that most tunes need, then more. Each is how many
@@ -139,9 +139,9 @@ function weigh(list, may, like = () => false) {
   return before.map((x, i) => x.map((sum, k) => sum + after[i][k]));
 }
 
-/** The chord that's on at a time in a measure ('' for none), from no further back than measure from. */
+/** The chord that's on at a time in a measure ('' for none, whether or not it says so), from no further back than measure from. */
 export function chordAt(tune, m, t, from = 0) {
-  for (let k = m; k >= from; k--) { const c = tune.measures[k].chords.findLast((x) => k < m || x.t <= t); if (c) return c.name; }
+  for (let k = m; k >= from; k--) { const c = tune.measures[k].chords.findLast((x) => k < m || x.t <= t); if (c) return c.name === NONE ? '' : c.name; }
   return '';
 }
 /* One he wrote, as one of those there are there, if it is. */
