@@ -6,13 +6,14 @@
    A part says how they sit or stand (sit; face: front, or the side they turn to), what they play
    (held: moves with them, drawn from the bottom of the neck, 0,0; ground: stands on the floor, drawn
    on the frame; behind: the same, behind them), what each hand holds (l, r: ours, as in players.js) and
-   move(m) (m is players.js's; way, arm: an elbow's own way to bend, a shorter arm): l, r (hands: x, y and the turn of what's held, from the neck, or on
+   move(m) (m is players.js's, and pulse: how much the body
+   goes with the beat; way, bend, elbow, arm: see joint()): l, r (hands: x, y and the turn of what's held, from the neck, or on
    the frame when a part has ground), turn and pivot (the held instrument, which the hands go with),
    lean, nod, foot (a tapping foot, 0 to 1) and bits. */
 
 import {
   f, clamp, mix, ease, dice, line, shape, tube, GOLD, GOLD_D, SILVER, SILVER_D, FIDDLE, CELLO, BOW,
-  bowed, mixp, sway, finger, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS,
+  bowed, mixp, sway, finger, valve, slide, lilt, TRUMPET, pipe, drum, STICK, MALLET, strike, bar, BARS, shiver, CYMBAL, NECK, PEGS,
 } from './parts.js';
 import { PARTS } from './players.js';
 
@@ -48,7 +49,7 @@ function violin(size, wood, dark) {
 }
 /* A wind instrument held out from the mouth: up as it plays, down at rest. */
 const blown = ({ pivot = MOUTH, rest, lift, l, r, bits, most = 3 }) => (m) => ({
-  turn: mix(rest, lift * m.loud + sway(m, 3, 0.3), m.on), pivot,
+  turn: mix(rest, lift * m.loud + sway(m, 2, 0.3), m.on) + Math.sign(lift) * 7 * lilt(m), pivot,
   l: l(m), r: r(m), lean: sway(m, most), nod: mix(5, -2 * m.loud, m.on), foot: tap(m), bits: bits?.(m),
 });
 const reed = (art, turn) => ({
@@ -60,7 +61,7 @@ const brass = (L, size) => ({
   sit: true, face: 'right', ext: [72, 114 + L * size + 6], top: 58,
   held: at(...MOUTH, 0, size, TRUMPET(L)),
   move: blown({ rest: 38, lift: -12, l: () => [12 + 26 * size, -9], r: (m) => [12 + 41 * size, -21 - finger(m, 1) * 0.6],
-    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${dice(m.n, i) > 0.5 ? 4 * m.on : 0})` }])) }),
+    bits: (m) => Object.fromEntries([0, 1, 2].map((i) => [`v${i}`, { t: `translate(0 ${5 * valve(m, i)})` }])) }),
 });
 /* A grand from the side: the player at the keys on our left, the lid open to us. */
 function grand({ body, edge, inside, tail = 268, low = 120 }) {
@@ -73,17 +74,17 @@ function grand({ body, edge, inside, tail = 268, low = 120 }) {
       + line(`M126 ${low + 23} V${FLOOR} M${tail - 28} ${low + 23} V${FLOOR}`, 7, edge) + line(`M178 ${low + 23} V${FLOOR - 7} M166 ${FLOOR - 5} H178`, 3.4, edge)
       + line(`M158 ${low - 2} L166 ${low - 32}`, 2.6, edge) + shape(`M154 ${low - 8} L162 ${low - 38} L168 ${low - 38} L160 ${low - 8} Z`, '#fffdf6', 1.4, INK),
     move: (m) => {
-      const right = !(m.low || m.n % 4 === 3);
-      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(12, 4 + m.len * 14) * m.on;
+      // The right hand comes down on every note, the left on every other one.
+      const up = Math.sin(Math.PI * clamp(m.p)) * Math.min(15, 6 + m.len * 16) * m.on;
       const x = (k) => 129 + (dice(Math.floor(m.n / 2), k) - 0.5) * 14 * m.on;
-      return { l: [x(1), low - 1 - (right ? 0 : up)], r: [x(2) + 3, low - 1 - (right ? up : 0)], lean: 5 + sway(m, 3.5, 0.2), nod: 9 + sway(m, 4), foot: 0 };
+      return { l: [x(1), low - 1 - (m.n % 2 ? 0 : up)], r: [x(2) + 3, low - 1 - up], lean: 5 + sway(m, 3.5, 0.2), nod: 9 + sway(m, 4), foot: 0 };
     },
   };
 }
 const plucked = (art) => ({
   sit: true, way: { r: [0.1, 1] }, arm: { r: 24 }, ext: [44, 172], top: 60, held: at(-71, -76, 0, 0.74, art),
   move: (m) => ({
-    l: [-8 + 3 * dice(m.n), 59 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 14 * m.on],
+    l: [-8 + 3 * dice(m.n), 59 + (m.n % 2 ? 1 : -1) * (ease(Math.min(1, m.since / 0.14)) - 0.5) * 20 * m.on],
     r: mixp([38, 30], [46, 26], dice(Math.floor(m.n / 3), 4)), lean: sway(m, 3), nod: 6 + sway(m, 4, 0.3), foot: tap(m),
   }),
 });
@@ -98,7 +99,7 @@ export const FIGURES = {
     const bridge = [107, 160], turn = 10;
     const bow = bowed({ at: along(bridge, turn, 0, -11), turn: 9, from: 15, to: 56 });
     return {
-      sit: true, wide: true, arm: { r: 22 }, ext: [34, 160], top: 56,
+      sit: true, wide: true, elbow: { r: [23, 13] }, ext: [34, 160], top: 56,
       ground: line(`M${bridge[0] - 5} ${bridge[1] + 30} L${bridge[0] - 7.6} ${FLOOR}`, 2.4, SILVER_D) + at(...bridge, turn, 0.98, CELLO('#a9551f', '#54230c')), l: BOW(74),
       move: (m) => ({ l: mixp(bow(m), [62, 158, -104], 1 - m.on), r: along(bridge, turn, 0, -mix(42, 62, dice(m.n, 5) * m.on)), lean: sway(m, 2.5), nod: -4 + sway(m, 5, 0.2) }),
     };
@@ -117,7 +118,7 @@ export const FIGURES = {
     ground: line('M34 198 V44', 9, GOLD_D) + line('M34 198 V44', 6, GOLD) + many(12, (i) => `<path d="M${40 + i * 4.8} ${f([42, 45, 49, 54, 59, 65, 70, 75, 79, 82, 85, 87][i])} V${f(i < 5 ? 194 : 194 - (i - 5) * 16.4)}" stroke="${i % 7 === 2 ? '#c4303f' : '#8d8577'}" stroke-width="1.1"/>`)
       + shape('M60 198 L94 90 L104 95 L78 200 Z', '#c98a34', 2.2, GOLD_D) + line('M34 44 Q42 32 54 46 Q72 72 99 88', 8.6, GOLD_D) + line('M34 44 Q42 32 54 46 Q72 72 99 88', 5.6, GOLD) + shape(`M24 196 H84 V${FLOOR} H24 Z`, GOLD, 2.2, GOLD_D),
     move: (m) => {
-      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 6 * m.on : 0);
+      const pluck = (k) => (m.n % 2 === k ? Math.sin(Math.PI * m.p) * 11 * m.on : 0);
       const spot = (k, a, b) => mix(a, b, dice(Math.floor(m.n / 2), k));
       return { l: [spot(1, 62, 74) + pluck(1), spot(3, 118, 134)], r: [spot(2, 60, 78) + pluck(0), spot(4, 98, 112)], lean: -3 + sway(m, 2), nod: -4 + sway(m, 4) };
     },
@@ -126,7 +127,7 @@ export const FIGURES = {
   guitar: plucked(NECK(96, 178, 170, 136) + PEGS(170, 136) + shape('M56 214 C36 202 42 170 62 170 C74 170 76 162 88 157 C108 149 122 172 108 188 C101 197 106 204 97 215 C85 230 68 224 56 214 Z', '#d9964a', 3, '#6b3a1e') + '<circle cx="87" cy="185" r="9" fill="#3a1f12"/>' + line('M66 200 L152 147 M64 197 L150 144', 1.2, '#efe9dc')),
 
   flute: {
-    sit: true, ext: [28, 142], top: 58,
+    bend: { r: -1 }, sit: true, ext: [28, 142], top: 58,
     held: `<g transform="translate(8 -17)">${tube('M0 0 H-72', 3.4, SILVER, SILVER_D)}${[28, 34, 40, 48, 54, 60].map((x) => `<circle cx="-${x}" cy="-1.6" r="2.2" fill="#f7fafb" stroke="${SILVER_D}" stroke-width="1"/>`).join('')}<ellipse cx="-8" cy="-.5" rx="5" ry="3" fill="#c5ced4" stroke="${SILVER_D}" stroke-width="1"/></g>`,
     move: blown({ pivot: FRONT, rest: -26, lift: 5, l: (m) => [-46, -13 - finger(m, 1) * 0.6], r: (m) => [-24, -13 - finger(m, 2) * 0.6] }),
   },
@@ -152,10 +153,10 @@ export const FIGURES = {
   trumpet: brass(80, 0.7),
   cornet: brass(66, 0.7),
   trombone: {
-    sit: true, face: 'left', ext: [-6, 134], top: 52, reach: true,
+    bend: { l: -1 }, arm: { l: 36 }, sit: true, face: 'left', ext: [-6, 134], top: 52, reach: true,
     held: `<g transform="translate(-12 -18) scale(.92)">${tube('M0 0 H-56 M4 9 H-56', 3, SILVER, SILVER_D)}<g data-bit="slide">${tube('M-22 0 H-74 Q-80 0 -80 4.5 Q-80 9 -74 9 H-22', 4, GOLD, GOLD_D)}${line('M-34 0 V9', 3, GOLD_D)}</g>${tube('M4 9 H20 Q28 9 28 17 Q28 25 20 25 H-24', 4.4, GOLD, GOLD_D)}${shape('M-20 22 Q-34 21 -42 7 Q-46 25 -42 43 Q-34 29 -20 28 Z', GOLD, 2.2, GOLD_D)}<ellipse cx="-42" cy="25" rx="4" ry="17" fill="#a87420"/></g>`,
     move: (m) => {
-      const out = 20 * dice(m.n, 6) * m.on;
+      const out = 26 * slide(m);
       return { ...blown({ pivot: [-12, -18], rest: -26, lift: 9, l: () => [-43 - out * 0.92, -14], r: () => [-14, -4] })(m), nod: 0, bits: { slide: { t: `translate(${f(-out)} 0)` } } };
     },
   },
@@ -204,8 +205,8 @@ export const FIGURES = {
     },
   },
   cymbals: {
-    ext: [34, 166], top: 20, l: small(CYMBAL), r: small(CYMBAL),
-    held: '', move: (m) => { const open = 30 * clamp(Math.min(m.since / 0.35, m.next / 0.14)) * m.on + 12 * (1 - m.on); return { l: [-13 - open, 42 - open * 0.9, -6 - open * 0.5], r: [13 + open, 42 - open * 0.9, 6 + open * 0.5], lean: sway(m, 2), nod: 0 }; },
+    bend: { l: 1, r: -1 }, arm: { l: 28, r: 28 }, ext: [34, 166], top: 20, l: small(CYMBAL), r: small(CYMBAL),
+    held: '', move: (m) => { const open = 30 * clamp(Math.min(m.since / 0.35, m.next / 0.14)) * m.on + 12 * (1 - m.on); return { l: [-13 - open * 0.9, 42 - open * 0.2, -6 - open * 0.4], r: [13 + open * 0.9, 42 - open * 0.2, 6 + open * 0.4], lean: sway(m, 2), nod: 0 }; },
   },
   triangle: {
     ext: [58, 150], top: 20,
@@ -223,6 +224,7 @@ export const FIGURES = {
     },
   },
   conductor: {
+    bend: { l: -1, r: 1 }, arm: { l: 25, r: 25 },
     ext: [40, 160], top: 20, held: '', l: line('M-4 0 H34', 2.2, '#c98a34') + '<circle cx="-2" cy="0" r="3.2" fill="#8a4f2a"/>',
     move: (m) => {
       const p = m.beat - Math.floor(m.beat), odd = Math.floor(m.beat) % 2;
@@ -262,14 +264,25 @@ const NO_TIE = new Set(['jazz', 'band', 'porch', 'plain']);
 
 const ARM = 34;
 const LEG = 43;
-/* Where a limb bends: the side of the line from a to b that way points to. A hand a little too
-   far straightens the arm; nothing here reaches much farther than an arm does. */
-function joint(a, b, bone, way) {
+/* Where a limb bends: the side of the line from a to b that way points to, or always the same
+   side of it (side: 1 or -1), for an arm that swings past way, whose elbow would snap across.
+   A hand a little too far straightens the arm; nothing here reaches much farther than an arm does.
+   (A part's elbow, from the shoulder, is for a hand so near it that the elbow just hangs there.) */
+function joint(a, b, bone, way, side) {
   const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
   const bend = Math.sqrt(Math.max(0, bone * bone - (d * d) / 4));
   let nx = -dy / d, ny = dx / d;
-  if (nx * way[0] + ny * way[1] < 0) { nx = -nx; ny = -ny; }
+  if (side ? dx * ny - dy * nx < 0 !== side < 0 : nx * way[0] + ny * way[1] < 0) { nx = -nx; ny = -ny; }
   return [a[0] + dx / 2 + nx * bend, a[1] + dy / 2 + ny * bend];
+}
+/* The body going with the beat, down on it and up between, and rocking over to the other side
+   for the next: { dip, rock }, 0 to 1 and -1 to 1. Both arrive as the beat does. */
+function groove(beat) {
+  const n = Math.floor(beat), p = beat - n;
+  return {
+    dip: p < 0.8 ? (1 - p / 0.8) ** 1.7 : ease((p - 0.8) / 0.2),
+    rock: (n % 2 ? -1 : 1) * Math.cos(Math.PI * ease((p - 0.45) / 0.55)),
+  };
 }
 const P2 = (p) => `${f(p[0])} ${f(p[1])}`;
 
@@ -287,15 +300,16 @@ export function figure({ part, solo, i = 0, def }, wear = 'concert') {
   const seated = F.sit && (sit || F.ground);
   const X = F.x || 100;
   const side = F.face === 'right' ? 1 : F.face === 'left' ? -1 : 0;
-  const hip = [X, seated ? SEAT : 122];
-  const neck = [X, hip[1] - 55];
+  const hip0 = [X, seated ? SEAT : 122];
+  const neck0 = [X, hip0[1] - 55];
   const drop = F.ground ? [0, 0] : null;   // hands on the frame, or from the neck
 
   // Limbs are ink over a paper edge, so a crossed arm stays clear of the one behind it.
   const limb = (cls, w) => `<g class="${cls}">${line('', w + 3.6, PAPER)}${line('', w, INK)}</g>`;
   const hand = (s) => `<g class="f-arm-${s}">${limb('f-limb', 5)}<g class="f-held">${F[s] || ''}</g><circle class="f-hand" r="4.2" fill="${INK}" stroke="${PAPER}" stroke-width="1.4"/></g>`;
   const far = F.far || (side ? 'r' : '');
-  const near = ['l', 'r'].filter((s) => s !== far);
+  // A bow is nearer to us than the arm that holds the neck, so it's drawn last, over it.
+  const near = (P.notes.bow ? ['r', 'l'] : ['l', 'r']).filter((s) => s !== far);
   const hair = part === 'conductor' ? HAIR[4] : side && i % 3 === 1 ? HAIR[3] + (side > 0 ? TAIL : `<g transform="scale(-1 1)">${TAIL}</g>`) : HAIR[i % HAIR.length];
   const nose = side ? `<path d="M${side * 11} -3 L${side * 16} 2 L${side * 11} 4 Z" fill="${INK}"/>` : '';
   // Fixed markup only.
@@ -329,12 +343,20 @@ export function figure({ part, solo, i = 0, def }, wear = 'concert') {
     const want = [to.lean || 0, to.nod || 0, to.turn || 0, ...(to.shift || [0, 0]), to.l[0], to.l[1], to.l[2] || 0, to.r[0], to.r[1], to.r[2] || 0, to.foot || 0, to.sing || 0];
     const k = dt == null || !now ? 1 : 1 - Math.exp(-dt * 26);
     now = now && k < 1 ? now.map((v, j) => v + (want[j] - v) * k) : want;
-    const [lean, nod, turn, sx, sy, lx, ly, lt, rx, ry, rt, foot, sing] = now;
+    const [lean0, nod0, turn, sx, sy, lx, ly, lt, rx, ry, rt, foot0, sing] = now;
+    // With the beat: knees (or a sitter's back) give, the head goes down on it, a foot taps it.
+    const g = groove(m.beat), much = (m.pulse || 0) * m.on;
+    const dip = g.dip * much, rock = g.rock * much;
+    const lean = lean0 + rock * (F.ground ? 3.4 : 5);
+    const nod = nod0 + (side ? side * dip * 12 : rock * 7);
+    const foot = much ? Math.max(foot0 * (1 - much), (1 - g.dip) * much * 1.3) : foot0;
+    const hip = [hip0[0], hip0[1] + (seated ? 0 : dip * 7.5)];
+    const neck = [neck0[0], neck0[1] + dip * (seated ? 5.5 : 7.5)];
     // The body turns about the hips.
     const tilt = (p) => { const a = (lean * Math.PI) / 180, dx = p[0] - hip[0], dy = p[1] - hip[1]; return [hip[0] + dx * Math.cos(a) - dy * Math.sin(a), hip[1] + dx * Math.sin(a) + dy * Math.cos(a)]; };
     const n = tilt(neck);
     drawAll(torso, `M${P2(hip)} L${P2(n)}`);
-    const top = tilt([neck[0], neck[1] - 23]);
+    const top = tilt([neck[0], neck[1] - 23 + dip * 2]);
     set(head, 'transform', `translate(${P2(top)}) rotate(${f(lean + nod)})`);
     if (tie) set(tie, 'transform', `translate(${P2(tilt([neck[0], neck[1] - 4]))}) rotate(${f(lean)})`);
     const pivot = to.pivot || [0, 0];
@@ -349,7 +371,7 @@ export function figure({ part, solo, i = 0, def }, wear = 'concert') {
         more = lean;
       }
       const way = F.way?.[s] || (side ? [-side * 0.5, 1] : [s === 'l' ? -1 : 1, 0.8]);
-      drawAll(arms[s].lines, `M${P2(sh[s])} L${P2(joint(sh[s], p, F.arm?.[s] || ARM, way))} L${P2(p)}`);
+      drawAll(arms[s].lines, `M${P2(sh[s])} L${P2(F.elbow?.[s] ? tilt([neck[0] + F.elbow[s][0], neck[1] + F.elbow[s][1]]) : joint(sh[s], p, F.arm?.[s] || ARM, way, F.bend?.[s]))} L${P2(p)}`);
       set(arms[s].held, 'transform', `translate(${P2(p)}) rotate(${f(spin + more)})`);
       set(arms[s].hand, 'transform', `translate(${P2(p)})`);
     }

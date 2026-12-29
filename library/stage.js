@@ -8,7 +8,7 @@
    Tapping one tells about their instrument (about.js); taps between them go through to the
    list. With reduced motion they stand still. */
 
-import { lineupFor, row } from './ensembles.js';
+import { lineupFor, row, gentle } from './ensembles.js';
 import { cast, musician } from './players.js';
 import { figure } from './figures.js';
 import { nameOf } from './about.js';
@@ -43,20 +43,55 @@ export function hear(raw, secs) {
   };
 }
 
-/* The notes one kind of player takes: none closer than gap, low ones first for the low
-   instruments, and a long gap filled in so nobody freezes. */
-export function notesFor(hits, { gap = 0.15, low = false } = {}) {
+/* The beat as a body feels it: { beats, pulse, slow }. The strong one of each two comes first (the notes
+   on it are harder), and pulse is how plainly each is played, 0 to 1, over the beats around it:
+   a march's all are, a smooth tune's hardly. slow takes every other beat, at half the size. */
+export function feel({ beats, hits }, slow = false) {
+  let i = 0;
+  let felt = beats.map((t) => {
+    while (i < hits.length && hits[i].t < t - 0.07) i++;
+    let hard = 0;
+    for (let j = i; j < hits.length && hits[j].t < t + 0.07; j++) hard = Math.max(hard, hits[j].hard);
+    return { t, hard };
+  });
+  const sum = (odd) => felt.reduce((a, b, k) => a + (k % 2 === odd ? b.hard : 0), 0);
+  if (sum(1) > sum(0) * 1.04) felt = felt.slice(1);
+  if (slow) felt = felt.filter((b, k) => k % 2 === 0);
+  const pulse = felt.map((b, k) => {
+    const near = felt.slice(Math.max(0, k - 3), k + 4);
+    return clamp((near.reduce((a, x) => a + x.hard, 0) / near.length - 0.18) / 0.4) * (slow ? 0.5 : 1);
+  });
+  return { beats: felt.map((b) => b.t), pulse, slow };
+}
+
+/* The notes one kind of player plays, on the beats they feel (body: feel()), so a bow turns, a
+   slide goes and a stick lands with them, and not a little before or after: one a beat, or two or
+   four when the recording has that many around there. None is closer than gap, and what's slower than
+   the beats plays on every other one. low: the bass end, one a beat; steady: always two, down and up;
+   bow: long strokes when it's slow. */
+export function notesFor({ hits }, { beats, slow }, { gap = 0.15, low = false, steady = false, bow = false } = {}) {
+  let i = 0;
+  const heard = beats.map((t, k) => {
+    const end = beats[k + 1] ?? t + (t - beats[k - 1] || 0.6), mine = [];
+    while (i < hits.length && hits[i].t < t - 0.07) i++;
+    for (let j = i; j < hits.length && hits[j].t < end - 0.07; j++) mine.push(hits[j]);
+    return { t, long: end - t, mine };
+  });
   const out = [];
-  for (const h of hits) {
-    const last = out[out.length - 1];
-    if (last && h.t - last.t < gap) {
-      if (low && h.low && !last.low) out[out.length - 1] = h;
-      continue;
+  heard.forEach(({ t, long, mine }, k) => {
+    if (out.length && t - out.at(-1).t < gap) return;
+    const near = heard.slice(Math.max(0, k - 1), k + 2), many = near.reduce((a, b) => a + b.mine.length, 0) / near.length;
+    const fits = (n) => long / n >= gap;
+    let n = 1;
+    if (steady) n = fits(2) ? 2 : 1;
+    else if (!low && !(bow && slow)) n = many >= 3.2 && fits(4) && gap < (slow ? 0.17 : 0.12) ? 4 : many >= 1.6 && fits(2) ? 2 : 1;
+    n = Math.max(n, Math.ceil(long / 1.8));
+    for (let j = 0; j < n; j++) {
+      const at = t + (long * j) / n;
+      const by = mine.filter((h) => Math.abs(h.t - at) < Math.max(0.07, long / n / 2));
+      out.push({ t: at, hard: Math.max(j ? 0.2 : 0.4, ...by.map((h) => h.hard)), low: by.some((h) => h.low) });
     }
-    if (low && !h.low && last && h.t - last.t < gap * 2) continue;
-    while (out.length && h.t - out[out.length - 1].t > 2) out.push({ t: out[out.length - 1].t + 1.2, hard: 0.2, low: false });
-    out.push(h);
-  }
+  });
   return out;
 }
 
@@ -73,7 +108,9 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
 
   let show = null;     // { track, box, players, heard, roomy }
   let heard = hear(null, 60);
+  let body = feel(heard);
   let raf = 0, last = 0, settle = 0, on = 0, loud = 0;
+  let pulse = 0;
   let clock = { at: 0, seen: 0 };
 
   /* The recording's time, smoothly: some browsers only move currentTime a few times a second. */
@@ -85,18 +122,18 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
 
   function moment(p, t, still) {
     const list = p.list;
-    const i = lastAt(list, t);
+    const i = lastAt(p.times, t);
     const note = list[i];
     const start = note ? note.t : 0, end = list[i + 1] ? list[i + 1].t : start + 1;
     const len = Math.max(0.05, end - start);
-    const b = lastAt(heard.beats, t);
-    const b0 = heard.beats[b] ?? 0, b1 = heard.beats[b + 1] ?? b0 + 0.6;
+    const b = lastAt(body.beats, t);
+    const b0 = body.beats[b] ?? 0, b1 = body.beats[b + 1] ?? b0 + 0.6;
     // The brass and drums wait for the loud parts.
     const joins = p.notes.need ? clamp((loud - p.notes.need + 0.12) / 0.12) : 1;
     p.on += (on * joins - p.on) * (still ? 1 : 0.12);
     return {
       time: t, on: p.on, loud, beat: Math.max(0, b) + clamp((t - b0) / (b1 - b0)), n: i + 1, p: clamp((t - start) / len), len,
-      since: note ? t - start : 9, next: Math.max(0, end - t), low: !!note?.low,
+      since: note ? t - start : 9, next: Math.max(0, end - t), low: !!note?.low, pulse,
       hit: note ? note.hard * clamp(1 - (t - start) / 0.22) * p.on : 0,
     };
   }
@@ -108,6 +145,8 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     loud += (lv - loud) * (dt == null ? 1 : 1 - Math.exp(-dt * 7));
     const playing = !audio.paused && !audio.ended && loud > 0.04 ? 1 : 0;
     on += (playing - on) * (dt == null ? 1 : 1 - Math.exp(-dt * 6));
+    const big = (body.pulse[Math.max(0, lastAt(body.beats, t))] ?? 0) * (0.5 + 0.5 * loud);
+    pulse += (big - pulse) * (dt == null ? 1 : 1 - Math.exp(-dt * 3));
     // Laughing with joy at the loud parts, until it's properly quieter.
     const glad = show.box.classList;
     glad.toggle('glad', playing === 1 && loud > (glad.contains('glad') ? 0.62 : 0.88));
@@ -210,7 +249,7 @@ export function makeStage(audio, bar, { view = 'kids', tell } = {}) {
     draw(performance.now(), null);
     wake();
   }
-  function listen() { for (const p of show.players) p.list = notesFor(heard.hits, p.notes); }
+  function listen() { body = feel(heard, gentle(show.track)); for (const p of show.players) { p.list = notesFor(heard, body, p.notes); p.times = p.list.map((n) => n.t); } }
 
   addEventListener('resize', () => {
     if (!show) return;
