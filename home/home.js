@@ -278,19 +278,20 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h !
 
 /* ---------- News ---------- */
 
-const FIRST = 4;   // posts shown before "Older posts"
-let showAll = false;
+const FIRST = 1;   // posts shown at first
+const MORE = 3;    // and on each press of "More posts"
+let count = FIRST;
 
 function news() {
   const list = N.posts.filter((p) => p.who === 'all' || p.who === who);
   $('news').hidden = !list.length;
   $('places').classList.toggle('wide', !list.length);
   $('news-title').textContent = N.heading || 'News';
-  const shown = showAll ? list : list.slice(0, FIRST);
+  const shown = list.slice(0, count);
   $('posts').replaceChildren(...shown.map(postCard));
   $('older').hidden = shown.length === list.length;
 }
-$('older').addEventListener('click', () => { showAll = true; news(); });
+$('older').addEventListener('click', () => { count += MORE; news(); });
 
 /* ---------- Kyle ---------- */
 
