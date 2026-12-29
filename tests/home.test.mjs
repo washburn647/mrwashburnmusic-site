@@ -415,6 +415,8 @@ test('news: each side sees its posts; a YouTube video asks nothing of YouTube un
   const { p, ctx, errors, asked } = await open('/#kids', { news });
   await p.waitForSelector('.post');
   assert.equal(await p.locator('#news-title').innerText(), 'What’s new');
+  assert.deepEqual(await p.locator('.post h3').allInnerTexts(), ['Winter concert']);
+  await p.click('#older');
   assert.deepEqual(await p.locator('.post h3').allInnerTexts(), ['Winter concert', 'For kids']);
   assert.equal(await p.locator('.post').nth(1).locator('img.post-pic').getAttribute('src'), '/home/photos/guitar.jpg');
   assert.equal(await p.locator('.post').first().locator('p').count(), 2);
@@ -429,12 +431,14 @@ test('news: each side sees its posts; a YouTube video asks nothing of YouTube un
   await ctx.close();
 });
 
-test('news: four posts, then the older ones on a press; none, and the places take the row', async () => {
+test('news: the newest post, then three more on each press; none, and the places take the row', async () => {
   const news = { heading: 'News', posts: [1, 2, 3, 4, 5, 6].map((i) => ({ id: `p${i}`, date: `2026-11-0${i}`, who: 'all', title: `Post ${i}`, text: '' })) };
   const { p, ctx } = await open('/#grownups', { news });
   await p.waitForSelector('.post');
-  assert.equal(await p.locator('.post').count(), 4);
+  assert.equal(await p.locator('.post').count(), 1);
   assert.equal(await p.locator('.post h3').first().innerText(), 'Post 6');
+  await p.click('#older');
+  assert.equal(await p.locator('.post').count(), 4);
   await p.click('#older');
   assert.equal(await p.locator('.post').count(), 6);
   assert.equal(await p.isVisible('#older'), false);
