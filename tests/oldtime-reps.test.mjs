@@ -211,14 +211,22 @@ test('recording two instruments, picking, sending, and the page going round till
   await p.waitForSelector('.rec-btn:not([disabled])', { timeout: 20000 });
 
   // The fiddle, a few reps (2 s each); the count-in, then the rep it's on.
-  const record = async (secs) => {
-    await p.click('.rec-btn');
+  const record = async (secs, space = false) => {
+    if (space) await p.keyboard.press('Space'); else await p.click('.rec-btn');
     await p.waitForFunction(() => /^Rep \d/.test(document.querySelector('.rec-big').textContent), null, { timeout: 5000 });
+    assert.equal(await p.getAttribute('.rec-big', 'class'), 'rec-big rolling', 'on the take');
     await p.waitForTimeout(secs * 1000);
-    await p.click('.rec-btn');
+    if (space) await p.keyboard.press('Space'); else await p.click('.rec-btn');
     await p.waitForFunction(() => /^Kept/.test(document.querySelector('.rec-say').textContent));
   };
-  await record(6.6);
+  // The microphone turned up, and the space bar to record and stop.
+  await p.locator('.rec-dlg [aria-label="Mic level"]').fill('6');
+  await p.locator('.rec-dlg [aria-label="Mic level"]').dispatchEvent('change');
+  assert.equal(await p.textContent('.rec-db'), '+6 dB');
+  assert.equal(await p.evaluate(() => localStorage.getItem('studio-record-boost')), '6');
+  await p.locator('.rec-dlg h2').click();
+  await record(6.6, true);
+  assert.ok(await p.evaluate(() => { const c = document.querySelector('.rec-group[data-inst=fiddle] .rec-rep canvas'); return c.width > 96; }), 'the first rep shows its lead-in');
   const n = await p.locator('.rec-group[data-inst=fiddle] .rec-rep').count(), many = (k) => `${k} ${k === 1 ? 'keeper' : 'keepers'}`;
   assert.ok(n >= 3, `${n} reps`);
   assert.equal(await p.textContent('.rec-group[data-inst=fiddle] h3 small'), `intro · ${many(n - 2)} · outro`, 'first picks');
@@ -255,6 +263,7 @@ test('recording two instruments, picking, sending, and the page going round till
   assert.deepEqual(tune.reps.keep, { fiddle: n - 2, banjo: m - 1 });
   assert.equal(tune.bpm, 240);
   assert.equal(tune.reps.len, 2);
+  assert.ok(Math.abs(tune.start - 0.5) < 0.01, `the count-in's last beats (two here) come first: ${tune.start}`);
   assert.equal(tune.bars, undefined);
 
   // The page: round and round, End, and it stops after the outro.

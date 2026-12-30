@@ -16,6 +16,8 @@ import { repOf, fits, repsIn, repAt, firstPicks, toggle, has, usable, whole, cut
 import * as store from './takes.js';
 
 const LINE_UP = 'studio-record-lineup';     // ms this device's takes are moved by to line up (localStorage)
+const BOOST = 'studio-record-boost';        // dB the microphone is turned up by on this device (localStorage)
+const LEAD = 4;                             // beats of the count-in kept on a take (his bow coming in), as many as there are
 const HEAR = { chords: 'Chords', tune: 'Tune', click: 'Click' };
 const COUNT = [1, 2, 3, 4, 6, 8, 12, 16];
 const ROLES = { intro: 'Intro', keep: 'Keep', outro: 'Outro' };
@@ -53,10 +55,14 @@ class Recorder {
     this.recording = null;
     this.mic = null;
     this.lineUp = Number(localStorage.getItem(LINE_UP)) || 0;
+    this.boost = this.ctx.createGain();       // the microphone, turned up or down (Mic level)
+    this.db = Number(localStorage.getItem(BOOST)) || 0;
+    this.boost.gain.value = 10 ** (this.db / 20);
     this.levels();
   }
 
   get shift() { return this.lineUp / 1000; }
+  get leadIn() { return LEAD * 60 / this.desk.tempo; }
   get rep() { return repOf(this.rec.tune, this.desk.tempo); }
   keep() { store.keepDesk(this.desk).catch(() => {}); }
 
@@ -70,12 +76,22 @@ class Recorder {
   /* ---------- the page ---------- */
 
   open() {
-    this.dlg = h('dialog', { class: 'rec-dlg', 'aria-label': 'Record', oncancel: (e) => { e.preventDefault(); this.close(); } });
+    this.dlg = h('dialog', { class: 'rec-dlg', 'aria-label': 'Record', oncancel: (e) => { e.preventDefault(); this.close(); }, onkeydown: (e) => this.key(e) });
     document.body.append(this.dlg);
     this.dlg.showModal();
     this.draw();
     this.startMic();
     this.ready();
+  }
+
+  /* The space bar records, and stops, wherever he is but typing a number. */
+  key(e) {
+    if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.matches?.('input[type=number], input[type=text], textarea')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (this.recording) this.stop();
+    else if (this.mic && this.backing) this.record();
   }
 
   close() {
@@ -112,7 +128,10 @@ class Recorder {
         field('Count-in', h('select', { disabled: busy, 'aria-label': 'Count-in', onchange: (e) => { d.count = Number(e.target.value); this.keep(); } },
           [...new Set([...COUNT, d.count])].sort((a, b) => a - b).map((n) => h('option', { value: String(n), selected: n === d.count }, `${n} ${n === 1 ? 'beat' : 'beats'}`)))),
         field('Microphone', h('select', { class: 'rec-mics', disabled: busy, 'aria-label': 'Microphone', onchange: (e) => { localStorage.setItem('studio-record-mic', e.target.value); this.startMic(); } }),
-          h('span', { class: 'rec-meter' }, h('i')))),
+          h('span', { class: 'rec-meter' }, h('i'))),
+        field('Mic level', h('input', { type: 'range', min: '-12', max: '30', step: '1', value: String(this.db), 'aria-label': 'Mic level',
+          oninput: (e) => { this.db = Number(e.target.value); this.boost.gain.setTargetAtTime(10 ** (this.db / 20), this.ctx.currentTime, 0.02); e.target.nextSibling.textContent = dbText(this.db); },
+          onchange: () => localStorage.setItem(BOOST, String(this.db)) }), h('small', { class: 'rec-db' }, dbText(this.db)))),
       h('div', { class: 'rec-mix' }, hear.map(([k, n]) => slider(k, n)), heard.map((i) => slider(i, NAMES[i]))),
       h('div', { class: 'rec-go' },
         h('button', { class: 'rec-btn' + (busy ? ' on' : ''), disabled: !this.backing || (!this.mic && !busy), 'aria-label': busy ? 'Stop' : 'Record', onclick: () => (busy ? this.stop() : this.record()) }, busy ? '■ Stop' : '● Record'),
@@ -151,8 +170,11 @@ class Recorder {
 
   repChip(t, n, k) {
     const inst = t.inst, rep = [t.id, k], on = this.playing?.take === t && this.playing.k === k;
-    const wave = h('canvas', { width: 96, height: 28 });
-    drawWave(wave, t, repAt(t, k, this.shift), t.len * t.rate);
+    // The first rep has the count-in's last beats before it, as the intro plays them.
+    const n0 = t.len * t.rate, lead = k ? 0 : Math.max(0, Math.min(this.leadIn * t.rate, repAt(t, 0, this.shift)));
+    const wave = h('canvas', { width: Math.round(96 * (1 + lead / n0)), height: 28 });
+    wave.style.width = `${wave.width}px`;
+    drawWave(wave, t, repAt(t, k, this.shift) - lead, n0 + lead, lead);
     return h('div', { class: 'rec-rep' + (on ? ' on' : '') },
       h('button', { class: 'rec-rep-play', disabled: !!this.recording, 'aria-label': `${on ? 'Stop' : 'Play'} take ${n}, rep ${k + 1}`, onclick: () => (on ? this.stopAll() : this.hear(t, k, k)) }, h('b', {}, String(k + 1)), wave),
       h('div', { class: 'rec-roles' }, Object.entries(ROLES).map(([role, name]) => {
@@ -192,11 +214,13 @@ class Recorder {
   meter() {
     cancelAnimationFrame(this.meterFrame);
     this.src?.disconnect();
+    this.boost.disconnect();
     if (!this.mic) return;
     this.src = this.ctx.createMediaStreamSource(this.mic);
+    this.src.connect(this.boost);
     const an = this.ctx.createAnalyser();
     an.fftSize = 1024;
-    this.src.connect(an);
+    this.boost.connect(an);
     const d = new Float32Array(an.fftSize);
     const tick = () => {
       an.getFloatTimeDomainData(d);
@@ -218,6 +242,8 @@ class Recorder {
     if (!r) { big.textContent = ''; return; }
     const now = this.ctx.currentTime, beat = 60 / this.desk.tempo;
     big.textContent = now < r.at ? String(Math.max(1, Math.ceil((r.at - now) / beat))) : `Rep ${Math.floor((now - r.at) / r.len) + 1}`;
+    // From the count-in's last beats on, it's on the take.
+    big.classList.toggle('rolling', now >= r.at - Math.min(LEAD, r.count) * beat);
   }
 
   /* ---------- the chords and the tune, at the tempo ---------- */
@@ -298,7 +324,7 @@ class Recorder {
     };
     for (let i = 0; i < count; i++) snd.click(at - (count - i) * beat, (count - i) % perBar === 0, undefined, lane.count);
     if (take) {
-      const lead = k0 === 0 ? Math.min(0.5, repAt(take, 0, this.shift) / take.rate) : 0, from = repAt(take, k0, this.shift) / take.rate - lead;
+      const lead = k0 === 0 ? Math.max(0, Math.min(this.leadIn, repAt(take, 0, this.shift) / take.rate)) : 0, from = repAt(take, k0, this.shift) / take.rate - lead;
       start(this.takeBuffer(take), lane.take, at - lead, from, (to - k0 + 1) * L + lead + (to + 1 >= repsIn(take, this.shift) ? 4 : 0.02));
     }
     let k = k0, timer = 0;
@@ -318,7 +344,7 @@ class Recorder {
           if (inst === but) continue;
           const got = this.sourceFor(inst, k);
           if (!got) continue;
-          const [t, r] = got, lead = k === 0 ? Math.min(0.5, repAt(t, r, this.shift) / t.rate) : 0;
+          const [t, r] = got, lead = k === 0 ? Math.max(0, Math.min(this.leadIn, repAt(t, r, this.shift) / t.rate)) : 0;
           start(this.takeBuffer(t), lane[inst], D - lead, repAt(t, r, this.shift) / t.rate - lead, L + lead + 0.02, true);
         }
       }
@@ -338,7 +364,7 @@ class Recorder {
   hear(t, k0, to, all = false) {
     this.stopAll();
     snd.ac().resume?.();
-    const stop = this.play({ at: this.ctx.currentTime + 0.2 + (k0 === 0 ? 0.5 : 0), k0, to, take: t, but: t.inst });
+    const stop = this.play({ at: this.ctx.currentTime + 0.2 + (k0 === 0 ? this.leadIn : 0), k0, to, take: t, but: t.inst });
     this.playing = { stop, take: t, k: all ? undefined : k0 };
     this.draw();
   }
@@ -361,7 +387,7 @@ class Recorder {
     const node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
     const sink = ctx.createGain();
     sink.gain.value = 0;
-    this.src.connect(node).connect(sink).connect(ctx.destination);
+    this.boost.connect(node).connect(sink).connect(ctx.destination);
     const chunks = [];
     let flushed;
     const ended = new Promise((ok) => { flushed = ok; });
@@ -409,7 +435,7 @@ class Recorder {
     for (const c of r.chunks) all.set(c.data, c.frame - first);
     const inLag = Number(this.mic?.getAudioTracks()[0]?.getSettings().latency) || 0;
     const lag = (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0) + inLag;
-    const down = Math.round((r.at + lag) * rate) - first, from = Math.max(0, down - Math.round(Math.min(4, r.count * 60 / r.tempo) * rate));
+    const down = Math.round((r.at + lag) * rate) - first, from = Math.max(0, down - Math.round(Math.min(LEAD, r.count) * 60 / r.tempo * rate));
     const x = all.subarray(from);
     let top = 0;
     for (const v of x) top = Math.max(top, Math.abs(v));
@@ -437,7 +463,7 @@ class Recorder {
   async send() {
     if (this.sending) return;
     this.stopAll();
-    const made = cut(this.desk.picks, this.takes, this.rep.len, { shift: this.shift });
+    const made = cut(this.desk.picks, this.takes, this.rep.len, { shift: this.shift, pre: this.leadIn });
     if (!made) { this.status('Takes recorded on another device or microphone can’t go together', true); return; }
     this.sending = true;
     this.draw();
@@ -473,11 +499,13 @@ async function upload(blob) {
 
 const field = (name, ...kids) => h('label', { class: 'rec-field' }, h('span', {}, name), ...kids);
 
-/* A rep's sound, as a row of bars. */
-function drawWave(c, t, from, n) {
+const dbText = (db) => `${db > 0 ? '+' : ''}${db} dB`;
+
+/* A rep's sound, as a row of bars (its lead-in, the samples before it, in another colour). */
+function drawWave(c, t, from, n, lead = 0) {
   const g = c.getContext('2d'), w = c.width, hh = c.height, step = Math.max(1, Math.floor(n / w));
-  g.fillStyle = '#2F4A3A';
   for (let x = 0; x < w; x++) {
+    g.fillStyle = x * step < lead ? '#C08A4A' : '#2F4A3A';
     let top = 0;
     const a = Math.round(from + x * step);
     for (let i = a; i < a + step && i < t.pcm.length; i += 8) if (i >= 0) top = Math.max(top, Math.abs(t.pcm[i]));

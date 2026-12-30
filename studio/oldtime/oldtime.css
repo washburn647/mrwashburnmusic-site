@@ -134,7 +134,10 @@ a.button:hover, a.button:focus-visible { box-shadow: 0 0 0 2px #2F4A3A; outline:
 .rec-rep.on { box-shadow: inset 0 0 0 2px #2F4A3A; }
 .rec-rep-play { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #fff; box-shadow: none; }
 .rec-rep-play:disabled { cursor: default; }
-.rec-rep-play canvas { width: 96px; height: 28px; }
+.rec-rep-play canvas { height: 28px; }
+.rec-big.rolling { color: #A33B2B; }
+.rec-field input[type=range] { width: 120px; accent-color: #2F4A3A; }
+.rec-db { min-width: 3.6em; font-variant-numeric: tabular-nums; }
 .rec-roles { display: flex; gap: 3px; }
 .rec-roles .pill { flex: 1; padding: 3px 6px; font-size: 13px; border-radius: 8px; background: #fff; box-shadow: none; color: #5B6B5F; }
 .rec-roles .pill.on { background: #2F4A3A; color: #F6F1E4; }

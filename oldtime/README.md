@@ -99,6 +99,10 @@ recordings of the tune that's open (`studio/oldtime/record.js`).
   An instrument's first take picks its first rep as the intro, its last as the outro and the
   ones between as keepers; each rep has Intro, Keep and Outro to change that, and plays with the
   others to hear it. Takes from another tempo (or after the tune's length changed) are greyed out.
+- The space bar records and stops. **Mic level** (−12 to +30 dB, kept on that device) turns the
+  microphone up before it's recorded. The count-in's last 4 beats (as many as there are) stay on each
+  take, for his bow coming in: the big number goes red from there, the first rep's picture shows them
+  in tan, and the intro plays them on the site.
 - **Line up** (ms) moves this device's takes against the beat, if the speakers' and the microphone's
   delay wasn't all taken off (the browser says most of it).
 - **Use these takes** makes each instrument's recording from its picks (an instrument
