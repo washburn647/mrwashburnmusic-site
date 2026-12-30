@@ -10,7 +10,7 @@
    (?try, kept on his device). What is shown (animals, chords, sheet music, and which instrument it has
    tab for) is kept on the device; nothing else is kept or sent, but the site's counts (assets/count.js). */
 
-import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, TRY, cleanOldTime, fileSrc } from './clean.js';
+import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, TRY, cleanOldTime, fileSrc, byKey } from './clean.js';
 import { measures, barTimes, beatList, where, beatAt, beatOf, scoreMap } from './timing.js';
 import { Mixer, SPEEDS } from './player.js';
 import { AHEAD, timed as inReps } from './reps.js';
@@ -54,13 +54,19 @@ let wake = null;
 
 function showList() {
   const list = $('list');
-  list.replaceChildren(...tunes.map((t) => {
-    const a = el('a', 'card');
-    a.href = `#${t.id}`;
-    a.append(el('span', 'c-title', t.title));
-    if (t.key) a.append(el('span', 'c-key', t.key));
-    if (!t.reps) a.append(el('span', 'c-len', time(t.secs)));
-    return a;
+  list.replaceChildren(...byKey(tunes).map(({ key, tunes: some }) => {
+    const group = el('section', 'key-group'), cards = el('div', 'cards');
+    group.append(el('h2', 'key-name', key || 'More'), cards);
+    if (key) group.setAttribute('aria-label', `Key of ${key}`);
+    cards.append(...some.map((t) => {
+      const a = el('a', 'card');
+      a.href = `#${t.id}`;
+      a.append(el('span', 'c-title', t.title));
+      if (t.key && t.key.trim() !== key) a.append(el('span', 'c-key', t.key));
+      if (!t.reps) a.append(el('span', 'c-len', time(t.secs)));
+      return a;
+    }));
+    return group;
   }));
 }
 

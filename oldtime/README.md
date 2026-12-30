@@ -1,6 +1,7 @@
 # Old Time Corner (`/oldtime/`)
 
-Kyle's old-time tunes to play along with. Each tune is his own recording of each instrument
+Kyle's old-time tunes to play along with, listed by key (the note it starts on, A to G, his order
+within each: `byKey` in `clean.js`). Each tune is his own recording of each instrument
 (fiddle, guitar, banjo, bass, hammered dulcimer), played together, each with its own volume slider, at any
 speed from half to 120% (slower to learn it; its pitch stays). Above them is the jam: a player for
 each instrument round a rug, as big as its slider, playing while its recording has sound in it

@@ -277,3 +277,39 @@ test('recording two instruments, picking, sending, and the page going round till
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('the microphone picked stays picked', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  // Two microphones; a browser that, like Chrome on Windows, gives the default one for a microphone only wished for.
+  await p.addInitScript(() => {
+    const mics = [{ kind: 'audioinput', deviceId: 'one', label: 'Laptop mic' }, { kind: 'audioinput', deviceId: 'two', label: 'USB mic' }];
+    window.asked = [];
+    navigator.mediaDevices.enumerateDevices = async () => mics;
+    navigator.mediaDevices.getUserMedia = async ({ audio }) => {
+      window.asked.push(audio.deviceId || null);
+      const stream = new AudioContext().createMediaStreamDestination().stream, track = stream.getAudioTracks()[0], was = track.getSettings.bind(track);
+      track.getSettings = () => ({ ...was(), deviceId: audio.deviceId?.exact || 'one' });
+      return stream;
+    };
+  });
+  await p.goto(mock.base + '/studio/oldtime/');
+  await p.evaluate(() => {
+    localStorage.setItem('studio-oldtime-draft', JSON.stringify({ tunes: [{ id: 'test-reel', title: 'Test Reel', key: 'D', bpm: 120, beats: 2, start: 0, secs: 0, stems: {}, mix: {},
+      parts: [{ name: 'A', chords: ['D', 'G', 'D', 'A'], rows: [], score: '' }], form: ['A'] }] }));
+    localStorage.setItem('studio-oldtime-tune', 'test-reel');
+  });
+  await p.reload();
+  await p.click('.stems button:text-is("Record")');
+  await p.waitForSelector('.rec-mics option[value=two]', { state: 'attached' });
+  await p.selectOption('.rec-mics', 'two');
+  await p.waitForFunction(() => window.asked.some((x) => x?.exact === 'two'));
+  await p.waitForTimeout(300);
+  assert.equal(await p.inputValue('.rec-mics'), 'two');
+  await p.click('.rec-dlg button:text-is("Close")');
+  await p.click('.stems button:text-is("Record")');
+  await p.waitForSelector('.rec-mics option[value=two]', { state: 'attached' });
+  await p.waitForTimeout(300);
+  assert.equal(await p.inputValue('.rec-mics'), 'two', 'and next time');
+  await ctx.close();
+});
