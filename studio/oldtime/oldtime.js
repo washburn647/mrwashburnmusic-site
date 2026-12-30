@@ -1,5 +1,7 @@
 /* The Old Time Corner in the studio (see /oldtime/ and oldtime/README.md).
    - Tunes: add, rename, move, hide (published but not shown), delete.
+     The row of tunes sorts by Kyle's order, by key (then A to Z) or A to Z, marks what each still
+     needs (recordings, sheet music, chords), and can show only those (VIEW_KEY, this device).
    - Recordings: one MP3 for each instrument, all from the same session (they start together
      and run the same length). Upload sends it right away (/studio/api/live/oldtime/<id>.mp3);
      it plays on the site once the tunes are published with it. Each one's slider is where its
@@ -29,7 +31,7 @@
      its timing is the recording's, and the preview plays every rep once, in order. */
 
 import { h, confirmButton } from '../dom.js';
-import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, fileSrc } from '../../oldtime/clean.js';
+import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, fileSrc, byKey } from '../../oldtime/clean.js';
 import { measures, barTimes, beatList, beatsOf, tappedBpm, where, scoreMap, beatTimes, rangeText } from '../../oldtime/timing.js';
 import { Mixer } from '../../oldtime/player.js';
 import { chart } from '../../oldtime/chart.js';
@@ -46,6 +48,7 @@ import { moveTakes } from './takes.js';
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
 const PICK_KEY = 'studio-oldtime-tune';
+const VIEW_KEY = 'studio-oldtime-view';     // how the row of tunes is sorted and which it shows (this device)
 const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'reps', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'from', 'hidden'];
 
 let site = null;      // what is on the site now
@@ -142,6 +145,54 @@ function problems(t) {
     if (typeof r === 'string') out.push(r);
   }
   return out;
+}
+
+/* What a tune is still missing, for the row of tunes: its recordings, its sheet music, its chords. */
+const NEEDS = { rec: 'Recording', score: 'Sheet music', chords: 'Chords' };
+const needs = (t) => ({
+  rec: !INSTRUMENTS.some((i) => t.stems[i]),
+  score: !t.score,
+  chords: !t.parts.length || t.parts.some((p) => !p.chords.length),
+});
+
+/* ---------- The row of tunes: sorted Kyle's way (own), by key and then A to Z, or A to Z; all of
+   them, or those that need one thing ---------- */
+
+const SORTS = { own: 'Your order', key: 'Key', az: 'A–Z' };
+let view = { sort: 'own', show: 'all' };
+try { view = { ...view, ...JSON.parse(load(VIEW_KEY) || '{}') }; } catch (e) {}
+const setView = (k, v) => { view[k] = v; save(VIEW_KEY, JSON.stringify(view)); render(); };
+const byTitle = (a, b) => (a.title.trim() || '~').localeCompare(b.title.trim() || '~', undefined, { sensitivity: 'base', numeric: true });
+
+/* [{ key (a heading, or none), tunes }] */
+function rows() {
+  const all = draft.tunes.filter((t) => view.show === 'all' || needs(t)[view.show]);
+  if (view.sort === 'key') return byKey(all).map(({ key, tunes }) => ({ key: key || '?', tunes: tunes.sort(byTitle) }));
+  return [{ tunes: view.sort === 'az' ? [...all].sort(byTitle) : all }];
+}
+
+function tabsBox(t) {
+  const marks = (x) => {
+    const n = needs(x), on = Object.keys(NEEDS).filter((k) => n[k]);
+    return on.length ? h('span', { class: 'needs', 'aria-label': `Needs ${on.map((k) => NEEDS[k].toLowerCase()).join(', ')}` }, on.map((k) => h('i', { class: `need-${k}`, title: `Needs ${NEEDS[k].toLowerCase()}` }))) : null;
+  };
+  const count = (k) => draft.tunes.filter((x) => needs(x)[k]).length;
+  return [
+    h('div', { class: 'tab-view' },
+      h('span', { class: 'muted' }, 'Sort'),
+      h('div', { class: 'seg small' }, Object.entries(SORTS).map(([k, name]) => h('button', { class: view.sort === k ? 'on' : '', 'aria-pressed': String(view.sort === k), onclick: () => setView('sort', k) }, name))),
+      h('span', { class: 'muted' }, 'Show'),
+      h('div', { class: 'seg small' },
+        h('button', { class: view.show === 'all' ? 'on' : '', 'aria-pressed': String(view.show === 'all'), onclick: () => setView('show', 'all') }, 'All'),
+        Object.entries(NEEDS).map(([k, name]) => h('button', { class: view.show === k ? 'on' : '', 'aria-pressed': String(view.show === k), onclick: () => setView('show', k) },
+          h('i', { class: `need-${k}` }), `No ${name.toLowerCase()} (${count(k)})`)))),
+    h('div', { class: 'seg tabs' },
+      rows().flatMap(({ key, tunes }) => {
+        const tabs = tunes.map((x) => h('button', { class: (x === t ? 'on' : '') + (x.hidden ? ' hid' : ''), dataset: { tune: x.id }, onclick: () => choose(x.id) }, x.title.trim() || 'New tune', marks(x)));
+        return key ? [h('div', { class: 'tab-group' }, h('span', { class: 'tab-key' }, key), tabs)] : tabs;
+      }),
+      h('button', { class: 'add', 'aria-label': 'New tune', title: 'New tune', onclick: () => { if (view.show !== 'all') view.show = 'all'; addTune(); } }, '+')),
+  ];
 }
 
 /* ---------- Loading and publishing ---------- */
@@ -625,8 +676,9 @@ function head(t) {
     h('input', { class: 'key-in', value: t.key || '', placeholder: 'Key', 'aria-label': 'Key', maxLength: 12, onchange: (e) => { t.key = e.target.value; changed(); } }),
     t.title.trim() || t.score ? null : h('button', { onclick: () => fromStation(t) }, 'From Notation Station'),
     h('button', { class: 'pill' + (t.hidden ? ' on' : ''), 'aria-pressed': String(!!t.hidden), 'aria-label': 'Hidden', onclick: () => { t.hidden = !t.hidden; fresh = 'Hidden'; changed(); } }, 'Hidden'),
-    h('button', { class: 'icon', 'aria-label': 'Move tune left', title: 'Move tune left', disabled: i === 0, onclick: () => moveTune(t, -1) }, '←'),
-    h('button', { class: 'icon', 'aria-label': 'Move tune right', title: 'Move tune right', disabled: i === draft.tunes.length - 1, onclick: () => moveTune(t, 1) }, '→'),
+    view.sort === 'own' ? [
+      h('button', { class: 'icon', 'aria-label': 'Move tune left', title: 'Move tune left', disabled: i === 0, onclick: () => moveTune(t, -1) }, '←'),
+      h('button', { class: 'icon', 'aria-label': 'Move tune right', title: 'Move tune right', disabled: i === draft.tunes.length - 1, onclick: () => moveTune(t, 1) }, '→')] : null,
     confirmButton('Delete tune', 'Delete it?', () => deleteTune(t)));
 }
 
@@ -776,9 +828,6 @@ function render() {
   const t = current();
   const pending = !same(draft, site);
   const bad = draft.tunes.filter((x) => problems(x).length).length;
-  const tabs = h('div', { class: 'seg tabs' },
-    draft.tunes.map((x) => h('button', { class: (x === t ? 'on' : '') + (x.hidden ? ' hid' : ''), onclick: () => choose(x.id) }, x.title.trim() || 'New tune')),
-    h('button', { class: 'add', 'aria-label': 'New tune', title: 'New tune', onclick: addTune }, '+'));
 
   app.replaceChildren(...top,
     h('div', { class: 'bar' },
@@ -788,7 +837,7 @@ function render() {
       h('button', { onclick: download }, 'Download')),
     h('p', { class: 'status' + (pending ? ' draft' : '') + (bad ? ' bad' : '') },
       status || (bad ? `${bad} ${bad === 1 ? 'tune needs' : 'tunes need'} fixing` : pending ? 'Not published yet' : '')),
-    tabs,
+    ...tabsBox(t),
     t ? h('div', { class: 'tune' },
       head(t),
       problems(t).length ? h('ul', { class: 'why' }, problems(t).map((p) => h('li', {}, p))) : null,
