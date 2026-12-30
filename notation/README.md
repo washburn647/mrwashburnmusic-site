@@ -787,6 +787,10 @@ there's something in it; after that, on their tunes.
   (`class/pieces.js`; a song's cards in the Class app's decks can do the same, and a slide can play it, `class/tunes.js`), and sends it to the Old Time Corner as a new tune or for one that's there, to check
   and publish. The plan is never written from here: a newer copy of a plan wins, and could undo planning
   on another device.
+- **What to write next** (`studio/notation/suggest.js`), over the list: a planner song in rotation with no tune
+  put with it, or an Old Time Corner tune with no sheet music and none here of its title. Write it (or Just the
+  rhythm, for a rhyme) starts one with its title and song. Skip puts it behind the rest, on this device. Remove
+  takes it out on every device (`passed` in `sync.js`, one record each); Removed puts it back.
 - A record's `u` is its version, for sync, and `updated` is when its music last changed: putting it in a
   folder makes a new `u` and not a new `updated`, so the other tools don't offer an Update. When one device
   changed the music and another where it's kept, both stay (`merge` in `sync.js`).

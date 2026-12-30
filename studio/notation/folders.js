@@ -22,7 +22,7 @@ export const foldersIn = (all) => [...new Set(all.map((r) => r.folder).filter(Bo
 const json = (r) => { if (!r.ok || r.redirected) throw new Error(r.status >= 404 ? 'Couldn’t get the planner' : 'Sign in again'); return r.json(); };
 const planOf = (path) => fetch(`/studio/api/class/${path}`, { cache: 'no-store', redirect: 'manual' });
 /* This school year's plan as the Class app last synced it, or else the latest. */
-async function readPlan() {
+export async function readPlan() {
   const now = await planOf(`plans/${schoolYear()}`);
   if (now.ok) return now.json();
   const { plans } = await json(await planOf('state')), last = Object.keys(plans).filter((y) => !plans[y].gone).sort().at(-1);
@@ -50,6 +50,8 @@ async function load() {
   oldTime = await readOldTime();
   for (const el of document.querySelectorAll('.nt-marks')) fills.get(el)?.();
 }
+/** The Old Time Corner's tunes, once they're read. */
+export const oldTimeTunes = async () => { await loading; return oldTime; };
 const sentTo = (r) => oldTime.find((t) => t.from && sameTune(t.from, `${r.id}.0`));
 
 const toPlanner = ({ category, name }) => h('a', { href: '/class/#/plan/lists', title: `${category}, in the planner`, onclick: () => { try { localStorage.setItem('class.list', category); } catch { /* private window */ } } }, `🗓️ ${name}`);
@@ -66,7 +68,7 @@ export function marks(r) {
 /* ---- The boxes ---- */
 
 /* A box over the page: build(done) gives what's in it. Resolves with what it's done with, or null. */
-const ask = (name, build) => new Promise((resolve) => {
+export const ask = (name, build) => new Promise((resolve) => {
   let got = null;
   const dlg = h('dialog', { class: 'pickdlg nt-ask', 'aria-label': name, onclose: () => { dlg.remove(); resolve(got); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } });
   dlg.append(...build((what) => { got = what; dlg.close(); }, () => dlg.close()));

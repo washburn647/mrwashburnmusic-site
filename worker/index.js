@@ -476,7 +476,7 @@ async function subApi(request, env, [what, id, extra]) {
 
 /* The studio's records that sync between Kyle's devices (studio/sync.js), one JSON file per
    record under <base><kind>/<id>: lesson pages under lessons/, cue sheets under studio/cues/,
-   Notation Station's tunes under notation/tunes/, Groove Lab's grooves under studio/grooves/.
+   Notation Station's tunes under notation/tunes/ (and what not to suggest, notation/passed/), Groove Lab's grooves under studio/grooves/.
    GET    state                      { <kind>: { id: { u, gone } }, ... }
    GET    <kind>/<id>                one record
    PUT    <kind>/<id>?u=&base=       save it; base is the version the device last saw (409 if it changed)
@@ -492,7 +492,7 @@ async function subApi(request, env, [what, id, extra]) {
 export const RECORDS = {
   lessons: { base: 'lessons/', kinds: ['students', 'pieces', 'library'] },
   cues: { base: 'studio/', kinds: ['cues'] },
-  notation: { base: 'notation/', kinds: ['tunes'], past: true },
+  notation: { base: 'notation/', kinds: ['tunes', 'passed'], past: true },
   grooves: { base: 'studio/', kinds: ['grooves'], past: true },
 };
 const MAX_RECORD = 8 * 1024 * 1024;
