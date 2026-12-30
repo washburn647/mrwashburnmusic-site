@@ -72,3 +72,51 @@ body.editing main { padding-bottom: 0; }
 .nt-whens button { flex: none; }
 .nt-whens button[aria-pressed="true"] { background: #2F4A3A; color: #F6F1E4; }
 .nt-paper { flex: 1; min-height: 0; overflow-y: auto; background: #fff; border-radius: 14px; }
+
+/* Record (record.js): the tune played along with, rep by rep, and the reps picked. Not on a phone. */
+@media (max-width: 480px) { .nt-top .nt-rec { display: none; } }
+.rec-dlg { box-sizing: border-box; width: min(1100px, calc(100vw - 24px)); max-height: calc(100vh - 24px); border: 0; border-radius: 20px; padding: 18px 20px; background: #F6F1E4; color: #2F4A3A; box-shadow: 0 10px 40px rgba(47,74,58,.3); }
+.rec-dlg::backdrop { background: rgba(47,74,58,.35); }
+.rec-dlg h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.rec-dlg .bar { margin-bottom: 14px; }
+.rec-dlg select, .rec-dlg input[type=number] { font: inherit; color: inherit; border: 0; border-radius: 10px; padding: 7px 10px; background: #fff; }
+.rec-dlg input[type=number] { width: 5.5em; }
+.rec-set, .rec-mix { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; margin-bottom: 14px; }
+.rec-field { display: flex; align-items: center; gap: 8px; }
+.rec-field > span { color: #5B6B5F; font-size: 15px; }
+.rec-field small { color: #5B6B5F; }
+.rec-mics { max-width: 220px; }
+.rec-meter { display: inline-block; width: 80px; height: 10px; border-radius: 999px; background: #fff; overflow: hidden; }
+.rec-meter i { display: block; height: 100%; width: 0; background: #5E7D4F; transition: width .05s; }
+.rec-meter i.hot { background: #A33B2B; }
+.rec-mix { padding: 10px 14px; border-radius: 14px; background: #fff; }
+.rec-hear { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.rec-hear input { width: 120px; accent-color: #2F4A3A; }
+.rec-go { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.rec-btn { padding: 12px 26px; font-size: 20px; font-weight: 600; background: #A33B2B; color: #fff; border-radius: 999px; }
+.rec-btn.on { background: #2F4A3A; }
+.rec-btn:disabled { opacity: .45; cursor: default; }
+.rec-big { min-width: 3.5em; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rec-say { flex: 1; margin: 0; color: #5B6B5F; }
+.rec-say.bad { color: #A33B2B; }
+.rec-takes { display: grid; gap: 12px; max-height: 46vh; overflow: auto; }
+.rec-group h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+.rec-group h3 small { color: #5E7D4F; font-weight: 400; font-size: 15px; }
+.rec-group h3 small.short { color: #A33B2B; }
+.rec-take { background: #fff; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.rec-take.other { opacity: .55; }
+.rec-take-head { display: flex; align-items: center; gap: 8px; }
+.rec-take-head small { margin-left: 10px; color: #5B6B5F; }
+.rec-take-head button { box-shadow: none; background: #F6F1E4; }
+.rec-reps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rec-rep { display: grid; gap: 4px; padding: 6px; border-radius: 12px; background: #F6F1E4; }
+.rec-rep.on { box-shadow: inset 0 0 0 2px #2F4A3A; }
+.rec-rep-play { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #fff; box-shadow: none; }
+.rec-rep-play:disabled { cursor: default; }
+.rec-rep-play canvas { width: 96px; height: 28px; }
+.rec-roles { display: flex; gap: 3px; }
+.rec-roles .pill { flex: 1; padding: 3px 6px; font-size: 13px; border-radius: 8px; background: #fff; box-shadow: none; color: #5B6B5F; }
+.rec-roles .pill.on { background: #2F4A3A; color: #F6F1E4; }
+.rec-foot { margin: 14px 0 0; }
+.rec-foot a.button { padding: 8px 14px; border-radius: 12px; background: #fff; color: inherit; text-decoration: none; }
+.rec-dlg button.primary:disabled { opacity: .45; cursor: default; }

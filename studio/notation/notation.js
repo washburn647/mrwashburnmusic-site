@@ -3,7 +3,7 @@
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
    it before (versions.js). Open and Paste make new tunes from files and from what's copied, and
    say what couldn't be kept (notation/open.js). Folders (#in=<name>), and what a tune is for, are folders.js's. Sight-reading (#read, notation/sight.js) is as it is for everyone, and
-   a copy of one goes with his tunes. */
+   a copy of one goes with his tunes. Record (record.js) records him playing the tune, rep by rep, for the Old Time Corner. */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
 import { editor } from '/notation/editor.js';
@@ -21,6 +21,7 @@ import * as tunes from '/notation/store.js';
 import { waiting, bring } from './public.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
+import { recorder } from './record.js';
 import { FOLDER, folderHref, foldersIn, organize, gather, marks, loadPlaces } from './folders.js';
 
 const app = document.getElementById('app');
@@ -145,7 +146,8 @@ function edit(rec) {
       const now = await organize(rec, foldersIn(all), save);
       if (now && open?.rec === rec) { Object.assign(rec, { folder: now.folder, song: now.song, u: now.u }); place(); }
     } }, 'Organize'),
-    h('button', { onclick: () => showVersions(rec.id, goBack) }, 'Earlier versions')), host);
+    h('button', { onclick: () => showVersions(rec.id, goBack) }, 'Earlier versions'),
+    h('button', { class: 'nt-rec', onclick: () => recorder(rec, { save }) }, 'Record')), host);
   const ed = editor(host, rec.tune, { changed });
   open = { rec, ed, save, unsaved: () => !!timer };
   /* Another version of it in its place, once the way it is now is safe with the earlier ones. */

@@ -13,6 +13,7 @@ along can pick their instrument over the sheet music, for tab under it (or a rec
 fingerings), or to read it in a clarinet's key or a cello's clef, lit as it plays too; and it opens in Notation Station, to print it or go round one measure.
 What's shown is kept on the device; nothing else is kept or sent (only the site's counts, `assets/count.js`).
 
+- `reps.js`: a tune recorded rep by rep in Notation Station, and the order its reps play in (below).
 - `oldtime.json`: the tunes (`clean.js` says what a tune holds, and checks it). The page reads
   what Kyle publishes (`/api/live/oldtime.json`) ahead of it.
 - `audio/`, `scores/`: recordings and sheet music in the repo; the nightly backup puts Kyle's
@@ -76,6 +77,41 @@ What's shown is kept on the device; nothing else is kept or sent (only the site'
 6. **Try** opens the page with the draft, and **Publish to site** puts it on the site
    (`PUT /studio/api/live/oldtime`, checked by `cleanOldTime`). **Hidden** keeps a published tune
    off the list.
+
+## Recording in Notation Station (rep by rep)
+
+Kyle can record a tune right in the studio's Notation Station instead of uploading MP3s: **Record**
+over the tune that's open (`studio/notation/record.js`).
+
+- He picks the instrument, the tempo (beats a minute, as the tune's tempo counts them) and the
+  count-in (beats), and what he hears, each with its own slider: the computer's chords and the tune
+  (Notation Station's own sound, made at that tempo), a click, and each instrument he has recorded
+  already (its picks: the intro, then its keepers in turn; or else its latest take).
+- **Record** counts in and plays it round and round till **Stop**; the big number counts the beats in,
+  then says which rep he's on. Every take is cut into reps on the beat (`cut.js`'s `repOf`: once
+  through, repeats and all, its pickup before the first downbeat), and kept on that device only
+  (IndexedDB `mwm-takes`, `takes.js`), with the tempo, count-in, sliders and picks for the tune.
+  An instrument's first take picks its first rep as the intro, its last as the outro and the
+  ones between as keepers; each rep has Intro, Keep and Outro to change that, and plays with the
+  others to hear it. Takes from another tempo (or after the tune's length changed) are greyed out.
+- **Line up** (ms) moves this device's takes against the beat, if the speakers' and the microphone's
+  delay wasn't all taken off (the browser says most of it).
+- **Send to the Old Time Corner** makes each instrument's recording from its picks (an instrument
+  needs an intro, a keeper and an outro): its intro from a little before the downbeat, each
+  keeper, then its outro and up to six seconds of it ringing, each rep with 50 ms of what came after
+  it to fade across. Each goes up as an MP3 at the level it was played, and the Old Time Corner's
+  studio opens it (`#piece=<id>&reps`, what was sent in `studio-oldtime-reps`): the tune's title,
+  key, parts and chords from Notation Station, its form once through, its timing the recording's.
+  Publish as usual.
+
+On the page, such a tune (`reps` in `clean.js`) plays its intro, then each instrument's keepers in an
+order of its own (every one, then every one again in another order, never one twice running:
+`reps.js`), round and round, with the chords following once through. **End** finishes it: the
+outros come in at the start of the next rep (or the one after, when the next is less than a
+second and a half off), and it stops after their tail; End again before then goes on as before. The
+audio thread (`stretch.js`) takes each rep from its place in each recording, faded across in 12 ms,
+at any speed. A browser without AudioWorklet plays the recordings straight through: the intro, each
+keeper once, the outro.
 
 Uploads are kept in the LIVE Durable Object (`otfile` in `worker/index.js`: an MP3 up to 30 MB,
 sheet music up to 4 MB). One that no tune uses goes a week after it was uploaded.

@@ -1,7 +1,7 @@
 /* The Old Time Corner's tunes, as the studio publishes them (/studio/oldtime/ →
    /api/live/oldtime.json) and the Worker checks them (cleanOldTime). The page and the studio read
    the same shape:
-     { tunes: [{ id, title, key?, bpm, beats, start, bars?, secs, stems, mix?, parts, form, score?, from?, hidden? }] }
+     { tunes: [{ id, title, key?, bpm, beats, start, reps?, bars?, secs, stems, mix?, parts, form, score?, from?, hidden? }] }
    - stems: one recording per instrument (INSTRUMENTS), all the same length and starting together.
      A file is one of the repo's (oldtime/audio/<name>.mp3) or one Kyle uploaded from the studio
      (/api/live/oldtime/<id>.mp3).
@@ -9,6 +9,13 @@
    - bpm and beats (a measure's beats) and start (seconds to the first downbeat of the form) say
      where each measure falls. bars, if Kyle tapped them in the studio, are the measures' start
      times themselves (timing.js).
+   - reps: a tune Kyle recorded in Notation Station, rep by rep to the click (studio/notation/record.js),
+     { len (seconds in one time through), gap, tail (seconds the last one rings on), keep: { inst: how many } }.
+     Each recording is its intro rep (from the start, its first downbeat at start), then that many
+     keepers, then its outro rep and the tail, each len long and (but the outro) gap seconds more of
+     what came after it, to fade across. The page plays the intro, then each
+     instrument's keepers in an order of its own, till End brings the outros (reps.js). form is
+     once through.
    - parts: { name (A, B, C, A2...), chords (one per measure, as timing.js measureOf() reads it:
      "D G" for two in one, "D / / A" a beat a mark, "3/4 D" a measure of its own length), rows?,
      score? }. rows: how many measures are on each line of the chart, when Kyle wrote the part's
@@ -36,6 +43,7 @@ const REPO_SCORE = /^[\w-]+\.musicxml$/;
 const LIVE = /^\/api\/live\/oldtime\/([0-9a-f]{16,32})\.(mp3|musicxml)$/;
 const RANGE = /^[\d\s,-]*$/;
 export const CHORD_LEN = 32;
+export const MOST_REPS = 24;    // keepers an instrument can have
 
 /* The upload id a file names, or null when it's one of the repo's. */
 export function uploadOf(file) {
@@ -121,7 +129,19 @@ export function cleanOldTime(data) {
     o.bpm = round(bpm, 100);
     o.beats = beats;
     o.start = round(start);
-    if (Array.isArray(t.bars) && t.bars.length >= 2) {
+    if (t.reps != null) {
+      const r = t.reps;
+      const len = num(r?.len, 1, 600), tail = num(r?.tail ?? 0, 0, 20), gap = num(r?.gap ?? 0, 0, 0.5);
+      if (len === null || tail === null || gap === null || !r.keep || typeof r.keep !== 'object' || start > 30) return `bad reps: ${title}`;
+      const keep = {};
+      for (const inst of Object.keys(stems)) {
+        const n = num(r.keep[inst], 1, MOST_REPS);
+        if (n === null || !Number.isInteger(n)) return `bad reps: ${title}`;
+        keep[inst] = n;
+      }
+      o.reps = { len: round(len, 10000), gap: round(gap), tail: round(tail, 100), keep };
+    }
+    if (Array.isArray(t.bars) && t.bars.length >= 2 && !o.reps) {
       const bars = t.bars.map((b) => num(b, 0, secs));
       if (bars.length > 2000 || bars.some((b, i) => b === null || (i && b <= bars[i - 1]))) return `bad measures: ${title}`;
       o.bars = bars.map((b) => round(b));

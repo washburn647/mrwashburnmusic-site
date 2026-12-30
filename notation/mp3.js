@@ -25,6 +25,16 @@ function tag(list) {
   return size ? [new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, seven(3), seven(2), seven(1), seven(0)]), ...frames] : [];
 }
 
+/** Some sound (samples, one channel, at rate) as an MP3 as loud as it is, all of it: a recording that goes with others. */
+export function soundMp3(samples, rate, { progress = () => {} } = {}) {
+  const worker = new Worker(new URL('./mp3-worker.js', import.meta.url));
+  return new Promise((yes, no) => {
+    worker.onmessage = ({ data }) => (data.made ? yes(new Blob(data.made, { type: 'audio/mpeg' })) : progress(data.part));
+    worker.onerror = (e) => no(new Error(e.message || 'the encoder didn’t start'));
+    worker.postMessage({ samples, rate, level: 1 });
+  }).finally(() => worker.terminate());
+}
+
 /** Makes one. how: { speed, click, count, times }, and on: { progress(part), signal }, are play.js's render's. Returns a Blob. */
 export async function mp3(tune, bars, how = {}, { progress = () => {}, signal } = {}) {
   const [its, places] = some(tune, bars), { samples, rate } = await render(its, { ...how, bars: places }, { progress: (part) => progress(part / 4), signal });

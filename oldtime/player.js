@@ -4,9 +4,12 @@
    They play at any speed (speed: 1 as recorded, 0.5 half as fast) without changing pitch, on
    the audio thread (stretch.js). A browser without that (no AudioWorklet) plays them as
    recorded, as buffers (canSlow is false).
-   Also keeps how loud each recording is over time, so the jam knows who is playing. */
+   Also keeps how loud each recording is over time, so the jam knows who is playing.
+   A tune recorded rep by rep (reps.js) plays its reps in their order (load's reps), for as long as it
+   goes, till end() brings the outros. Without AudioWorklet it plays its recordings as they are. */
 
 import { INSTRUMENTS, DEFAULT_LEVEL } from './clean.js';
+import { planOf, lengthOf, sourceAt, endAt, repAt } from './reps.js';
 
 export const SPEEDS = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.2];
 
@@ -38,6 +41,8 @@ export class Mixer {
     this.duration = 0;
     this.loadId = 0;
     this.onended = null;
+    this.plan = null;      // a rep tune's order (reps.js), while it plays that way
+    this.tune = null;
   }
 
   audio() {
@@ -88,10 +93,14 @@ export class Mixer {
   get canSlow() { return !!this.node; }
 
   /* Loads a tune's recordings (files: { inst: url }). progress(0..1) as they come. Resolves
-     to the instruments that loaded; a newer load makes an older one give up. */
-  async load(files, progress = () => {}) {
+     to the instruments that loaded; a newer load makes an older one give up. tune: one recorded
+     rep by rep (clean.js's reps), to play that way. */
+  async load(files, progress = () => {}, tune = null) {
     const id = ++this.loadId;
     this.stop();
+    this.plan = null;
+    this.tune = tune?.reps ? tune : null;
+    this.node?.port.postMessage({ plan: null });
     this.bufs = {};
     this.lens = {};
     this.env = {};
@@ -136,7 +145,39 @@ export class Mixer {
     if (id !== this.loadId) return null;
     // The recordings go over to the audio thread (moved, not copied).
     if (slow) this.node.port.postMessage({ load: stems }, stems.filter(Boolean).map((d) => d.buffer));
+    this.deal();
     return Object.keys(this.lens);
+  }
+
+  /* A rep tune's reps in a new order, from the intro, with no End yet. */
+  deal() {
+    if (!this.tune || !this.node) return;
+    this.plan = planOf(this.tune);
+    this.node.port.postMessage({ plan: this.plan });
+    this.duration = lengthOf(this.plan);
+  }
+
+  /* Is it a rep tune, playing that way? */
+  get looping() { return !!this.plan; }
+  /* The rep it's on, or that End made the outro (-1: none yet). */
+  get rep() { return this.plan ? repAt(this.plan, this.time()) : 0; }
+  get ending() { return this.plan ? this.plan.end : -1; }
+
+  /* End: the outros, at the start of a rep soon. Again, before they've begun: on as before. */
+  end() {
+    const p = this.plan;
+    if (!p) return -1;
+    const t = this.time();
+    if (p.end >= 0 && repAt(p, t) < p.end) p.end = -1;
+    else if (p.end < 0) p.end = endAt(p, t);
+    else return p.end;
+    this.node.port.postMessage({ end: p.end });
+    this.duration = lengthOf(p);
+    if (this.playing) {
+      clearTimeout(this.endTimer);
+      this.endTimer = setTimeout(() => this.ended(), ((this.duration - t) / this.speed + 0.2) * 1000);
+    }
+    return p.end;
   }
 
   /* The time in the recording that is being heard now: where it started from, until the
@@ -155,7 +196,7 @@ export class Mixer {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ }
     ctx.resume?.();
     if (this.playing || !Object.keys(this.lens).length) return;
-    if (this.pos >= this.duration - 0.05) this.pos = 0;
+    if (this.pos >= this.duration - 0.05) { this.pos = 0; this.deal(); }
     const t0 = ctx.currentTime + 0.06;
     this.sources = [];
     if (this.node) this.node.port.postMessage({ play: { at: t0, pos: this.pos, speed: this.speed } });
@@ -234,6 +275,8 @@ export class Mixer {
   sounding(inst, t) {
     const e = this.env[inst];
     if (!e) return false;
+    if (this.plan) t = sourceAt(this.plan, INSTRUMENTS.indexOf(inst), t);
+    if (t < 0) return false;
     const i = Math.floor(t / STEP);
     for (let k = Math.max(0, i - 2); k <= Math.min(e.length - 1, i + 2); k++) if (e[k]) return true;
     return false;

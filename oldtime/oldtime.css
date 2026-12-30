@@ -237,6 +237,11 @@ main { max-width: 1000px; margin: 0 auto; padding: 4px 16px 56px; }
 #play.broken { opacity: .35; }
 .seek { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .seek input { flex: 1; min-width: 0; accent-color: var(--gold); height: 28px; }
+/* A rep tune goes round till End: no end to seek to, and End finishes it with the outros. */
+.player.reps .seek input, .player.reps #len { visibility: hidden; }
+.end { flex: none; height: 44px; padding: 0 20px; border-radius: 999px; background: var(--rust); color: var(--cream); font: inherit; font-size: 16px; font-weight: 700; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); transition: transform .15s, box-shadow .15s; }
+.end:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.end.on { background: var(--cream); color: var(--rust); box-shadow: inset 0 0 0 3px var(--rust); }
 
 /* Speed: slower to learn it (its pitch stays), the middle back to as recorded. */
 .speed { display: flex; align-items: center; flex: none; border-radius: 999px; box-shadow: inset 0 0 0 2px rgba(246, 241, 228, .45); }
