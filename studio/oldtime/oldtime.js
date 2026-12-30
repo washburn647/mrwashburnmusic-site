@@ -23,7 +23,10 @@
      (#piece=<id>, and &to=<a tune here> for one that's here already), and links to a tune (#<id>).
    - Kept on this device as a draft; "Publish to site" puts it on the site right away
      (/api/live/oldtime.json, checked by cleanOldTime in oldtime/clean.js); Try opens the page
-     with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes. */
+     with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes.
+   - Record (record.js): Kyle records the tune rep by rep along with its chords, and picks each
+     instrument's intro, keepers and outro; Use these takes uploads them and gives the tune its reps:
+     its timing is the recording's, and the preview plays every rep once, in order. */
 
 import { h, confirmButton } from '../dom.js';
 import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, BEATS, PART, TRY, cleanOldTime, fileSrc } from '../../oldtime/clean.js';
@@ -35,11 +38,15 @@ import { fromXML } from '/notation/read.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 import { partsOf, formFor } from './tune.js';
 import { pickTune, tuneFile, origin, live } from '../notation/from.js';
+import { timed } from '../../oldtime/reps.js';
+import { recorder } from './record.js';
+import { chordTune, onceOf } from './cut.js';
+import { moveTakes } from './takes.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
 const PICK_KEY = 'studio-oldtime-tune';
-const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'from', 'hidden'];
+const KEYS = ['id', 'title', 'key', 'bpm', 'beats', 'start', 'reps', 'bars', 'secs', 'stems', 'mix', 'parts', 'form', 'score', 'from', 'hidden'];
 
 let site = null;      // what is on the site now
 let draft = null;     // what is being edited
@@ -266,7 +273,9 @@ function addTune() {
 function retitle(t, title) {
   t.title = title;
   if (!site.tunes.some((x) => x.id === t.id) && title.trim()) {
+    const was = t.id;
     t.id = freeId(title, t);
+    if (t.id !== was) moveTakes(was, t.id).catch(() => {});
     pick = t.id;
     save(PICK_KEY, pick);
   }
@@ -330,7 +339,32 @@ async function addStem(t, inst, file) {
 function removeStem(t, inst) {
   delete t.stems[inst];
   if (t.mix) delete t.mix[inst];
+  if (t.reps) delete t.reps.keep[inst];
+  if (t.reps && !Object.keys(t.stems).length) delete t.reps;
   changed();
+}
+
+/* Record it rep by rep (record.js), along with its chords once through the form, and the tune too
+   when its sheet music is that once through. */
+const playable = (t) => t.form.length && t.bpm >= 30 && t.parts.some((p) => p.chords.length);
+async function recordTune(t) {
+  let tune = chordTune(t), melody = false;
+  if (t.score) {
+    status = 'Getting the tune ready…';
+    render();
+    const got = await tuneIn(t.score);
+    if (got && String(partsOf(got).form) === String(onceOf(t.form))) { tune = got; melody = true; }
+    status = '';
+    render();
+  }
+  tune.tempo = Math.round(t.bpm);
+  recorder({ id: t.id, title: t.title, tune, melody, done: (got) => {
+    Object.assign(t, { stems: got.stems, reps: got.reps, start: got.start, bpm: got.bpm, secs: got.secs, form: onceOf(t.form) });
+    delete t.bars;
+    keep();
+    status = 'Recorded: check it, then Publish';
+    render();
+  } });
 }
 
 function setMix(t, inst, v) {
@@ -475,6 +509,7 @@ mixer.onended = () => {
 
 let frame = 0;
 let litAt = -2;
+const n = (p) => p.times.length - 1;
 function follow(jump = false) {
   cancelAnimationFrame(frame);
   const now = mixer.time();
@@ -484,7 +519,7 @@ function follow(jump = false) {
   if (at) at.textContent = time(now);
   if (board && plan) {
     const m = where(plan.times, now).m;
-    if (m !== litAt || jump) { litAt = m; board.light(m); }
+    if (m !== litAt || jump) { litAt = m; board.light(plan.per && m >= 0 && m < n(plan) ? m % plan.per : m); }
   }
   clicks();
   if (mixer.playing) frame = requestAnimationFrame(() => follow());
@@ -613,10 +648,10 @@ function recordings(t) {
       slider,
       h('span', { class: 'len' + (off ? ' off' : ''), title: off ? 'Shorter than the others' : null }, f && lens[inst] ? time(lens[inst]) : ''),
       h('span', { class: 'acts' },
-        h('button', { 'aria-label': `${f ? 'Replace' : 'Upload'} the ${NAMES[inst].toLowerCase()}`, onclick: () => fileIn.click() }, f ? 'Replace' : 'Upload'),
-        fileIn,
+        t.reps ? (f ? h('span', { class: 'muted' }, `${t.reps.keep[inst]} ${t.reps.keep[inst] === 1 ? 'keeper' : 'keepers'}`) : null)
+          : [h('button', { 'aria-label': `${f ? 'Replace' : 'Upload'} the ${NAMES[inst].toLowerCase()}`, onclick: () => fileIn.click() }, f ? 'Replace' : 'Upload'), fileIn],
         f ? confirmButton('Remove', 'Remove it?', () => removeStem(t, inst)) : null));
-  }));
+  }), h('div', { class: 'line' }, h('button', { class: 'rec-open', disabled: !playable(t), onclick: () => recordTune(t) }, 'Record')));
 }
 
 /* A part's chords: a line for each phrase (Enter starts the next). It grows with its lines. */
@@ -659,6 +694,10 @@ function partsBox(t) {
 }
 
 function timingBox(t) {
+  if (t.reps) {
+    return h('section', { class: 'box timing', 'aria-label': 'Timing' },
+      h('div', { class: 'line' }, h('span', {}, `Recorded rep by rep, ${round(t.bpm, 10)} beats a minute`)));
+  }
   const tapped = Array.isArray(t.bars) && t.bars.length >= 2;
   return h('section', { class: 'box timing', 'aria-label': 'Timing' },
     h('div', { class: 'line' },
@@ -688,9 +727,11 @@ function previewBox(t) {
   board = null;
   plan = null;
   if (t.parts.length && t.form.length && t.bpm >= 30 && t.parts.every((p) => p.chords.length)) {
-    const n = measures(t).length;
-    const times = barTimes(t, n);
-    plan = { times, beats: beatTimes(times, beatList(t)) };
+    // A rep tune's preview: every rep once, intro to outro, round and round the chart.
+    const tt = t.reps ? timed(t, 2 + Math.max(0, ...Object.values(t.reps.keep))) : t;
+    const n = measures(tt).length;
+    const times = barTimes(tt, n);
+    plan = { times, beats: beatTimes(times, beatList(tt)), per: t.reps ? measures(t).length : 0 };
     board = chart(formEl, chartEl, t, (m) => go(times[m] ?? 0));
     litAt = -2;
     if (mixer.ctx) clickFrom();

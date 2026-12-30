@@ -3,7 +3,8 @@
    volume, at any speed (slower to learn it, keeping its pitch); the jam (jam.js) shows an
    animal or a stick figure for each, as big as its volume, playing when it plays. Under it, the
    tune's form and chords follow along (timing.js), and its sheet music if Kyle added it
-   (sheet.js).
+   (sheet.js). A tune Kyle recorded rep by rep (reps.js) goes round for as long as it's let, each
+   instrument's reps in an order of its own, and End finishes it with the outros.
    The tunes are what Kyle publishes from the studio (/api/live/oldtime.json), or else the repo's
    oldtime.json (clean.js has their shape); the studio's Try opens the page with Kyle's draft
    (?try, kept on his device). What is shown (animals, chords, sheet music, and which instrument it has
@@ -12,6 +13,7 @@
 import { INSTRUMENTS, NAMES, DEFAULT_LEVEL, TRY, cleanOldTime, fileSrc } from './clean.js';
 import { measures, barTimes, beatList, where, beatAt, beatOf, scoreMap } from './timing.js';
 import { Mixer, SPEEDS } from './player.js';
+import { AHEAD, timed as inReps } from './reps.js';
 import { jam } from './jam.js';
 import { chart } from './chart.js';
 
@@ -57,7 +59,7 @@ function showList() {
     a.href = `#${t.id}`;
     a.append(el('span', 'c-title', t.title));
     if (t.key) a.append(el('span', 'c-key', t.key));
-    a.append(el('span', 'c-len', time(t.secs)));
+    if (!t.reps) a.append(el('span', 'c-len', time(t.secs)));
     return a;
   }));
 }
@@ -71,8 +73,11 @@ async function open(t) {
   $('tune-title').textContent = t.title;
   $('tune-key').textContent = t.key || '';
   $('tune-key').hidden = !t.key;
-  const ms = measures(t);
-  plan = { ms, times: barTimes(t, ms.length), beats: beatList(t), score: scoreMap(t), at: { m: -2 }, beat: null };
+  // A rep tune's measures go round, once through a rep, for as many reps as it has ahead.
+  const per = measures(t).length;
+  const timed = t.reps ? inReps(t, AHEAD) : t;
+  const ms = measures(timed);
+  plan = { ms, per, times: barTimes(timed, ms.length), beats: beatList(timed), score: scoreMap(t), at: { m: -2 }, beat: null };
   mixer.setSpeed(1);
   showSpeed();
   const have = INSTRUMENTS.filter((i) => t.stems[i]);
@@ -82,11 +87,14 @@ async function open(t) {
   for (const i of have) mixer.pan(i, at[i].pan);
   drawMixer(have);
   for (const i of have) setLevel(i, levels[i]);
-  board = chart($('form'), $('chart'), t, (m) => go(plan.times[m] ?? 0));
+  board = chart($('form'), $('chart'), t, (m) => go(plan.times[inRep(m)] ?? 0));
   $('list').hidden = true;
   $('tune').hidden = false;
   $('player').hidden = false;
   document.body.classList.add('playing-bar');
+  $('player').classList.toggle('reps', !!t.reps);
+  $('end').hidden = true;
+  showEnd();
   $('len').textContent = time(t.secs);
   $('seek').max = String(t.secs);
   $('seek').value = '0';
@@ -95,8 +103,9 @@ async function open(t) {
   ready = false;
   setReady();
   const files = Object.fromEntries(have.map((i) => [i, fileSrc(t.stems[i])]));
-  const got = await mixer.load(files, (f) => $('play').style.setProperty('--loaded', String(f)));
+  const got = await mixer.load(files, (f) => $('play').style.setProperty('--loaded', String(f)), t);
   if (tune !== t || !got) return;
+  $('end').hidden = !mixer.looping;
   ready = got.length > 0;
   $('play').classList.toggle('broken', !ready);
   if (mixer.duration) {
@@ -217,9 +226,38 @@ function clock() {
   return { beat: beatAt(plan.times, plan.beats, t), secs: beatOf(plan.times, plan.beats, t).secs / mixer.speed, running: mixer.playing };
 }
 
+/* A rep tune's measure m as it's lit: its place once through (all done after the outro). */
+function shown(m) {
+  if (!tune.reps || m < 0) return m;
+  const e = mixer.ending;
+  return e >= 0 && m >= (e + 1) * plan.per ? plan.per : m % plan.per;
+}
+/* Measure m of once through, in the rep being played (or the outro, once that's begun). */
+function inRep(m) {
+  if (!tune.reps) return m;
+  const e = mixer.ending;
+  let k = Math.max(0, Math.floor(plan.at.m / plan.per));
+  if (e >= 0) k = Math.min(k, e);
+  return k * plan.per + m;
+}
+
+/* ---------- End: a rep tune's outros ---------- */
+
+function showEnd() {
+  const on = mixer.ending >= 0 && mixer.time() < mixer.duration - 0.05;
+  $('end').setAttribute('aria-pressed', String(on));
+  $('end').classList.toggle('on', on);
+}
+$('end').addEventListener('click', () => {
+  if (!tune?.reps) return;
+  mixer.end();
+  showEnd();
+  follow(true);
+});
+
 /* The pass, part and measure being played, lit. */
 function light(jump) {
-  const cur = board.light(plan.at.m);
+  const cur = board.light(shown(plan.at.m));
   sheetView?.show(cur ? plan.score[cur.part]?.[cur.i] ?? null : null, mixer.playing && !jump);
 }
 
@@ -242,6 +280,7 @@ function unlock() {
 function play() {
   if (!ready) return;
   mixer.play();
+  showEnd();
   stage.wake();
   if (!counted.has(tune.id)) {
     counted.add(tune.id);
@@ -263,6 +302,7 @@ function pause() {
 const toggle = () => (mixer.playing ? pause() : play());
 
 mixer.onended = () => {
+  showEnd();
   document.dispatchEvent(new CustomEvent('mwm:count', { detail: { kind: 'done', key: tune?.id } }));
   unlock();
   mark();
@@ -291,7 +331,11 @@ const near = () => SPEEDS.reduce((k, v, i) => (Math.abs(v - mixer.speed) < Math.
 $('slower').addEventListener('click', () => setSpeed(SPEEDS[Math.max(0, near() - 1)]));
 $('faster').addEventListener('click', () => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, near() + 1)]));
 $('speed-at').addEventListener('click', () => setSpeed(1));
-$('restart').addEventListener('click', () => go(0));
+$('restart').addEventListener('click', () => {
+  if (tune?.reps) mixer.deal();
+  showEnd();
+  go(0);
+});
 
 let dragging = false;
 const seek = $('seek');

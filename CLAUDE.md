@@ -270,6 +270,10 @@ form, chords and sheet music (with tab for the visitor's own instrument) followi
   publishes them; uploads are kept in the LIVE namespace's object (`otfile`).
 - Nothing about a visitor is kept or sent: what's shown (animals, chords, sheet music) stays on
   the device. Tests: `tests/oldtime.test.mjs`.
+- Kyle can also record a tune rep by rep right in the studio (Record, `studio/oldtime/record.js`);
+  the page then goes round its picked reps till End (`oldtime/reps.js`). The README's "Recording in
+  the studio" has how. Takes stay on his
+  device until he sends them. Tests: `tests/oldtime-reps.test.mjs`.
 
 ## Courses (`courses/`, `studio/courses/`)
 
