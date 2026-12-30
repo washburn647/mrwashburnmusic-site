@@ -1,8 +1,8 @@
 /* What Kyle records along with a tune (record.js), kept on this device (IndexedDB 'mwm-takes'):
-   takes (cut.js has what one is), and for each tune its desk: { tune (its record's id), inst, tempo,
+   takes (cut.js has what one is), and for each tune its desk: { tune (its id), inst, tempo,
    count (beats of count-in), hear ({ chords, tune, click, <instrument>: level 0 to 1 }), picks
-   ({ inst: cut.js's picks }) }. Nothing here is sent anywhere; Send to the Old Time Corner sends
-   what the picks make (record.js). */
+   ({ inst: cut.js's picks }) }. Nothing here is sent anywhere; Use these takes sends what the
+   picks make (record.js). */
 
 let opened = null;
 const db = () => (opened ||= new Promise((ok, no) => {
@@ -34,3 +34,10 @@ export const dropTake = (id) => run('takes', 'readwrite', (s) => s.delete(id));
 
 export const deskOf = async (tune) => (await run('desks', 'readonly', (s) => s.get(tune))) || null;
 export const keepDesk = (desk) => run('desks', 'readwrite', (s) => s.put(JSON.parse(JSON.stringify(desk))));
+
+/** A tune's takes and desk, under its new id (a tune not on the site yet takes its id from its title). */
+export async function moveTakes(from, to) {
+  for (const t of await takesOf(from)) await keepTake({ ...t, tune: to });
+  const desk = await deskOf(from);
+  if (desk) { await keepDesk({ ...desk, tune: to }); await run('desks', 'readwrite', (s) => s.delete(from)); }
+}

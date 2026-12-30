@@ -9,7 +9,7 @@
    - bpm and beats (a measure's beats) and start (seconds to the first downbeat of the form) say
      where each measure falls. bars, if Kyle tapped them in the studio, are the measures' start
      times themselves (timing.js).
-   - reps: a tune Kyle recorded in Notation Station, rep by rep to the click (studio/notation/record.js),
+   - reps: a tune Kyle recorded in the studio, rep by rep to the click (studio/oldtime/record.js),
      { len (seconds in one time through), gap, tail (seconds the last one rings on), keep: { inst: how many } }.
      Each recording is its intro rep (from the start, its first downbeat at start), then that many
      keepers, then its outro rep and the tail, each len long and (but the outro) gap seconds more of

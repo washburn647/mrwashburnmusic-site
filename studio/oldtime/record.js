@@ -1,18 +1,18 @@
-/* Record, in the studio's Notation Station: Kyle plays the tune that's open along with the computer's
-   chords, the tune, a click, and what he has recorded on the other instruments, each as loud as he
-   likes, at the tempo he sets, after as many beats of count-in as he likes, and as many times
-   through as he plays before Stop. Each take is cut into reps on the beat (cut.js), and kept on this
-   device (takes.js). He listens to any rep with the others, and picks each instrument's intro,
-   keepers and outro; Send to the Old Time Corner makes each instrument's recording of them, uploads
-   it, and hands the tune to the Old Time Corner's studio (REPS_KEY), where he checks it and
-   publishes (oldtime/reps.js plays it). Only Kyle's own playing is recorded, and only here. */
+/* Record, in the Old Time Corner's studio: Kyle plays the tune that's open along with the computer's
+   chords (and the tune, when its sheet music is once through the form), a click, and what he has
+   recorded on the other instruments, each as loud as he likes, at the tempo he sets, after as many
+   beats of count-in as he likes, and as many times through as he plays before Stop. Each take is cut
+   into reps on the beat (cut.js), and kept on this device (takes.js). He listens to any rep with the
+   others, and picks each instrument's intro, keepers and outro; Use these takes makes each
+   instrument's recording of them, uploads it, and gives it to the tune (done()), for him to check and
+   publish (oldtime/reps.js plays it). Only Kyle's own playing is recorded, and only here. */
 import { h, confirmButton } from '../dom.js';
 import { render as renderTune, hush } from '/notation/play.js';
 import { soundMp3 } from '/notation/mp3.js';
 import * as snd from '/lesson/sound.js';
 import { INSTRUMENTS, NAMES } from '/oldtime/clean.js';
 import { gainOf } from '/oldtime/player.js';
-import { repOf, fits, repsIn, repAt, firstPicks, toggle, has, usable, whole, cut, REPS_KEY } from './cut.js';
+import { repOf, fits, repsIn, repAt, firstPicks, toggle, has, usable, whole, cut } from './cut.js';
 import * as store from './takes.js';
 
 const LINE_UP = 'studio-record-lineup';     // ms this device's takes are moved by to line up (localStorage)
@@ -22,11 +22,12 @@ const ROLES = { intro: 'Intro', keep: 'Keep', outro: 'Outro' };
 
 let me = null;         // the recorder that's open
 
-/** Opens it for the tune record rec (notation/store.js's), once save() has kept the tune as it is. */
-export async function recorder(rec, { save } = {}) {
+/** Opens it for a tune: { id (the Old Time Corner's), title, tune (Notation Station's, to play
+    along with: once through), melody (whether its notes are the tune's, or it's only chords),
+    done({ stems, reps, start, bpm, secs }) (once the picks are uploaded) }. */
+export async function recorder(rec) {
   if (me) return;
   hush();
-  await save?.();
   const tune = rec.tune;
   const bar = repOf(tune, tune.tempo || 100);
   const desk = Object.assign({ tune: rec.id, inst: 'fiddle', tempo: tune.tempo || 100, count: 2 * Math.max(1, Math.round(bar.bar / bar.beat)), hear: { chords: 0.7, tune: 0.4, click: 0.5 }, picks: {} }, await store.deskOf(rec.id).catch(() => null));
@@ -37,7 +38,7 @@ export async function recorder(rec, { save } = {}) {
 
 class Recorder {
   constructor(rec, desk, takes) {
-    Object.assign(this, { rec, desk, takes, say: '', bad: false, made: null, sending: false, sent: null });
+    Object.assign(this, { rec, desk, takes, say: '', bad: false, sending: false });
     this.ctx = snd.ac();
     this.out = this.ctx.createGain();
     this.out.connect(this.ctx.destination);
@@ -100,9 +101,9 @@ class Recorder {
       h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(d.hear[k] ?? 0.7), 'aria-label': `${name} volume`,
         oninput: (e) => { d.hear[k] = Number(e.target.value); this.levels(); }, onchange: () => this.keep() }));
     const groups = INSTRUMENTS.filter((i) => this.takes.some((t) => t.inst === i)).sort((a, b) => (a === d.inst ? -1 : b === d.inst ? 1 : 0));
-    const send = this.sendable();
+    const send = this.sendable(), hear = Object.entries(HEAR).filter(([k]) => k !== 'tune' || this.rec.melody);
     this.dlg.replaceChildren(
-      h('div', { class: 'bar' }, h('h2', { class: 'grow' }, this.rec.tune.title || 'Untitled'), h('button', { onclick: () => this.close() }, 'Close')),
+      h('div', { class: 'bar' }, h('h2', { class: 'grow' }, this.rec.title || 'Untitled'), h('button', { onclick: () => this.close() }, 'Close')),
       h('div', { class: 'rec-set' },
         field('Instrument', h('select', { disabled: busy, onchange: (e) => { d.inst = e.target.value; this.keep(); this.draw(); } },
           INSTRUMENTS.map((i) => h('option', { value: i, selected: i === d.inst }, NAMES[i])))),
@@ -112,7 +113,7 @@ class Recorder {
           [...new Set([...COUNT, d.count])].sort((a, b) => a - b).map((n) => h('option', { value: String(n), selected: n === d.count }, `${n} ${n === 1 ? 'beat' : 'beats'}`)))),
         field('Microphone', h('select', { class: 'rec-mics', disabled: busy, 'aria-label': 'Microphone', onchange: (e) => { localStorage.setItem('studio-record-mic', e.target.value); this.startMic(); } }),
           h('span', { class: 'rec-meter' }, h('i')))),
-      h('div', { class: 'rec-mix' }, Object.entries(HEAR).map(([k, n]) => slider(k, n)), heard.map((i) => slider(i, NAMES[i]))),
+      h('div', { class: 'rec-mix' }, hear.map(([k, n]) => slider(k, n)), heard.map((i) => slider(i, NAMES[i]))),
       h('div', { class: 'rec-go' },
         h('button', { class: 'rec-btn' + (busy ? ' on' : ''), disabled: !this.backing || (!this.mic && !busy), 'aria-label': busy ? 'Stop' : 'Record', onclick: () => (busy ? this.stop() : this.record()) }, busy ? '■ Stop' : '● Record'),
         h('span', { class: 'rec-big', 'aria-live': 'off' }),
@@ -122,9 +123,8 @@ class Recorder {
         field('Line up', h('input', { type: 'number', step: '5', value: String(this.lineUp), 'aria-label': 'Line up (ms)',
           onchange: (e) => { this.lineUp = Math.round(Number(e.target.value)) || 0; localStorage.setItem(LINE_UP, String(this.lineUp)); this.draw(); } }), h('small', {}, 'ms')),
         h('span', { class: 'grow' }),
-        this.sent ? h('a', { class: 'button', href: `/studio/oldtime/#piece=${encodeURIComponent(this.rec.id)}&reps`, target: '_blank', rel: 'noopener' }, 'Open the Old Time Corner ↗') : null,
         h('button', { class: 'primary', disabled: !send.length || this.sending || busy, title: send.length ? send.map((i) => NAMES[i]).join(', ') : 'Each instrument needs an intro, a keeper and an outro', onclick: () => this.send() },
-          this.sending ? 'Sending…' : 'Send to the Old Time Corner')));
+          this.sending ? 'Sending…' : 'Use these takes')));
     this.mics();
   }
 
@@ -230,9 +230,9 @@ class Recorder {
       chords.level = 0;
       for (const l of chords.lines || []) l.level = 0;
       melody.chordsLevel = 0;
-      const [a, b] = await Promise.all([renderTune(chords, { speed }), renderTune(melody, { speed })]);
+      const [a, b] = await Promise.all([renderTune(chords, { speed }), this.rec.melody ? renderTune(melody, { speed }) : null]);
       if (`${this.desk.tempo}` !== key || !this.dlg.isConnected) return;
-      this.backing = { key, chords: this.buffer(a.samples, a.rate), tune: this.buffer(b.samples, b.rate) };
+      this.backing = { key, chords: this.buffer(a.samples, a.rate), tune: b && this.buffer(b.samples, b.rate) };
       this.status('');
     } catch (e) {
       this.status(`Couldn’t get the chords ready: ${e.message}`, true);
@@ -308,7 +308,7 @@ class Recorder {
       const now = ctx.currentTime;
       for (; k <= to && at + (k - k0) * L - pick < now + 1; k++) {
         const D = at + (k - k0) * L;
-        if (this.backing) for (const w of ['chords', 'tune']) start(this.backing[w], lane[w], D - pick - 0.05);
+        if (this.backing) for (const w of ['chords', 'tune']) if (this.backing[w]) start(this.backing[w], lane[w], D - pick - 0.05);
         for (let i = 0, n = Math.round(L / beat); i < n; i++) snd.click(D + i * beat, i % perBar === 0, undefined, lane.click);
         for (const inst of INSTRUMENTS) {
           if (inst === but) continue;
@@ -423,7 +423,7 @@ class Recorder {
     this.draw();
   }
 
-  /* ---------- to the Old Time Corner ---------- */
+  /* ---------- to the tune ---------- */
 
   sendable() {
     const L = this.rep.len;
@@ -446,9 +446,10 @@ class Recorder {
         secs = Math.max(secs, x.length / made.rate);
         stems[inst] = await upload(await soundMp3(x, made.rate));
       }
-      localStorage.setItem(REPS_KEY, JSON.stringify({ piece: this.rec.id, stems, reps: { len: made.len, gap: made.gap, tail: made.tail, keep: made.keep }, start: made.pre, bpm: this.desk.tempo, secs: Math.round(secs * 100) / 100 }));
-      this.sent = true;
-      this.status('Sent. Open the Old Time Corner to check it and publish.');
+      this.sending = false;
+      this.close();
+      this.rec.done({ stems, reps: { len: made.len, gap: made.gap, tail: made.tail, keep: made.keep }, start: made.pre, bpm: this.desk.tempo, secs: Math.round(secs * 100) / 100 });
+      return;
     } catch (e) {
       this.status(e.message, true);
     }
@@ -457,7 +458,7 @@ class Recorder {
   }
 }
 
-/* An upload to the Old Time Corner (as its studio uploads): the file it will be on the site. */
+/* An upload to the Old Time Corner (as oldtime.js uploads): the file it will be on the site. */
 async function upload(blob) {
   if (blob.size > 30 * 1024 * 1024) throw new Error('A recording is over 30 MB: pick fewer reps');
   const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');

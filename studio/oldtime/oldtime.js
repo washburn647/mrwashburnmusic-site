@@ -24,8 +24,8 @@
    - Kept on this device as a draft; "Publish to site" puts it on the site right away
      (/api/live/oldtime.json, checked by cleanOldTime in oldtime/clean.js); Try opens the page
      with the draft (?try); "Download" saves oldtime.json, the file tools/pull_live.py writes.
-   - A tune recorded rep by rep in Notation Station (its Record, studio/notation/record.js) comes
-     with its recordings uploaded and its reps (#piece=<id>&reps, what it sent kept in REPS_KEY):
+   - Record (record.js): Kyle records the tune rep by rep along with its chords, and picks each
+     instrument's intro, keepers and outro; Use these takes uploads them and gives the tune its reps:
      its timing is the recording's, and the preview plays every rep once, in order. */
 
 import { h, confirmButton } from '../dom.js';
@@ -38,9 +38,10 @@ import { fromXML } from '/notation/read.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 import { partsOf, formFor } from './tune.js';
 import { pickTune, tuneFile, origin, live } from '../notation/from.js';
-import { sameTune } from '/notation/from.js';
 import { timed } from '../../oldtime/reps.js';
-import { REPS_KEY } from '../notation/cut.js';
+import { recorder } from './record.js';
+import { chordTune, onceOf } from './cut.js';
+import { moveTakes } from './takes.js';
 
 const app = document.getElementById('app');
 const DRAFT_KEY = 'studio-oldtime-draft';
@@ -174,34 +175,17 @@ async function start() {
   render();
   if (sent.has('piece')) {
     history.replaceState(null, '', location.pathname);     // once, however often the page is loaded
-    await take(sent.get('piece'), sent.get('to'), sent.has('reps'));
+    await take(sent.get('piece'), sent.get('to'));
   }
 }
 
-/* A tune sent from Notation Station, for one that's here (to) or as a new one. With its reps:
-   the one that came from that tune before, if there is one. */
-async function take(id, to, reps = false) {
+/* A tune sent from Notation Station, for one that's here (to) or as a new one. */
+async function take(id, to) {
   const file = await tuneFile(id);
   if (!file) { status = 'That tune isn’t on this device yet'; render(); return; }
-  let sent = null;
-  if (reps) {
-    try { sent = JSON.parse(load(REPS_KEY) || 'null'); } catch (e) {}
-    if (sent?.piece !== id) sent = null;
-    to ||= draft.tunes.find((t) => t.from && sameTune(t.from, file.from))?.id;
-  }
   if (draft.tunes.some((t) => t.id === to)) choose(to); else addTune();
   const t = current();
   await addScore(t, file);
-  if (sent && t.score) {
-    // The recording's timing, and once through for the form.
-    const got = partsOf(file.tune);
-    Object.assign(t, { stems: { ...sent.stems }, reps: sent.reps, start: sent.start, bpm: sent.bpm, secs: sent.secs, beats: got.beats, form: got.form });
-    delete t.bars;
-    save(REPS_KEY, null);
-    keep();
-    status = 'Recorded in Notation Station: check it, then Publish';
-    render();
-  }
   if (t.score || to) return;
   const why = status;           // it couldn't be uploaded: no empty tune is left behind
   deleteTune(t);
@@ -289,7 +273,9 @@ function addTune() {
 function retitle(t, title) {
   t.title = title;
   if (!site.tunes.some((x) => x.id === t.id) && title.trim()) {
+    const was = t.id;
     t.id = freeId(title, t);
+    if (t.id !== was) moveTakes(was, t.id).catch(() => {});
     pick = t.id;
     save(PICK_KEY, pick);
   }
@@ -353,7 +339,32 @@ async function addStem(t, inst, file) {
 function removeStem(t, inst) {
   delete t.stems[inst];
   if (t.mix) delete t.mix[inst];
+  if (t.reps) delete t.reps.keep[inst];
+  if (t.reps && !Object.keys(t.stems).length) delete t.reps;
   changed();
+}
+
+/* Record it rep by rep (record.js), along with its chords once through the form, and the tune too
+   when its sheet music is that once through. */
+const playable = (t) => t.form.length && t.bpm >= 30 && t.parts.some((p) => p.chords.length);
+async function recordTune(t) {
+  let tune = chordTune(t), melody = false;
+  if (t.score) {
+    status = 'Getting the tune ready…';
+    render();
+    const got = await tuneIn(t.score);
+    if (got && String(partsOf(got).form) === String(onceOf(t.form))) { tune = got; melody = true; }
+    status = '';
+    render();
+  }
+  tune.tempo = Math.round(t.bpm);
+  recorder({ id: t.id, title: t.title, tune, melody, done: (got) => {
+    Object.assign(t, { stems: got.stems, reps: got.reps, start: got.start, bpm: got.bpm, secs: got.secs, form: onceOf(t.form) });
+    delete t.bars;
+    keep();
+    status = 'Recorded: check it, then Publish';
+    render();
+  } });
 }
 
 function setMix(t, inst, v) {
@@ -640,7 +651,7 @@ function recordings(t) {
         t.reps ? (f ? h('span', { class: 'muted' }, `${t.reps.keep[inst]} ${t.reps.keep[inst] === 1 ? 'keeper' : 'keepers'}`) : null)
           : [h('button', { 'aria-label': `${f ? 'Replace' : 'Upload'} the ${NAMES[inst].toLowerCase()}`, onclick: () => fileIn.click() }, f ? 'Replace' : 'Upload'), fileIn],
         f ? confirmButton('Remove', 'Remove it?', () => removeStem(t, inst)) : null));
-  }));
+  }), h('div', { class: 'line' }, h('button', { class: 'rec-open', disabled: !playable(t), onclick: () => recordTune(t) }, 'Record')));
 }
 
 /* A part's chords: a line for each phrase (Enter starts the next). It grows with its lines. */
@@ -685,7 +696,7 @@ function partsBox(t) {
 function timingBox(t) {
   if (t.reps) {
     return h('section', { class: 'box timing', 'aria-label': 'Timing' },
-      h('div', { class: 'line' }, h('span', {}, `Recorded rep by rep in Notation Station, ${round(t.bpm, 10)} beats a minute`)));
+      h('div', { class: 'line' }, h('span', {}, `Recorded rep by rep, ${round(t.bpm, 10)} beats a minute`)));
   }
   const tapped = Array.isArray(t.bars) && t.bars.length >= 2;
   return h('section', { class: 'box timing', 'aria-label': 'Timing' },

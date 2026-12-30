@@ -1,4 +1,4 @@
-/* A tune Kyle recorded rep by rep in Notation Station (clean.js's reps): the way it plays. Each
+/* A tune Kyle recorded rep by rep in the studio (clean.js's reps): the way it plays. Each
    instrument's recording is its intro rep (from 0, its first downbeat at pre, the tune's start), its
    keepers, then its outro rep and the tail, each rep len seconds and gap more of what followed it. It plays the intro, then each
    instrument's keepers in an order of its own (all of them, then all again in another order), and

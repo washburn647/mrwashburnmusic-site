@@ -803,8 +803,5 @@ there's something in it; after that, on their tunes.
 - **The Old Time Corner's chords** (`studio/oldtime/tune.js`): the title, key, parts, chords and form
   are read from the tune for whatever isn't there yet. Update does it again for what's still as
   the tune had it; what Kyle has changed there stays, until he presses Fill in from the tune.
-- **Record** (`studio/notation/record.js`, `cut.js`, `takes.js`): Kyle plays the tune that's open, rep after rep, for
-  the Old Time Corner. The Old Time Corner's README says how (Recording in Notation Station). Not on a phone's
-  width.
 
 Tests: `tests/notation.test.mjs` and every `tests/notation-*.test.mjs`; `tests/notation-page.mjs` is what they share.

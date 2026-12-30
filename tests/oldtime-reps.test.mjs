@@ -1,9 +1,8 @@
-/* Recording a tune rep by rep in Notation Station (studio/notation/record.js, cut.js, takes.js) for the
-   Old Time Corner, which plays it round and round (oldtime/reps.js, stretch.js, player.js): what a rep
+/* Recording a tune rep by rep in the Old Time Corner's studio (studio/oldtime/record.js, cut.js,
+   takes.js), which the page plays round and round (oldtime/reps.js, stretch.js, player.js): what a rep
    tune may hold, the order its reps play in, End, the audio thread's reps at any speed, cutting takes
    into reps and the recordings made from the picks; and in Chromium, recording two instruments with a
-   made-up microphone, picking, sending, the Old Time Corner's studio taking it, and the page going
-   round till End. Nothing here is Kyle's playing. */
+   made-up microphone, picking, the tune taking them, and the page going round till End. Nothing here is Kyle's playing. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -13,7 +12,7 @@ const C = await import('../oldtime/clean.js');
 const R = await import('../oldtime/reps.js');
 const S = await import('../oldtime/stretch.js');
 const T = await import('../notation/tune.js');
-const K = await import('../studio/notation/cut.js');
+const K = await import('../studio/oldtime/cut.js');
 const P = await import('../studio/oldtime/tune.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -160,10 +159,13 @@ test('takes are cut into reps on the beat, picked, and made into each instrument
   assert.equal(K.cut({ fiddle: { intro: ['a', 0] } }, [a], len), null, 'nothing whole');
 });
 
-test('the Old Time Corner’s studio takes a rep tune: once through, the recording’s timing', () => {
-  const got = P.partsOf(reel());
-  assert.deepEqual(got.form, ['A', 'A']);
-  assert.equal(got.beats, 2);
+test('what’s played along with: the chords once through the form, or its sheet music when that’s once through', () => {
+  assert.deepEqual(K.onceOf(['A', 'A', 'B', 'B', 'A', 'A', 'B', 'B']), ['A', 'A', 'B', 'B']);
+  assert.deepEqual(K.onceOf(['A', 'A', 'B', 'B', 'A']), ['A', 'A', 'B', 'B', 'A']);
+  const t = K.chordTune({ beats: 2, bpm: 110, form: ['A', 'B', 'A', 'B'], parts: [{ name: 'A', chords: ['D', 'D / A /'] }, { name: 'B', chords: ['3/4 / / G', 'x'] }] });
+  assert.deepEqual(t.measures.map((m) => m.chords.map((c) => [c.t, c.name])), [[[0, 'D']], [[0, 'D'], [96, 'A']], [[0, 'A'], [96, 'G']], [[0, 'G']]], 'the one still going where a measure has none');
+  assert.deepEqual(K.repOf(t, 120), { len: 5.5, pick: 0, beat: 0.5, bar: 1 }, 'two, four, three and two beats');
+  assert.deepEqual(P.partsOf(reel(false)).form, ['A'], 'sheet music once through: it plays the tune too');
 });
 
 /* ---------- In Chromium ---------- */
@@ -191,12 +193,17 @@ test('recording two instruments, picking, sending, and the page going round till
     p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   });
   let p = await ctx.newPage();
-  await p.goto(mock.base + '/studio/notation/');
-  await p.evaluate(async (t) => { const s = await import('/notation/store.js'); await s.put({ id: 'reel1', tune: t, created: Date.now() }); location.hash = 'reel1'; }, reel(false));
-  await p.waitForSelector('.ns[data-drawn]');
-  await p.click('.nt-top button:text-is("Record")');
+  await p.goto(mock.base + '/studio/oldtime/');
+  await p.evaluate(() => {
+    localStorage.setItem('studio-oldtime-draft', JSON.stringify({ tunes: [{ id: 'test-reel', title: 'Test Reel', key: 'D', bpm: 120, beats: 2, start: 0, secs: 0, stems: {}, mix: {},
+      parts: [{ name: 'A', chords: ['D', 'G', 'D', 'A'], rows: [], score: '' }], form: ['A', 'A'] }] }));
+    localStorage.setItem('studio-oldtime-tune', 'test-reel');
+  });
+  await p.reload();
+  await p.click('.stems button:text-is("Record")');
   await p.waitForSelector('.rec-dlg');
   assert.equal(await p.inputValue('.rec-dlg [aria-label=Tempo]'), '120', 'the tune’s tempo');
+  assert.equal(await p.locator('.rec-mix [aria-label="Tune volume"]').count(), 0, 'no sheet music: only chords');
   assert.equal(await p.inputValue('.rec-dlg [aria-label=Count-in]'), '4', 'two measures');
   await p.fill('.rec-dlg [aria-label=Tempo]', '240');
   await p.press('.rec-dlg [aria-label=Tempo]', 'Enter');
@@ -229,24 +236,17 @@ test('recording two instruments, picking, sending, and the page going round till
   await p.click('[aria-label="Stop take 1, rep 2"] >> nth=0');
   await p.waitForSelector('.rec-rep.on', { state: 'detached' });
   // Kept on the device.
-  const kept = await p.evaluate(async () => { const s = await import('/studio/notation/takes.js'); return { takes: (await s.takesOf('reel1')).length, desk: await s.deskOf('reel1') }; });
+  const kept = await p.evaluate(async () => { const s = await import('/studio/oldtime/takes.js'); return { takes: (await s.takesOf('test-reel')).length, desk: await s.deskOf('test-reel') }; });
   assert.equal(kept.takes, 2);
   assert.equal(kept.desk.tempo, 240);
   assert.equal(kept.desk.picks.banjo.keep.length, m - 1);
 
-  await p.click('button:text-is("Send to the Old Time Corner")');
-  await p.waitForSelector('a:text("Open the Old Time Corner")', { timeout: 30000 });
-  const sent = JSON.parse(await p.evaluate(() => localStorage.getItem('studio-oldtime-reps')));
-  assert.deepEqual(Object.keys(sent.stems), ['fiddle', 'banjo']);
-  assert.deepEqual(sent.reps.keep, { fiddle: n - 2, banjo: m - 1 });
-  assert.equal(sent.reps.len, 2);
-  assert.equal(sent.bpm, 240);
+  await p.click('button:text-is("Use these takes")');
+  await p.waitForSelector('.rec-dlg', { state: 'detached', timeout: 30000 });
   assert.equal(files.size, 2, 'two recordings uploaded');
-
-  // The Old Time Corner's studio: the tune from Notation Station, its recordings and reps, once through.
-  await p.goto(mock.base + await p.getAttribute('a:text("Open the Old Time Corner")', 'href'));
-  await p.waitForSelector('.timing', { timeout: 20000 });
+  // The tune: its recordings and reps, once through, the recording's timing.
   await p.waitForFunction(() => /Recorded rep by rep/.test(document.querySelector('.timing').textContent));
+  assert.match(await p.textContent('.status'), /Recorded/);
   assert.match(await p.textContent('.stems [data-inst=banjo]'), new RegExp(many(m - 1)));
   await p.click('button:text-is("Publish to site")');
   await p.waitForFunction(() => /Published/.test(document.body.textContent));
@@ -254,6 +254,7 @@ test('recording two instruments, picking, sending, and the page going round till
   assert.deepEqual(tune.form, ['A']);
   assert.deepEqual(tune.reps.keep, { fiddle: n - 2, banjo: m - 1 });
   assert.equal(tune.bpm, 240);
+  assert.equal(tune.reps.len, 2);
   assert.equal(tune.bars, undefined);
 
   // The page: round and round, End, and it stops after the outro.

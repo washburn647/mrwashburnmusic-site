@@ -2,17 +2,14 @@
    Kyle picks (an intro, keepers and an outro for each instrument), and the recording each
    instrument's picks make for the Old Time Corner (oldtime/reps.js plays it). No page and no sound.
 
-   A take: { id, tune (its record's id), inst, created, rate, pcm (Int16Array), down (the sample its
+   A take: { id, tune (the Old Time Corner tune's id), inst, created, rate, pcm (Int16Array), down (the sample its
    first downbeat is heard on), len (seconds in a rep), bpm }. Its reps are len apart from down; one
    that isn't whole doesn't count, but what's after the last one is the outro's tail.
    Picks, for each instrument: { intro: [take id, rep], outro: [take id, rep], keep: [[take id, rep], ...] }. */
-import { full, beatOf, crooked, lastUsed } from '../../notation/tune.js';
+import { full, beatOf, crooked, lastUsed, newTune, resize, setChord, Q } from '../../notation/tune.js';
 import { order } from '../../notation/form.js';
 import { INSTRUMENTS } from '../../oldtime/clean.js';
-
-/* What Send leaves for the Old Time Corner's studio (studio/oldtime/oldtime.js), which opens it from
-   #piece=<the tune's record>&reps: { piece, stems, reps, start, bpm, secs }. */
-export const REPS_KEY = 'studio-oldtime-reps';
+import { measureOf } from '../../oldtime/timing.js';
 
 export const TAIL = 6;          // seconds the outro may ring on, at most
 export const GAP = 0.05;        // seconds of what came after each rep, kept to fade across (oldtime/reps.js)
@@ -34,6 +31,34 @@ export function repOf(tune, tempo) {
   }
   const first = tune.pickup && M.length > 1 ? 1 : 0;
   return { len: ticks * tick, pick: (tune.pickup || 0) * tick, beat: 60 / tempo, bar: full(tune, first) * tick };
+}
+
+/* Once through a form: the shortest run of parts it's that run again and again (AABB of AABB AABB). */
+export function onceOf(form) {
+  const n = form.length;
+  for (let p = 1; p < n; p++) if (n % p === 0 && form.every((x, i) => x === form[i % p])) return form.slice(0, p);
+  return [...form];
+}
+
+/* An Old Time Corner tune's chords, once through its form, as a tune of Notation Station's (for the
+   computer to play, and repOf), a beat a quarter note at its bpm. */
+export function chordTune(t) {
+  const list = onceOf(t.form).flatMap((name) => t.parts.find((p) => p.name === name)?.chords || []);
+  const tune = newTune({ time: [t.beats, 4], tempo: Math.round(t.bpm) || 100, measures: Math.max(1, list.length) });
+  // Every measure starts with its chord, the one still going if it has none of its own, so all of them count.
+  let going = '';
+  list.forEach((text, m) => {
+    const got = measureOf(text, t.beats) || { beats: t.beats, chords: [] };
+    if (got.beats !== t.beats) resize(tune, m, Math.round(got.beats * Q));
+    let at = 0;
+    const was = going;
+    for (const c of got.chords) {
+      if (c.name && setChord(tune, { m, t: Math.round(at * Q) }, c.name)) going = c.name;
+      at += c.beats;
+    }
+    if (was && !tune.measures[m].chords.some((c) => c.t === 0)) setChord(tune, { m, t: 0 }, was);
+  });
+  return tune;
 }
 
 /* Does a take go with reps len long (recorded at this tempo, and the tune as long as it was)? */
