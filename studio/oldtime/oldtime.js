@@ -40,7 +40,7 @@ import { fromXML } from '/notation/read.js';
 import { partOf, chordsText, badMeasures, formIn, formText } from './text.js';
 import { partsOf, formFor } from './tune.js';
 import { pickTune, tuneFile, origin, live } from '../notation/from.js';
-import { timed } from '../../oldtime/reps.js';
+import { timed, slotAt } from '../../oldtime/reps.js';
 import { recorder } from './record.js';
 import { chordTune, onceOf } from './cut.js';
 import { moveTakes } from './takes.js';
@@ -409,7 +409,15 @@ async function recordTune(t) {
     render();
   }
   tune.tempo = Math.round(t.bpm);
-  recorder({ id: t.id, title: t.title, tune, melody, done: (got) => {
+  recorder({ id: t.id, title: t.title, tune, melody, prev: t.reps && Object.keys(t.stems).length ? { len: t.reps.len, start: t.start } : null, done: (got) => {
+    if (got.merge && t.reps) {
+      // The instruments sent take their places; the others stay as they were.
+      const off = { ...t.reps.off };
+      for (const inst of Object.keys(got.stems)) delete off[inst];
+      got.reps = { ...got.reps, keep: { ...t.reps.keep, ...got.reps.keep }, tail: Math.max(t.reps.tail || 0, got.reps.tail), ...(Object.keys(off).length ? { off } : {}) };
+      got.stems = { ...t.stems, ...got.stems };
+      got.secs = Math.max(t.secs || 0, got.secs);
+    }
     Object.assign(t, { stems: got.stems, reps: got.reps, start: got.start, bpm: got.bpm, secs: got.secs, form: onceOf(t.form) });
     delete t.bars;
     keep();
@@ -684,7 +692,7 @@ function head(t) {
 
 function recordings(t) {
   const longest = Math.max(0, ...Object.values(lens));
-  return h('section', { class: 'box stems', 'aria-label': 'Recordings' }, INSTRUMENTS.map((inst) => {
+  return h('section', { class: 'box stems', 'aria-label': 'Recordings' }, INSTRUMENTS.flatMap((inst) => {
     const f = t.stems[inst];
     const v = t.mix?.[inst] ?? DEFAULT_LEVEL;
     const fileIn = h('input', { type: 'file', accept: '.mp3,audio/mpeg', hidden: true, onchange: (e) => { addStem(t, inst, e.target.files[0]); e.target.value = ''; } });
@@ -695,15 +703,61 @@ function recordings(t) {
     }) : h('span', { class: 'none' });
     if (f) slider.style.setProperty('--v', String(v));
     const off = lens[inst] && longest - lens[inst] > 0.5;
-    return h('div', { class: 'stem', dataset: { inst } },
+    return [h('div', { class: 'stem', dataset: { inst } },
       h('span', { class: 'name' }, NAMES[inst]),
       slider,
       h('span', { class: 'len' + (off ? ' off' : ''), title: off ? 'Shorter than the others' : null }, f && lens[inst] ? time(lens[inst]) : ''),
       h('span', { class: 'acts' },
-        t.reps ? (f ? h('span', { class: 'muted' }, `${t.reps.keep[inst]} ${t.reps.keep[inst] === 1 ? 'keeper' : 'keepers'}`) : null)
+        t.reps ? null
           : [h('button', { 'aria-label': `${f ? 'Replace' : 'Upload'} the ${NAMES[inst].toLowerCase()}`, onclick: () => fileIn.click() }, f ? 'Replace' : 'Upload'), fileIn],
-        f ? confirmButton('Remove', 'Remove it?', () => removeStem(t, inst)) : null));
+        f ? confirmButton('Remove', 'Remove it?', () => removeStem(t, inst)) : null)),
+    t.reps && f ? repsRow(t, inst) : null];
   }), h('div', { class: 'line' }, h('button', { class: 'rec-open', disabled: !playable(t), onclick: () => recordTune(t) }, 'Record')));
+}
+
+/* A rep tune's reps of one instrument: the intro, each keeper (to hear, and to take out or put back:
+   reps.off) and the outro. */
+function repsRow(t, inst) {
+  const r = t.reps, n = r.keep[inst], off = r.off?.[inst] || [], p = { pre: t.start, len: r.len, gap: r.gap };
+  const hear = (name, from, secs) => h('button', { class: 'rep-hear' + (hearing === `${inst} ${name}` ? ' on' : ''), 'aria-label': `Play ${NAMES[inst].toLowerCase()} ${/\d/.test(name) ? `keeper ${name}` : name.toLowerCase()}`, onclick: () => hearRep(t, inst, name, from, secs) }, name);
+  const flip = (i) => {
+    const now = new Set(off);
+    if (now.has(i)) now.delete(i); else now.add(i);
+    r.off = { ...r.off, [inst]: [...now].sort((a, b) => a - b) };
+    if (!r.off[inst].length) delete r.off[inst];
+    if (!Object.keys(r.off).length) delete r.off;
+    changed();
+  };
+  return h('div', { class: 'reps-row', dataset: { inst } },
+    hear('Intro', 0, t.start + r.len),
+    Array.from({ length: n }, (_, i) => {
+      const out = off.includes(i), last = !out && off.length === n - 1;
+      return h('span', { class: 'keeper' + (out ? ' out' : '') },
+        hear(String(i + 1), slotAt(p, i), r.len),
+        h('button', { class: 'keeper-x', disabled: last, 'aria-label': `${out ? 'Put back' : 'Take out'} ${NAMES[inst].toLowerCase()} keeper ${i + 1}`, title: out ? 'Put back' : last ? 'The last keeper stays' : 'Take out', onclick: () => flip(i) }, out ? '↺' : '×'));
+    }),
+    hear('Outro', slotAt(p, n), r.len + (r.tail || 0)));
+}
+
+/* One rep of a recording, on its own (again: stop). */
+let hearing = '', heard = null;
+function hearRep(t, inst, name, from, secs) {
+  const was = hearing;
+  heard?.pause();
+  heard = null;
+  hearing = '';
+  if (was !== `${inst} ${name}`) {
+    pause();
+    const a = new Audio(fileSrc(t.stems[inst]));
+    heard = a;
+    hearing = `${inst} ${name}`;
+    a.currentTime = from;
+    a.play().catch(() => {});
+    const end = () => { if (heard === a) { a.pause(); heard = null; hearing = ''; render(); } };
+    a.ontimeupdate = () => { if (a.currentTime >= from + secs) end(); };
+    a.onended = end;
+  }
+  render();
 }
 
 /* A part's chords: a line for each phrase (Enter starts the next). It grows with its lines. */

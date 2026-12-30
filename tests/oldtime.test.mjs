@@ -757,3 +757,15 @@ test('the studio’s row of tunes: sorted by key or A to Z, what each still need
   assert.deepEqual(await row(), ['D', 'soldiers-joy', '?', 'hidden-tune'], 'kept on the device');
   await page.close();
 });
+
+test('a rep tune’s keepers taken out: never played, and never all of them', async () => {
+  const R = await import('../oldtime/reps.js');
+  const tune = { id: 'r', title: 'R', bpm: 120, beats: 2, start: 1, secs: 30, stems: { fiddle: '/api/live/oldtime/0123456789abcdef.mp3' },
+    reps: { len: 8, keep: { fiddle: 4 } }, parts: [{ name: 'A', chords: ['D'] }], form: ['A'] };
+  const got = (off) => C.cleanOldTime({ tunes: [{ ...tune, reps: { ...tune.reps, off } }] });
+  assert.deepEqual(got({ fiddle: [2, 0] }).tunes[0].reps.off, { fiddle: [0, 2] });
+  assert.equal(got({ fiddle: [] }).tunes[0].reps.off, undefined);
+  for (const off of [{ fiddle: [0, 1, 2, 3] }, { fiddle: [4] }, { fiddle: [1, 1] }, { fiddle: 'x' }]) assert.match(String(got(off)), /reps/, JSON.stringify(off));
+  const segs = R.deal({ fiddle: 4 }, 40, Math.random, { fiddle: [0, 2] });
+  assert.deepEqual([...new Set(segs.slice(1).map((s) => s[0]))].sort(), [1, 3]);
+});

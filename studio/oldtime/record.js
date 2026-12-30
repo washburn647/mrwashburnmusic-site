@@ -26,7 +26,8 @@ let me = null;         // the recorder that's open
 
 /** Opens it for a tune: { id (the Old Time Corner's), title, tune (Notation Station's, to play
     along with: once through), melody (whether its notes are the tune's, or it's only chords),
-    done({ stems, reps, start, bpm, secs }) (once the picks are uploaded) }. */
+    prev ({ len, start } of the reps it has, or none), done({ merge, stems, reps, start, bpm, secs })
+    (once the picks are uploaded; merge: they go with the instruments it has, which they don't replace) }. */
 export async function recorder(rec) {
   if (me) return;
   hush();
@@ -463,7 +464,9 @@ class Recorder {
   async send() {
     if (this.sending) return;
     this.stopAll();
-    const made = cut(this.desk.picks, this.takes, this.rep.len, { shift: this.shift, pre: this.leadIn });
+    // With the tune's other recorded instruments, when its reps are as long: from the same start.
+    const prev = this.rec.prev, fixed = !!prev && Math.abs(prev.len - this.rep.len) < 0.001;
+    const made = cut(this.desk.picks, this.takes, this.rep.len, { shift: this.shift, pre: fixed ? prev.start : this.leadIn, fixed });
     if (!made) { this.status('Takes recorded on another device or microphone can’t go together', true); return; }
     this.sending = true;
     this.draw();
@@ -478,7 +481,7 @@ class Recorder {
       }
       this.sending = false;
       this.close();
-      this.rec.done({ stems, reps: { len: made.len, gap: made.gap, tail: made.tail, keep: made.keep }, start: made.pre, bpm: this.desk.tempo, secs: Math.round(secs * 100) / 100 });
+      this.rec.done({ merge: fixed, stems, reps: { len: made.len, gap: made.gap, tail: made.tail, keep: made.keep }, start: made.pre, bpm: this.desk.tempo, secs: Math.round(secs * 100) / 100 });
       return;
     } catch (e) {
       this.status(e.message, true);

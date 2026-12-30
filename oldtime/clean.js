@@ -10,7 +10,8 @@
      where each measure falls. bars, if Kyle tapped them in the studio, are the measures' start
      times themselves (timing.js).
    - reps: a tune Kyle recorded in the studio, rep by rep to the click (studio/oldtime/record.js),
-     { len (seconds in one time through), gap, tail (seconds the last one rings on), keep: { inst: how many } }.
+     { len (seconds in one time through), gap, tail (seconds the last one rings on), keep: { inst: how many },
+     off?: { inst: [the keepers taken out, by their place] } }.
      Each recording is its intro rep (from the start, its first downbeat at start), then that many
      keepers, then its outro rep and the tail, each len long and (but the outro) gap seconds more of
      what came after it, to fade across. The page plays the intro, then each
@@ -157,7 +158,16 @@ export function cleanOldTime(data) {
         if (n === null || !Number.isInteger(n)) return `bad reps: ${title}`;
         keep[inst] = n;
       }
+      // Keepers Kyle took out (their place among the instrument's keepers): never all of them.
+      const off = {};
+      for (const inst of Object.keys(keep)) {
+        const list = r.off?.[inst];
+        if (list == null) continue;
+        if (!Array.isArray(list) || list.some((x) => !Number.isInteger(x) || x < 0 || x >= keep[inst]) || new Set(list).size !== list.length || list.length >= keep[inst]) return `bad reps: ${title}`;
+        if (list.length) off[inst] = [...list].sort((a, b) => a - b);
+      }
       o.reps = { len: round(len, 10000), gap: round(gap), tail: round(tail, 100), keep };
+      if (Object.keys(off).length) o.reps.off = off;
     }
     if (Array.isArray(t.bars) && t.bars.length >= 2 && !o.reps) {
       const bars = t.bars.map((b) => num(b, 0, secs));

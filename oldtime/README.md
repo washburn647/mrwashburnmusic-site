@@ -103,6 +103,10 @@ recordings of the tune that's open (`studio/oldtime/record.js`).
   microphone up before it's recorded. The count-in's last 4 beats (as many as there are) stay on each
   take, for his bow coming in: the big number goes red from there, the first rep's picture shows them
   in tan, and the intro plays them on the site.
+- Once a tune has its recordings, the studio's Recordings box shows each instrument's intro, keepers
+  and outro to hear one at a time; × takes a keeper out (`reps.off`: never played, the file stays as it
+  is) and ↺ puts it back. Recording an instrument later, when its other instruments' takes aren't
+  on that device any more, joins them (from the same start) instead of replacing them.
 - **Line up** (ms) moves this device's takes against the beat, if the speakers' and the microphone's
   delay wasn't all taken off (the browser says most of it).
 - **Use these takes** makes each instrument's recording from its picks (an instrument
