@@ -781,7 +781,7 @@ there's something in it; after that, on their tunes.
 - **Folders** (`studio/notation/folders.js`): kept with the tune (`folder`), so they sync with it; one is
   there while something's in it. Organize, on each tune and over an open one, also puts it with a song of
   the planner (`song`), which then has a 🎼 in the planner's catalog and in Lists that opens it
-  (`class/pieces.js`), and sends it to the Old Time Corner as a new tune or for one that's there, to check
+  (`class/pieces.js`; a song's cards in the Class app's decks can do the same, and a slide can play it, `class/tunes.js`), and sends it to the Old Time Corner as a new tune or for one that's there, to check
   and publish. The plan is never written from here: a newer copy of a plan wins, and could undo planning
   on another device.
 - A record's `u` is its version, for sync, and `updated` is when its music last changed: putting it in a

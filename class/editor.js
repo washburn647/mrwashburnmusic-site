@@ -14,6 +14,7 @@ import * as store from './store.js';
 import { el, thumb, addMediaUrl, loadHashes } from './ui.js';
 import { pickFromLibrary } from './library.js';
 import { pickTrack } from './tracks.js';
+import { tunesFor } from './pieces.js';
 import { KINDS, TEXT_SIZE, stepSize, youtubeId, spotifyPath, editPictures, editPlaces, pickSpinnerList } from './widgets.js';
 
 const SHAPES = [
@@ -43,7 +44,7 @@ function getClip() {
   return clip && structuredClone(clip);
 }
 
-export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
+export function openEditor(rec, startAt, { media, findGoogle, onExit, songs = () => new Map() }) {
   const deck = rec.deck;
   // Grades guessed from the deck's sections stay put once editing starts,
   // so taking out the big PK, K and 1 slides doesn't lose them.
@@ -516,7 +517,7 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
   }
 
   const WIDGET_SIZE = { timer: [240, 120], spinner: [110, 110], video: [220, 70], sound: [160, 160], spotify: [220, 70],
-    draw: [110, 110], thinkspeak: [110, 110], streetview: [110, 110], player: [220, 70], text: [480, 160] };
+    draw: [110, 110], thinkspeak: [110, 110], streetview: [110, 110], player: [220, 70], tune: [220, 70], text: [480, 160] };
 
   async function addWidget(kind) {
     commitText();
@@ -585,6 +586,14 @@ export function openEditor(rec, startAt, { media, findGoogle, onExit }) {
       if (!t) return false;
       e.track = t.id;
       e.name = t.name;
+      return true;
+    }
+    if (e.kind === 'tune') {
+      const { setUpTune } = await import('./tunes.js');
+      const got = await setUpTune(e, await tunesFor(songs().get(index)));
+      if (!got) return false;
+      delete e.set;
+      Object.assign(e, got);
       return true;
     }
     if (e.kind === 'streetview') {

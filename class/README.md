@@ -62,7 +62,9 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   number per week. Picking a day lists each grade's class that day with Build/Open. Changing a
   day can move the later classes with it (a lost class day pushes them back one class day).
 - `pieces.js`: the 🎼 beside a song in the planner's catalog and Lists opens the tune Kyle put with it in
-  Notation Station (`studio/notation/folders.js`). Renaming the song in Lists keeps them together.
+  Notation Station (`studio/notation/folders.js`). Renaming the song in Lists keeps them together. On a deck's page
+  every song's card says whether it has a tune (🎼, or a dashed ♪), and a tap picks which: the tune's record is
+  changed (`song`), never the plan or the deck. `songsOf` in `plans.js` says which song a slide is of.
 - `lists.js` (`#/plan/lists`): a category's songs as on its sheet: details, per-grade Plan / Max
   / Left (the planner's Max), the sheet's extra columns (Key, Lessons, Notes...). Add, rename
   (renames in the plans too), shelve, remove (only when no class uses it).
@@ -94,7 +96,7 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   grade's built menu with songs the plan hasn't reached yet locked.
 - `widgets.js`: slide elements that work in Present (`{ t: 'wg', kind }`): timer (counts down
   and chimes, or up), spinner, video (YouTube, through the no-cookie player, or a video file),
-  sound file, Spotify, drawing box, think/speak, Street View, Recording (slide audio, below), text box. Added from the editor's 🧩 menu;
+  sound file, Spotify, drawing box, think/speak, Street View, Recording (slide audio, below), Tune (below), text box. Added from the editor's 🧩 menu;
   double-click one to change it. Elsewhere they draw as labels or icons. What a widget is set up
   with lives on its element, so it saves with the slide and copies with it (duplicate slide, Ctrl+C
   and Ctrl+V, even into another deck, and class builds).
@@ -142,6 +144,14 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
   player, ■ on the box stops it. The sub view plays them too: `/api/sub/open` sends the
   recordings the sub decks' Recording widgets use (names and layers only), and their layers come
   through `/api/sub/media/` with the sub key, like the pictures.
+- `tunes.js`: the Tune widget (`{ t: 'wg', kind: 'tune', piece, name, tune, set }`), a Notation Station tune that plays
+  in Present. In the editor its box picks the tune (the slide's song's first) and how it's played: speed, loop
+  (all, or from measure A to B), faster each time, clicks, key, a bass line, bordun or harmony to go with it, swing, and
+  each player on or off, on any of the site's instruments, at its own level; chords are made up for a tune with none. The
+  same controls dock along the bottom in Present, some of them under ⚙, and what's changed there isn't kept. `set` has only what differs from
+  the tune. It plays the tune as it is in Notation Station now, or else the copy in the slide (`tune`: the sub view,
+  offline, another sign-in), which is from when its box was last closed with Done. All of the playing is `/notation/`'s;
+  `sw.js` keeps every file that takes (`tests/class-tune.test.mjs` checks the list), and an instrument once it has played.
 - `library.js`: the picture library, pictures kept for the drawing box and think/speak, in
   groups (a game's pictures), each with a name. Kept up in the studio (`/studio/pictures/`,
   straight on the website through `/studio/api/class/`): paste a picture or its address (the

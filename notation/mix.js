@@ -10,7 +10,8 @@ import { VOICES, TIMES, apartIn, best } from './round.js';
 
 const option = (value, name, on) => h('option', { value, selected: value === on }, name);
 const EVERY = [...new Set(Object.values(SOUNDS).map((s) => s.group))];
-const sounds = (on, kit) => (SOUNDS[on] ? EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))))
+/** What a staff can sound like, to choose from, with what it does (on). */
+export const sounds = (on, kit) => (SOUNDS[on] ? EVERY.map((group) => h('optgroup', { label: group }, Object.keys(SOUNDS).filter((k) => SOUNDS[k].group === group).map((k) => option(k, SOUNDS[k].name, on))))
   : HITS[on] || on === STRUM ? [...Object.keys(HITS), STRUM].map((k) => option(k, soundName(k), on)) : [option(on, kit ? 'Body percussion' : 'Drum set', on)]);
 
 /** The tune's sounds. change(fn, more, seen) makes a change to it; more: the same slider still moving; seen: it

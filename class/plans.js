@@ -306,6 +306,34 @@ export function indexSongs(deck, names) {
   return index;
 }
 
+/** The planner's song each of a deck's slides is of: slide index -> { category, name }. A built class's slides
+    say; a category deck's go by the plan's name for them, or their own when the plan hasn't it; and
+    another deck's by what the plan calls a song. A song's later slides share its icon, and its title or none. */
+export function songsOf(deck, deckName, plan) {
+  const out = new Map();
+  if (!plan) return out;
+  const category = plan.categories.find((c) => normName(c) === normName(deckName));
+  const names = category ? (plan.catalog[category] || []).map((s) => s.name) : [];
+  const planned = new Map();
+  for (const n of names) for (const i of indexSongs(deck, [n]).get(normName(n)) || []) if (!planned.has(i)) planned.set(i, n);
+  const find = (name) => {
+    const c = normName(name) && plan.categories.find((x) => (plan.catalog[x] || []).some((s) => normName(s.name) === normName(name)));
+    return c ? { category: c, name: plan.catalog[c].find((s) => normName(s.name) === normName(name)).name } : null;
+  };
+  let last = null;
+  deck.slides.forEach((s, i) => {
+    if (s.plan) { if (s.plan.song) out.set(i, { category: s.plan.category, name: s.plan.song }); return; }
+    if (!s.song || s.song.kind !== 'song') { last = null; return; }
+    const name = s.song.name || s.title || '';
+    if (!last || s.song.icon !== last.icon || (normName(name) && normName(name) !== normName(last.name))) {
+      const is = !category ? find(name) : planned.has(i) || normName(name) ? { category, name: planned.get(i) || name.trim() } : null;
+      last = { icon: s.song.icon, name, is };
+    }
+    if (last.is) out.set(i, last.is);
+  });
+  return out;
+}
+
 /** Average minutes per class a song took, from the whole-class runs Present saved
     (kind 'run', see present.js). normName -> { min, n, runs }. */
 export function songTimes(timings) {
