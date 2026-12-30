@@ -2,7 +2,7 @@
    (notation/store.js) and in step with his other devices (sync.js), and the editor
    (notation/editor.js) on the one that's open (#<id>). Earlier versions has each tune as he left
    it before (versions.js). Open and Paste make new tunes from files and from what's copied, and
-   say what couldn't be kept (notation/open.js). Folders (#in=<name>), and what a tune is for, are folders.js's. Sight-reading (#read, notation/sight.js) is as it is for everyone, and
+   say what couldn't be kept (notation/open.js). Folders (#in=<name>), and what a tune is for, are folders.js's, and what to write next is suggest.js's. Sight-reading (#read, notation/sight.js) is as it is for everyone, and
    a copy of one goes with his tunes. */
 import { h, confirmButton } from '../dom.js';
 import { syncMark } from '../sync.js';
@@ -21,6 +21,7 @@ import * as tunes from '/notation/store.js';
 import { waiting, bring } from './public.js';
 import { sync, beforeSync } from './sync.js';
 import { showVersions } from './versions.js';
+import { suggestion } from './suggest.js';
 import { FOLDER, folderHref, foldersIn, organize, gather, marks, loadPlaces } from './folders.js';
 
 const app = document.getElementById('app');
@@ -31,8 +32,8 @@ let news = '';            // said on the next page drawn
 
 /* A new tune goes in the folder that's open, or that a copy's tune is in. */
 const inFolder = () => (location.hash.startsWith(FOLDER) ? decodeURIComponent(location.hash.slice(FOLDER.length)) : open?.rec?.folder) || undefined;
-async function start(tune, folder = inFolder()) {
-  const rec = { id: crypto.randomUUID(), tune, created: Date.now(), folder };
+async function start(tune, folder = inFolder(), song) {
+  const rec = { id: crypto.randomUUID(), tune, created: Date.now(), folder, song };
   await tunes.put(rec);
   location.hash = rec.id;
 }
@@ -76,6 +77,7 @@ function list(every, folder, there = []) {
   const ul = h('ul', { class: 'nt-list' }), says = abouts(all.map((r) => r.tune));
   const dirs = h('ul', { class: 'nt-dirs' }, foldersIn(every).map((name) => h('li', {}, h('a', { href: folderHref(name) }, h('span', {}, name), h('small', {}, every.filter((r) => r.folder === name).length)))),
     every.length > 0 && h('li', {}, h('button', { onclick: async () => { const got = await gather(every); if (got) move(got.list, got.folder); } }, 'New folder')));
+  const next = folder === undefined && suggestion(every, { start: (tune, song) => start(tune, undefined, song), changed: route });
   const row = ({ r, at }) => h('li', { dataset: { id: r.id } },
     h('a', { href: `#${r.id}` }, h('span', {}, r.tune.title || 'Untitled', folder === undefined && r.folder && h('small', { class: 'nt-in' }, r.folder)), at.from ? mini(r.tune, at) : '', h('small', {}, says(r.tune))),
     marks(r),
@@ -96,9 +98,11 @@ function list(every, folder, there = []) {
       h('button', { onclick: () => start(newRhythm()) }, 'New rhythm'),
       h('button', { class: 'primary', onclick: () => start(newTune()) }, 'New tune')),
     h('p', { class: 'status', role: 'status' }, news),
+    next,
     folder === undefined && dirs,
     h('div', { class: 'nt-over' }, finds(all.sort(SORTS[by][1]), (some, whole) => {
       dirs.hidden = !whole;
+      if (next) next.hidden = !whole;
       ul.replaceChildren(...(whole && folder === undefined ? some.filter(({ r }) => !r.folder) : some).map(row));
     }), all.length > 1 && h('select', { 'aria-label': 'Order', onchange: (e) => { remember(SORT, e.target.value); route(); } }, Object.entries(SORTS).map(([k, [name]]) => h('option', { value: k, selected: k === by }, name)))), ul].filter(Boolean));
   news = '';

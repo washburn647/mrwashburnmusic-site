@@ -18,6 +18,15 @@
 body.editing main, body.editing .studio-nav { max-width: 1240px; }
 body.editing main { padding-bottom: 0; }
 
+/* The one to write next (suggest.js). */
+.nt-next { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 12px; max-width: 760px; margin-bottom: 18px; padding: 14px 18px; border-radius: 16px; background: #fff; box-shadow: 0 2px 0 rgba(47,74,58,.08); }
+.nt-next:empty, .nt-next[hidden] { display: none; }
+.nt-next h2 { margin: 0; font-size: 20px; min-width: 0; overflow-wrap: anywhere; }
+.nt-next small { color: #5B6B5F; font-size: 15px; }
+.nt-next div { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-next button:not(.primary) { background: #F6F1E4; box-shadow: none; }
+.nt-next .nt-back { margin-left: auto; }
+
 /* Folders, and what a tune's for (folders.js). */
 .nt-dirs { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 760px; }
 .nt-dirs[hidden] { display: none; }
@@ -55,6 +64,7 @@ body.editing main { padding-bottom: 0; }
 .nt-line small:empty { display: none; }
 @media (max-width: 480px) { .nt-line { grid-template-columns: 1fr; gap: 4px; } }
 .nt-pick { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.nt-pick li > div { display: flex; align-items: center; gap: 10px; padding: 5px 6px; }
 .nt-pick label { display: flex; align-items: center; gap: 10px; padding: 9px 6px; cursor: pointer; }
 .nt-pick input { width: 20px; height: 20px; accent-color: #2F4A3A; }
 .nt-pick span { flex: 1; min-width: 0; }
