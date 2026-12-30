@@ -3,12 +3,16 @@
    a connection; the last copy that loaded is kept for when there is none, or
    when the network takes more than 3 seconds.
    Decks and pictures are not in here - they live in IndexedDB (see store.js). */
-var CACHE = 'class-shell-v13';
+var CACHE = 'class-shell-v14';
 var SHELL = ['./', 'index.html', 'class.css', 'app.js', 'pptx.js', 'zip.js', 'render.js',
-             'present.js', 'store.js', 'marks.js', 'editor.js', 'ui.js', 'menus.js', 'planner.js', 'plans.js', 'pieces.js', 'builder.js', 'xlsx.js', 'widgets.js', 'calendar.js', 'lists.js', 'sync.js', 'library.js', 'tracks.js', 'mixer.js', 'subs.js', 'subsongs.js', 'manifest.webmanifest',
+             'present.js', 'store.js', 'marks.js', 'editor.js', 'ui.js', 'menus.js', 'planner.js', 'plans.js', 'pieces.js', 'builder.js', 'xlsx.js', 'widgets.js', 'calendar.js', 'lists.js', 'sync.js', 'library.js', 'tracks.js', 'mixer.js', 'tunes.js', 'subs.js', 'subsongs.js', 'manifest.webmanifest',
              'fonts/comic-neue-latin-400-normal.woff2', 'fonts/comic-neue-latin-400-italic.woff2',
              'fonts/comic-neue-latin-700-normal.woff2', 'fonts/comic-neue-latin-700-italic.woff2',
              'icons/icon-192.png', 'icons/icon-180.png',
+             // What plays a tune (tunes.js): all it imports.
+             '/notation/play.js', '/notation/tune.js', '/notation/sounds.js', '/notation/staves.js', '/notation/backing.js', '/notation/chords.js', '/notation/tab.js',
+             '/notation/numbers.js', '/notation/perform.js', '/notation/form.js', '/notation/round.js', '/notation/easing.js', '/notation/accompany.js', '/notation/harmony.js',
+             '/notation/mix.js', '/notation/parts.js', '/music-tools/shapes.js', '/music-tools/theory.js', '/lesson/sound.js', '/assets/sounds/samples.js', '/assets/sounds/index.json',
              '/assets/logo/option-f-notes-badge.svg', '/assets/fonts/fredoka-latin.woff2', '/favicon.svg'];
 
 self.addEventListener('install', function (e) {

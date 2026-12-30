@@ -10,9 +10,10 @@ import { el, thumb, loadMedia } from './ui.js';
 import * as store from './store.js';
 import { missingIcons, forGrade, taggedFor, GRADES, songSection, SECTIONS } from './marks.js';
 import { showPlanner, saveBuild, sendLook } from './planner.js';
-import { gradeHint, normName, classAsOf, lockedSlides, indexSongs, firstClasses, readClass, schoolYear } from './plans.js';
+import { gradeHint, normName, songsOf, classAsOf, lockedSlides, indexSongs, firstClasses, readClass, schoolYear } from './plans.js';
 import { makeTemplate } from './builder.js';
 import * as sync from './sync.js';
+import { tuneMark } from './pieces.js';
 import './library.js';
 import './tracks.js';
 import { showSub, refreshSub } from './subs.js';
@@ -126,7 +127,8 @@ async function showDeck(id, startPresenting, editAt) {
   document.title = rec.name + ' · Class';
   const media = await loadMedia(rec.deck);
   if (editAt != null) {
-    openEditor(rec, editAt, { media, findGoogle, onExit: () => { location.hash = '#/deck/' + rec.id; } });
+    const year = await currentPlan(rec.deck.built);
+    openEditor(rec, editAt, { media, findGoogle, songs: () => songsOf(rec.deck, rec.name, year), onExit: () => { location.hash = '#/deck/' + rec.id; } });
     return;
   }
   const grade = gradePick;
@@ -197,6 +199,7 @@ async function showDeck(id, startPresenting, editAt) {
   const warn = notes.length ? el('div', { class: 'warn' }, notes.join(' ')) : null;
 
   const grid = el('div', { class: 'slides' });
+  const songAt = songsOf(rec.deck, rec.name, plan);
   const card = (s, i) => el('button', {
     class: 'slide-card' + (s.hidden ? ' hidden-slide' : ''), 'data-n': i,
     title: s.hidden ? 'Hidden slide (skipped when you click through)' : 'Present from here',
@@ -206,6 +209,7 @@ async function showDeck(id, startPresenting, editAt) {
     e.stopPropagation();
     location.hash = '#/deck/' + rec.id + '/edit/' + (i + 1);
   } }, '⚙'),
+  songAt.has(i) ? tuneMark(songAt.get(i)) : null,
   el('div', { class: 'cap' }, el('b', {}, String(i + 1)),
     s.song && s.song.icon ? el('img', { class: 'song-icon', src: media(s.song.icon), alt: '' }) : null,
     el('span', { class: 'cap-t' }, s.title || ''),

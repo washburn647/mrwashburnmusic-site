@@ -110,9 +110,9 @@ const sing = (who, buses, x, t, beat) => strike(plays(who, x), x.midi, t + (x.la
     and in a round voice which one it is, from 0, and over that that one is done; after(is) is that voice's next one
     that is() says yes to; chord(name) as the chord changes; done() at the end. speed: 1 as the tempo says; again:
     from the beginning (of those measures) once more at the end, until it's stopped, and lap() is asked how fast each
-    time; click: a metronome along with it; count: a measure of clicks first. Returns { stop(), set({ speed, again,
-    click }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
-export async function play(tune, from, { only, bars, at, chord = () => {}, done, speed = 1, again = false, lap = () => speed, click = false, count = false }) {
+    time; click: a metronome along with it; count: a measure of clicks first; volume: over all of it, 1 as usual. Returns { stop(),
+    set({ speed, again, click, volume }), mix() }: mix for when the tune's sounds, or how loud they are, have changed. */
+export async function play(tune, from, { only, bars, at, chord = () => {}, done, speed = 1, again = false, lap = () => speed, click = false, count = false, volume = 1 }) {
   const whole = tune.whole || tune;
   let notes, steps, beats, length, who = players(whole);
   function set(start) {
@@ -122,7 +122,7 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
   }
   set(from);
   await load(who, notes);
-  const buses = who.map(({ level }) => snd.bus(level / LEVEL));
+  const all = snd.bus(volume), buses = who.map(({ level }) => snd.bus(level / LEVEL, all));
   const beat = 60 * Q / pace(whole);     // seconds in a quarter note, at full speed
   if (count) beats.unshift(...countIn(whole, only ? only[0].m : from));
   let t0 = snd.now() + 0.12 - Math.min(0, count ? beats[0].t : 0) * beat / speed, p0 = 0;     // when, by the audio clock, it was at p0 (in quarter notes)
@@ -135,7 +135,7 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
       const x = notes[n++];
       stops.add(sing(who, buses, x, when(x.t), beat / speed));
     }
-    while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong); }
+    while (soon(beats[b])) { const x = beats[b++]; if (click || x.count) snd.click(when(x.t), x.strong, undefined, all); }
     let on = null;
     const shown = [];                    // the last of each voice's
     while (s < steps.length && when(steps[s].t) <= now) { const x = steps[s++]; if (x.name) on = x; else shown[x.voice || 0] = x; }
@@ -167,6 +167,7 @@ export async function play(tune, from, { only, bars, at, chord = () => {}, done,
       if (x.speed) { const now = snd.now(); p0 = place(now); t0 = now; speed = x.speed; }
       again = x.again ?? again;
       click = x.click ?? click;
+      if (x.volume !== undefined) all.gain.setTargetAtTime(x.volume, snd.now(), 0.02);
     },
     async mix() {
       const now = players(whole);

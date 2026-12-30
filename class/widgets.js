@@ -17,6 +17,8 @@
               play, seek, loop (all, or A to B), one big volume, each layer on
               or off with its own level. It plays on while the next slides carry
               the same recording, and stops on a slide without it.
+   - tune:    piece (a Notation Station tune's id), name, tune (a copy of it), set (how it's
+              played: tunes.js). Its player docks as a recording's does.
    - text:    a box to type in, in Present. sz, its letter size in points (set
               in the editor; A- and A+ change it in Present). The letters shrink
               when the words would spill out, so they stay inside the box.
@@ -31,9 +33,9 @@
 import { Mixer, decodeLayers, audioContext, kindOf, capSeconds } from './mixer.js';
 
 export const KINDS = { timer: 'Timer', spinner: 'Spinner', video: 'Video', sound: 'Sound', spotify: 'Spotify', draw: 'Drawing box',
-  thinkspeak: 'Think/speak', streetview: 'Street View', player: 'Recording', text: 'Text box' };
-const ICONS = { timer: '⏱', spinner: '🎡', video: '▶', sound: '🔊', spotify: '🎵', draw: '✏', thinkspeak: '💬', streetview: '🌍', player: '🎚', text: 'T' };
-const OPENS = ['spinner', 'video', 'spotify', 'draw', 'thinkspeak', 'streetview', 'player'];
+  thinkspeak: 'Think/speak', streetview: 'Street View', player: 'Recording', tune: 'Tune', text: 'Text box' };
+const ICONS = { timer: '⏱', spinner: '🎡', video: '▶', sound: '🔊', spotify: '🎵', draw: '✏', thinkspeak: '💬', streetview: '🌍', player: '🎚', tune: '🎼', text: 'T' };
+const OPENS = ['spinner', 'video', 'spotify', 'draw', 'thinkspeak', 'streetview', 'player', 'tune'];
 const ICON_ONLY = ['spinner', 'draw', 'thinkspeak', 'streetview'];   // on the slide, just their icon
 const INK = ['#000000', '#D04B4B', '#3B83C0', '#4A9C5C', '#E8A33D', '#9257BD'];
 const COLORS = ['#E8A33D', '#5E7D4F', '#3B83C0', '#D04B4B', '#9257BD', '#C9A41F', '#4A9C5C', '#DD8033'];
@@ -65,7 +67,7 @@ export function drawWidget(el, opts = {}) {
     d.append(icon(el.kind), h('span', 'wg-label', label(el)));
     return d;
   }
-  const make = { timer, spinner, video, sound, spotify, draw, thinkspeak, streetview, player }[el.kind];
+  const make = { timer, spinner, video, sound, spotify, draw, thinkspeak, streetview, player, tune: player }[el.kind];
   if (make) make(d, el, opts);
   // A widget is for using: clicks on it are not "show the controls" clicks.
   d.addEventListener('click', (e) => e.stopPropagation());
@@ -74,7 +76,7 @@ export function drawWidget(el, opts = {}) {
 
 export function label(el) {
   if (el.kind === 'timer') return el.secs ? clock(el.secs) : '0:00 +';
-  if (['sound', 'video', 'spotify', 'player'].includes(el.kind)) return el.name || KINDS[el.kind];
+  if (['sound', 'video', 'spotify', 'player', 'tune'].includes(el.kind)) return el.name || KINDS[el.kind];
   if (el.kind === 'streetview') return el.name || (el.places && el.places[0] && el.places[0].name) || KINDS.streetview;
   return KINDS[el.kind] || '';
 }
@@ -1160,6 +1162,11 @@ export function editPlaces(places) {
 
 let tracks = null;
 export function useTracks(t) { tracks = t; }
+// A Notation Station tune as it is now, or nothing where it isn't on this device (pieces.js).
+let tuneNow = () => null;
+export function useTunes(now) { tuneNow = now; }
+// What a widget plays: the same on the next slide carries on.
+const trackOf = (el) => (el.kind === 'tune' ? 'tune:' + el.piece + JSON.stringify(el.set || {}) : el.track);
 
 const VOL_KEY = 'class.playerVol';
 let live = null;                           // { track, mixer, owner, dock, ... } the one playing now
@@ -1190,13 +1197,15 @@ function player(d, el) {
   tile(d, el);
   const stop = h('button', 'wg-btn wg-stop', '■');
   stop.title = 'Stop';
-  stop.hidden = !(live && live.track === el.track && live.mixer.playing);
+  const track = trackOf(el);
+  stop.hidden = !(live && live.track === track && live.mixer.playing);
   d.append(stop);
-  if (!tracks || !el.track) { d.classList.add('wg-off'); return; }
-  d.dataset.track = el.track;
+  if (el.kind === 'tune' ? !el.tune : !tracks || !el.track) { d.classList.add('wg-off'); return; }
+  d.classList.add('wg-player');
+  d.dataset.track = track;
   // The same recording on the next slide carries on playing.
-  if (live && live.track === el.track) live.owner = d;
-  stop.addEventListener('click', (e) => { e.stopPropagation(); if (live && live.track === el.track) endLive(); });
+  if (live && live.track === track) live.owner = d;
+  stop.addEventListener('click', (e) => { e.stopPropagation(); if (live && live.track === track) endLive(); });
   d.addEventListener('click', () => openPlayer(d, el));
   every(d, 500, () => {}, () => {
     // Gone from the screen: give the next slide a moment to take it over.
@@ -1207,7 +1216,8 @@ function player(d, el) {
 }
 
 async function openPlayer(d, el) {
-  if (live && live.track === el.track) {
+  if (d.classList.contains('wg-loading')) return;
+  if (live && live.track === trackOf(el)) {
     live.owner = d;
     live.dock.hidden = false;
     live.host.classList.add('has-dock');
@@ -1215,6 +1225,17 @@ async function openPlayer(d, el) {
   }
   endLive();
   d.classList.add('wg-loading');
+  const host = d.closest('.present') || document.body;
+  if (el.kind === 'tune') {
+    try {
+      const { dock } = await import('./tunes.js');
+      if (d.isConnected) dockTo(host, d, el, dock(el, tuneNow(el.piece) || el.tune, { vol: volumeBox(), hide: hideDock }));
+    } catch (e) {
+      d.classList.add('wg-off');
+    }
+    d.classList.remove('wg-loading');
+    return;
+  }
   let mixer;
   let track;
   try {
@@ -1230,13 +1251,38 @@ async function openPlayer(d, el) {
   }
   d.classList.remove('wg-loading');
   if (!d.isConnected) { mixer.dispose(); return; }
-  const host = d.closest('.present') || document.body;
   const dock = dockFor(mixer, track);
-  host.append(dock.node);
-  host.classList.add('has-dock');
-  live = { track: el.track, mixer, owner: d, dock: dock.node, host, tick: setInterval(dock.paint, 200) };
+  dockTo(host, d, el, { ...dock, mixer });
   mixer.play(0);
   dock.paint();
+}
+
+function dockTo(host, d, el, { node, paint, mixer }) {
+  endLive();
+  host.append(node);
+  host.classList.add('has-dock');
+  const track = trackOf(el);
+  live = { track, mixer, owner: d, dock: node, host, tick: setInterval(() => { paint(); stopButtons(track, mixer.playing); }, 200) };
+  // The slide's own bar keeps above it, however tall it is.
+  new ResizeObserver(() => { if (node.offsetHeight) host.style.setProperty('--dock', node.offsetHeight + 'px'); }).observe(node);
+}
+
+function hideDock() {
+  if (!live) return;
+  live.dock.hidden = true;
+  live.host.classList.remove('has-dock');
+}
+
+/** The one big volume, remembered on the device (not a sub's). */
+function volumeBox() {
+  const box = h('label', 'wg-dvolbox'), vol = h('input', 'wg-dvol');
+  Object.assign(vol, { type: 'range', min: 0, max: 1, step: 'any', value: savedVolume(), title: 'Volume' });
+  box.append(h('span', 'wg-dvicon', '🔈'), vol, h('span', 'wg-dvicon', '🔊'));
+  vol.addEventListener('change', () => vol.blur());
+  vol.addEventListener('input', () => {
+    if (!tracks || tracks.remember !== false) try { localStorage.setItem(VOL_KEY, vol.value); } catch (e) { /* storage blocked */ }
+  });
+  return box;
 }
 
 /** The player along the bottom of the screen. */
@@ -1298,19 +1344,13 @@ function dockFor(mixer, track) {
     layers.append(group);
   }
   layers.append(...chips.filter((c, i) => !insts.includes(i)));
-  const vol = range('wg-dvol', 1, savedVolume());
-  vol.title = 'Volume';
-  const volBox = h('label', 'wg-dvolbox');
-  volBox.append(h('span', 'wg-dvicon', '🔈'), vol, h('span', 'wg-dvicon', '🔊'));
+  const volBox = volumeBox(), vol = volBox.querySelector('input');
   const bottom = h('div', 'wg-drow');
   bottom.append(h('span', 'wg-dtitle', track.name || ''), layers, volBox);
   node.append(top, bottom);
 
   mixer.setVolume(Number(vol.value));
-  vol.addEventListener('input', () => {
-    mixer.setVolume(Number(vol.value));
-    if (tracks && tracks.remember !== false) try { localStorage.setItem(VOL_KEY, vol.value); } catch (e) { /* storage blocked */ }
-  });
+  vol.addEventListener('input', () => mixer.setVolume(Number(vol.value)));
 
   let dragging = false;
   seek.addEventListener('input', () => { dragging = true; time.textContent = clock(Number(seek.value) / 1000 * mixer.duration) + ' / ' + clock(mixer.duration); });
@@ -1320,10 +1360,7 @@ function dockFor(mixer, track) {
   loop.addEventListener('click', () => { mixer.setLoop(!mixer.loop); paint(); });
   A.addEventListener('click', () => { mixer.setLoop(mixer.loop || mixer.a == null, mixer.a == null ? mixer.position() : null, mixer.b); paint(); });
   B.addEventListener('click', () => { mixer.setLoop(mixer.loop || mixer.b == null, mixer.a, mixer.b == null ? mixer.position() : null); paint(); });
-  hide.addEventListener('click', () => {
-    node.hidden = true;
-    if (live) live.host.classList.remove('has-dock');
-  });
+  hide.addEventListener('click', hideDock);
   mixer.onend = paint;
 
   // Taps and swipes in here are for the player, not for Present.
