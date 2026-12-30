@@ -17,7 +17,7 @@ export const ALSO = {
   Arrange: 'accompaniment, harmonize, add parts', 'Suggest…': 'add chords, harmonize, find chords, accompaniment', 'Take out the chords': 'delete, remove', 'Bass line': 'accompaniment', 'Left hand': 'accompaniment, piano',
   'Harmony above': 'descant, thirds, second part', 'Harmony below': 'alto, thirds, second part', Bordun: 'drone, Orff, open fifth, accompaniment', 'Broken bordun': 'drone, Orff, accompaniment',
   // Sound and looks
-  Sound: 'instrument, mixer, playback', volume: 'loud, quiet, mix, mute', Swing: 'shuffle, jazz', Slower: 'practice speed, playback', Faster: 'practice speed, playback', Speed: 'practice speed, playback', Loop: 'over and over, keep playing',
+  Sound: 'instrument, mixer, playback', volume: 'loud, quiet, mix, mute', Swing: 'shuffle, jazz', 'Chord style': 'accompaniment, backing, boom-chuck, strum, fingerpicking, picking, chop, comping', 'Chord speed': 'double time, accompaniment, backing', Slower: 'practice speed, playback', Faster: 'practice speed, playback', Speed: 'practice speed, playback', Loop: 'over and over, keep playing',
   'Faster each time': 'practice, speed up', Click: 'metronome', 'Count in': 'metronome, countdown', Round: 'canon',
   View: 'layout, show, note names', 'A B C': 'note names', Names: 'words, snap, clap, pat, stamp, labels', 'Do re mi': 'solfa, movable do, note names, Kodály', 'Du de': 'Gordon, counting', 'Ta ti-ti': 'Kodály, counting', '1 & 2 &': '1 e and a, count the beats', Sticks: 'stick notation, Kodály, no noteheads, stems only, rhythm sticks, rhythm', Colors: 'colours, Boomwhackers, bells, chroma, rainbow',
   'I IV V': 'Roman numerals, chord numbers, chord functions, chord analysis', '1 4 5': 'Nashville numbers, chord numbers',

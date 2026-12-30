@@ -95,13 +95,15 @@ test('a Tune on a slide: set up in the editor, kept with it, and played that way
   // The song's own is first; the other one's there too.
   assert.deepEqual(await box.locator('.wg-names-title').evaluate((s) => [s.value, ...[...s.querySelectorAll('optgroup')].map((g) => g.label)]), ['plain-song', 'Blue Kite', 'All']);
   // It has no chords, so they're off, until he wants some.
-  const chords = box.getByRole('button', { name: 'Chords' });
+  const chords = box.getByRole('button', { name: 'Chords', exact: true });
   assert.equal(await chords.getAttribute('aria-pressed'), 'false');
   await chords.click();
   await until(() => chords.getAttribute('aria-pressed'), 'true');
   await box.getByLabel('Chords: instrument').selectOption('ukulele');
   await box.getByLabel('Tune: instrument').selectOption('flute');
   await box.getByLabel('Bass', { exact: true }).selectOption('bass');
+  await box.getByLabel('Chords', { exact: true }).and(box.locator('select')).selectOption('pick');
+  await box.getByRole('button', { name: 'Chords in double time' }).click();
   await box.getByLabel('Key').selectOption({ label: 'D' });
   await box.getByRole('button', { name: 'Slower' }).click();
   await box.getByRole('button', { name: 'Loop', exact: true }).click();
@@ -111,15 +113,15 @@ test('a Tune on a slide: set up in the editor, kept with it, and played that way
   await shot(p, 'settings');
   await box.locator('.btn:text-is("Done")').click();
   const kept = () => p.evaluate(async () => { const { tune, ...e } = (await (await import('/class/store.js')).getDeck('S')).deck.slides[0].els.find((x) => x.t === 'wg') || {}; return tune && { piece: e.piece, name: e.name, title: tune.title, set: e.set }; });
-  const set = { chords: true, by: 'ukulele', sounds: { '|1': 'flute' }, low: 'bass', key: 2, speed: 0.9, again: true };
+  const set = { chords: true, by: 'ukulele', sounds: { '|1': 'flute' }, low: 'bass', style: 'pick', twice: true, key: 2, speed: 0.9, again: true };
   await until(kept, { piece: 'plain-song', name: 'Plain Song', title: 'Plain Song', set });
   // What's played: the tune up a step on a flute, chords on a ukulele, and a bass line.
   const heard = await p.evaluate(async () => {
     const { arrange } = await import('/class/tunes.js'), { staves } = await import('/notation/staves.js'), { performance } = await import('/notation/perform.js');
     const e = (await (await import('/class/store.js')).getDeck('S')).deck.slides[0].els.find((x) => x.t === 'wg'), it = arrange(e.tune, e.set), off = arrange(e.tune, { ...e.set, off: ['|1'], chords: false });
-    return { first: performance(it).notes.find((x) => x.v === 0).midi, was: performance(e.tune).notes[0].midi, by: it.chordsBy, staves: staves(it).map((s) => [s.name, s.sound, s.level]), off: [off.level, off.chordsLevel], same: !e.tune.measures.some((M) => M.chords.length) };
+    return { first: performance(it).notes.find((x) => x.v === 0).midi, was: performance(e.tune).notes[0].midi, by: [it.chordsBy, it.chordsStyle, it.chordsTwice].join(), staves: staves(it).map((s) => [s.name, s.sound, s.level]), off: [off.level, off.chordsLevel], same: !e.tune.measures.some((M) => M.chords.length) };
   });
-  assert.deepEqual([heard.first - heard.was, heard.by, heard.staves[0], heard.staves[1][0], heard.off, heard.same], [2, 'ukulele', ['', 'flute', 80], 'Bass', [0, 0], true]);
+  assert.deepEqual([heard.first - heard.was, heard.by, heard.staves[0], heard.staves[1][0], heard.off, heard.same], [2, 'ukulele,pick,true', ['', 'flute', 80], 'Bass', [0, 0], true]);
   // In Present.
   await p.goto(mock.base + '/class/#/deck/S/present');
   await p.reload();
@@ -135,6 +137,7 @@ test('a Tune on a slide: set up in the editor, kept with it, and played that way
   await dock.getByLabel('Key').selectOption({ label: 'C' });
   await until(() => dock.locator('.wg-dplay').innerText(), '■');
   await shot(p, 'present');
+  await dock.getByTitle('More').click();
   await p.click('.present .wg-stop');
   await until(() => dock.count(), 0);
   // What's changed in Present is for then only; and it stops on a slide without it.

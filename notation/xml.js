@@ -8,7 +8,7 @@ import { staves, nothing, turnsOf } from './staves.js';
 import { tabOf, setUp, joins } from './tab.js';
 import { noteOn } from './holes.js';
 import { SOUNDS, HITS, LEVEL, STRUM, soundCalled, inKit, drumsIn, drumsOn } from './sounds.js';
-import { playerOf, strummer } from './backing.js';
+import { playerOf, styleOf, strummer } from './backing.js';
 import { sayShapes } from './chords.js';
 import { numbered } from './numbers.js';
 import { entries } from './round.js';
@@ -324,7 +324,7 @@ export function toXML(tune, { lines = null, keepBlank = false, tabs = true } = {
   const used = ({ v, two, sound, kit }) => sound === 'drums' && kit ? drumsOn(kit) : sound === 'drums' && drumsIn((two ? [v, v + 1] : [v]).flatMap((w) => line(tune, w).measures.slice(0, last + 1).flatMap((M) => M.ev)));
   const names = parts.map(([s], p) => `<score-part id="P${p + 1}"><part-name>${esc(s.name || (parts.flat().length > 1 ? '' : s.sound === STRUM ? 'Strums' : s.rhythm ? 'Rhythm' : s.kit ? 'Body percussion' : s.struck ? 'Drums' : 'Melody'))}</part-name>${played(s, p, used(s), strummer(tune, s.sound))}</score-part>`);
   // What only we have. instruments: what the tab or the fingerings under each staff are for; sticks: and whether its notes are.
-  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}`, names: tune.names, colors: tune.colors && 'yes', numerals: tune.numerals, shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), sticks: staves(tune).map((s) => (s.sticks ? 'yes' : '')).join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
+  const own = Object.entries({ chords: (tune.chordsBy || tune.chordsLevel !== undefined || tune.chordsStyle || tune.chordsTwice) && `${playerOf(tune)} ${tune.chordsLevel ?? LEVEL}${tune.chordsStyle || tune.chordsTwice ? ` ${styleOf(tune)}` : ''}${tune.chordsTwice ? ' twice' : ''}`, names: tune.names, colors: tune.colors && 'yes', numerals: tune.numerals, shapes: tune.shapes && sayShapes(tune.shapes), instruments: staves(tune).map((s) => s.tab?.is || s.holes || '').join().replace(/,+$/, ''), sticks: staves(tune).map((s) => (s.sticks ? 'yes' : '')).join().replace(/,+$/, ''), lines: tune.per, round: tune.round && [tune.round.n, tune.round.by, tune.round.times].join(' '),
     below: tune.below && esc(tune.below) })
     .filter(([, is]) => is).map(([name, is]) => `<miscellaneous-field name="${name}">${is}</miscellaneous-field>`).join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n'
