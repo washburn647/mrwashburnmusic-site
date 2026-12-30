@@ -107,7 +107,7 @@ export const whole = (p) => !!(p.intro && p.outro && p.keep.length);
    one rate): its intro from pre seconds before the downbeat, its keepers, its outro and the tail, each
    rep with GAP seconds of what came after it (but the outro, which has its tail).
    { rate, pre, len, gap, tail, stems: { inst: Float32Array }, keep: { inst: n } }, or null. */
-export function cut(all, takes, len, { shift = 0, pre: most = 2 } = {}) {
+export function cut(all, takes, len, { shift = 0, pre: most = 2, fixed = false } = {}) {
   len = Math.round(len * 1e4) / 1e4;      // as the site keeps it (oldtime/clean.js)
   const got = INSTRUMENTS.map((inst) => [inst, usable(all[inst], takes, len, shift)]).filter(([, p]) => whole(p));
   if (!got.length) return null;
@@ -116,7 +116,8 @@ export function cut(all, takes, len, { shift = 0, pre: most = 2 } = {}) {
   if (got.some(([, p]) => [p.intro, p.outro, ...p.keep].some((r) => take(r).rate !== rate))) return null;
   const n = len * rate;
   // As much before the downbeat as every intro has, and as much after the outros as the longest one rings.
-  const pre = Math.floor(1000 * Math.max(0, Math.min(most, ...got.map(([, p]) => repAt(take(p.intro), p.intro[1], shift) / rate)))) / 1000;
+  // (Or just pre, fixed, to go with recordings made before: what an intro hasn't is silence.)
+  const pre = fixed ? most : Math.floor(1000 * Math.max(0, Math.min(most, ...got.map(([, p]) => repAt(take(p.intro), p.intro[1], shift) / rate)))) / 1000;
   const tail = Math.min(TAIL, Math.max(0, ...got.map(([, p]) => {
     const t = take(p.outro);
     return (t.pcm.length - repAt(t, p.outro[1] + 1, shift)) / rate;

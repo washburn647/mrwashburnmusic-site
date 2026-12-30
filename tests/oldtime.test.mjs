@@ -737,3 +737,35 @@ test('tunes by key: the note it starts on, A to G, flats and sharps by their let
   const got = C.byKey([t('a', 'G'), t('b', 'A mixolydian'), t('c', ''), t('d', 'Bb'), t('e', 'Am'), t('f', 'f#m'), t('g', 'G'), t('h', 'B')]);
   assert.deepEqual(got.map((g) => [g.key, g.tunes.map((x) => x.title).join('')]), [['A', 'be'], ['B♭', 'd'], ['B', 'h'], ['F♯', 'f'], ['G', 'ag'], ['', 'c']]);
 });
+
+test('the studio’s row of tunes: sorted by key or A to Z, what each still needs marked, and only those shown', async () => {
+  const page = await open('/studio/oldtime/', { width: 1040, height: 900 });
+  await page.waitForSelector('.tabs button[data-tune]');
+  const row = () => page.evaluate(() => [...document.querySelectorAll('.tabs [data-tune], .tab-key')].map((x) => x.dataset.tune || x.textContent).filter((x) => x !== '+'));
+  assert.deepEqual(await row(), ['soldiers-joy', 'test-tune', 'hidden-tune'], 'his order');
+  assert.equal(await page.locator('[data-tune=soldiers-joy] .need-score').count(), 1, 'no sheet music');
+  assert.equal(await page.locator('[data-tune=test-tune] .needs').count(), 0, 'nothing missing');
+  await page.click('.tab-view button:text-is("A–Z")');
+  assert.deepEqual(await row(), ['hidden-tune', 'soldiers-joy', 'test-tune']);
+  assert.equal(await page.locator('[aria-label="Move tune left"]').count(), 0, 'moving is for his order');
+  await page.click('.tab-view button:text-is("Key")');
+  assert.deepEqual(await row(), ['D', 'soldiers-joy', 'G', 'test-tune', '?', 'hidden-tune']);
+  await page.click('.tab-view button:has-text("No sheet music")');
+  assert.deepEqual(await row(), ['D', 'soldiers-joy', '?', 'hidden-tune']);
+  await page.reload();
+  await page.waitForSelector('.tabs button[data-tune]');
+  assert.deepEqual(await row(), ['D', 'soldiers-joy', '?', 'hidden-tune'], 'kept on the device');
+  await page.close();
+});
+
+test('a rep tune’s keepers taken out: never played, and never all of them', async () => {
+  const R = await import('../oldtime/reps.js');
+  const tune = { id: 'r', title: 'R', bpm: 120, beats: 2, start: 1, secs: 30, stems: { fiddle: '/api/live/oldtime/0123456789abcdef.mp3' },
+    reps: { len: 8, keep: { fiddle: 4 } }, parts: [{ name: 'A', chords: ['D'] }], form: ['A'] };
+  const got = (off) => C.cleanOldTime({ tunes: [{ ...tune, reps: { ...tune.reps, off } }] });
+  assert.deepEqual(got({ fiddle: [2, 0] }).tunes[0].reps.off, { fiddle: [0, 2] });
+  assert.equal(got({ fiddle: [] }).tunes[0].reps.off, undefined);
+  for (const off of [{ fiddle: [0, 1, 2, 3] }, { fiddle: [4] }, { fiddle: [1, 1] }, { fiddle: 'x' }]) assert.match(String(got(off)), /reps/, JSON.stringify(off));
+  const segs = R.deal({ fiddle: 4 }, 40, Math.random, { fiddle: [0, 2] });
+  assert.deepEqual([...new Set(segs.slice(1).map((s) => s[0]))].sort(), [1, 3]);
+});

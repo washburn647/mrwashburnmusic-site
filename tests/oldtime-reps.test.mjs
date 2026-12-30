@@ -211,14 +211,22 @@ test('recording two instruments, picking, sending, and the page going round till
   await p.waitForSelector('.rec-btn:not([disabled])', { timeout: 20000 });
 
   // The fiddle, a few reps (2 s each); the count-in, then the rep it's on.
-  const record = async (secs) => {
-    await p.click('.rec-btn');
+  const record = async (secs, space = false) => {
+    if (space) await p.keyboard.press('Space'); else await p.click('.rec-btn');
     await p.waitForFunction(() => /^Rep \d/.test(document.querySelector('.rec-big').textContent), null, { timeout: 5000 });
+    assert.equal(await p.getAttribute('.rec-big', 'class'), 'rec-big rolling', 'on the take');
     await p.waitForTimeout(secs * 1000);
-    await p.click('.rec-btn');
+    if (space) await p.keyboard.press('Space'); else await p.click('.rec-btn');
     await p.waitForFunction(() => /^Kept/.test(document.querySelector('.rec-say').textContent));
   };
-  await record(6.6);
+  // The microphone turned up, and the space bar to record and stop.
+  await p.locator('.rec-dlg [aria-label="Mic level"]').fill('6');
+  await p.locator('.rec-dlg [aria-label="Mic level"]').dispatchEvent('change');
+  assert.equal(await p.textContent('.rec-db'), '+6 dB');
+  assert.equal(await p.evaluate(() => localStorage.getItem('studio-record-boost')), '6');
+  await p.locator('.rec-dlg h2').click();
+  await record(6.6, true);
+  assert.ok(await p.evaluate(() => { const c = document.querySelector('.rec-group[data-inst=fiddle] .rec-rep canvas'); return c.width > 96; }), 'the first rep shows its lead-in');
   const n = await p.locator('.rec-group[data-inst=fiddle] .rec-rep').count(), many = (k) => `${k} ${k === 1 ? 'keeper' : 'keepers'}`;
   assert.ok(n >= 3, `${n} reps`);
   assert.equal(await p.textContent('.rec-group[data-inst=fiddle] h3 small'), `intro · ${many(n - 2)} · outro`, 'first picks');
@@ -247,15 +255,40 @@ test('recording two instruments, picking, sending, and the page going round till
   // The tune: its recordings and reps, once through, the recording's timing.
   await p.waitForFunction(() => /Recorded rep by rep/.test(document.querySelector('.timing').textContent));
   assert.match(await p.textContent('.status'), /Recorded/);
-  assert.match(await p.textContent('.stems [data-inst=banjo]'), new RegExp(many(m - 1)));
+  // Each keeper on its own: one of the banjo's taken out (but never the last one).
+  assert.equal(await p.locator('.reps-row[data-inst=banjo] .keeper').count(), m - 1);
+  await p.click('[aria-label="Take out banjo keeper 1"]');
+  assert.equal(await p.locator('.reps-row[data-inst=banjo] .keeper.out').count(), 1);
+  if (m - 1 === 2) assert.equal(await p.isDisabled('[aria-label="Take out banjo keeper 2"]'), true);
+  await p.click('[aria-label="Play banjo keeper 2"]');
+  await p.waitForSelector('.rep-hear.on');
+  await p.click('[aria-label="Play banjo keeper 2"]');
   await p.click('button:text-is("Publish to site")');
   await p.waitForFunction(() => /Published/.test(document.body.textContent));
   const tune = published.tunes.find((x) => x.id === 'test-reel');
   assert.deepEqual(tune.form, ['A']);
   assert.deepEqual(tune.reps.keep, { fiddle: n - 2, banjo: m - 1 });
+  assert.deepEqual(tune.reps.off, { banjo: [0] });
   assert.equal(tune.bpm, 240);
   assert.equal(tune.reps.len, 2);
+  assert.ok(Math.abs(tune.start - 0.5) < 0.01, `the count-in's last beats (two here) come first: ${tune.start}`);
   assert.equal(tune.bars, undefined);
+
+  // Another day, the guitar alone (the others' takes gone from this device): it joins them.
+  await p.evaluate(async () => { const s = await import('/studio/oldtime/takes.js'); for (const t of await s.takesOf('test-reel')) await s.dropTake(t.id); });
+  await p.click('.stems button:text-is("Record")');
+  await p.waitForSelector('.rec-btn:not([disabled])', { timeout: 20000 });
+  await p.selectOption('.rec-dlg select >> nth=0', 'guitar');
+  await record(5);
+  await p.click('button:text-is("Use these takes")');
+  await p.waitForSelector('.rec-dlg', { state: 'detached', timeout: 30000 });
+  await p.click('button:text-is("Publish to site")');
+  await p.waitForFunction(() => /Published/.test(document.body.textContent));
+  const both = published.tunes.find((x) => x.id === 'test-reel');
+  assert.deepEqual(Object.keys(both.stems).sort(), ['banjo', 'fiddle', 'guitar']);
+  assert.equal(both.stems.fiddle, tune.stems.fiddle, 'the fiddle as it was');
+  assert.deepEqual(both.reps.off, { banjo: [0] });
+  assert.equal(both.start, tune.start, 'from the same start');
 
   // The page: round and round, End, and it stops after the outro.
   const [q] = await Promise.all([ctx.waitForEvent('page'), p.click('a:text-is("Try")')]);

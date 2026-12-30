@@ -14,25 +14,27 @@ export const LEAD = 1.5;      // End this near a rep's end ends after the next o
    instrument's keeper for rep k (its place among them, -1 for none), and outro the outro's place
    (after the keepers). end: the rep that's the outro, -1 till End. */
 export function planOf(tune, rand = Math.random) {
-  const { len, gap = 0, tail = 0, keep } = tune.reps;
-  return { pre: tune.start, len, gap, tail, segs: deal(keep, AHEAD, rand), outro: INSTRUMENTS.map((i) => (keep[i] ? keep[i] : -1)), end: -1 };
+  const { len, gap = 0, tail = 0, keep, off } = tune.reps;
+  return { pre: tune.start, len, gap, tail, segs: deal(keep, AHEAD, rand, off), outro: INSTRUMENTS.map((i) => (keep[i] ? keep[i] : -1)), end: -1 };
 }
 
-/* Each instrument's keepers, rep by rep: [null (the intro), [keeper per instrument], ...]. */
-export function deal(keep, n, rand = Math.random) {
+/* Each instrument's keepers, rep by rep, but those taken out (off): [null (the intro), [keeper per instrument], ...]. */
+export function deal(keep, n, rand = Math.random, off = {}) {
   const out = [null], bags = {}, last = {};
   for (let k = 1; k < n; k++) {
     out.push(INSTRUMENTS.map((inst) => {
       const many = keep[inst] || 0;
       if (!many) return -1;
-      if (!bags[inst]?.length) bags[inst] = shuffled(many, rand, last[inst]);
+      if (!bags[inst]?.length) bags[inst] = shuffled(many, rand, last[inst], off?.[inst]);
       return (last[inst] = bags[inst].shift());
     }));
   }
   return out;
 }
-function shuffled(n, rand, not) {
-  const a = [...Array(n).keys()];
+function shuffled(n, rand, not, out = []) {
+  const a = [...Array(n).keys()].filter((x) => !out.includes(x));
+  if (!a.length) a.push(...Array(n).keys());
+  n = a.length;
   for (let i = n - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
