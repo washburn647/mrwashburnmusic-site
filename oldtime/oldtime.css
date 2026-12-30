@@ -121,7 +121,9 @@ main { max-width: 1000px; margin: 0 auto; padding: 4px 16px 56px; }
 
 /* ---------- The list of tunes ---------- */
 
-.list {
+.list { display: grid; gap: 22px; }
+.key-name { margin: 0 0 10px; font-weight: 600; font-size: 22px; color: var(--wood); }
+.cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 12px;

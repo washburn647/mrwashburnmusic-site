@@ -45,6 +45,24 @@ const RANGE = /^[\d\s,-]*$/;
 export const CHORD_LEN = 32;
 export const MOST_REPS = 24;    // keepers an instrument can have
 
+/* The note a tune's key starts on, as the list groups them ("A mixolydian" and "Am" are A's), or ''. */
+export function tonicOf(key) {
+  const m = /^\s*([A-Ga-g])\s*([#♯b♭]?)/.exec(key || '');
+  return m ? m[1].toUpperCase() + ({ '#': '♯', '♯': '♯', b: '♭', '♭': '♭' }[m[2]] || '') : '';
+}
+/* The tunes by key, A to G (flats before, sharps after each letter), in Kyle's order within each; those
+   with no key last: [{ key, tunes }]. */
+export function byKey(tunes) {
+  const groups = new Map();
+  for (const t of tunes) {
+    const k = tonicOf(t.key);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(t);
+  }
+  const rank = (k) => (k ? 'ABCDEFG'.indexOf(k[0]) * 3 + (k[1] === '♭' ? 0 : k[1] === '♯' ? 2 : 1) : 99);
+  return [...groups].sort((a, b) => rank(a[0]) - rank(b[0])).map(([key, list]) => ({ key, tunes: list }));
+}
+
 /* The upload id a file names, or null when it's one of the repo's. */
 export function uploadOf(file) {
   const m = LIVE.exec(file || '');

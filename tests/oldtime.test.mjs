@@ -343,6 +343,7 @@ test('the list: the published tunes (not the hidden one), the jam, and a tune op
   const page = await open('/oldtime/');
   await page.waitForSelector('.card');
   assert.deepEqual(await page.locator('.card .c-title').allTextContents(), ["Soldier's Joy", 'Test Tune']);
+  assert.deepEqual(await page.locator('.key-name').allTextContents(), ['D', 'G'], 'by key');
   assert.equal(await page.locator('.seat:visible').count(), 5);
   await page.locator('.card', { hasText: 'Test Tune' }).click();
   await page.waitForFunction(() => location.hash === '#test-tune' && !document.getElementById('tune').hidden);
@@ -729,4 +730,10 @@ test('the studio: phrases on lines, measures of their own length, and tapping on
   assert.equal(t.bars.length, 7);
   await page.close();
   assert.deepEqual(errors, []);
+});
+
+test('tunes by key: the note it starts on, A to G, flats and sharps by their letter, Kyle’s order within each', () => {
+  const t = (title, key) => ({ title, key });
+  const got = C.byKey([t('a', 'G'), t('b', 'A mixolydian'), t('c', ''), t('d', 'Bb'), t('e', 'Am'), t('f', 'f#m'), t('g', 'G'), t('h', 'B')]);
+  assert.deepEqual(got.map((g) => [g.key, g.tunes.map((x) => x.title).join('')]), [['A', 'be'], ['B♭', 'd'], ['B', 'h'], ['F♯', 'f'], ['G', 'ag'], ['', 'c']]);
 });

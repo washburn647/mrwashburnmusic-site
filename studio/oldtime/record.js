@@ -167,9 +167,12 @@ class Recorder {
   async startMic() {
     this.mic?.getTracks().forEach((t) => t.stop());
     this.mic = null;
+    // The one he picked, exactly (an ideal one is only a wish, and Windows gives the default instead);
+    // the default when that one's gone.
+    const id = localStorage.getItem('studio-record-mic') || '';
+    const open = (deviceId) => navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     try {
-      const id = localStorage.getItem('studio-record-mic') || '';
-      this.mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { ideal: id } : undefined, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      try { this.mic = await open(id); } catch (e) { if (!id || (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError')) throw e; this.mic = await open(''); }
       this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'audioinput');
     } catch (e) {
       this.status(e.name === 'NotAllowedError' ? 'Microphone blocked: allow it in the address bar' : e.name === 'NotFoundError' ? 'No microphone found' : `Microphone: ${e.message}`, true);
@@ -188,6 +191,7 @@ class Recorder {
 
   meter() {
     cancelAnimationFrame(this.meterFrame);
+    this.src?.disconnect();
     if (!this.mic) return;
     this.src = this.ctx.createMediaStreamSource(this.mic);
     const an = this.ctx.createAnalyser();
