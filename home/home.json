@@ -79,7 +79,7 @@
    "icon": "🎧",
    "about": "Free music to enjoy whenever.",
    "href": "/library/",
-   "tag": "soon"
+   "tag": "alpha"
   },
   {
    "id": "courses",
@@ -159,13 +159,14 @@
    "videos",
    "museum",
    "games",
+   "library",
    "tools",
+   "notation",
    "fame",
    "maker",
    "courses",
    "oldtime",
    "family",
-   "library",
    "lessons",
    "help",
    "donate"
