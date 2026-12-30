@@ -1,4 +1,4 @@
-/* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck; and what slashes
+/* What the chord symbols sound like: a guitar, a piano or a ukulele playing along, boom-chuck or another way (STYLES), once or twice as fast; and what slashes
    strum. Pure, like tune.js; perform.js puts it in time with the rest. */
 import { Q, KINDS, NONE, chordOf, pcOf, cap, full, phase, compound, timeAt, keyAt, modeAt, tonic, chordOn, evOf, starts, group, strummed, isRest } from './tune.js';
 import { staves } from './staves.js';
@@ -42,11 +42,40 @@ export function grid(tune, m) {
   return out;
 }
 
+/** The ways they can play the chords: boom-chuck, unless the tune says (chordsStyle). */
+export const STYLES = { boom: 'Boom-chuck', chucka: 'Boom-chucka', strum: 'Down-up strum', pick: 'Fingerpicking', chop: 'Chop', long: 'Held chords' };
+/** Which one a tune has. */
+export const styleOf = (tune) => tune.chordsStyle || 'boom';
+
+const PICKED = [1, 2, 3, 2];               // the strings that take turns over a picked bass
+/* What's played when in a whole measure like measure m: [[ticks, how]], how being 'boom' (the bass), 'chuck' (a short strum), 'down' and
+   'up' (longer ones), 'pluck' (a string), or 'long' (all of it, held). In double time (chordsTwice) there's a boom and a chuck where there was one of them. */
+function pattern(tune, m) {
+  const three = compound(tune, m), once = grid(tune, m), all = full(tune, m), style = styleOf(tune), twice = !!tune.chordsTwice, out = [];
+  if (style === 'long') return once.filter(([t, boom]) => (twice ? boom : !t)).map(([t]) => [t, 'long']);
+  const step = once.length > 1 && !three ? once[1][0] : all;
+  const beats = !twice ? once : three ? once.flatMap(([t, boom]) => (boom ? [[t, true], [t + 24, false], [t + 48, false]] : [])) : once.flatMap(([t]) => [[t, true], [t + step / 2, false]]);
+  if (style === 'pick') {
+    const booms = new Set(beats.flatMap(([t, boom]) => (boom ? [t] : []))), each = three ? (twice ? 12 : 24) : step / (twice ? 4 : 2);
+    for (let t = 0; t < all; t += each) out.push([t, booms.has(t) ? 'boom' : 'pluck']);
+    return out;
+  }
+  beats.forEach(([t, boom], k) => {
+    const half = t + ((beats[k + 1]?.[0] ?? all) - t) / 2;
+    if (style === 'chop') { if (!boom) out.push([t, 'chuck']); return; }
+    if (style === 'strum') { out.push([t, three && !boom && (!twice || t % 72 === 24) ? 'up' : 'down']); if (!three && !boom) out.push([half, 'up']); return; }
+    out.push([t, boom ? 'boom' : 'chuck']);
+    // In 6/8 there's an eighth before the chuck for it, and none after.
+    if (style === 'chucka' && (three && !twice ? boom : !boom)) out.push([three && !twice ? t + 24 : half, 'up']);
+  });
+  return out;
+}
+
 /** What they play in measure m: [{ t (ticks into it), len, midi, vol (1: as loud as the tune), late
     (seconds after t) }]. end: where the tune's last note starts, in its last measure: they play it
     with that, and let it ring. */
 export function strums(tune, m, end = null) {
-  const by = PLAYERS[playerOf(tune)], { chords } = tune.measures[m], size = cap(tune, m), ph = phase(tune, m), out = [];
+  const by = PLAYERS[playerOf(tune)], { chords } = tune.measures[m], size = cap(tune, m), ph = phase(tune, m), style = styleOf(tune), out = [];
   // The chord it starts with is the last one before it.
   let from = m;
   while (from > 0 && !tune.measures[from].chords.some((c) => from < m || !c.t)) from--;
@@ -54,23 +83,33 @@ export function strums(tune, m, end = null) {
   // Nobody plays before the first one, or in a pickup that hasn't one of its own.
   if (!by || (!on && !chords.length) || (m === 0 && tune.pickup && !chords.length)) return out;
   const hits = new Map();
-  for (let base = 0; base < ph + size; base += full(tune, m)) for (const [t, boom] of grid(tune, m)) if (base + t >= ph && base + t < ph + size) hits.set(base + t - ph, boom ? 'boom' : 'chuck');
-  // A chord that comes in between, or on a chuck, has both.
-  for (const { t } of chords) if (hits.get(t) !== 'boom') hits.set(t, 'both');
+  for (let base = 0; base < ph + size; base += full(tune, m)) for (const [t, how] of pattern(tune, m)) if (base + t >= ph && base + t < ph + size) hits.set(base + t - ph, how);
+  // A chord that comes in between, or on a chuck, has both the bass and the strum, or whatever this way of playing has; a chop waits for the next one.
+  const comes = { boom: 'both', chucka: 'both', strum: 'down', pick: 'boom', long: 'long' }[style];
+  for (const { t } of chords) if (comes && hits.get(t) !== 'boom') hits.set(t, comes);
   if (end !== null) { for (const t of [...hits.keys()]) if (t >= end) hits.delete(t); hits.set(end, 'ring'); }
-  const list = [...hits].sort((a, b) => a[0] - b[0]);
+  const list = [...hits].sort((a, b) => a[0] - b[0]), low = (how) => ['boom', 'both', 'ring', 'long'].includes(how);
   // In 3/4 the bass takes turns from measure to measure.
   const shaped = (name) => (name && name !== NONE ? shape(name, by) : null);
-  let turn = list.filter(([, how]) => how === 'boom').length < 2 ? (m - from) % 2 : 0, played = shaped(on);
+  let turn = list.filter(([, how]) => how === 'boom').length < 2 ? (m - from) % 2 : 0, played = shaped(on), picked = 0;
   list.forEach(([t, how], k) => {
     const now = chords.findLast((c) => c.t <= t)?.name;
     if (now && now !== on) { on = now; played = shaped(on); turn = 0; }
     if (!played) return;
-    const next = list[k + 1]?.[0] ?? size, boom = list.slice(k + 1).find(([, x]) => x !== 'chuck')?.[0] ?? size;
-    if (how !== 'chuck' && by.bass) out.push({ t, len: boom - t, midi: played.bass[how === 'ring' ? 0 : turn++ % 2], vol: 0.75 * by.vol, late: 0 });
-    if (how === 'boom' && by.bass) return;
-    const len = how === 'ring' ? size - t : (next - t) * (by.bass ? 0.55 : 0.85), vol = how === 'chuck' || by.bass ? 0.34 : 0.46;
-    played.strum.forEach((midi, s) => out.push({ t, len, midi, vol: vol * by.vol, late: s * by.apart }));
+    const next = list[k + 1]?.[0] ?? size, boom = list.slice(k + 1).find(([, x]) => low(x))?.[0] ?? size, held = how === 'ring' || how === 'long';
+    if (low(how) && by.bass) out.push({ t, len: boom - t, midi: played.bass[held ? 0 : turn++ % 2], vol: 0.75 * by.vol, late: 0 });
+    if (how === 'boom' && by.bass) { picked = 0; return; }
+    const { strum } = played;
+    if (how === 'pluck' || (how === 'boom' && style === 'pick')) {
+      const is = how === 'boom' ? 0 : PICKED[picked++ % 4];
+      if (how === 'boom') picked = 0;
+      // Each string rings on under the next one.
+      out.push({ t, len: Math.min(size, t + 2 * (next - t)) - t, midi: strum[is], vol: 0.6 * by.vol, late: 0 });
+      return;
+    }
+    const up = how === 'up', keys = up ? strum.slice(-3).reverse() : strum;
+    const len = how === 'ring' ? size - t : (next - t) * (held ? 1 : up || how === 'down' ? 0.9 : by.bass ? 0.55 : 0.85), vol = up ? 0.26 : how === 'down' ? 0.4 : how === 'chuck' || by.bass ? 0.34 : 0.46;
+    keys.forEach((midi, s) => out.push({ t, len, midi, vol: vol * by.vol, late: s * by.apart }));
   });
   return out;
 }

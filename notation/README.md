@@ -711,6 +711,9 @@ else. A staff that's named Fiddle sounds like one, unless it has had another sou
 The chords go boom-chuck, as the time signature does: the bass has the root and the fifth in turn (or
 what's under the slash, then the root), two to the measure in 4/4, and a strum comes after each. They
 start with the first chord, change wherever the next one is written, and ring on the tune's last note.
+There are other ways (`STYLES` in `backing.js`, the tune's `chordsStyle`): boom-chucka (an up-strum after each chuck),
+down-up strums, fingerpicking, a chop on the off-beats, and chords that are held. In double time (`chordsTwice`) they go
+twice as fast and the tune doesn't: a boom and a chuck on every quarter note in 4/4, for old-time tunes written in eighths.
 
 Swing is for eighths in time signatures of quarters and halves. Triplets and the like stay even.
 

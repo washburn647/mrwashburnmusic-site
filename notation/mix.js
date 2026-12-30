@@ -5,7 +5,7 @@ import { h } from './parts.js';
 import { timeAt } from './tune.js';
 import { staves, setSound } from './staves.js';
 import { SOUNDS, HITS, STRUM, LEVEL, soundName } from './sounds.js';
-import { PLAYERS, playerOf } from './backing.js';
+import { PLAYERS, playerOf, STYLES, styleOf } from './backing.js';
 import { VOICES, TIMES, apartIn, best } from './round.js';
 
 const option = (value, name, on) => h('option', { value, selected: value === on }, name);
@@ -46,6 +46,9 @@ export function mixer(tune, change) {
     }).filter(Boolean),
     ...(chords ? row('Chords', 'Chords', [...Object.entries(PLAYERS).map(([k, p]) => option(k, p.name, playerOf(tune))), option('none', 'Nobody', playerOf(tune))], tune.chordsLevel ?? LEVEL,
       (to) => { if (to === 'guitar') delete tune.chordsBy; else tune.chordsBy = to; }, (to) => { if (to === LEVEL) delete tune.chordsLevel; else tune.chordsLevel = to; }) : []),
+    ...(chords && playerOf(tune) !== 'none' ? [h('div', { class: 'ns-wide ns-round' },
+      pick('Chord style', Object.values(STYLES).map((name, k) => [k, name]), Object.keys(STYLES).indexOf(styleOf(tune)), (k) => { if (k) tune.chordsStyle = Object.keys(STYLES)[k]; else delete tune.chordsStyle; }),
+      pick('Chord speed', [[0, 'Regular time'], [1, 'Double time']], tune.chordsTwice ? 1 : 0, (on) => { if (on) tune.chordsTwice = true; else delete tune.chordsTwice; }))] : []),
     ...(tune.measures.every((M, m) => timeAt(tune, m)[1] > 4) ? [] : [h('select', { class: 'ns-wide', 'aria-label': 'Swing', onchange: (e) => { const to = Number(e.target.value); change(() => { if (to) tune.swing = to; else delete tune.swing; }); e.target.blur(); } },
       ['Even eighths', 'A little swing', 'Swing'].map((name, k) => option(String(k), name, String(tune.swing || 0))))]), ...rounds());
   }
