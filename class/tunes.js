@@ -3,7 +3,7 @@
    his tunes, or offline), set }. set has only what's different from the tune itself:
      speed (1 as written), again (loop), quicker (faster each time), click, count (a measure of clicks first);
      key (as tune.js has it), swing (0 to 2), low and high (parts to add: accompany.js);
-     chords (whether they're played), by (who plays them: backing.js);
+     chords (whether they're played), by (who plays them), style and twice (how, and in double time: backing.js);
      sounds, levels and off, by whose they are: a staff's (staffKey) or 'chords'.
    The settings box in the editor and the player along the bottom in Present are the same controls; what's
    changed in Present is for then only. Notation Station does the playing (notation/play.js). */
@@ -12,7 +12,7 @@ import { play as playTune, wake } from '/notation/play.js';
 import { transpose, tonic, lastUsed, barName, timeAt } from '/notation/tune.js';
 import { staves, setSound, keyless } from '/notation/staves.js';
 import { LEVEL } from '/notation/sounds.js';
-import { PLAYERS, playerOf } from '/notation/backing.js';
+import { PLAYERS, playerOf, STYLES, styleOf } from '/notation/backing.js';
 import { accompany, PARTS } from '/notation/accompany.js';
 import { harmonize, PART } from '/notation/harmony.js';
 import { sounds, controls } from '/notation/mix.js';
@@ -49,6 +49,9 @@ export function arrange(tune, set) {
   for (const what of [set.low, set.high]) if (what && PARTS[what] && !keyless(it)) accompany(it, 0, what);
   const by = set.by || (playerOf(it) === 'none' ? 'guitar' : playerOf(it));
   if (by === 'guitar') delete it.chordsBy; else it.chordsBy = by;
+  const style = set.style || styleOf(it);
+  if (style === 'boom') delete it.chordsStyle; else it.chordsStyle = style;
+  if (set.twice ?? it.chordsTwice) it.chordsTwice = true; else delete it.chordsTwice;
   if (set.swing) it.swing = set.swing; else if (set.swing === 0) delete it.swing;
   for (const p of parts(it)) if (set.sounds?.[p.key]) setSound(it, p.v, { sound: set.sounds[p.key] });
   level(it, tune, set);
@@ -118,7 +121,10 @@ function player(tune, from, volume) {
   const low = extra(LOW, [PART.bass, PART.bordun]), high = extra(HIGH, [PART.harmony]);
   const keys = pitched ? [0, 7, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5].filter((k) => k === tune.key || transpose(structuredClone(tune), k)) : [];
   if (pitched && !keys.includes(tune.key)) keys.unshift(tune.key);
+  const double = button('Double time', 'Chords in double time', () => { const on = !(set.twice ?? !!tune.chordsTwice); keep('twice', on, !!tune.chordsTwice); double.setAttribute('aria-pressed', String(on)); again(); });
+  double.setAttribute('aria-pressed', String(set.twice ?? !!tune.chordsTwice));
   const more = h('div', { class: 'wg-drow wg-tset wg-tmore' },
+    (pitched || hasChords(tune)) && [pick('Chords', Object.entries(STYLES), set.style || styleOf(tune), (v) => keep('style', v, styleOf(tune))), double],
     pitched && pick('Key', keys.map((k) => [k, tonic(k, tune.mode)]), set.key ?? tune.key, (v) => keep('key', Number(v), tune.key)),
     low && pick('Bass', low, set.low || '', (v) => keep('low', v, '')),
     high && pick('Harmony', high, set.high || '', (v) => keep('high', v, '')),

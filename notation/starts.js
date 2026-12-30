@@ -43,7 +43,7 @@ export function startFor(k) {
 }
 
 /* What a tune says of a staff, and of how all of it's seen and heard, whatever the notes are. */
-const OF_STAFF = ['clef', 'kit', 'name', 'sound', 'level', 'tab', 'holes', 'sticks', 'rhythm', 'hit'], OF_ALL = ['chordsBy', 'chordsLevel', 'swing', 'names', 'colors', 'per'];
+const OF_STAFF = ['clef', 'kit', 'name', 'sound', 'level', 'tab', 'holes', 'sticks', 'rhythm', 'hit'], OF_ALL = ['chordsBy', 'chordsLevel', 'chordsStyle', 'chordsTwice', 'swing', 'names', 'colors', 'per'];
 const some = (from, keys) => structuredClone(Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]])));
 /** A new one for the same players as another, in its key and time. */
 export function like(tune) {

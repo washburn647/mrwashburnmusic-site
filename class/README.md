@@ -147,6 +147,7 @@ copyright rules) is in the project's "Classroom slides app plan" doc.
 - `tunes.js`: the Tune widget (`{ t: 'wg', kind: 'tune', piece, name, tune, set }`), a Notation Station tune that plays
   in Present. In the editor its box picks the tune (the slide's song's first) and how it's played: speed, loop
   (all, or from measure A to B), faster each time, clicks, key, a bass line, bordun or harmony to go with it, swing, and
+  how the chords are played (boom-chuck and others, `STYLES` in `notation/backing.js`) and whether in double time,
   each player on or off, on any of the site's instruments, at its own level; chords are made up for a tune with none. The
   same controls dock along the bottom in Present, some of them under ⚙, and what's changed there isn't kept. `set` has only what differs from
   the tune. It plays the tune as it is in Notation Station now, or else the copy in the slide (`tune`: the sub view,
