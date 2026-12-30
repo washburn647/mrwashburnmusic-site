@@ -8,7 +8,7 @@ import { MOST, usualSound } from './staves.js';
 import { TABS, tabLike, strings, putOn } from './tab.js';
 import { HOLES } from './holes.js';
 import { LEVEL, STICKS, STRUM, KIT, BODY, soundFrom, soundCalled, hitFrom, kitFrom } from './sounds.js';
-import { PLAYERS } from './backing.js';
+import { PLAYERS, STYLES } from './backing.js';
 import { readShapes } from './chords.js';
 import { NUMERALS } from './numbers.js';
 import { roundFrom } from './round.js';
@@ -421,7 +421,7 @@ export function fromXML(doc) {
   const [start, next, after] = read[0].bars;
   if (start.size > next?.size && start.len === start.size && String(next.time) === String(after?.time)) said.time = next.time;
   // Who plays the chords, and what's shown with the notes, which only our own files say.
-  const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud] = /^(\w+) (\d+)$/.exec(own('chords')) || [];
+  const own = (name) => text(doc, `miscellaneous-field[name="${name}"]`), [, by, loud, style, twice] = /^(\w+) (\d+)(?: (\w+))?( twice)?$/.exec(own('chords')) || [];
   if (Object.hasOwn(NAMES, own('names'))) said.names = own('names');
   if (own('colors') === 'yes') said.colors = true;
   if (Object.hasOwn(NUMERALS, own('numerals'))) said.numerals = own('numerals');
@@ -436,6 +436,8 @@ export function fromXML(doc) {
   for (const what of ['instruments', 'sticks']) if (own(what)) said[what] = own(what).split(',');
   if (by !== 'guitar' && (by === 'none' || Object.hasOwn(PLAYERS, by || ''))) said.chordsBy = by;
   if (loud && Number(loud) !== LEVEL) said.chordsLevel = Math.min(100, Number(loud));
+  if (style !== 'boom' && Object.hasOwn(STYLES, style || '')) said.chordsStyle = style;
+  if (twice) said.chordsTwice = true;
   return tuneFrom(read, said, lost);
 }
 

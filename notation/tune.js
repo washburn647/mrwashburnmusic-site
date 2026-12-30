@@ -8,7 +8,8 @@
        verses, where it's from) }
      and what it sounds like: sound? (the staff's: one of SOUNDS, a piano when there's none), level?
        (how loud it is, out of 100), swing? (1 a little, 2 a lot), and who plays along from the chord
-       symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?
+       symbols: chordsBy? (one of PLAYERS, or 'none'; a guitar unless it says), chordsLevel?,
+       chordsStyle? (one of STYLES, backing.js) and chordsTwice? (in double time)
      and rhythm? (only its rhythm is shown, on one line, and tapped on hit?, one of HITS: the notes
        keep their pitches, for when it isn't), and sticks? (its notes are drawn as sticks, with no heads). On a staff whose clef is 'drums' a note is one of KIT's
        (sounds.js), n where it is and a how it's played; or of BODY's, when its kit? is 'body'

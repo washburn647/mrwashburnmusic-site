@@ -42,7 +42,7 @@ import { MOST_ASK } from './task.js';
 import { sayTab, readTab, kind, tuningOf } from './tab.js';
 import { HOLES } from './holes.js';
 import { SOUNDS, HITS, LEVEL, STRUM, inKit, drumsOn } from './sounds.js';
-import { PLAYERS } from './backing.js';
+import { PLAYERS, STYLES } from './backing.js';
 import { sayShapes, readShapes } from './chords.js';
 import { NUMERALS } from './numbers.js';
 import { roundFrom } from './round.js';
@@ -97,7 +97,7 @@ export function toText(tune, task) {
   const lined = measures.flatMap((M, m) => (M.nl ? m : []));
   const change = (M, m) => some({ s: M.time?.join('/'), k: M.key, m: M.key === undefined || M.mode === 'major' ? '' : M.mode, q: M.tempo });
   return JSON.stringify(some({
-    v: 1, t: tune.title, T: tune.subtitle, c: tune.composer, W: tune.lyricist, A: tune.arranger, C: tune.rights, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, f: tune.swing, n: tune.names, d: tune.colors && 1, N: tune.numerals, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below, j: tune.round && [tune.round.n, tune.round.by, tune.round.times],
+    v: 1, t: tune.title, T: tune.subtitle, c: tune.composer, W: tune.lyricist, A: tune.arranger, C: tune.rights, k: tune.key, m: tune.mode === 'major' ? '' : tune.mode, s: tune.time.join('/'), q: tune.tempo, p: tune.pickup || undefined, y: tune.chordsBy, z: tune.chordsLevel, S: tune.chordsStyle, D: tune.chordsTwice && 1, f: tune.swing, n: tune.names, d: tune.colors && 1, N: tune.numerals, g: tune.shapes && sayShapes(tune.shapes), o: tune.per, r: lined.length ? lined : undefined, w: tune.below, j: tune.round && [tune.round.n, tune.round.by, tune.round.times],
     b: trimmed(measures.map((M) => `${M.rs ? '[' : ''}${M.re ? ']' : ''}${M.x ? `x${M.x}` : ''}${M.end || ''}${M.cont ? 'c' : ''}${M.dbl ? '|' : ''}${letterOf(SIGN, M.sign)}${letterOf(JUMP, M.jump)}${M.len ? `=${M.len}` : ''}`), ','),
     a: at((M) => (M.sec ? [[M.sec]] : [])), u: at((M, m) => (m && Object.keys(change(M, m)).length ? [[change(M, m)]] : [])), x: at((M) => (M.texts || []).map(({ t, text, v }) => (v ? [t, text, v] : [t, text]))),
     h: trimmed(measures.map((M) => M.chords.map((c) => (c.t ? `${c.t}:` : '') + c.name).join(' ')), ','), l: lines,
@@ -217,7 +217,7 @@ export function fromText(text) {
   if (x?.v !== 1 || !Array.isArray(x.l) || !x.l.length || x.l.length > 2 * MOST) no();
   const tune = { title: words(x.t, 200), composer: words(x.c, 200), key: whole(x.k, -7, 7), mode: named(x.m, MODES, 'major'), time: signature(x.s), tempo: whole(x.q, 20, 300), pickup: 0, measures: [] };
   if (x.p !== undefined) tune.pickup = whole(x.p, 1, full(tune) - 1);
-  Object.assign(tune, some({ subtitle: words(x.T, 200), lyricist: words(x.W, 200), arranger: words(x.A, 200), rights: words(x.C, 200), chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, numerals: known(x.N, NUMERALS), shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: prose(x.w, MOST_BELOW), round: Array.isArray(x.j) ? roundFrom(x.j) : undefined }));
+  Object.assign(tune, some({ subtitle: words(x.T, 200), lyricist: words(x.W, 200), arranger: words(x.A, 200), rights: words(x.C, 200), chordsBy: known(x.y, { ...PLAYERS, none: true }), chordsLevel: loud(x.z), chordsStyle: known(x.S, STYLES), chordsTwice: x.D === 1, swing: x.f === undefined ? undefined : whole(x.f, 1, 2), names: known(x.n, NAMES), colors: x.d === 1, numerals: known(x.N, NUMERALS), shapes: x.g === undefined ? undefined : readShapes(string(x.g)), per: PER.includes(x.o) ? x.o : undefined, below: prose(x.w, MOST_BELOW), round: Array.isArray(x.j) ? roundFrom(x.j) : undefined }));
   const bars = pieces(x.b), M = tune.measures;
   const changes = listed(x.u, (c) => some({ time: c?.s === undefined ? undefined : signature(c.s), key: c?.k === undefined ? undefined : whole(c.k, -7, 7), mode: c?.k === undefined ? undefined : named(c.m, MODES, 'major'), tempo: c?.q === undefined ? undefined : whole(c.q, 20, 300) }));
   x.l.forEach((l, v) => {

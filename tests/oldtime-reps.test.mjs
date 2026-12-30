@@ -186,7 +186,6 @@ test('recording two instruments, picking, sending, and the page going round till
     const id = r.request().url().split('/').pop();
     return r.fulfill({ contentType: id.endsWith('mp3') ? 'audio/mpeg' : 'application/xml', body: files.get(id) });
   });
-  await ctx.route('**/studio/notation/sync.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const sync = { start() {}, onPulled() {}, syncNow() {}, keep: async () => {}, onStatus() {}, getStatus() { return "idle"; } }; export const beforeSync = () => {};' }));
   ctx.on('page', (p) => {
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
