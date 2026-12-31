@@ -247,10 +247,11 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
     sent = JSON.parse(r.request().postData());
     await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' });
   });
-  await p.route('**/studio/api/live/pic/*.jpg', (r) => r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }));
+  const ups = [];
+  await p.route('**/studio/api/live/pic/*.jpg', (r) => { ups.push(r.request().postDataBuffer()); return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await p.waitForSelector('.inductee');
-  // Nothing published yet: the repo's class of 2027, five places to fill, sealed until New Year's.
-  assert.equal(await p.locator('.tabs [aria-selected="true"]').innerText(), '2027');
+  // Nothing published yet: the repo's class of 2026, five places to fill, sealed until New Year's.
+  assert.equal(await p.locator('.tabs [aria-selected="true"]').innerText(), '2026');
   assert.equal(await p.locator('.inductee').count(), 5);
   assert.match(await p.locator('.chip').innerText(), /^Sealed until .*2027/);
   assert.equal(await p.locator('button.primary').isDisabled(), true);
@@ -268,9 +269,20 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   await p.press('.inductee >> nth=0 >> [aria-label="Link 1 https://"]', 'Tab');
   assert.equal(await p.locator('.why').count(), 0);
 
-  // A file fills the class, its pictures uploaded on the way.
+  // A file fills the class, its pictures uploaded on the way. Like Safari on an iPhone, this canvas
+  // writes an Exif segment into its JPEGs; it goes before the picture does.
+  await p.evaluate(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      toBlob.call(this, async (blob) => {
+        const b = new Uint8Array(await blob.arrayBuffer());
+        const exif = [0xff, 0xe1, 0, 16, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8];
+        done(new Blob([b.subarray(0, 2), new Uint8Array(exif), b.subarray(2)], { type: blob.type }));
+      }, ...rest);
+    };
+  });
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const file = { year: 2027, inductees: [
+  const file = { year: 2026, inductees: [
     { name: 'Clara Schumann', role: 'Pianist and composer', years: '1819–1896', picData: png, credit: 'Public domain', blurb: 'One.\n\nTwo.', stats: [{ label: 'Concerts', value: '1,300+' }] },
     { name: 'Woody Guthrie', role: 'Songwriter', music: [{ title: 'A Song', xml: score('Untitled', 3), bars: 2 }] },
   ] };
@@ -278,6 +290,9 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   await p.waitForSelector('.inductee img.thumb', { state: 'attached' });
   assert.equal(await p.locator('.inductee').count(), 2);
   assert.match(await p.getAttribute('.inductee img.thumb', 'src'), /^\/api\/live\/pic\/[0-9a-f]{16}\.jpg$/);
+  assert.equal(ups.length, 1);
+  assert.equal(W.plainJpeg(new Uint8Array(ups[0])), true);
+  assert.equal(ups[0].includes(Buffer.from('Exif')), false);
   assert.equal(await p.inputValue('[aria-label="Tune 1 title"]'), 'A Song');
 
   // A MusicXML file: its first part's first eight bars, four of them showing.

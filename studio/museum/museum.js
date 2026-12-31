@@ -14,6 +14,7 @@
    museum/museum.json. */
 
 import { h, grow } from '../dom.js';
+import { canvasJpeg } from '../pics.js';
 import { ROOMS, EXHIBITS, GROUPS } from '/museum/data.js';
 import { STOPS } from '/museum/tour.js';
 import { QUESTIONS } from '/museum/quiz.js';
@@ -152,11 +153,7 @@ async function shrink(file) {
   g.fillStyle = '#fff';
   g.fillRect(0, 0, w, ht);
   g.drawImage(bmp, 0, 0, w, ht);
-  for (const q of [0.85, 0.75, 0.6, 0.45]) {
-    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
-    if (blob && blob.size <= 1.4 * 1024 * 1024) return blob;
-  }
-  throw new Error('That picture is too big');
+  return canvasJpeg(canvas);
 }
 
 async function addPicture(ex, file) {

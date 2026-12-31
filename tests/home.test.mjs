@@ -14,6 +14,7 @@ register('./cf-loader.mjs', import.meta.url);
 const { cleanHome, cleanNotes, cleanNews } = await import('../home/clean.js');
 const { heard, newlyHeard } = await import('../home/codes.js');
 const W = await import('../worker/index.js');
+const { bare } = await import('../studio/pics.js');
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
@@ -147,6 +148,10 @@ test('the Worker: the news and its pictures, only from the studio, and never wit
   assert.equal(W.plainJpeg(EXIF), false);
   assert.equal(W.plainJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])), false);
   assert.equal(W.plainJpeg(JPEG.slice(0, 6)), false);
+  // What the studio sends: the same JPEG without its Exif (Safari writes one into every canvas JPEG).
+  assert.deepEqual(bare(EXIF), new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xd9]));
+  assert.equal(W.plainJpeg(bare(EXIF)), true);
+  assert.deepEqual(bare(JPEG), JPEG);
 
   const id = '0123456789abcdef';
   const post = { id: 'a', date: '2026-12-03', who: 'all', title: 'Concert', text: '', pic: `/api/live/pic/${id}.jpg` };
