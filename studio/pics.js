@@ -3,6 +3,37 @@
    then uploaded (/studio/api/live/pic/, see worker/index.js). Resolves to its address on the
    site, or throws an Error saying what went wrong. News posts and the homepage editor use it. */
 
+/* The JPEG without its APP1 and APP13 segments (Exif, XMP, IPTC: what a camera or phone keeps).
+   Safari writes an Exif segment into every JPEG a canvas makes, so a picture drawn afresh on an
+   iPhone or iPad still needs this before the Worker takes it (plainJpeg in worker/index.js). */
+export function bare(b) {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return b;
+  const keep = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length && b[i] === 0xff) {
+    const marker = b[i + 1];
+    if (marker === 0xff) { i += 1; continue; }
+    if (marker === 0xda) break;
+    const end = i + 2 + ((b[i + 2] << 8) | b[i + 3]);
+    if (marker !== 0xe1 && marker !== 0xed) keep.push(b.subarray(i, end));
+    i = end;
+  }
+  keep.push(b.subarray(i));
+  const out = new Uint8Array(keep.reduce((n, k) => n + k.length, 0));
+  let at = 0;
+  for (const k of keep) { out.set(k, at); at += k.length; }
+  return out;
+}
+
+/* A canvas as a JPEG of at most 1.4 MB, with nothing a camera would keep. */
+export async function canvasJpeg(canvas) {
+  for (const q of [0.85, 0.75, 0.6, 0.45]) {
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
+    if (blob && blob.size <= 1.4 * 1024 * 1024) return new Blob([bare(new Uint8Array(await blob.arrayBuffer()))], { type: 'image/jpeg' });
+  }
+  throw new Error('That picture is too big');
+}
+
 async function decode(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {}
   const url = URL.createObjectURL(file);
@@ -32,11 +63,7 @@ async function shrink(file, side) {
   g.fillStyle = '#fff';
   g.fillRect(0, 0, w, ht);
   g.drawImage(bmp, 0, 0, w, ht);
-  for (const q of [0.85, 0.75, 0.6, 0.45]) {
-    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
-    if (blob && blob.size <= 1.4 * 1024 * 1024) return blob;
-  }
-  throw new Error('That picture is too big');
+  return canvasJpeg(canvas);
 }
 
 export async function uploadPicture(file, side = 1600) {

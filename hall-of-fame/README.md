@@ -18,8 +18,9 @@ linked from the homepage's Hall of Fame place.
   them with OpenSheetMusicDisplay (`lesson/vendor`, loaded only then), the bars shared evenly
   between the lines when they don't fit on one.
 - **The studio tool** (`/studio/fame/`): each class's year and reveal time, and its inductees.
-  Pictures are uploaded from the device (drawn afresh, no camera data). **Open file** fills a
-  class from a `.json` file, `{ "year": 2027, "inductees": [ … ] }`, whose inductees may carry
+  Pictures are uploaded from the device (drawn afresh, no camera data: `bare` in `studio/pics.js`
+  takes out the Exif that Safari writes into every canvas JPEG). **Open file** fills a
+  class from a `.json` file, `{ "year": 2026, "inductees": [ … ] }`, whose inductees may carry
   their picture inside as `picData` (a `data:image/…;base64,` URL) and their tunes as
   `music: [{ "title", "xml" (MusicXML), "bars"? }]`; this is how a Claude thread hands Kyle the
   researched blurbs, stats, links, pictures and music to check and publish.
@@ -31,5 +32,5 @@ linked from the homepage's Hall of Fame place.
   (`tools/pull_live.py` reads the public copy). Don't put a class's inductees in the repo, a
   public file or a commit before its reveal.
 - `fame.json` is the repo's copy (what the page shows when nothing is published): the class of
-  2027, sealed, revealed New Year's Day 2027 at midnight Eastern.
+  2026, sealed, revealed New Year's Day 2027 at midnight Eastern.
 - Tests: `tests/fame.test.mjs`.
