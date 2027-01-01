@@ -12,7 +12,8 @@
    until then it counts down to it. hall-of-fame/clean.js says what it may hold. */
 
 import { h, confirmButton, grow } from '../dom.js';
-import { cleanFame, fromEditor, inducteeProblem, isOpen, slug, MAX_INDUCTEES, MAX_BLURB, MAX_STATS, MAX_LINKS, MAX_TUNES, MAX_BARS } from '/hall-of-fame/clean.js';
+import { cleanFame, fromEditor, inducteeProblem, isOpen, slug, fameFit, FIT, MAX_INDUCTEES, MAX_BLURB, MAX_STATS, MAX_LINKS, MAX_TUNES, MAX_BARS } from '/hall-of-fame/clean.js';
+import { framed, refit } from '/hall-of-fame/frame.js';
 import { snippet, barsIn } from '/hall-of-fame/music.js';
 import { readPieceFile } from '/lesson/score.js';
 import { uploadPicture } from '../pics.js';
@@ -37,7 +38,7 @@ function keep() {
 
 function changed() { status = ''; keep(); draw(); }
 
-const blank = () => ({ id: '', name: '', role: '', years: '', pic: '', credit: '', creditHref: '', blurb: '', stats: [], links: [], music: [] });
+const blank = () => ({ id: '', name: '', role: '', years: '', pic: '', fit: null, credit: '', creditHref: '', blurb: '', stats: [], links: [], music: [] });
 
 /* Any fame file, as the editor holds it: every field there, '' for none. */
 function normal(c) {
@@ -96,6 +97,41 @@ function move(list, i, by) {
   changed();
 }
 
+/* The picture in its two frames, the big oval on their page and their note on the staff, as the page
+   shows them (frame.js): drag either to move the picture, and Note zoom to show more or less of it in the note. */
+function fitPart(p) {
+  const now = () => ({ ...FIT, ...p.fit });
+  const frames = [];
+  const put = (f) => { p.fit = fameFit(f); for (const b of frames) refit(b, p.fit); zoom.value = String(now().zoom); };
+  const frame = (cls, inner) => {
+    const box = framed(p.pic, p.fit, inner);
+    frames.push(box);
+    const el = h('div', { class: cls, onpointerdown: (e) => {
+      e.preventDefault();
+      const img = box.querySelector('img'), scale = box.getBoundingClientRect().width / box.offsetWidth || 1;
+      const slack = [box.offsetWidth - img.offsetWidth, box.offsetHeight - img.offsetHeight];
+      const from = now(), x0 = e.clientX, y0 = e.clientY;
+      el.setPointerCapture?.(e.pointerId);
+      const move = (ev) => put({ ...from,
+        x: slack[0] ? from.x + (100 * (ev.clientX - x0)) / scale / slack[0] : from.x,
+        y: slack[1] ? from.y + (100 * (ev.clientY - y0)) / scale / slack[1] : from.y });
+      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); changed(); };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    } }, inner ? h('span', {}, box) : box);
+    return el;
+  };
+  const big = frame('fit-big');
+  big.querySelector('img').classList.add('thumb');
+  const zoom = h('input', { type: 'range', min: 50, max: 200, step: 5, value: String(now().zoom), 'aria-label': 'Note zoom',
+    oninput: (e) => put({ ...now(), zoom: Number(e.target.value) }), onchange: () => changed() });
+  return h('div', { class: 'fit' },
+    h('div', { class: 'frames' }, big, frame('fit-head', true)),
+    h('label', { class: 'zoom' }, 'Note zoom', zoom),
+    p.fit ? h('button', { class: 'reset', onclick: () => { p.fit = null; changed(); } }, 'Reset') : null);
+}
+
 function picPart(p, k) {
   const fileIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => {
     const f = e.target.files[0];
@@ -108,7 +144,7 @@ function picPart(p, k) {
     draw();
   } });
   return h('div', { class: 'pic-col' },
-    p.pic ? h('img', { class: 'thumb', src: p.pic, alt: '' }) : h('div', { class: 'thumb none' }, busy === `${k}.pic` ? 'Uploading…' : ''),
+    p.pic ? fitPart(p) : h('div', { class: 'thumb none' }, busy === `${k}.pic` ? 'Uploading…' : ''),
     fileIn,
     h('div', { class: 'row' },
       h('button', { disabled: busy === `${k}.pic`, onclick: () => fileIn.click() }, p.pic ? 'Change picture' : 'Add picture'),

@@ -1,0 +1,26 @@
+/* A picture in its frame (frame.js). The frame sets --A, its width over its height; --a is the
+   picture's, once it's in. The picture is as big as the frame's cover times --z, and --fx and
+   --fy say where it sits when it's bigger or smaller than the frame (as object-position does). */
+.pic {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  --a: var(--A, 1);
+  --z: 1;
+  --fx: .5;
+  --fy: .2;
+  --w: calc(var(--z) * max(1, var(--a) / var(--A, 1)) * 100%);
+  --h: calc(var(--z) * max(1, var(--A, 1) / var(--a)) * 100%);
+}
+.pic img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  width: var(--w);
+  height: var(--h);
+  left: calc((100% - var(--w)) * var(--fx));
+  top: calc((100% - var(--h)) * var(--fy));
+  object-fit: cover;
+  object-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+}
+.pic.out::before { content: ''; position: absolute; inset: -15%; background: var(--pic) center / cover; filter: blur(10px) brightness(.92); }

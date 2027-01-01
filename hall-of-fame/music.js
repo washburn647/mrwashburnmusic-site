@@ -2,7 +2,8 @@
    snippet() makes one in the studio: the file's first part, its first bars (MAX_BARS), without
    titles, credits, layout or anything else the page doesn't draw (slimXML, lesson/score.js).
    draw() puts one on the Hall of Fame, with OpenSheetMusicDisplay (lesson/vendor, BSD licence),
-   loaded only then, in the page's ink. */
+   loaded only then, in the page's ink. play() plays the bars that show, as Notation Station plays
+   a tune (notation/play.js, on the site's recorded instruments), which prepare() fetches ahead. */
 import { loadOSMD, parseXML, slimXML, pieceInfo } from '../lesson/score.js';
 import { MAX_BARS, MAX_XML } from './clean.js';
 
@@ -69,3 +70,25 @@ export async function draw(box, tune) {
   redraw();
   return redraw;
 }
+
+/* ---------- Playing ---------- */
+
+let mods = null, ready = null;
+/** Fetches what plays a tune, so a tap can start it at once (a phone lets sound out only from a tap). */
+export function prepare() {
+  mods ||= Promise.all([import('../notation/play.js'), import('../notation/read.js')]).then((m) => (ready = m));
+  return mods;
+}
+
+/** Plays the bars of a tune that show; done() at the end, or when it's stopped. Resolves to { stop() }. */
+export async function play(t, done = () => {}) {
+  if (ready) ready[0].wake();
+  const [P, R] = await prepare();
+  P.wake();
+  const { tune } = R.fromXML(parseXML(t.xml));
+  const last = Math.min(t.bars || MAX_BARS, tune.measures.length) - 1;
+  return P.play(tune, 0, { bars: [0, last], at: () => {}, done });
+}
+
+/** Stops whatever's playing. */
+export function stop() { ready?.[0].hush(); }

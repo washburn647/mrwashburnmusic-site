@@ -82,6 +82,17 @@ test('a publish keeps only what the page reads, and says what is wrong', () => {
   assert.equal(slug('Antonín Dvořák'), 'antonin-dvorak');
 });
 
+test('where a picture sits in its frames: in bounds, the usual left out, and only with a picture', () => {
+  const one = (p) => cleanFame({ classes: [{ year: 2030, reveal: '', inductees: [{ id: 'a', name: 'A', pic: '/assets/logo/option-f-notes-badge-icon.svg', ...p }] }] }).classes[0].inductees[0];
+  assert.deepEqual(one({ fit: { x: 40, y: 35.4, zoom: 70 } }).fit, { x: 40, y: 35, zoom: 70 });
+  assert.deepEqual(one({ fit: { x: -5, y: 140, zoom: 500 } }).fit, { x: 0, y: 100, zoom: 200 });
+  assert.deepEqual(one({ fit: { zoom: 20 } }).fit, { x: 50, y: 20, zoom: 50 });
+  assert.equal(one({ fit: { x: 50, y: 20, zoom: 100 } }).fit, undefined);
+  assert.equal(one({ fit: 'big' }).fit, undefined);
+  assert.equal(one({ fit: { x: 'left', y: null } }).fit, undefined);
+  assert.equal(one({ pic: '', fit: { zoom: 70 } }).fit, undefined);
+});
+
 test('before its reveal a class is sealed: its year, its time and how many, never who', () => {
   const c = cleanFame(full());
   const before = sealed(c, Date.parse('2098-12-31T23:59:59Z'));
@@ -148,7 +159,7 @@ after(async () => {
   await mock?.close();
 });
 
-async function open(path, { fame, studio, repo = false, storage = null, width = 1100, height = 850 } = {}) {
+async function open(path, { fame, studio, repo = null, storage = null, width = 1100, height = 850 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   if (storage) await ctx.addInitScript((s) => { if (!localStorage.getItem('seeded')) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); localStorage.setItem('seeded', '1'); } }, storage);
   const p = await ctx.newPage();
@@ -160,7 +171,7 @@ async function open(path, { fame, studio, repo = false, storage = null, width = 
     return v ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(v) }) : r.fulfill({ status: 404, body: '{}' });
   };
   await p.route('**/api/live/fame.json', json(fame));
-  if (repo) await p.route('**/hall-of-fame/fame.json', (r) => r.fulfill({ contentType: 'application/json', body: fs.readFileSync(new URL('../hall-of-fame/fame.json', import.meta.url)) }));
+  if (repo) await p.route('**/hall-of-fame/fame.json', json(repo));
   if (studio !== undefined) await p.route('**/studio/api/live/fame', (r) => (r.request().method() === 'GET' ? json(studio)(r) : r.fallback()));
   await p.goto(mock.base + path);
   return { p, ctx, errors };
@@ -177,17 +188,33 @@ test('the Hall of Fame: a countdown over rests, last year\'s notes, an inductee 
   assert.deepEqual(await p.locator('#class-2026 a.head .sr').allTextContents(), ['Fiddler Test', 'Composer Test']);
   assert.deepEqual(await p.locator('#class-2026 .lyric').allTextContents(), ['Fiddler Test', 'Composer Test']);
 
+  // In its note, zoomed out as he set it, over a blurred copy of itself: all of a square picture shows.
+  assert.deepEqual(await p.$eval('#class-2026 .head .pic', (b) => ['--fx', '--fy', '--z'].map((k) => b.style.getPropertyValue(k))), ['0.4', '0.3', '0.7']);
+  assert.equal(await p.locator('#class-2026 .head .pic.out').count(), 1);
+  const [img, frame] = await p.$eval('#class-2026 .head .pic', (b) => [b.querySelector('img'), b].map((x) => ({ w: x.offsetWidth, h: x.offsetHeight })));
+  assert.ok(img.w < frame.w && img.h < frame.h, `${JSON.stringify([img, frame])}`);
   await p.click('a.head:has-text("Fiddler Test")');
   await p.waitForSelector('.inductee');
   assert.equal(await p.locator('.inductee h1').innerText(), 'Fiddler Test');
   // Their music under the picture: the first tune's one bar Kyle picked; the other tune, both bars.
-  await p.waitForSelector('.music svg');
+  await p.waitForSelector('.music .bars svg');
   assert.equal(await p.locator('.music .vf-measure').count(), 1);
   assert.deepEqual(await p.locator('.music .tunes button').allTextContents(), ['Reel', 'Hornpipe']);
   assert.equal(await p.getAttribute('.tunes button >> nth=0', 'aria-pressed'), 'true');
   await p.click('.tunes button >> nth=1');
   await p.waitForFunction(() => document.querySelectorAll('.music .vf-measure').length === 2);
   assert.equal(await p.getAttribute('.tunes button >> nth=1', 'aria-pressed'), 'true');
+  // Play plays the bars that show, and is Play again at their end; Stop stops them.
+  await p.click('button.play');
+  assert.equal(await p.getAttribute('button.play', 'aria-label'), 'Stop');
+  await p.waitForSelector('button.play[aria-label="Play"]:not(.on)', { timeout: 15000 });
+  await p.click('button.play');
+  await p.waitForSelector('button.play.on');
+  await p.click('button.play');
+  assert.equal(await p.getAttribute('button.play', 'aria-label'), 'Play');
+  // The picture sits as Kyle set it: in the big oval where he put it, filling it.
+  assert.deepEqual(await p.$eval('.portrait.big .pic', (b) => ['--fx', '--fy', '--z'].map((k) => b.style.getPropertyValue(k))), ['0.4', '0.3', '1']);
+  assert.equal(await p.locator('.portrait.big .pic.out').count(), 0);
   assert.equal(await p.locator('.blurb p').count(), 2);
   assert.deepEqual(await p.locator('.stats dd').allInnerTexts(), ['300', 'Vermont']);
   assert.equal(await p.getAttribute('.links a', 'href'), 'https://en.wikipedia.org/wiki/Fiddle');
@@ -233,14 +260,15 @@ test('on a phone: three notes a staff, nothing wider than the screen', async () 
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(await p.locator('.newest .system').evaluateAll((l) => l.map((x) => x.querySelectorAll('.note').length)), [3, 2]);
   await p.goto(mock.base + '/hall-of-fame/#2026/fiddler');
-  await p.waitForSelector('.music svg');
+  await p.waitForSelector('.music .bars svg');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('the studio’s Hall of Fame: fill a class, open a file, add music, preview, publish', async () => {
-  const { p, ctx, errors } = await open('/studio/fame/', { studio: null, repo: true });
+  // The repo's copy as it is before a reveal (the real one is whatever the nightly backup brought).
+  const { p, ctx, errors } = await open('/studio/fame/', { studio: null, repo: { classes: [{ year: 2030, reveal: '2030-01-01T05:00:00.000Z', sealed: true, count: 5 }] } });
   let sent = null;
   await p.route('**/studio/api/live/fame', async (r) => {
     if (r.request().method() !== 'PUT') return r.fallback();
@@ -250,10 +278,10 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   const ups = [];
   await p.route('**/studio/api/live/pic/*.jpg', (r) => { ups.push(r.request().postDataBuffer()); return r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
   await p.waitForSelector('.inductee');
-  // Nothing published yet: the repo's class of 2026, five places to fill, sealed until New Year's.
-  assert.equal(await p.locator('.tabs [aria-selected="true"]').innerText(), '2026');
+  // Nothing published yet: the repo's sealed class, five places to fill, sealed until New Year's.
+  assert.equal(await p.locator('.tabs [aria-selected="true"]').innerText(), '2030');
   assert.equal(await p.locator('.inductee').count(), 5);
-  assert.match(await p.locator('.chip').innerText(), /^Sealed until .*2027/);
+  assert.match(await p.locator('.chip').innerText(), /^Sealed until .*2030/);
   assert.equal(await p.locator('button.primary').isDisabled(), true);
 
   await p.fill('.inductee >> nth=0 >> [aria-label="Name"]', 'Johann Sebastian Bach');
@@ -282,7 +310,7 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
     };
   });
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const file = { year: 2026, inductees: [
+  const file = { year: 2030, inductees: [
     { name: 'Clara Schumann', role: 'Pianist and composer', years: '1819–1896', picData: png, credit: 'Public domain', blurb: 'One.\n\nTwo.', stats: [{ label: 'Concerts', value: '1,300+' }] },
     { name: 'Woody Guthrie', role: 'Songwriter', music: [{ title: 'A Song', xml: score('Untitled', 3), bars: 2 }] },
   ] };
@@ -290,6 +318,16 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   await p.waitForSelector('.inductee img.thumb', { state: 'attached' });
   assert.equal(await p.locator('.inductee').count(), 2);
   assert.match(await p.getAttribute('.inductee img.thumb', 'src'), /^\/api\/live\/pic\/[0-9a-f]{16}\.jpg$/);
+  // The picture in its oval and its note: Zoom shows more of it, a drag moves it.
+  assert.equal(await p.locator('.inductee >> nth=0 >> .fit-head .pic img').count(), 1);
+  await p.$eval('.inductee >> nth=0 >> [aria-label="Note zoom"]', (z) => { z.value = '60'; z.dispatchEvent(new Event('input', { bubbles: true })); z.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForSelector('.inductee >> nth=0 >> .fit-head .pic.out');
+  const box = await p.locator('.inductee >> nth=0 >> .fit-head').boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 5, { steps: 4 });
+  await p.mouse.up();
+  await p.waitForSelector('.inductee >> nth=0 >> button.reset');
   assert.equal(ups.length, 1);
   assert.equal(W.plainJpeg(new Uint8Array(ups[0])), true);
   assert.equal(ups[0].includes(Buffer.from('Exif')), false);
@@ -309,7 +347,7 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   await view.waitForSelector('a.head');
   assert.deepEqual(await view.locator('a.head .sr').allTextContents(), ['Clara Schumann', 'Woody Guthrie']);
   await view.click('a.head:has-text("Clara Schumann")');
-  await view.waitForSelector('.music svg');
+  await view.waitForSelector('.music .bars svg');
   assert.equal(await view.locator('.music .vf-measure').count(), 4);
   assert.equal(await view.locator('.music .tunes').innerText(), 'Romance');
   await view.close();
@@ -318,13 +356,16 @@ test('the studio’s Hall of Fame: fill a class, open a file, add music, preview
   await p.waitForSelector('.status:text-is("Published.")');
   assert.deepEqual(sent, cleanFame(sent));
   assert.deepEqual(sent.classes[0].inductees.map((x) => x.id), ['clara-schumann', 'woody-guthrie']);
+  const { fit } = sent.classes[0].inductees[0];
+  assert.equal(fit.zoom, 60);
+  assert.ok(fit.x > 50, `dragged right: ${JSON.stringify(fit)}`);
   const [romance] = sent.classes[0].inductees[0].music;
   assert.equal(romance.title, 'Romance');
   assert.equal(romance.bars, 4);
   assert.equal(romance.xml.match(/<measure[\s>]/g).length, 8);
   assert.doesNotMatch(romance.xml, /DOCTYPE|<credit|<work|<print|default-x|width=|P2/);
   assert.deepEqual(sent.classes[0].inductees[1].music.map((t) => [t.title, t.bars]), [['A Song', 2]]);
-  assert.equal(sent.classes[0].reveal, '2027-01-01T05:00:00.000Z');
+  assert.equal(sent.classes[0].reveal, '2030-01-01T05:00:00.000Z');
   assert.equal(await p.evaluate(() => localStorage.getItem('studio-fame-draft')), null);
   assert.deepEqual(errors, []);
   await ctx.close();

@@ -25,7 +25,17 @@ textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; 
 .inductee input.big { font-size: 20px; font-weight: 600; }
 .cols { display: grid; grid-template-columns: 220px 1fr; gap: 18px; }
 .pic-col { display: flex; flex-direction: column; gap: 8px; }
-.thumb { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 20%; border-radius: 14px; background: #F6F1E4; display: grid; place-items: center; color: #8A968C; }
+.fit { display: flex; flex-direction: column; gap: 8px; }
+.frames { display: flex; align-items: flex-end; gap: 14px; }
+.fit-big, .fit-head { position: relative; touch-action: none; cursor: grab; }
+.fit-big { --A: .8; width: 140px; aspect-ratio: 4 / 5; border-radius: 50%; overflow: hidden; background: #26302A; }
+.fit-head { width: 70px; height: 58px; margin: 0 4px 8px; }
+.fit-head > span { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; transform: rotate(-20deg); background: #26302A; box-shadow: 0 0 0 4px #26302A; }
+.fit-head .pic { --A: 1.2083; transform: rotate(20deg) scale(1.32); }
+.zoom { display: flex; align-items: center; gap: 10px; color: #5B6B5F; }
+.zoom input { flex: 1; padding: 0; background: none; }
+.reset { align-self: flex-start; }
+div.thumb { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 20%; border-radius: 14px; background: #F6F1E4; display: grid; place-items: center; color: #8A968C; }
 .main-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .main-col h3 { margin: 8px 0 0; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #8A968C; }
 .pairs { display: grid; gap: 6px; }
