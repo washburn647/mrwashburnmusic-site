@@ -10,7 +10,8 @@
    noteheads are Bravura's (games/memory/symbols.js). */
 import { cleanFame, fromEditor, isOpen } from './clean.js';
 import { G } from '../games/memory/symbols.js';
-import { draw } from './music.js';
+import { draw, prepare, play, stop } from './music.js';
+import { framed } from './frame.js';
 
 const main = document.getElementById('main');
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -99,14 +100,14 @@ async function reveal(year, tries = 0) {
 /* Where each note sits: steps up (+) or down (-) from the middle line. */
 const MELODY = [-2, 1, 3, -1, 2, 0, 4, -3, 1, -1];
 
-function portrait(p) {
-  return p.pic ? el('img', { src: p.pic, alt: '', loading: 'lazy' }) : el('span', { class: 'initial', 'aria-hidden': 'true' }, p.name[0]);
+function portrait(p, note = false) {
+  return p.pic ? framed(p.pic, p.fit, note) : el('span', { class: 'initial', 'aria-hidden': 'true' }, p.name[0]);
 }
 
 function note(c, p, pos) {
   return el('li', { class: `note ${pos >= 0 ? 'down' : 'up'}`, style: `--pos:${pos}` },
     el('a', { class: 'head', href: `#${c.year}/${p.id}` },
-      el('span', { class: 'portrait' }, portrait(p)),
+      el('span', { class: 'portrait' }, portrait(p, true)),
       el('span', { class: 'stem', 'aria-hidden': 'true' }),
       el('span', { class: 'sr' }, p.name)),
     el('span', { class: 'words', 'aria-hidden': 'true' }, el('span', { class: 'lyric' }, p.name), p.role ? el('span', { class: 'role' }, p.role) : null));
@@ -139,6 +140,7 @@ function classBlock(c, first) {
 }
 
 function hall() {
+  stop();
   document.title = 'Hall of Fame · Mr. Washburn Music';
   main.replaceChildren(...C.classes.map((c, i) => classBlock(c, i === 0)));
   landing = 0;
@@ -146,13 +148,34 @@ function hall() {
 
 /* ---------- One inductee: the first page of the score ---------- */
 
-/* Their music: a few bars of one tune, and the tunes' titles to pick another. */
+/* Their music: a few bars of one tune, the tunes' titles to pick another, and Play. */
 let redraw = null;
+const PLAY = 'M7 4.5v15l12-7.5z', STOP = 'M6.5 6.5h11v11h-11z';
 function music(p) {
   const box = el('div', { class: 'bars' });
   const sec = el('section', { class: 'music', 'aria-label': 'Music' }, box);
+  let now = 0, playing = null;
+  const icon = el('svg:path', { d: PLAY });
+  const button = el('button', { type: 'button', class: 'play', 'aria-label': 'Play', onclick: () => (playing ? halt() : start()) },
+    el('svg:svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, icon));
+  const shows = (on) => {
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-label', on ? 'Stop' : 'Play');
+    icon.setAttribute('d', on ? STOP : PLAY);
+  };
+  const halt = () => { playing = null; shows(false); stop(); };
+  async function start() {
+    const me = playing = {};
+    shows(true);
+    try {
+      const it = await play(p.music[now], () => { if (playing === me) { playing = null; shows(false); } });
+      if (playing !== me) it.stop();
+    } catch { if (playing === me) { playing = null; shows(false); } }
+  }
   const show = async (i) => {
     redraw = null;
+    now = i;
+    if (playing) halt();
     sec.querySelectorAll('.tunes button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
     const into = el('div');
     box.replaceChildren(into);
@@ -162,8 +185,10 @@ function music(p) {
     } catch { if (into.isConnected) sec.remove(); }
   };
   const titles = p.music.map((t) => t.title);
-  if (titles.length > 1) sec.append(el('div', { class: 'tunes' }, titles.map((t, i) => el('button', { type: 'button', onclick: () => show(i) }, t || `${i + 1}`))));
-  else if (titles[0]) sec.append(el('p', { class: 'tunes' }, titles[0]));
+  sec.append(el('div', { class: 'under' }, button,
+    titles.length > 1 ? el('div', { class: 'tunes' }, titles.map((t, i) => el('button', { type: 'button', onclick: () => show(i) }, t || `${i + 1}`)))
+      : titles[0] ? el('p', { class: 'tunes' }, titles[0]) : null));
+  prepare();
   show(0);
   return sec;
 }
@@ -179,6 +204,7 @@ addEventListener('resize', () => {
 });
 
 function inductee(c, p) {
+  stop();
   clearInterval(timer);
   timer = 0;
   redraw = null;

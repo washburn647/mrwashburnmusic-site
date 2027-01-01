@@ -6,7 +6,8 @@
    - classes: one a year, newest first. Each has its year, when it is revealed (reveal, an ISO
      time; '' for not set yet) and its inductees, in order.
    - An inductee: id, name, role (what they are: "Composer"), years ("1685–1750"), a picture (one
-     uploaded from the studio, or on this site) and who it's by (credit, creditHref), the blurb
+     uploaded from the studio, or on this site), where it sits in its frames (fit: fameFit) and
+     who it's by (credit, creditHref), the blurb
      (a blank line starts a new paragraph), stats (label and value), links (https) and their
      music: a few tunes, each a few bars of MusicXML (the studio keeps a file's first part's first
      bars, slimmed: music.js), its title and how many of its bars show; and from, when it's from
@@ -36,6 +37,16 @@ export function famePic(v) {
   const s = str(v, 300);
   if (!s) return '';
   return LIVE_PIC.test(s) ? s : readPic(s);
+}
+
+/* Where a picture sits in its frames (frame.js): { x, y, zoom } in percent, each kept in bounds,
+   or null for the usual (FIT) or for nothing that's a fit. */
+export const FIT = { x: 50, y: 20, zoom: 100 };
+export function fameFit(f) {
+  if (!f || typeof f !== 'object') return null;
+  const n = (v, lo, hi, usual) => { const x = Math.round(Number(v)); return Number.isFinite(x) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, x)) : usual; };
+  const out = { x: n(f.x, 0, 100, FIT.x), y: n(f.y, 0, 100, FIT.y), zoom: n(f.zoom, 50, 200, FIT.zoom) };
+  return out.x === FIT.x && out.y === FIT.y && out.zoom === FIT.zoom ? null : out;
 }
 
 /* An https link, or '' for none, null when it isn't one. */
@@ -106,6 +117,8 @@ function inductee(p) {
     const href = fameLink(p.creditHref);
     if (credit) out.credit = credit;
     if (href) out.creditHref = href;
+    const fit = fameFit(p.fit);
+    if (fit) out.fit = fit;
   }
   const blurb = str(p.blurb, MAX_BLURB);
   if (blurb) out.blurb = blurb;

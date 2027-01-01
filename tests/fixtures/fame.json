@@ -16,6 +16,7 @@
      "role": "Fiddler",
      "years": "1900–1980",
      "pic": "/assets/logo/option-f-notes-badge-icon.svg",
+     "fit": { "x": 40, "y": 30, "zoom": 70 },
      "credit": "Public domain, via Wikimedia Commons",
      "creditHref": "https://commons.wikimedia.org/",
      "blurb": "First paragraph.\n\nSecond paragraph.",

@@ -99,7 +99,8 @@ describe('the player in Chromium', () => {
     await page.addStyleTag({ content: '#again { animation: none !important; }' });
     for (const [width, height] of [[1366, 641], [1920, 1080], [1180, 820], [820, 1180], [1024, 768], [768, 1024], [800, 1280], [844, 390], [390, 844], [750, 342], [390, 664], [667, 375], [360, 640]]) {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(60);
+      // Again's size follows the stage's width once the page's resize handler has run (fit in player.js).
+      await page.waitForFunction(() => { const st = document.getElementById('stage'); return Math.abs(parseFloat(getComputedStyle(st).fontSize) - st.getBoundingClientRect().width / 100) < 0.01; });
       const bad = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect(), a = box(document.getElementById('again')), st = box(document.getElementById('stage'));
         const out = [];
