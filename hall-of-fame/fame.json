@@ -3,8 +3,230 @@
   {
    "year": 2026,
    "reveal": "2027-01-01T05:00:00.000Z",
-   "sealed": true,
-   "count": 5
+   "inductees": [
+    {
+     "id": "johann-sebastian-bach",
+     "name": "Johann Sebastian Bach",
+     "role": "Composer",
+     "years": "1685–1750",
+     "pic": "/hall-of-fame/pics/819276a4f0f165d3.jpg",
+     "credit": "Elias Gottlob Haussmann, 1748. Public domain, via Wikimedia Commons",
+     "creditHref": "https://commons.wikimedia.org/wiki/File:Johann_Sebastian_Bach.jpg",
+     "blurb": "Johann Sebastian Bach wrote more than a thousand pieces of music, for organ, keyboard, choirs, orchestras and solo instruments. For most of his life he was a church musician in Germany, writing new music for his choirs and players to perform.\n\nBach could weave several melodies together at once so that each one still sings on its own. Almost three hundred years later, musicians all over the world still practice his music every day.  Bach has always been my largest inspiration and obsession; his music carries a richness and depth that I've found nowhere else.",
+     "stats": [
+      {
+       "label": "Born",
+       "value": "Eisenach, Germany, 1685"
+      },
+      {
+       "label": "Pieces",
+       "value": "More than 1,000"
+      },
+      {
+       "label": "Played",
+       "value": "Organ, harpsichord, violin"
+      },
+      {
+       "label": "Children",
+       "value": "20"
+      }
+     ],
+     "links": [
+      {
+       "label": "Wikipedia",
+       "href": "https://en.wikipedia.org/wiki/Johann_Sebastian_Bach"
+      },
+      {
+       "label": "All of Bach (videos)",
+       "href": "https://www.bachvereniging.nl/en/allofbach"
+      },
+      {
+       "label": "Free scores (IMSLP)",
+       "href": "https://imslp.org/wiki/Category:Bach,_Johann_Sebastian"
+      }
+     ],
+     "music": [
+      {
+       "title": "Prelude in C",
+       "xml": "<score-partwise version=\"3.1\"><part-list><score-part id=\"P1\"><part-name>Music</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"2\"><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"3\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"4\"><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure></part></score-partwise>",
+       "bars": 2
+      },
+      {
+       "title": "Cello Suite No. 1",
+       "xml": "<score-partwise version=\"3.1\"><part-list><score-part id=\"P1\"><part-name>Music</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>4</divisions><key><fifths>1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>F</sign><line>4</line></clef></attributes><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>D</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"2\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>E</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"3\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure><measure number=\"4\"><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>G</step><octave>2</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">begin</beam><beam number=\"2\">begin</beam></note><note><pitch><step>G</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">continue</beam></note><note><pitch><step>F</step><alter>1</alter><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note></measure></part></score-partwise>",
+       "bars": 2
+      }
+     ]
+    },
+    {
+     "id": "stevie-wonder",
+     "name": "Stevie Wonder",
+     "role": "Singer, songwriter and musician",
+     "years": "Born 1950",
+     "pic": "/hall-of-fame/pics/a3f09b5a96a344b5.jpg",
+     "credit": "Press photo, 1973, via Wikimedia Commons",
+     "creditHref": "https://commons.wikimedia.org/wiki/File:Stevie_Wonder_1973.JPG",
+     "blurb": "Stevie Wonder has been blind since he was a baby, and by the time he was nine he could play piano, harmonica and drums. Motown Records signed him when he was eleven, and at thirteen he had a number one hit, \"Fingertips.\"\n\nHe writes his songs, sings them, and often plays many of the instruments on his records himself. Songs like \"Sir Duke,\" \"Superstition\" and \"Isn't She Lovely\" have kept people singing and dancing for more than sixty years.  Nobody can write a love song like Stevie, and his album \"Songs in the Key of Life\" contains more pure good music than most musicians could hope to record in their lifetime.",
+     "stats": [
+      {
+       "label": "Born",
+       "value": "Saginaw, Michigan, 1950"
+      },
+      {
+       "label": "First No. 1 hit",
+       "value": "At age 13"
+      },
+      {
+       "label": "Grammy Awards",
+       "value": "25"
+      },
+      {
+       "label": "Plays",
+       "value": "Piano, harmonica, drums"
+      }
+     ],
+     "links": [
+      {
+       "label": "Wikipedia",
+       "href": "https://en.wikipedia.org/wiki/Stevie_Wonder"
+      },
+      {
+       "label": "GRAMMY Awards",
+       "href": "https://www.grammy.com/artists/stevie-wonder/8257"
+      }
+     ],
+     "music": [
+      {
+       "title": "Isn't She Lovely",
+       "xml": "<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Melody</part-name></score-part></part-list><part id=\"P1\"><measure number=\"0\" implicit=\"yes\"><attributes><divisions>48</divisions><key><fifths>4</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>100</per-minute></metronome></direction-type><sound tempo=\"100\"/></direction><note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type=\"start\" bracket=\"yes\"/></notations></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification></note><note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type=\"stop\"/></notations></note></measure><measure number=\"1\"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>96</duration><tie type=\"start\"/><voice>1</voice><type>half</type><notations><tied type=\"start\"/></notations></note></measure><measure number=\"2\"><note><pitch><step>E</step><octave>4</octave></pitch><duration>96</duration><tie type=\"stop\"/><voice>1</voice><type>half</type><notations><tied type=\"stop\"/></notations></note><note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type=\"start\" bracket=\"yes\"/></notations></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification></note><note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>32</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type=\"stop\"/></notations></note></measure><measure number=\"3\"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type></note><note><pitch><step>E</step><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type></note></measure><measure number=\"4\"><note><pitch><step>B</step><octave>3</octave></pitch><duration>192</duration><voice>1</voice><type>whole</type></note><barline location=\"right\"><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>",
+       "bars": 5,
+       "from": "d787de62-48fc-475a-8ab1-fa2828229ea1.1798755132114"
+      }
+     ]
+    },
+    {
+     "id": "maybelle-carter",
+     "name": "Maybelle Carter",
+     "role": "Guitarist and singer",
+     "years": "1909–1978",
+     "pic": "/hall-of-fame/pics/536cb5c95a818dc2.jpg",
+     "credit": "Library of Congress, via Wikimedia Commons",
+     "creditHref": "https://commons.wikimedia.org/wiki/File:Maybelle_Carter_1960s_LOC.jpg",
+     "blurb": "Maybelle Carter grew up in the mountains of southwest Virginia. In 1927 she, her cousin Sara and Sara's husband A.P. made their first records as the Carter Family, one of the very first country music groups.\n\nMaybelle found a new way to play the guitar: her thumb picked the melody on the low strings while her fingers brushed the chords above it. Guitar players call it the Carter Scratch, and they still learn it today with songs like \"Wildwood Flower.\" She played the autoharp and banjo too.  Maybelle's overarching influence on guitar has steeped into my style, and you can find my approach to it in the instrument lessons portion.",
+     "stats": [
+      {
+       "label": "Born",
+       "value": "Nickelsville, Virginia, 1909"
+      },
+      {
+       "label": "First records",
+       "value": "1927"
+      },
+      {
+       "label": "Played",
+       "value": "Guitar, autoharp, banjo"
+      },
+      {
+       "label": "Country Music Hall of Fame",
+       "value": "1970"
+      }
+     ],
+     "links": [
+      {
+       "label": "Wikipedia",
+       "href": "https://en.wikipedia.org/wiki/Maybelle_Carter"
+      },
+      {
+       "label": "Country Music Hall of Fame",
+       "href": "https://countrymusichalloffame.org/hall-of-fame/carter-family"
+      },
+      {
+       "label": "PBS: The Carter Family",
+       "href": "https://www.pbs.org/wgbh/americanexperience/features/carterfamily-three-generations/"
+      }
+     ],
+     "music": [
+      {
+       "title": "Wildwood Flower",
+       "xml": "<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Melody</part-name></score-part></part-list><part id=\"P1\"><measure number=\"0\" implicit=\"yes\"><attributes><divisions>48</divisions><key><fifths>1</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>100</per-minute></metronome></direction-type><sound tempo=\"100\"/></direction><note><pitch><step>B</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">end</beam></note></measure><measure number=\"1\"><note><pitch><step>D</step><octave>5</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>E</step><octave>5</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>G</step><octave>5</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">end</beam></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">end</beam></note></measure><measure number=\"2\"><note><pitch><step>A</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type></note><note><pitch><step>B</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">end</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>96</duration><voice>1</voice><type>half</type></note><barline location=\"right\"><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>",
+       "bars": 3,
+       "from": "e3033923-280b-40f3-9542-23274941d804.1798755178356"
+      }
+     ]
+    },
+    {
+     "id": "john-feierabend",
+     "name": "John Feierabend",
+     "role": "Music educator",
+     "years": "Born 1952",
+     "pic": "/hall-of-fame/pics/3d0d71466eadfef6.jpg",
+     "credit": "Mr. Washburn",
+     "blurb": "John Feierabend has spent more than fifty years helping children grow up musical. He gathered old songs, rhymes and singing games and built them into First Steps in Music and Conversational Solfege, which music teachers all over the country use so that children become \"tuneful, beatful and artful.\"\n\nHe taught at The Hartt School in Connecticut, and his books and curriculum have inspired music teachers all around the country.  If you have sung a song in music class that came with a game or a motion, there is a good chance it came from one of his books.  Feierabend's First Steps curriculum saved me as a young lost music teacher, and you can now find my approach enshrined here in the Song Videos portion of the website.",
+     "stats": [
+      {
+       "label": "Taught at",
+       "value": "The Hartt School, University of Hartford"
+      },
+      {
+       "label": "Books and recordings",
+       "value": "More than 70"
+      },
+      {
+       "label": "Known for",
+       "value": "First Steps in Music, Conversational Solfege"
+      },
+      {
+       "label": "Honor",
+       "value": "First U.S. winner of the LEGO Prize"
+      }
+     ],
+     "links": [
+      {
+       "label": "Feierabend Association for Music Education",
+       "href": "https://www.feierabendmusic.org/john-feierabend/"
+      },
+      {
+       "label": "Wikipedia",
+       "href": "https://en.wikipedia.org/wiki/John_Feierabend"
+      }
+     ],
+     "music": [
+      {
+       "title": "Frog in the Meadow",
+       "xml": "<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Melody</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>48</divisions><key><fifths>-1</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>100</per-minute></metronome></direction-type><sound tempo=\"100\"/></direction><note><pitch><step>A</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">end</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>24</duration><voice>1</voice><type>eighth</type><beam number=\"1\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>16th</type><beam number=\"1\">continue</beam><beam number=\"2\">begin</beam></note><note><pitch><step>A</step><octave>4</octave></pitch><duration>12</duration><voice>1</voice><type>16th</type><beam number=\"1\">end</beam><beam number=\"2\">end</beam></note><note><pitch><step>F</step><octave>4</octave></pitch><duration>48</duration><voice>1</voice><type>quarter</type></note><barline location=\"right\"><bar-style>light-heavy</bar-style></barline></measure></part></score-partwise>",
+       "bars": 1,
+       "from": "27c69b26-7b96-46dc-b80c-d2bfc547b476.1798755212223"
+      }
+     ]
+    },
+    {
+     "id": "mookie",
+     "name": "Mookie",
+     "role": "Cat",
+     "years": "2018–2026",
+     "pic": "/hall-of-fame/pics/c17f8acc1c0afe70.jpg",
+     "credit": "Mr. Washburn",
+     "blurb": "Mookie was me and Ms. Cora's first pet.  He came to live with us when we bought our house in Spingfield as just a kitten back in 2018.  Mookie was a constant companion, and the best cat anyone could ask for - friendly, snuggly, always nearby, always there when you needed him.  He had a ton of personality, as devilishly handsome, and never made us wonder how much he loved us.\n\nSadly, Mookie got sick very quickly this past October with kidney failure.  By the time we realized he was sick at all, it was too late, and he was gone just a couple days later.  Part of my inspiration for making this site was to carry on his legacy as my musical mascot.  You will find the cartoon/internet version throughout the site on different games, songs, and activities.  The real life version of Mookie lives on in our hearts and our memories forever.  I miss you Mookie. <3",
+     "stats": [
+      {
+       "label": "Mouse Caught",
+       "value": ">100"
+      },
+      {
+       "label": "Favorite Activity",
+       "value": "Sleeping"
+      },
+      {
+       "label": "Loved By",
+       "value": "Everyone who met him"
+      },
+      {
+       "label": "Mascot Of",
+       "value": "mrwashburnmusic.com"
+      }
+     ]
+    }
+   ]
   }
  ]
 }
