@@ -103,11 +103,13 @@ const errors = [];
 before(async () => { mock = await startMock({ headers: true }); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await mock?.close?.(); });
 
+// October's donations keep the operating fund going through every month since (at $25 a month), so
+// the small goal stays reached whatever month the tests run in.
 const BOOK = { link: 'https://ko-fi.com/example', about: { fund: 'Keeps the lights on.', charity: '' },
   goals: [{ amount: 1, text: 'Small' }, { amount: 100000, text: 'Huge' }],
   seasons: [{ season: '2026-fall', name: 'Food Bank', href: 'https://example.org/' }, { season: L.seasonOf(NOW), name: 'Library Friends', href: 'https://example.org/lib' }],
   months: [
-    { month: '2026-10', costs: [{ name: 'Claude', amount: 20 }, { name: 'Cloudflare', amount: 5 }], received: 100 },
+    { month: '2026-10', costs: [{ name: 'Claude', amount: 20 }, { name: 'Cloudflare', amount: 5 }], received: 10000 },
     { month: NOW, costs: [{ name: 'Claude', amount: 20 }, { name: 'Cloudflare', amount: 5 }, { name: 'Domain name', amount: 1 }], received: 13 },
   ] };
 
