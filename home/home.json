@@ -71,7 +71,8 @@
    "name": "Hall of Fame",
    "icon": "🏆",
    "about": "Mr. Washburn's yearly enshrined picks of venerated composers, people, and more.",
-   "tag": "soon"
+   "href": "/hall-of-fame/",
+   "tag": "alpha"
   },
   {
    "id": "library",
